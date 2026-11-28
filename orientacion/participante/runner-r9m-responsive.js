@@ -44,7 +44,7 @@
     }
     @media(orientation:landscape) and (max-height:520px){
       #m2RaceV2{overflow:auto!important;padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
-      #m2RaceV2 .m2race-shell{height:auto!important;min-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 12px)!important;overflow:visible!important}
+      #m2RaceV2 .m2race-shell{height:auto!important;min-height:calc(var(--mp-viewport-height,100vh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 12px)!important;overflow:visible!important}
       #m2RaceV2 .m2race-dashboard{overflow:visible!important}
     }
   `;
