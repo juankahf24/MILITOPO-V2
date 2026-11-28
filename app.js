@@ -4086,26 +4086,6 @@ function openMapModal() {
         }
     }
 
-    function showOrientationPending() {
-        const overlay = document.getElementById("startupModeOverlay");
-        const overlayVisible = !!(overlay && overlay.classList.contains("is-open"));
-        const notice = document.getElementById("startupPendingNotice");
-        const card = document.getElementById("startupOriCard");
-        if (notice && overlayVisible) {
-            notice.hidden = false;
-            notice.scrollIntoView({ behavior: "smooth", block: "nearest" });
-        } else if (typeof toast === "function") {
-            toast("🧭 Orientación está preparada, pero todavía no está activa.", "success");
-        } else {
-            alert("Orientación está preparada, pero todavía no está activa.");
-        }
-        if (card && overlayVisible) {
-            card.classList.remove("pending-pulse");
-            void card.offsetWidth;
-            card.classList.add("pending-pulse");
-        }
-    }
-
     function markUnsavedChanges() {
         hasUnsavedChanges = true;
     }
@@ -4114,119 +4094,20 @@ function openMapModal() {
         hasUnsavedChanges = false;
     }
 
-    function saveCurrentWork() {
-        try {
-            document.querySelectorAll(".coord-inp").forEach(inp => {
-                const pid = inp.getAttribute("data-id");
-                if (!pid) return;
-                if (!puntosData[pid]) puntosData[pid] = { coordsUTM: "", descripcion: "" };
-                puntosData[pid].coordsUTM = inp.value;
-                if (puntosData[pid].latlng) delete puntosData[pid].latlng;
-            });
-
-            document.querySelectorAll(".desc-inp").forEach(ta => {
-                const pid = ta.getAttribute("data-id");
-                if (!pid) return;
-                if (!puntosData[pid]) puntosData[pid] = { coordsUTM: "", descripcion: "" };
-                puntosData[pid].descripcion = ta.value;
-            });
-
-            if (typeof guardarStorage === "function") guardarStorage();
-            if (typeof syncOrientationParticipants === "function") syncOrientationParticipants();
-            if (typeof renderizarPuntos === "function") renderizarPuntos();
-            if (typeof actualizarDashboard === "function") actualizarDashboard();
-            if (typeof pintarEstadoCamposPuntos === "function") pintarEstadoCamposPuntos();
-
-            clearUnsavedChanges();
-            return true;
-        } catch (e) {
-            return false;
-        }
-    }
-
-    async function changeModeWithPrompt(targetMode) {
-        if (!hasUnsavedChanges) {
-            appMode = targetMode;
-            try { localStorage.setItem("militopo_v2_topo_app_mode", appMode); } catch (e) {}
-            if (appMode === "orientacion") showOrientacionMode();
-            else showTopograficaMode();
-            return;
-        }
-
-        const guardar = await globalThis.MILITOPO_CONFIRM("Tienes cambios sin guardar. ¿Quieres guardarlos antes de cambiar de modo?",{title:"CAMBIOS SIN GUARDAR",confirmText:"GUARDAR Y CONTINUAR"});
-        if (guardar) {
-            const ok = saveCurrentWork();
-            if (!ok) {
-                alert("No se pudieron guardar los cambios correctamente.");
-                return;
-            }
-            appMode = targetMode;
-            try { localStorage.setItem("militopo_v2_topo_app_mode", appMode); } catch (e) {}
-            if (appMode === "orientacion") showOrientacionMode();
-            else showTopograficaMode();
-            return;
-        }
-
-        const salir = await globalThis.MILITOPO_CONFIRM("¿Quieres salir sin guardar los cambios?",{title:"SALIR SIN GUARDAR",confirmText:"SALIR SIN GUARDAR",danger:true});
-        if (!salir) return;
-
-        clearUnsavedChanges();
-        appMode = targetMode;
-        try { localStorage.setItem("militopo_v2_topo_app_mode", appMode); } catch (e) {}
-        if (appMode === "orientacion") showOrientacionMode();
-        else showTopograficaMode();
-    }
-
     function showTopograficaMode(stepOverride = null) {
         applyTopografiaNightTheme();
         const mainSteps = document.querySelector(".steps-container");
         const step1 = document.getElementById("step1");
         const step2 = document.getElementById("step2");
         const step3 = document.getElementById("step3");
-        const oriShell = document.getElementById("orientacionShell");
         const topoHud = document.getElementById("topoVisualHud");
         if (mainSteps) mainSteps.style.display = "";
         if (step1) step1.style.display = "";
         if (step2) step2.style.display = "";
         if (step3) step3.style.display = "";
-        if (oriShell) oriShell.style.display = "none";
         if (topoHud) topoHud.style.display = "";
         updateHeaderModeTabs();
         goToStep(stepOverride || getSavedTopografiaStep());
-    }
-
-    function fillOrientationMirrors() {
-        const a = document.getElementById("numModulosSelect");
-        const b = document.getElementById("puntosPorModuloSelect");
-        const am = document.getElementById("oriNumModulosMirror");
-        const bm = document.getElementById("oriPuntosPorModuloMirror");
-        if (a && am) am.innerHTML = a.innerHTML, am.value = a.value;
-        if (b && bm) bm.innerHTML = b.innerHTML, bm.value = b.value;
-    }
-
-    function showOrientacionMode() {
-        const mainSteps = document.querySelector(".steps-container");
-        const step1 = document.getElementById("step1");
-        const step2 = document.getElementById("step2");
-        const step3 = document.getElementById("step3");
-        const oriShell = document.getElementById("orientacionShell");
-        const topoHud = document.getElementById("topoVisualHud");
-        const qrSelect = document.getElementById("qrModeEnabled");
-        if (mainSteps) mainSteps.style.display = "none";
-        if (step1) step1.style.display = "none";
-        if (step2) step2.style.display = "none";
-        if (step3) step3.style.display = "none";
-        if (oriShell) oriShell.style.display = "";
-        if (topoHud) topoHud.style.display = "none";
-        if (qrSelect) qrSelect.value = "1";
-        fillOrientationMirrors();
-        updateHeaderModeTabs();
-    }
-
-    function syncOrientationParticipants() {
-        const txt = document.getElementById("oriParticipantsText");
-        if (!txt) return;
-        try { localStorage.setItem("militopo_v2_topo_ori_participants", txt.value || ""); } catch (e) {}
     }
 
     function setTopografiaUrlState() {
@@ -4350,6 +4231,7 @@ function openMapModal() {
         const appContainer = document.querySelector(".container");
         if (appContainer && "inert" in appContainer) appContainer.inert = !!startupActive;
         document.body.classList.remove("militopo-booting");
+        syncTopoVisualTimer();
     }
 
     function preloadImageAsset(src) {
@@ -4522,23 +4404,8 @@ function openMapModal() {
             const hintedRunner = localStorage.getItem("militopo_v2_last_role") === "runner"
                 && snap?.role === "runner"
                 && Boolean(String(snap?.uid || "").trim());
-            if (!hintedRunner) return false;
-
-            const dashboard = document.getElementById("m2RunnerDashboard");
-            return Boolean(dashboard && dashboard.hidden === false) || hintedRunner;
+            return hintedRunner;
         } catch (_) { return false; }
-    }
-
-    function returnToRunnerShell() {
-        try {
-            const dashboard = document.getElementById("m2RunnerDashboard");
-            if (dashboard) dashboard.hidden = false;
-            const overlay = document.getElementById("startupModeOverlay");
-            if (overlay) { overlay.hidden = true; overlay.style.display = "none"; }
-            if (globalThis.MILITOPO_V2_AUTH?.role === "runner") {
-                globalThis.dispatchEvent(new CustomEvent("militopo:v2-runner-dashboard", { detail: globalThis.MILITOPO_V2_AUTH }));
-            }
-        } catch (_) {}
     }
 
     function enterStartupMode(mode) {
@@ -4684,17 +4551,8 @@ function openMapModal() {
 
         document.getElementById("startupTopoBtn")?.addEventListener("click", () => enterStartupMode("topografica"));
         document.getElementById("startupOriBtn")?.addEventListener("click", () => enterStartupMode("orientacion"));
-        document.getElementById("startupTopoCard")?.addEventListener("click", (e) => { if (e.target.id !== "startupTopoBtn") enterStartupMode("topografica"); });
-        document.getElementById("startupOriCard")?.addEventListener("click", (e) => { if (e.target.id !== "startupOriBtn") enterStartupMode("orientacion"); });
-        document.getElementById("startupTopoCard")?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enterStartupMode("topografica"); } });
-        document.getElementById("startupOriCard")?.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enterStartupMode("orientacion"); } });
-        document.getElementById("headerTopoTab")?.addEventListener("click", () => {
-            if (appMode !== "topografica") changeModeWithPrompt("topografica");
-        });
         document.getElementById("headerOriTab")?.addEventListener("click", () => {
             openStartupOverlaySmooth();
-            const notice = document.getElementById("startupPendingNotice");
-            if (notice) notice.hidden = true;
         });
 
         document.querySelectorAll("input, textarea, select").forEach(el => {
@@ -4706,16 +4564,7 @@ function openMapModal() {
         document.getElementById("confirmStep2")?.addEventListener("click", () => { clearUnsavedChanges(); });
         document.getElementById("generarBtn")?.addEventListener("click", () => { clearUnsavedChanges(); });
 
-        const savedOriParticipants = localStorage.getItem("militopo_v2_topo_ori_participants");
-        if (savedOriParticipants && document.getElementById("oriParticipantsText")) document.getElementById("oriParticipantsText").value = savedOriParticipants;
         updateHeaderModeTabs();
-        document.getElementById("oriParticipantsText")?.addEventListener("input", syncOrientationParticipants);
-        document.getElementById("oriContinueBtn")?.addEventListener("click", () => {
-            syncOrientationParticipants();
-            const card = document.getElementById("oriStep2Card");
-            if (card) card.style.display = "";
-            window.scrollTo({ top: document.body.scrollHeight * 0.25, behavior: "smooth" });
-        });
 
         document.getElementById("nuevoEjercicioTopoBtn")?.addEventListener("click", resetTopografiaEjercicioCompleto);
         window.addEventListener("pagehide", autoSaveTopografiaNow);
@@ -5142,7 +4991,23 @@ function openMapModal() {
    MILITOPO TOPÓGRAFICA · MICROINTERACCIONES VISUALES
    No modifica generación, coordenadas ni exportación.
    ========================================================== */
+let topoVisualTimer = null;
+function topoHudVisible() {
+    return !document.hidden && document.body.classList.contains("topografia-visible")
+        && !document.documentElement.classList.contains("militopo-runner-restore")
+        && !document.querySelector("#militopoV2AuthOverlay:not([hidden])");
+}
+function syncTopoVisualTimer() {
+    if (!topoHudVisible()) {
+        clearInterval(topoVisualTimer);
+        topoVisualTimer = null;
+    } else if (topoVisualTimer === null) {
+        updateTopoVisualState();
+        topoVisualTimer = setInterval(updateTopoVisualState, 1600);
+    }
+}
 function updateTopoVisualState() {
+    if (!topoHudVisible()) return;
     const panel = document.getElementById("topoVisualHud");
     if (!panel) return;
 
@@ -5287,8 +5152,10 @@ function setupTopoVisualEnhancements() {
         document.getElementById(id)?.addEventListener("click", () => setTimeout(updateTopoVisualState, 120));
     });
 
-    updateTopoVisualState();
-    window.setInterval(updateTopoVisualState, 1600);
+    document.addEventListener("visibilitychange", syncTopoVisualTimer);
+    window.addEventListener("militopo:v2-auth-ready", syncTopoVisualTimer);
+    window.addEventListener("militopo:v2-auth-signed-out", syncTopoVisualTimer);
+    syncTopoVisualTimer();
 }
 
 document.addEventListener("DOMContentLoaded", setupTopoVisualEnhancements);

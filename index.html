@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html data-militopo-theme="tactical-gold" lang="es" style="background:#07110b">
 <head>
-<script src="./js/v2/maps/mapant-layer.js?v=2.0.77"></script>
+<script src="./js/v2/maps/mapant-layer.js?v=2.0.78"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes, viewport-fit=cover">
 <link rel="preload" as="image" href="assets/transition/militopo-landscape.webp" media="(orientation: landscape)" fetchpriority="high">
 <link rel="preload" as="image" href="assets/transition/militopo-portrait.webp" media="(orientation: portrait)" fetchpriority="high">
 <!-- Load the controller before the first body element. -->
-<link rel="stylesheet" href="css/premium-transition.css?v=2.0.77">
-<script src="js/v2/ui/premium-transition.js?v=2.0.77"></script>
+<link rel="stylesheet" href="css/premium-transition.css?v=2.0.78">
+<script src="js/v2/ui/premium-transition.js?v=2.0.78"></script>
 
 
 
 
 
-<link rel="preload" as="style" href="css/tactical-gold.css?v=2.0.77" media="screen" fetchpriority="high">
+<link rel="preload" as="style" href="css/tactical-gold.css?v=2.0.78" media="screen" fetchpriority="high">
     
     
     <title>MILITOPO | Sistema de Recorridos Topográficos</title>
@@ -68,23 +68,23 @@
     <!-- Leaflet CSS no bloquea el primer pintado del menú de inicio -->
     <link rel="preload" as="style" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" onload="this.onload=null;this.rel='stylesheet'">
     <noscript><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"></noscript>
-    <link rel="stylesheet" href="styles.css?v=v2-a1-backend-20260919">
-    <link rel="stylesheet" href="js/v2/auth/auth-ui.css?v=2.0.55">
+    <link rel="stylesheet" href="styles.css?v=2.0.78">
+    <link rel="stylesheet" href="js/v2/auth/auth-ui.css?v=2.0.78">
     <script src="js/v2/firebase-config.js"></script>
     <script type="module" src="js/v2/bootstrap.js"></script>
     <script type="module" src="js/v2/ui/connectivity-status.js?v=v2-j1a-connectivity-no-spam-20261001"></script>
     <script src="js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005"></script>
-    <script type="module" src="js/v2/auth/auth-ui.js?v=2.0.77"></script>
+    <script type="module" src="js/v2/auth/auth-ui.js?v=2.0.78"></script>
     <script type="module" src="js/v2/data/invitation-inbox.js?v=v2-r5e4-rechazo-servidor-20261006"></script>
     <script defer src="js/v2/maps/race-plan-history.js?v=v2-h4-1-runner-map-parity-20260925"></script>
-    <script defer src="js/v2/live/runner-dashboard.js?v=2.0.77"></script>
+    <script defer src="js/v2/live/runner-dashboard.js?v=2.0.78"></script>
     <script type="module" src="js/v2/live/runner-track-v2.js?v=v2-p03-gps-reconciliation-20261023"></script>
     <script type="module" src="js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109"></script>
     <script defer src="js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928"></script>
-    <script defer src="js/v2/live/runner-controls-v2.js?v=2.0.77"></script>
-    <script defer src="js/v2/live/start-authorization.js?v=2.0.77"></script>
-    <script defer src="js/v2/live/runner-race-v2.js?v=2.0.77"></script>
-<link rel="stylesheet" href="css/tactical-gold.css?v=2.0.77" media="screen">
+    <script defer src="js/v2/live/runner-controls-v2.js?v=2.0.78"></script>
+    <script defer src="js/v2/live/start-authorization.js?v=2.0.78"></script>
+    <script defer src="js/v2/live/runner-race-v2.js?v=2.0.78"></script>
+<link rel="stylesheet" href="css/tactical-gold.css?v=2.0.78" media="screen">
 <script defer src="js/v2/ui/tactical-gold.js?v=2.0.50"></script>
 </head>
 <body class="militopo-booting" style="background:#0a0e0a;">
@@ -102,9 +102,6 @@
         <div class="startup-minimal-actions startup-seq-buttons" aria-label="Ramas disponibles">
             <button id="startupTopoBtn" type="button" class="startup-minimal-btn startup-minimal-btn-primary startup-seq-btn">Entrar en Topografía</button>
             <button id="startupOriBtn" type="button" class="startup-minimal-btn startup-minimal-btn-secondary startup-seq-btn">Entrar en Orientación</button>
-        </div>
-        <div id="startupPendingNotice" class="startup-notice startup-notice-floating" hidden>
-            🧭 Orientación estará disponible cuando incorpores esa rama.
         </div>
     </div>
 </div>
@@ -350,71 +347,6 @@
         </div>
     </div>
 </div>
-<div id="orientacionShell" style="display:none;">
-    <div class="steps-container">
-        <div class="step active">PASO 1 · CONFIGURAR ORIENTACIÓN</div>
-        <div class="step">PASO 2 · PARTICIPANTES Y CONTROL</div>
-        <div class="step">PASO 3 · GENERAR ORIENTACIÓN</div>
-    </div>
-
-    <div id="oriStep1" class="step-content active">
-        <div class="card">
-            <div class="card-header"><h2>🏃 CONFIGURACIÓN DE ORIENTACIÓN</h2></div>
-            <div class="config-info" style="margin-bottom:14px;">
-                Este modo queda separado del topográfico. Esta zona queda reservada para conectar tu código definitivo de orientación cuando esté cerrado. No afecta a la rama topográfica.
-            </div>
-
-            <div class="config-row">
-                <div class="config-item">
-                    <label>📦 MÓDULOS</label>
-                    <select id="oriNumModulosMirror" disabled></select>
-                </div>
-                <div class="config-item">
-                    <label>📍 PUNTOS POR MÓDULO</label>
-                    <select id="oriPuntosPorModuloMirror" disabled></select>
-                </div>
-                <div class="config-item">
-                    <label>🧭 MODO</label>
-                    <select id="oriOrderMode">
-                        <option value="strict" selected>Orden obligatorio</option>
-                    </select>
-                </div>
-            </div>
-
-            <div class="card" style="margin-top:14px; border:1px solid var(--border-light);">
-                <div class="card-header"><h2>👥 PARTICIPANTES</h2></div>
-                <div class="config-item">
-                    <label>Lista de participantes (uno por línea)</label>
-                    <textarea id="oriParticipantsText" rows="8" style="width:100%; resize:vertical; border-radius:14px; padding:12px; background:var(--input-bg); color:var(--text-primary); border:1px solid var(--border-light); font-family:monospace;" placeholder="Ejemplo:
-ALFA 1
-ALFA 2
-BRAVO 1"></textarea>
-                </div>
-                <div class="config-info" style="margin-top:10px;">
-                    <strong>Flujo previsto:</strong> tú les enseñas su QR personal en salida, lo escanean, quedan identificados y empieza a contar la hora de salida. Después validan balizas QR en orden, guiándose por su mapa de orientación.
-                </div>
-            </div>
-
-            <div class="nav-buttons">
-                <div></div>
-                <button id="oriContinueBtn" class="btn btn-primary">✓ CONTINUAR ORIENTACIÓN →</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="oriStep2" class="step-content" style="display:block;">
-        <div class="card" style="display:none;" id="oriStep2Card">
-            <div class="card-header"><h2>📲 CONTROL DE SALIDA Y VALIDACIÓN</h2></div>
-            <div class="config-info">
-                Aquí irá la parte específica de orientación para salida con QR, validación de balizas y control del progreso.
-            </div>
-            <div class="config-info" style="margin-top:10px;">
-                Por ahora queda ya separado del modo topográfico y preparado para seguir construyéndolo sin tocar lo que ya funciona.
-            </div>
-        </div>
-    </div>
-</div>
-
 <div id="topoInfoModal" class="topo-info-modal" aria-hidden="true">
     <div class="topo-info-dialog" role="dialog" aria-modal="true" aria-labelledby="topoInfoModalTitle">
         <div class="topo-info-dialog-header">
@@ -663,7 +595,7 @@ BRAVO 1"></textarea>
 <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.1/build/qrcode.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
-<script src="app.js?v=2.0.77"></script>
+<script src="app.js?v=2.0.78"></script>
 
 <div id="locationDeniedOverlay" class="location-overlay">
     <div class="location-overlay-card">
@@ -679,6 +611,6 @@ BRAVO 1"></textarea>
 </div>
 
 
-<script defer src="js/v2/ui/pwa-update.js?v=2.0.77" data-release="2.0.77" data-sw="./sw.js"></script>
+<script defer src="js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.78" data-sw="./sw.js"></script>
 </body>
 </html>
