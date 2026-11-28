@@ -1031,7 +1031,6 @@ globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
 
 function init() {
   ensureLauncher();
-  ensureOverlay();
   globalThis.addEventListener("militopo:v2-auth-ready", onAuthReady);
   globalThis.addEventListener("militopo:v2-auth-signed-out", () => onAuthReady({detail:{uid:""}}));
   globalThis.addEventListener("militopo:v2-cloud-event-applied", onApplied);
