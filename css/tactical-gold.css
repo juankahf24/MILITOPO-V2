@@ -2081,7 +2081,6 @@ html[data-militopo-theme="tactical-gold"] :where(body) .mor-mode-foot>span>i{bor
 html[data-militopo-theme="tactical-gold"] :where(body) .mor-mode-foot small{color:var(--tg-gold-light)!important}
 @media(hover:hover){html[data-militopo-theme="tactical-gold"] :where(body) #militopoOrientationModes .mor-mode-choice:hover{box-shadow:0 15px 32px var(--tg-shadow-color)!important;border-color:var(--tg-line)!important}}
 html[data-militopo-theme="tactical-gold"] :where(body) #militopoOrientationModes .mor-mode-choice:active{box-shadow:inset 0 2px 8px var(--tg-shadow-color)!important}
-html[data-militopo-theme="tactical-gold"] body.mor-organizer-shell::after{background:var(--tg-material-surface)!important}
 /* orientacion/css/premium-base.css */
 html[data-militopo-theme="tactical-gold"]{--mp-bg:var(--tg-surface-deep)!important;--mp-surface:var(--tg-surface-deep)!important;--mp-surface-2:var(--tg-surface-deep)!important;--mp-surface-3:var(--tg-surface)!important;--mp-text:var(--tg-text)!important;--mp-text-soft:var(--tg-text)!important;--mp-muted:var(--tg-muted)!important;--mp-line:var(--tg-line)!important;--mp-accent:var(--tg-surface-raised)!important;--mp-success:var(--tg-surface-raised)!important;--mp-warning:var(--tg-surface-raised)!important;--mp-danger:var(--tg-surface-raised)!important;--mp-shadow:0 14px 36px var(--tg-surface-deep)!important}
 /* orientacion/css/r2-map-workspace.css */
