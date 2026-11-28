@@ -22,7 +22,6 @@
     return [
       document.querySelector("body > .app, body > main.runner-home"),
       document.querySelector("body > .container"),
-      document.getElementById("orientacionShell"),
       document.querySelector("#militopoPremiumHome .mpp-home-inner"),
       document.getElementById("r1WorkspaceBody")
     ].filter(Boolean);

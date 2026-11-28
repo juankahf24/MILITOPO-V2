@@ -466,7 +466,9 @@
         const button = document.getElementById('startupOriBtn');
         if (visible(chooser) && button && !button.disabled) return chooser;
         const dashboard = document.getElementById('m2RunnerDashboard');
-        return visible(dashboard) ? dashboard : null;
+        if (visible(dashboard)) return dashboard;
+        const topography = document.querySelector('body.topografia-visible > .container');
+        return visible(topography) ? topography : null;
       }, signal);
     }
     const user = await waitFor(() => {
