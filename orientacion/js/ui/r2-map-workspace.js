@@ -284,7 +284,22 @@
     const next=b.selectNextControl?.();
     if(next&&next!==state.lastSelected){state.lastSelected=next;instruction(`${next} preparada · toca el mapa para colocarla.`);}else if(!next){state.placeMode='';state.lastSelected='';bridge()?.clearSelection?.();setTool('');instruction('Todas las balizas están colocadas. Pulsa TRAZAR y elige el recorrido que quieres crear manualmente.');}
   }
+  function mapVisible(){
+    const classes=document.body.classList;
+    return !document.hidden && classes.contains('r1-map-context') && !classes.contains('mor-organizer-shell')
+      && !document.querySelector('#militopoV2AuthOverlay:not([hidden])');
+  }
+  function syncStatusTimer(){
+    if(!mapVisible()){
+      clearInterval(state.statusTimer);
+      state.statusTimer=null;
+    }else if(state.statusTimer===null){
+      refresh();
+      state.statusTimer=setInterval(refresh,1200);
+    }
+  }
   function refresh(){
+    if(!mapVisible())return;
     const snap=bridge()?.getSnapshot?.();if(!snap)return;
     setText($('#r2SelectedPoint'),snap.selectedPointId||'—');
     setText($('#r2PlacedPoints'),`${snap.placed}/${snap.total}`);
@@ -323,7 +338,11 @@
       let attempts=0;
       const mountTimer=setInterval(()=>{attempts++;ensure();if(state.stage||attempts>=20)clearInterval(mountTimer)},150);
     }
-    state.statusTimer=setInterval(()=>{if(document.body.classList.contains('r1-map-context'))refresh()},1200);
+    const contextObserver=new MutationObserver(syncStatusTimer);
+    contextObserver.observe(document.body,{attributes:true,attributeFilter:['class']});
+    document.addEventListener('visibilitychange',syncStatusTimer);
+    window.addEventListener('militopo:v2-auth-ready',syncStatusTimer);
+    syncStatusTimer();
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>setTimeout(init,120),{once:true});else setTimeout(init,120);
 })();
