@@ -81,7 +81,19 @@ async function initFirebase(){
   try{auth=initializeAuth(app,{persistence:[indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence]});}catch(error){if(String(error?.code||"").includes("already-initialized"))auth=getAuth(app);else throw error;}
   functions=getFunctions(app,REGION);return app;
 }
-async function waitForUser(){setStatus("Recuperando tu sesión MILITOPO…");if(auth.currentUser)return auth.currentUser;return withTimeout(new Promise((resolve,reject)=>{let finished=false;const stop=onAuthStateChanged(auth,user=>{if(finished)return;finished=true;try{stop();}catch(_){}resolve(user);},error=>{if(finished)return;finished=true;try{stop();}catch(_){}reject(error);});}),10000,"No se detectó una sesión activa en este dispositivo.");}
+async function waitForUser(){
+  setStatus("Recuperando tu sesión MILITOPO…");
+  if(auth.currentUser)return auth.currentUser;
+  let unsubscribe;
+  try{
+    const session=new Promise((resolve,reject)=>{
+      unsubscribe=onAuthStateChanged(auth,resolve,reject);
+    });
+    return await withTimeout(session,10000,"No se detectó una sesión activa en este dispositivo.");
+  }finally{
+    unsubscribe?.();
+  }
+}
 function runnerAuthContext(){
   if(!currentUser?.uid)return null;
   const username=String(profile?.usernameKey||profile?.username||"").replace(/^@/,"").trim().toLowerCase();
@@ -202,6 +214,8 @@ function setMainTab(tab){
   document.querySelectorAll("[data-runner-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.runnerPanel===currentMainTab));
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
   if(currentMainTab==="races"){markInvitesSeen("races");if(currentRaceTab==="invites")markInvitesSeen();}
+  if(currentMainTab==="races"&&currentRaceTab==="history")hydrateVisibleRanks();
+  if(currentMainTab==="profile")renderProfileStats();
   window.scrollTo({top:0,behavior:"auto"});
 }
 function setRaceTab(tab){
@@ -434,7 +448,7 @@ async function getClassification(eventId,{force=false}={}){
   if(force)classificationCache.delete(eventId);
   if(classificationCache.has(eventId))return classificationCache.get(eventId);
   const promise=(async()=>{const call=httpsCallable(functions,"getEventClassification");const result=await call({eventId,clientVersion:VERSION});return result?.data||{};})();
-  classificationCache.set(eventId,promise);try{return await promise;}catch(error){classificationCache.delete(eventId);throw error;}
+  classificationCache.set(eventId,promise);try{return await promise;}catch(error){if(classificationCache.get(eventId)===promise)classificationCache.delete(eventId);throw error;}
 }
 function classificationIsOfficial(data={}){const status=String(data?.event?.status||'').toLowerCase(),summary=data?.summary||{},total=Math.max(0,Number(summary.total||0)),terminal=Math.max(0,Number(summary.finished||0))+Math.max(0,Number(summary.incomplete||0));return ['finished','finalized','archived'].includes(status)||(total>0&&terminal>=total)}
 
@@ -465,6 +479,7 @@ function renderHistoricalClassification(data,view='general'){
 function bindHistoricalClassification(root,data){if(!root||!data)return;root.querySelectorAll('[data-history-class-view]').forEach(btn=>btn.addEventListener('click',()=>{const section=root.querySelector('[data-history-classification]');if(!section)return;section.outerHTML=renderHistoricalClassification(data,btn.dataset.historyClassView||'general');bindHistoricalClassification(root,data)}));root.querySelectorAll('[data-class-photo-uid]').forEach(btn=>btn.addEventListener('click',()=>{const uid=String(btn.dataset.classPhotoUid||''),photoURL=String(btn.dataset.classPhotoUrl||''),name=String(btn.dataset.classPhotoName||'Corredor');if(uid&&uid===String(currentUser?.uid||''))openProfilePhotoMenu({photoURL:profile?.photoURL||photoURL,name,canChange:true,onSave:saveRunnerPhotoBlob});else openProfilePhotoViewer({photoURL,name})}))}
 
 async function hydrateVisibleRanks(){
+  if(currentMainTab!=="races"||currentRaceTab!=="history")return;
   const nodes=[...document.querySelectorAll("[data-rank-event]")];
   await Promise.allSettled(nodes.map(async node=>{
     const eventId=String(node.dataset.rankEvent||"");if(!eventId||node.dataset.loaded==="1")return;node.dataset.loaded="1";
@@ -586,6 +601,7 @@ async function renderRecentPerformances(){
   await Promise.allSettled(rows.map(async row=>{const card=[...(els.performanceList?.querySelectorAll("[data-perf-event]")||[])].find(el=>String(el.dataset.perfEvent||"")===String(row.eventId||"")),node=card?.querySelector(".perf-rank");if(!node||!row.eventId)return;try{const data=await getClassification(row.eventId),my=data?.my;if(my?.generalRank)node.textContent=`GENERAL ${my.generalRank}º de ${my.generalRankedCount||my.generalCount||"—"}`;else node.textContent="SIN PUESTO";}catch(_){node.textContent="CLASIFICACIÓN NO DISP.";}node.classList.remove("loading");}));
 }
 function renderProfileStats(){
+  if(currentMainTab!=="profile")return;
   const participations=startedRows().length;
   const finished=historyRows.filter(r=>String(r.status||"").toLowerCase()==="finished").length;
   const incomplete=historyRows.filter(r=>String(r.status||"").toLowerCase()==="incomplete").length;
@@ -596,7 +612,8 @@ function renderProfileStats(){
   const discarded=historyRows.reduce((sum,r)=>sum+Math.max(0,Number(r.discardedControlCount||0)),0);
   const completionBase=finished+incomplete,completion=completionBase?Math.round((finished/completionBase)*100):0;
   setProfileStat(els.profileParticipations,participations);setProfileStat(els.profileFinished,finished);setProfileStat(els.profileIncomplete,incomplete);setProfileStat(els.profileKm,formatKmCompact(km));setProfileStat(els.profileControls,controls);setProfileStat(els.profileElevation,elevation?`${Math.round(elevation)} m`:"0 m");setProfileStat(els.profilePenalty,formatPenalty(penalty));setProfileStat(els.profileDiscarded,discarded);setProfileStat(els.profileCompletion,`${completion}%`);
-  renderPerformance();hydrateBestRank();
+  if(document.querySelector('[data-profile-panel="performance"].is-active'))renderPerformance();
+  hydrateBestRank();
 }
 async function hydrateBestRank(){
   if(!functions)return;
@@ -605,8 +622,10 @@ async function hydrateBestRank(){
   if(els.recordBestRankEvent)els.recordBestRankEvent.textContent="Consultando clasificaciones…";
   const rows=startedRows().filter(r=>r.eventId).slice(0,12);
   if(!rows.length){if(els.profileBestRank)els.profileBestRank.textContent="—";if(els.recordBestRank)els.recordBestRank.textContent="—";if(els.recordBestRankEvent)els.recordBestRankEvent.textContent="Sin datos";return;}
+  const historyAtRequest=historyRows;
   let best=null;
   const settled=await Promise.allSettled(rows.map(async row=>({row,data:await getClassification(row.eventId)})));
+  if(historyRows!==historyAtRequest)return;
   for(const item of settled){if(item.status!=="fulfilled")continue;const {row,data}=item.value||{},my=data?.my,rank=Number(my?.generalRank);if(Number.isFinite(rank)&&rank>0&&(!best||rank<best.rank))best={rank,count:my.generalRankedCount||my.generalCount||"—",eventName:row?.eventName||"Carrera"};}
   const label=best?`${best.rank}º de ${best.count}`:"Sin puesto";
   if(els.profileBestRank)els.profileBestRank.textContent=label;
