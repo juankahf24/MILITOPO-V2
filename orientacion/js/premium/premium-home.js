@@ -253,10 +253,9 @@ async function run(action){
   if(action==="profile-photo"){void editPersonal(true);return true}
   if(action==="more-races"){state.raceLimit+=10;refreshRaceList();return true}if(!canManage())return false;
   if(action==="mode-choice"){
-    const choose=()=>{close();return globalThis.MILITOPO_ORIENTATION_MODES?.open?.()};
-    const opened=choose();
-    if(opened)globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(".mor-mode-panel"));
-    return opened;
+    const button=document.querySelector('#militopoPremiumHome [data-mpp-action="mode-choice"]');
+    try{return await globalThis.MILITOPO_TRANSITION.navigate("./participante/?experiencia=1",{button});}
+    catch(error){message(error.message);return false;}
   }
   if(action==="home"){setScreen("home");return true}
   if(action==="races"){setScreen("races");fetchRows(false);return true}
