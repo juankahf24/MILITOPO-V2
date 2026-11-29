@@ -156,14 +156,100 @@ async function loadProfile(app,user){
   return loaded;
 }
 
+const switchExperience = document.getElementById("rhSwitchOrganizer");
+let picker = null;
+let organizerUid = "";
+let runnerStarted = false;
+let wantsPicker = new URLSearchParams(location.search).get("experiencia") === "1";
+
+function clearPickerRequest() {
+  if (!wantsPicker) return;
+  wantsPicker = false;
+  const url = new URL(location.href);
+  url.searchParams.delete("experiencia");
+  history.replaceState(history.state, "", url);
+}
+
+function closeRunnerPicker() {
+  picker?.remove();
+  picker = null;
+  document.body.classList.remove("runner-choosing");
+}
+
+function openRunnerPicker(user = auth?.currentUser) {
+  if (picker || !organizerUid || organizerUid !== auth?.currentUser?.uid || accountClosing) return;
+  picker = window.createMilitopoExperiencePicker(mode => {
+    if (accountClosing) return;
+    if (organizerUid !== auth?.currentUser?.uid) {
+      location.replace("../");
+      return;
+    }
+    if (mode === "runner") {
+      const reveal = async signal => {
+        if (!runnerStarted) {
+          const ready = await boot();
+          if (signal.aborted || !picker || user.uid !== auth?.currentUser?.uid) return;
+          if (!ready && !globalThis.MILITOPO_RUNNER_OFFLINE_READY)
+            throw new Error("No se pudo preparar Correr. Vuelve a intentarlo.");
+          runnerStarted = true;
+        }
+        closeRunnerPicker();
+        clearPickerRequest();
+        switchExperience.focus({preventScroll:true});
+      };
+      const button = picker.querySelector('[data-mor-choice="runner"]');
+      void globalThis.MILITOPO_TRANSITION.runInline(button, reveal).catch(reportPickerError);
+    } else if (mode === "organizer") {
+      const button = picker.querySelector('[data-mor-choice="organizer"]');
+      void globalThis.MILITOPO_TRANSITION.navigate("../?militopo_mode=organizer", {button})
+        .catch(reportPickerError);
+    }
+  });
+  picker.querySelector("[data-mor-user]").textContent = profile?.displayName || user?.displayName || "";
+  picker.hidden = false;
+  document.body.append(picker);
+  document.body.classList.add("runner-choosing");
+  window.scrollTo({top:0,behavior:"instant"});
+  picker.querySelector("[data-mor-choice]").focus({preventScroll:true});
+}
+
+function reportPickerError(error) {
+  if (picker) picker.querySelector("[data-mor-error]").textContent = error.message;
+}
+
+async function prepareRunnerEntry() {
+  if (!wantsPicker) return boot();
+  try {
+    await initFirebase();
+    const user = await waitForUser();
+    if (user?.emailVerified) {
+      const token = await withTimeout(user.getIdTokenResult(), 8000, "No se pudo comprobar tu cuenta.");
+      if (auth.currentUser?.uid === user.uid && ["organizer","super_admin"].includes(token.claims.role)) {
+        organizerUid = user.uid;
+        openRunnerPicker(user);
+        return true;
+      }
+    }
+  } catch (error) {
+    console.warn("MILITOPO: se recupera el acceso habitual de Orientación", error);
+    location.replace("../");
+    return false;
+  }
+  clearPickerRequest();
+  return boot();
+}
+
 async function enableOrganizerModeIfAuthorized(user){
-  const button=document.getElementById("rhSwitchOrganizer");if(!button)return;
-  button.hidden=true;
+  const button=switchExperience;if(!button)return;
   try{
     const claim=String((await withTimeout(user.getIdTokenResult(),8000,"No se pudo comprobar el modo organizador."))?.claims?.role||"runner");
     /* Un botón de navegación no concede privilegios. La entrada Organizer
        vuelve a pasar por Auth/Firestore y sus reglas reales. */
-    if(claim!=="organizer"&&claim!=="super_admin")return;
+    if(accountClosing || user.uid!==auth?.currentUser?.uid)return;
+    if(claim!=="organizer"&&claim!=="super_admin"){
+      organizerUid="";button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
+    }
+    organizerUid=user.uid;
     button.hidden=false;
     void loadOrganizerSummaryForRunner(user);
   }catch(error){console.warn("MILITOPO modo organizador: no se pudo verificar el rol",error)}
@@ -175,7 +261,7 @@ async function loadOrganizerSummaryForRunner(user){
   node.hidden=false;
   statusNode.textContent="Consultando tus carreras organizadas…";
   stats.replaceChildren();
-  document.getElementById("rhOrganizerSummaryGo")?.addEventListener("click",()=>document.getElementById("rhSwitchOrganizer")?.click(),{once:true});
+
   try{
     if(navigator.onLine===false)throw new Error("Sin conexión. Los datos se actualizarán al volver a estar en línea.");
     const db=getFirestore(currentApp),rows=await getDocs(query(collection(db,"events"),where("ownerUid","==",user.uid)));
@@ -702,7 +788,7 @@ function schedulePostRaceRefresh(eventId){
 }
 
 function scheduleAccountRecovery({reset=false,delay=1000}={}){
-  if(accountClosing)return;
+  if(accountClosing || (wantsPicker && !currentUser))return;
   if(reset){
     accountRecoveryAttempts=0;accountRecoveryPending=true;accountRecoveryGeneration++;
     if(accountRecoveryTimer){clearTimeout(accountRecoveryTimer);accountRecoveryTimer=0;}
@@ -758,6 +844,7 @@ function boot(){
       const user=await waitForUser();
       if(accountClosing)return false;
       if(currentUser?.uid && currentUser.uid!==user?.uid){
+        closeRunnerPicker();organizerUid="";switchExperience.hidden=true;
         currentUser=null;profile=null;
         clearRunnerLists();
         generation=accountRecoveryGeneration;
@@ -798,15 +885,14 @@ function boot(){
   return accountRefreshPromise;
 }
 
-document.getElementById("rhSwitchOrganizer")?.addEventListener("click",event=>{
+document.getElementById("rhOrganizerSummaryGo")?.addEventListener("click",()=>switchExperience?.click());
+switchExperience?.addEventListener("click",()=>{
   /* Bloquear cambio si hay una carrera realmente en marcha: nunca cortar GPS por navegar. */
   if(document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']")){
     setStatus("Finaliza tu carrera antes de cambiar a ORGANIZAR, para no interrumpir el GPS.","err");return;
   }
-  if(globalThis.MILITOPO_TRANSITION){
-    void globalThis.MILITOPO_TRANSITION.navigate("../",{button:event.currentTarget})
-      .catch(error=>setStatus(error.message,"err"));
-  }else location.assign("../");
+  runnerStarted=true;
+  openRunnerPicker();
 });
 try{const params=new URLSearchParams(location.search);if(params.get("militopo_tab")==="profile"){
   params.delete("militopo_tab");history.replaceState(history.state,"",location.pathname+(params.toString()?`?${params}`:"")+location.hash);
@@ -859,5 +945,5 @@ window.addEventListener("offline",()=>{updateConnectivity();accountRecoveryPendi
 window.addEventListener("focus",()=>{if(accountRecoveryPending)scheduleAccountRecovery({delay:250});else if(currentApp&&Date.now()-lastActiveRefreshAt>4000)scheduleActiveRefresh(currentApp,120);});
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState!=="visible")return;if(accountRecoveryPending)scheduleAccountRecovery({delay:250});else if(currentApp&&Date.now()-lastActiveRefreshAt>4000)scheduleActiveRefresh(currentApp,120);});
 
-globalThis.MILITOPO_RUNNER_PREPARE=boot;
-boot();
+globalThis.MILITOPO_RUNNER_PREPARE=prepareRunnerEntry;
+if (!wantsPicker) void boot();
