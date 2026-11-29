@@ -4410,7 +4410,10 @@ function openMapModal() {
 
     function enterStartupMode(mode) {
         if (mode === "orientacion") {
-            const target = isRunnerSessionContext() ? "orientacion/participante/" : "orientacion/";
+            const role = globalThis.MILITOPO_V2_AUTH?.role;
+            const target = role === "organizer" || role === "super_admin"
+                ? "orientacion/participante/?experiencia=1"
+                : isRunnerSessionContext() ? "orientacion/participante/" : "orientacion/";
             if (globalThis.MILITOPO_TRANSITION) {
                 void globalThis.MILITOPO_TRANSITION.navigate(target, {button:document.getElementById("startupOriBtn")})
                     .catch(error => console.error("No se pudo abrir Orientación.", error));
