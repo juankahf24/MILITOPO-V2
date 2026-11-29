@@ -311,30 +311,66 @@ async function enableOrganizerModeIfAuthorized(user){
        vuelve a pasar por Auth/Firestore y sus reglas reales. */
     if(accountClosing || user.uid!==auth?.currentUser?.uid)return;
     if(claim!=="organizer"&&claim!=="super_admin"){
-      organizerUid="";button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
+      organizerUid="";clearOrganizerSummary();button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
     }
     organizerUid=user.uid;
     button.hidden=false;
-    void loadOrganizerSummaryForRunner(user);
+    void refreshOrganizerSummary();
   }catch(error){console.warn("MILITOPO modo organizador: no se pudo verificar el rol",error)}
 }
 
-async function loadOrganizerSummaryForRunner(user){
-  const node=document.getElementById("rhOrganizerProfileSummary"),stats=document.getElementById("rhOrganizerSummaryStats"),statusNode=document.getElementById("rhOrganizerSummaryStatus");
-  if(!node||!stats||!statusNode||!user?.uid||!currentApp)return;
-  node.hidden=false;
-  statusNode.textContent="Consultando tus carreras organizadas…";
-  stats.replaceChildren();
+const summaryPanel = document.getElementById("rhOrganizerProfileSummary");
+const summaryStats = document.getElementById("rhOrganizerSummaryStats");
+const summaryStatus = document.getElementById("rhOrganizerSummaryStatus");
+let organizerSummary = null;
 
-  try{
-    if(navigator.onLine===false)throw new Error("Sin conexión. Los datos se actualizarán al volver a estar en línea.");
-    const db=getFirestore(currentApp),rows=await getDocs(query(collection(db,"events"),where("ownerUid","==",user.uid)));
-    if(currentUser?.uid!==user.uid)return;
-    const totals={draft:0,published:0,live:0,finished:0};
-    rows.forEach(row=>{const data=row.data()||{};if(String(data.kind||"orientation")!=="orientation")return;const s=String(data.status||"draft").toLowerCase();if(s==="draft"||s==="prepared")totals.draft++;if(s==="published")totals.published++;if(s==="live")totals.live++;if(s==="finished"||s==="archived")totals.finished++;});
-    stats.innerHTML=[[totals.draft,"PREPARACIÓN"],[totals.published,"PUBLICADAS"],[totals.live,"EN DIRECTO"],[totals.finished,"FINALIZADAS"]].map(([n,label])=>`<div><strong>${n}</strong><small>${label}</small></div>`).join("");
-    statusNode.textContent="Datos de tus carreras organizadas en Firebase.";
-  }catch(error){if(currentUser?.uid!==user.uid)return;statusNode.textContent=String(error?.message||"No se pudo consultar la actividad de organización.");}
+function clearOrganizerSummary() {
+  organizerSummary = null;
+  summaryPanel.hidden = true;
+  summaryStats.replaceChildren();
+  summaryStatus.textContent = "";
+}
+
+async function refreshOrganizerSummary() {
+  const uid = currentUser?.uid;
+  if (!uid || uid !== organizerUid || uid !== auth?.currentUser?.uid || accountClosing || !currentApp) return;
+  if (currentMainTab !== "profile" || !summaryPanel.closest('[data-profile-panel].is-active')) return;
+  if (organizerSummary?.uid !== uid) {
+    clearOrganizerSummary();
+    organizerSummary = {uid, loading:false, refreshedAt:0};
+  }
+  const summary = organizerSummary;
+  if (summary.loading || Date.now() - summary.refreshedAt < 30000) return;
+  const stillCurrent = () => organizerSummary === summary && auth?.currentUser?.uid === uid && organizerUid === uid && !accountClosing;
+  summary.loading = true;
+  summaryPanel.hidden = false;
+  summaryStatus.textContent = "Consultando tus carreras organizadas…";
+  try {
+    if (!navigator.onLine) throw new Error("Sin conexión. Los datos se actualizarán al volver a estar en línea.");
+    const events = collection(getFirestore(currentApp), "events");
+    const rows = await getDocs(query(events, where("ownerUid", "==", uid)));
+    if (!stillCurrent()) return;
+    const totals = {draft:0, published:0, live:0, finished:0};
+    rows.forEach(row => {
+      const data = row.data() || {};
+      if (String(data.kind || "orientation") !== "orientation") return;
+      const status = String(data.status || "draft").toLowerCase();
+      switch (status) {
+        case "draft": case "prepared": totals.draft++; break;
+        case "published": totals.published++; break;
+        case "live": totals.live++; break;
+        case "finished": case "archived": totals.finished++; break;
+      }
+    });
+    const counts = [[totals.draft,"PREPARACIÓN"], [totals.published,"PUBLICADAS"], [totals.live,"EN DIRECTO"], [totals.finished,"FINALIZADAS"]];
+    summaryStats.innerHTML = counts.map(([n,label]) => `<div><strong>${n}</strong><small>${label}</small></div>`).join("");
+    summaryStatus.textContent = "Datos de tus carreras organizadas en Firebase.";
+    summary.refreshedAt = Date.now();
+  } catch (error) {
+    if (stillCurrent()) summaryStatus.textContent = String(error?.message || "No se pudo consultar la actividad de organización.");
+  } finally {
+    summary.loading = false;
+  }
 }
 
 function statusES(s){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA",incomplete:"ABANDONO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||String(s||"").toUpperCase();}
@@ -365,7 +401,7 @@ function setMainTab(tab){
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
   if(currentMainTab==="races"){markInvitesSeen("races");if(currentRaceTab==="invites")markInvitesSeen();}
   if(currentMainTab==="races"&&currentRaceTab==="history")hydrateVisibleRanks();
-  if(currentMainTab==="profile")renderProfileStats();
+  if(currentMainTab==="profile"){renderProfileStats();void refreshOrganizerSummary();}
   window.scrollTo({top:0,behavior:"auto"});
 }
 function setRaceTab(tab){
@@ -833,6 +869,7 @@ function loadEvents(app){
 }
 
 function clearRunnerLists(){
+  clearOrganizerSummary();
   stopActiveEventRealtime();stopInvitationRealtime();
   if(postRaceRefreshTimer)clearTimeout(postRaceRefreshTimer);
   postRaceRefreshTimer=0;
@@ -985,6 +1022,7 @@ window.addEventListener("militopo:v2-race-local-snapshot",updateResumeRace);
 window.addEventListener("militopo:v2-runner-race-closed",updateResumeRace);
 window.addEventListener("militopo:v2-race-event-finished",updateResumeRace);
 window.addEventListener("militopo:v2-auth-signed-out",()=>{
+  organizerUid="";clearOrganizerSummary();
   recoveryAccountUid=null;
   updateResumeRace();
 });
@@ -1000,7 +1038,7 @@ document.querySelectorAll("[data-runner-tab]").forEach(button=>button.addEventLi
 document.querySelectorAll("[data-go-tab]").forEach(button=>button.addEventListener("click",()=>setMainTab(button.dataset.goTab||"home")));
 document.querySelectorAll("[data-race-tab]").forEach(button=>button.addEventListener("click",()=>setRaceTab(button.dataset.raceTab)));
 els.profileHistoryBtn?.addEventListener("click",()=>{setMainTab("races");setRaceTab("history");});
-document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.profileTab||"summary";document.querySelectorAll("[data-profile-tab]").forEach(b=>b.classList.toggle("is-active",b===button));document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));if(tab==="performance")renderPerformance();}));
+document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.profileTab||"summary";document.querySelectorAll("[data-profile-tab]").forEach(b=>b.classList.toggle("is-active",b===button));document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));if(tab==="performance")renderPerformance();else void refreshOrganizerSummary();}));
 window.addEventListener("militopo:v2-race-participant",event=>{const detail=event?.detail||{},status=String(detail.status||detail.participant?.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);});
 window.addEventListener("militopo:v2-runner-race-closed",event=>{const detail=event?.detail||{},status=String(detail.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);setMainTab("home");});
 window.addEventListener("militopo:v2-runner-postrace-nav",event=>{const detail=event?.detail||{},eventId=String(detail.eventId||detail.event?.eventId||"");if(eventId)schedulePostRaceRefresh(eventId);setMainTab("races");setRaceTab("history");});
