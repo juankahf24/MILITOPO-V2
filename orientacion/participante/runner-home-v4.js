@@ -200,9 +200,7 @@ function openRunnerPicker(user = auth?.currentUser) {
       const button = picker.querySelector('[data-mor-choice="runner"]');
       void globalThis.MILITOPO_TRANSITION.runInline(button, reveal).catch(reportPickerError);
     } else if (mode === "organizer") {
-      const button = picker.querySelector('[data-mor-choice="organizer"]');
-      void globalThis.MILITOPO_TRANSITION.navigate("../?militopo_mode=organizer", {button})
-        .catch(reportPickerError);
+      openOrganizerFrame();
     }
   });
   picker.querySelector("[data-mor-user]").textContent = profile?.displayName || user?.displayName || "";
@@ -212,6 +210,72 @@ function openRunnerPicker(user = auth?.currentUser) {
   window.scrollTo({top:0,behavior:"instant"});
   picker.querySelector("[data-mor-choice]").focus({preventScroll:true});
 }
+
+// Keep the outer PWA viewport stationary while the independent organizer app boots.
+let organizerFrame = null;
+function returnFromOrganizer() {
+  if (!organizerFrame) return;
+  organizerFrame.remove();
+  organizerFrame = null;
+  document.body.classList.remove("runner-organizing");
+  if (picker) {
+    picker.hidden = false;
+    picker.inert = false;
+    picker.querySelector('[data-mor-choice="organizer"]').focus({preventScroll:true});
+  }
+}
+
+function openOrganizerFrame(addHistory = true) {
+  if (organizerFrame || !picker) return;
+  const frame = document.createElement("iframe");
+  organizerFrame = frame;
+  frame.id = "runnerOrganizerFrame";
+  frame.title = "Centro de carreras";
+  frame.inert = true;
+  frame.setAttribute("aria-hidden", "true");
+  picker.inert = true;
+  const fail = () => {
+    if (organizerFrame !== frame) return;
+    returnFromOrganizer();
+    reportPickerError(new Error("No se pudo abrir Organizar. Vuelve a intentarlo."));
+  };
+  const timer = setTimeout(fail, 35000);
+  frame.addEventListener("load", async () => {
+    try {
+      const entry = frame.contentWindow.MILITOPO_ORGANIZER_ENTRY;
+      if (!entry) throw new Error();
+      const result = await entry;
+      if (frame !== organizerFrame) return;
+      if (!result?.ok) throw new Error();
+      if (auth?.currentUser?.uid !== organizerUid) {
+        location.replace("../");
+        return;
+      }
+      if (addHistory) history.pushState({...history.state, organizerFrame:true}, "");
+      document.body.classList.add("runner-organizing");
+      picker.hidden = true;
+      frame.inert = false;
+      frame.removeAttribute("aria-hidden");
+      frame.focus({preventScroll:true});
+    } catch { fail(); }
+    finally { clearTimeout(timer); }
+  }, {once:true});
+  frame.src = "../?militopo_mode=organizer";
+  document.body.append(frame);
+}
+
+window.addEventListener("popstate", () => {
+  if (organizerFrame && !history.state?.organizerFrame) returnFromOrganizer();
+  else if (!organizerFrame && picker && history.state?.organizerFrame) openOrganizerFrame(false);
+});
+window.MILITOPO_ORGANIZER_HOST = {
+  leave(source) {
+    if (!organizerFrame || source !== organizerFrame.contentWindow) return false;
+    returnFromOrganizer();
+    if (history.state?.organizerFrame) history.back();
+    return true;
+  }
+};
 
 function reportPickerError(error) {
   if (picker) picker.querySelector("[data-mor-error]").textContent = error.message;

@@ -11,7 +11,7 @@
 <link rel="preload" as="image" href="../../assets/transition/militopo-portrait.webp" media="(orientation: portrait)" fetchpriority="high">
 <!-- Load the controller before the first body element. -->
 <link rel="stylesheet" href="../../css/premium-transition.css?v=2.0.81">
-<script src="../../js/v2/ui/premium-transition.js?v=2.0.81"></script>
+<script src="../../js/v2/ui/premium-transition.js?v=2.0.83"></script>
 
 
 
@@ -196,6 +196,9 @@
 <link rel="stylesheet" href="../css/orientation-modes.css?v=2.0.78">
 <style>
 body.runner-choosing {padding:0}
+body.runner-organizing {overflow:hidden}
+#runnerOrganizerFrame {position:fixed;inset:0;width:100%;height:var(--mp-viewport-height,100%);border:0;margin:0;background:#07110b;z-index:1000001}
+#runnerOrganizerFrame[aria-hidden="true"] {opacity:0;pointer-events:none}
 body.runner-choosing > .runner-home {display:none}
 </style>
 <script src="../js/premium/experience-picker.js?v=2.0.82"></script>
@@ -367,8 +370,8 @@ body.runner-choosing > .runner-home {display:none}
       if(retry)retry.style.display="block";
     },12000);
   </script>
-  <script type="module" src="./runner-home-v4.js?v=2.0.82"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.0.83"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.82" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.83" data-sw="./sw.js"></script>
 </body>
 </html>
