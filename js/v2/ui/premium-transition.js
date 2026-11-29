@@ -7,16 +7,20 @@
   const syncDisplayMode = () => document.documentElement.classList.toggle('militopo-pwa-standalone', standalone.matches || navigator.standalone === true);
   syncDisplayMode();
   // This script runs in the head, before the destination has a body to paint.
+  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let incoming;
   try {
     const handoff = JSON.parse(sessionStorage.getItem('militopo_screen_handoff'));
-    if (handoff?.url === location.href && typeof handoff.welcome?.name === 'string' &&
-        Date.now() - handoff.time < 60000) document.documentElement.classList.add('mp-welcome-canvas');
+    if (handoff?.url === location.href && Date.now() - handoff.time < 60000) incoming = handoff;
   } catch (_) {}
+  const canvas = document.documentElement;
+  const welcomeEntry = typeof incoming?.welcome?.name === 'string';
+  if (welcomeEntry) canvas.classList.add('mp-welcome-canvas');
+  if (incoming?.inline && !reduced()) canvas.classList.add('mp-cross-hold');
   standalone.addEventListener?.('change', syncDisplayMode);
   addEventListener('pageshow', syncDisplayMode);
   const CONFIG = Object.freeze({minimumMs:3800, exitMs:400, backgroundMs:550, lettersMs:2750, timeoutMs:30000});
   const base = new URL('../../../', document.currentScript.src);
-  const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animations = new WeakMap();
   let entryKind = 'local';
   let active = null;
@@ -54,10 +58,15 @@
   addEventListener('pageswap', event => {
     if (!pendingButton?.leaving || reduced()) event.viewTransition?.skipTransition();
   });
+  let retainedFrame = false;
   addEventListener('pagereveal', event => {
-    if (!document.documentElement.classList.contains('mp-cross-hold') || reduced()) event.viewTransition?.skipTransition();
+    retainedFrame = Boolean(event.viewTransition && canvas.classList.contains('mp-cross-hold') && !reduced());
+    if (!retainedFrame && !(welcomeEntry && !reduced())) event.viewTransition?.skipTransition();
   });
-  const revealDocument = () => document.documentElement.classList.remove('mp-cross-hold');
+  const revealDocument = () => {
+    retainedFrame = false;
+    canvas.classList.remove('mp-cross-hold');
+  };
 
   function untilAborted(signal, promise) {
     return new Promise((resolve, reject) => {
@@ -113,7 +122,7 @@
  const letters=word=>[...word].map((letter,index)=>`<span style="--letter:${index}" aria-hidden="true">${letter}</span>`).join('');
  const logo='<svg class="mp-mountain-mark" viewBox="0 0 440 150" aria-hidden="true"><defs><linearGradient id="mpMountainLight" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="#F3D787"/><stop offset="1" stop-color="#D8B45F"/></linearGradient></defs><path d="M3 145 111 52l37 30L223 3l94 94 25-18 95 66-98-35-22 10-94-91-72 79-41-32-72 61Z" fill="url(#mpMountainLight)"/><path d="m223 29-19 58 16-9-30 50 39-24-8 26 72 13-47-55 7 27-30-61 7 12ZM111 76l-14 41 20-12-8 24 37-21-23-13ZM342 101l-7 14 26 20-9-18 38 22Z" fill="#283525"/></svg>';
 
-  function mount({kind, splash=false, entering=false, welcome=null}) {
+  function mount({kind, splash=false, entering=false, welcome=null, modeEntry=false}) {
     const root = document.createElement('dialog');
     root.id = 'mpPremiumTransition';
     root.setAttribute('aria-label', splash ? 'Cargando MILITOPO' : 'Cambio de pantalla');
@@ -141,10 +150,10 @@
       name.textContent = welcome.name;
       title.append(hello, name);
       content.prepend(title);
-      document.documentElement.classList.add('mp-welcome-canvas');
     }
     root.append(content);
-    document.body.append(root);
+    // The retained frame covers the incoming mode. Only mount its dialog if an error needs interaction.
+    if (!modeEntry) document.body.append(root);
     root.addEventListener('cancel', event => event.preventDefault());
     root.addEventListener('wheel', event => event.preventDefault(), {passive:false});
     const state = {root, scene, content, kind, splash, welcome, promise:null, resolve:null, controller:null, timer:0, leaving:false, entryPending:Boolean(kind)};
@@ -158,6 +167,16 @@
         guardFocus(state);
         startWelcome(state);
       }
+      canvas.classList.remove('mp-welcome-canvas');
+    } else if (modeEntry) {
+      // pagereveal precedes the first animation frame. With no retained frame,
+      // keep the entry status accessible until the authenticated view is ready.
+      requestAnimationFrame(() => {
+        if (active !== state || retainedFrame || root.isConnected) return;
+        root.setAttribute('open', '');
+        document.body.append(root);
+        guardFocus(state);
+      });
     } else activateModal(state);
     return state;
   }
@@ -193,6 +212,8 @@
 
   // Let the keyboard and its accessory bar retire on the original login screen.
   // Authentication can run concurrently with the viewport settling.
+  const viewportGeometry = viewport => [viewport.width, viewport.height, viewport.offsetTop, viewport.offsetLeft,
+    viewport.scale, document.documentElement.clientHeight, window.scrollY].join('/');
   let loginViewportReady;
   function prepareLogin() {
     const field = document.activeElement;
@@ -206,12 +227,11 @@
       const began = performance.now();
       let previous = "", changed = began;
       function sample(now) {
-        const geometry = [viewport.width, viewport.height, viewport.offsetTop, viewport.offsetLeft,
-          viewport.scale, document.documentElement.clientHeight, window.scrollY].join("/");
+        const geometry = viewportGeometry(viewport);
         if (geometry !== previous) { previous = geometry; changed = now; }
         const full = viewport.height * viewport.scale >= document.documentElement.clientHeight - 3 &&
           (viewport.scale > 1.02 || Math.abs(viewport.offsetTop) <= 2);
-        if ((full && now - began >= 450 && now - changed >= 180) || now - began >= 2200) resolve();
+        if ((full && now - began >= 450 && now - changed >= 180) || now - began >= 2200) resolve(geometry);
         else requestAnimationFrame(sample);
       }
       requestAnimationFrame(sample);
@@ -230,7 +250,7 @@
     clearTimeout(state.timer);
     state.controller?.abort();
     if (state.guard) document.removeEventListener('focusin', state.guard);
-    if (state.root.open && state.root.close) state.root.close();
+    if (!state.welcome && state.root.open && state.root.close) state.root.close();
     state.root.remove();
     if (state.welcome) document.documentElement.classList.remove('mp-welcome-canvas');
     revealDocument();
@@ -252,6 +272,10 @@
   function showError(state, error, retry) {
     clearTimeout(state.timer);
     state.root.style.opacity = '1';
+    if (!state.root.isConnected) {
+      document.body.append(state.root);
+      activateModal(state);
+    }
     if (state.welcome) guardFocus(state);
     state.root.classList.add('has-error');
     revealDocument();
@@ -340,7 +364,7 @@
     state.entryPending = Boolean(state.kind);
     state.root.querySelector('.mp-loader-copy').style.removeProperty('opacity');
     try {
-      if (!state.splash) {
+      if (!state.splash && state.root.isConnected) {
         await fade(state.root, 1, state.welcome ? 240 : 120, signal);
         await coverReady(state, signal);
         await painted(signal);
@@ -356,7 +380,7 @@
       });
       const [view] = await untilAborted(signal, Promise.all([ready, state.intro]));
       if (state.leaving) return;
-      if (!document.documentElement.classList.contains('mp-cross-hold')) {
+      if (state.root.isConnected && !retainedFrame) {
         await fade(state.root, 0, state.splash || state.welcome ? CONFIG.exitMs : 150, signal);
       }
       release(state, {ok:true, value:view});
@@ -374,8 +398,8 @@
     if (url.origin !== location.origin) throw new Error('La transición solo admite pantallas internas.');
     if (active?.leaving || document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]')) return false;
     if (pendingButton) return false;
-    if (button && !active && !beforeLeave) {
-      const stop = lockButton(button);
+    if ((button || welcome) && !active && !beforeLeave) {
+      const stop = button ? lockButton(button) : () => {};
       const handoff = {stop, leaving:true};
       pendingButton = handoff;
       const controller = new AbortController();
@@ -389,7 +413,7 @@
       handoff.clear = () => clearTimeout(timer);
       try {
         if (pendingButton !== handoff) return false;
-        commitNavigation(url, replace, true);
+        commitNavigation(url, replace, !welcome, welcome);
         return true;
       } catch (error) {
         handoff.clear();
@@ -438,7 +462,7 @@
 
   function commitNavigation(url, replace, inline, welcome=null) {
     try {
-      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome}));
+      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, source:location.pathname}));
       sessionStorage.setItem('militopo_v2_allow_navigation_once', '1');
     } catch (_) {}
     globalThis.__MILITOPO_AUTH_NAVIGATING = true;
@@ -490,7 +514,11 @@
 
   async function welcomeLogin(name, target=null, openAccountView=null) {
     if (!loginViewportReady || document.activeElement?.matches("input,textarea")) prepareLogin();
-    await loginViewportReady;
+    const settledGeometry = await loginViewportReady;
+    if (settledGeometry && settledGeometry !== viewportGeometry(window.visualViewport)) {
+      prepareLogin();
+      await loginViewportReady;
+    }
     loginViewportReady = null;
     const welcome = {name:String(name || '').trim(), start:null};
     if (target) return navigate(target, {replace:true, welcome});
@@ -509,25 +537,25 @@
   function bootEntry(kind) {
     entryKind = kind;
     if (active) return active.promise;
-    let internal = false;
+    const handoff = incoming;
+    incoming = null;
+    let internal = Boolean(handoff);
     let welcome = null;
-    let retainedSource = false;
     try {
-      const handoff = JSON.parse(sessionStorage.getItem('militopo_screen_handoff'));
       sessionStorage.removeItem('militopo_screen_handoff');
-      internal = handoff?.url === location.href && Date.now() - handoff.time < 60000;
-      if (internal && typeof handoff.welcome?.name === 'string' && (handoff.welcome.start === null || Number.isFinite(handoff.welcome.start))) {
-        welcome = handoff.welcome;
-      }
-      retainedSource = internal && handoff.inline && !reduced();
     } catch (_) {}
+    if (handoff && welcomeEntry && (handoff.welcome.start === null || Number.isFinite(handoff.welcome.start))) welcome = handoff.welcome;
     const navType = performance.getEntriesByType('navigation')[0]?.type;
     if (navType !== 'reload' && document.referrer) {
       const source = new URL(document.referrer);
       internal ||= source.origin === base.origin && source.pathname.startsWith(base.pathname);
     }
-    if (retainedSource) document.documentElement.classList.add('mp-cross-hold');
-    const state = mount({kind, splash:!internal, welcome});
+    const pagePath = path => path?.replace(/(?:\/index\.html|\/)?$/, '/');
+    const from = pagePath(handoff?.source);
+    const modes = new URL('orientacion/', base).pathname;
+    const runner = new URL('orientacion/participante/', base).pathname;
+    const modeEntry = handoff?.inline && ((kind === 'runner' && from === modes) || (kind === 'orientation' && from === runner));
+    const state = mount({kind, splash:!internal, welcome, modeEntry});
     void present(state, signal => entryTask(kind, signal));
     return state.promise;
   }
