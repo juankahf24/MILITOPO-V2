@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.0.82";
+const BUILD_ID="2.0.83";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -15,7 +15,7 @@ const CORE_ASSETS=[
   "../assets/tactical-gold/race-ridgeline.webp",
   "../assets/tactical-gold/field-contours.webp",
   "../css/premium-transition.css?v=2.0.81",
-  "../js/v2/ui/premium-transition.js?v=2.0.81",
+  "../js/v2/ui/premium-transition.js?v=2.0.83",
   "../js/v2/ui/power-menu.js?v=2.0.42",
   "../assets/transition/militopo-portrait.webp",
   "../assets/transition/militopo-landscape.webp",
@@ -47,7 +47,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/premium-builder.js?v=2.0.78",
-  "./js/premium/premium-home.js?v=2.0.82",
+  "./js/premium/premium-home.js?v=2.0.83",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
   "./js/premium/experience-picker.js?v=2.0.82",
   "./js/premium/orientation-modes.js?v=2.0.82",
