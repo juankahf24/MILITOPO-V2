@@ -395,6 +395,9 @@
 
   async function navigate(target, {replace=false, beforeLeave, button, welcome=null}={}) {
     const url = new URL(target, location.href);
+    if (window.frameElement?.id === 'runnerOrganizerFrame' && parent.MILITOPO_ORGANIZER_HOST) {
+      return parent.MILITOPO_TRANSITION.navigate(url.href, {replace, beforeLeave, button, welcome});
+    }
     if (url.origin !== location.origin) throw new Error('La transición solo admite pantallas internas.');
     if (active?.leaving || document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]')) return false;
     if (pendingButton) return false;
