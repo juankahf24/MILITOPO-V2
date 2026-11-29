@@ -474,10 +474,12 @@ html.mp-cross-hold::view-transition-old(root) {
 }
 
 /* The canvas backs the fixed welcome surface during visual viewport changes. */
-html:root.mp-welcome-canvas {
+:root {
   --mp-welcome-edge: #191509;
   --mp-welcome-art: radial-gradient(ellipse at 50% 55%, #92783f54, transparent 64%),
     linear-gradient(170deg, #141b12, #2b2515 58%, var(--mp-welcome-edge));
+}
+html:root.mp-welcome-canvas {
   background: var(--mp-welcome-art) !important;
   background-color: var(--mp-welcome-edge) !important;
 }
