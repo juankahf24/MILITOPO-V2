@@ -344,7 +344,7 @@ function renderLayerState() {
 }
 
 function validCoord(lat, lng) {
-  return Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180;
+  return lat != null && lng != null && lat !== "" && lng !== "" && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180;
 }
 function participantName(row = {}) {
   return String(row.displayName || row.username || row.email || row.uid || "Corredor").trim();
@@ -378,13 +378,16 @@ function runnerMeta(row={}){
   const slot=String(row.slotId||row.participantSlot||row.plaza||"").trim(),route=String(row.routeId||row.routeCode||row.recorrido||"").trim();return [slot,route].filter(Boolean).join(" · ");
 }
 
+let drawnCheckpoints, drawnTrack, drawnTrackUid;
 function redrawCheckpoints() {
   if (!state.mapReady || !state.checkpointLayer) return;
   const L = globalThis.L;
+  if (drawnCheckpoints === state.checkpoints) return;
+  drawnCheckpoints = state.checkpoints;
   state.checkpointLayer.clearLayers();
   Object.values(state.checkpoints || {}).forEach(cp => {
     const lat = Number(cp.lat), lng = Number(cp.lon ?? cp.lng);
-    if (!validCoord(lat, lng)) return;
+    if (!validCoord(cp.lat, cp.lon ?? cp.lng)) return;
     const type = String(cp.type || "BALIZA").toUpperCase();
     const key=String(cp.checkpointId||cp.id||"B").trim().toUpperCase();
     const label=type==="SALIDA"?"S":type==="LLEGADA"?"L":(key.length>4?key.slice(-4):key);
@@ -402,31 +405,60 @@ function redrawCheckpoints() {
 function redrawRunners() {
   if (!state.mapReady || !state.runnerLayer) return;
   const L = globalThis.L;
-  state.runnerLayer.clearLayers();state.runnerMarkers.clear();
+  const present = new Set();
   const now = Date.now();
-  Object.entries(state.participants || {}).forEach(([uid, row]) => {
-    const gps = row?.gps || {},lat = Number(gps.lat), lng = Number(gps.lng);
-    if (!validCoord(lat, lng)) return;
-    const age = Math.max(0, now - Number(gps.updatedAt || 0)),stale = age > 30000 || gps.active !== true,finished = participantStatus(row) === "finished";
-    const color=runnerColor(uid),name=participantName(row),meta=runnerMeta(row),bearing=runnerBearing(uid,gps,lat,lng);
-    const icon=L.divIcon({className:"m2-g5-runner-wrap",html:`<div class="m2-g5-runner ${finished?"finished":stale?"stale":""}" style="--runner-color:${color}"><div style="transform:rotate(${bearing.toFixed(1)}deg)">${globalThis.MILITOPO_RUNNER_MARKER.arrow(color)}</div><div class="m2-g5-runner-label">${esc(name)}${meta?`<small>${esc(meta)}</small>`:""}</div></div>`,iconSize:[34,34],iconAnchor:[17,17]});
-    const marker = L.marker([lat,lng], { icon, keyboard:false,zIndexOffset:1200 });
-    marker.bindPopup(`<strong style="color:${color}">${esc(name)}</strong>${meta?`<br>${esc(meta)}`:""}<br>${esc(participantStatusLabel(row))}<br>GPS ±${Math.round(Number(gps.accuracy || 0))} m · ${esc(fmtAgo(gps.updatedAt))}`);
-    marker.addTo(state.runnerLayer);state.runnerMarkers.set(uid, marker);
-  });
+  for (const [uid,row] of Object.entries(state.participants || {})) {
+    const gps = row?.gps || {};
+    if (!validCoord(gps.lat,gps.lng)) continue;
+    present.add(uid);
+    const lat = Number(gps.lat), lng = Number(gps.lng);
+    const name = participantName(row), meta = runnerMeta(row);
+    const status = participantStatus(row) === "finished" ? "finished" :
+      (now - Number(gps.updatedAt || 0) > 30000 || gps.active !== true ? "stale" : "");
+    const heading = gps.heading ?? gps.course ?? gps.bearing;
+    let entry = state.runnerMarkers.get(uid);
+    const moved = !entry || entry.lat !== lat || entry.lng !== lng;
+    const bearing = moved || entry.heading !== heading
+      ? runnerBearing(uid,gps,lat,lng).toFixed(1) : entry.bearing;
+    if (entry && moved) entry.marker.setLatLng([lat,lng]);
+    if (!entry || entry.bearing !== bearing || entry.status !== status || entry.name !== name || entry.meta !== meta) {
+      const color = runnerColor(uid);
+      const icon = L.divIcon({className:"m2-g5-runner-wrap",html:`<div class="m2-g5-runner ${status}" style="--runner-color:${color}"><div style="transform:rotate(${bearing}deg)">${globalThis.MILITOPO_RUNNER_MARKER.arrow(color)}</div><div class="m2-g5-runner-label">${esc(name)}${meta?`<small>${esc(meta)}</small>`:""}</div></div>`,iconSize:[34,34],iconAnchor:[17,17]});
+      if (entry) entry.marker.setIcon(icon);
+      else {
+        const marker = L.marker([lat,lng],{icon,keyboard:false,zIndexOffset:1200}).addTo(state.runnerLayer);
+        marker.bindPopup(() => {
+          const current = state.participants[uid] || {}, data = current.gps || {}, info = runnerMeta(current);
+          return `<strong style="color:${color}">${esc(participantName(current))}</strong>${info?`<br>${esc(info)}`:""}<br>${esc(participantStatusLabel(current))}<br>GPS ±${Math.round(Number(data.accuracy || 0))} m · ${esc(fmtAgo(data.updatedAt))}`;
+        });
+        entry = {marker};
+        state.runnerMarkers.set(uid,entry);
+      }
+    }
+    Object.assign(entry,{lat,lng,heading,bearing,status,name,meta});
+    if (entry.marker.isPopupOpen()) entry.marker.getPopup().update();
+  }
+  for (const [uid,entry] of state.runnerMarkers) {
+    if (present.has(uid)) continue;
+    state.runnerLayer.removeLayer(entry.marker);
+    state.runnerMarkers.delete(uid);
+    state.runnerMotion.delete(uid);
+  }
 }
 
 function redrawTrack() {
   if (!state.mapReady || !state.trackLayer) return;
   const L = globalThis.L;
+  if (drawnTrack === state.trackPoints && drawnTrackUid === state.selectedUid) return;
+  drawnTrack = state.trackPoints;
+  drawnTrackUid = state.selectedUid;
   state.trackLayer.clearLayers();
   const points = state.trackPoints.filter(p => validCoord(p.lat, p.lng)).map(p => [Number(p.lat), Number(p.lng)]);
   if (points.length < 2) return;
   const selectedColor=state.selectedUid?runnerColor(state.selectedUid):"#f0c16a";
   const line = L.polyline(points, { color:selectedColor, weight:5, opacity:.9, lineJoin:"round", lineCap:"round" }).addTo(state.trackLayer);
   if (state.selectedUid) {
-    const row = state.participants?.[state.selectedUid] || {};
-    line.bindPopup(`Traza de <strong style="color:${selectedColor}">${esc(participantName(row))}</strong> · ${points.length} puntos`);
+    line.bindPopup(() => `Traza de <strong style="color:${selectedColor}">${esc(participantName(state.participants?.[drawnTrackUid] || {}))}</strong> · ${points.length} puntos`);
   }
 }
 
@@ -436,7 +468,6 @@ function redrawMap() {
   redrawCheckpoints();
   redrawRunners();
   redrawTrack();
-  bringLiveLayersToFront();
   updateEmpty();
   fitAll(false);
 }
@@ -445,7 +476,7 @@ function allLatLngs() {
   const list = [];
   Object.values(state.checkpoints || {}).forEach(cp => {
     const lat = Number(cp.lat), lng = Number(cp.lon ?? cp.lng);
-    if (validCoord(lat,lng)) list.push([lat,lng]);
+    if (validCoord(cp.lat,cp.lon ?? cp.lng)) list.push([lat,lng]);
   });
   Object.values(state.participants || {}).forEach(row => {
     const gps = row?.gps || {};
@@ -456,10 +487,10 @@ function allLatLngs() {
 }
 function fitAll(force = false) {
   if (!state.mapReady || !state.map) return;
+  const key = `${state.eventId}|${state.runId}|has`;
+  if (!force && state.fittedKey === key) return;
   const points = allLatLngs();
   if (!points.length) return;
-  const key = `${state.eventId}|${state.runId}|${points.length ? "has" : "none"}`;
-  if (!force && state.fittedKey === key) return;
   try {
     if (points.length === 1) state.map.setView(points[0], 15);
     else state.map.fitBounds(points, { padding:[28,28], maxZoom:17 });
@@ -469,7 +500,9 @@ function fitAll(force = false) {
 function updateEmpty() {
   const empty = state.panel?.querySelector("#m2G5MapEmpty");
   if (!empty) return;
-  const hasPoints = allLatLngs().length > 0;
+  const hasPoints = Object.values(state.checkpoints || {}).some(p => validCoord(p.lat,p.lon ?? p.lng)) ||
+    Object.values(state.participants || {}).some(p => validCoord(p?.gps?.lat,p?.gps?.lng)) ||
+    state.trackPoints.some(p => validCoord(p.lat,p.lng));
   empty.style.display = hasPoints ? "none" : "grid";
   if (!hasPoints) empty.textContent = state.runId ? "Esperando la primera posición GPS…" : "El mapa mostrará las balizas y los corredores cuando haya datos disponibles.";
 }
@@ -621,6 +654,7 @@ async function bindEvent(eventId) {
   if (!nextId || !canManage()) return;
   if (nextId === state.eventId && state.unsubActive) return;
   clearAllListeners();
+  state.checkpoints = {};
   state.eventId = nextId;
   state.ownerUid = "";
   state.runId = "";
