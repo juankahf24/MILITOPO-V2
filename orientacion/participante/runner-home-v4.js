@@ -51,7 +51,7 @@ const els={
 
 let auth=null,currentUser=null,profile=null,currentRaceTab="active",currentMainTab="home";
 let functions=null,historyRows=[],activeRows=[],inviteRows=[],historyVisible=HISTORY_PAGE,historyFilter="all",inviteBusy=false;
-let inviteUnsubs=[],inviteEmailRows=new Map(),inviteUidRows=new Map();
+let invitationSession=null,inviteEmailRows=new Map(),inviteUidRows=new Map();
 let activeEventUnsubs=new Map(),activeRefreshTimer=0,activeRefreshRequest=null,lastActiveRefreshAt=0,currentApp=null;
 const completedEventIds=new Set();
 let postRaceRefreshTimer=0,eventsRequest=null;
@@ -384,7 +384,18 @@ function metric(label,value){return `<div class="metric"><small>${esc(label)}</s
 function historyEventIdSet(){return new Set(historyRows.map(row=>String(row?.eventId||"")).filter(Boolean));}
 function inviteSeenStorageKey(scope="invites"){return `militopo_v2_runner_${scope}_seen_${String(currentUser?.uid||"guest")}`;}
 function readSeenInviteIds(scope="invites"){try{const raw=JSON.parse(localStorage.getItem(inviteSeenStorageKey(scope))||localStorage.getItem(inviteSeenStorageKey())||"[]");return new Set(Array.isArray(raw)?raw.map(String):[]);}catch(_){return new Set();}}
-function markInvitesSeen(scope="invites"){if(!currentUser?.uid)return;const seen=readSeenInviteIds(scope);inviteRows.forEach(row=>seen.add(String(row.id)));try{localStorage.setItem(inviteSeenStorageKey(scope),JSON.stringify([...seen].slice(-120)));}catch(_){}updateInviteNotifications();}
+function markInvitesSeen(scope){
+  if (!currentUser?.uid || !inviteRows.length) return;
+  const seen = readSeenInviteIds(scope);
+  const previousSize = seen.size;
+  for (const row of inviteRows) seen.add(String(row.id));
+  if (seen.size === previousSize) return;
+  try { localStorage.setItem(inviteSeenStorageKey(scope), JSON.stringify([...seen].slice(-120))); } catch (_) {}
+}
+function markVisibleInvitesSeen(){
+  markInvitesSeen("races");
+  if (currentRaceTab === "invites") markInvitesSeen("invites");
+}
 function updateInviteNotifications(){
  const seen=readSeenInviteIds(),racesSeen=readSeenInviteIds("races"),unseen=inviteRows.filter(row=>!seen.has(String(row.id))).length;
  const inviteTab=document.querySelector('[data-race-tab="invites"]');
@@ -399,7 +410,7 @@ function setMainTab(tab){
   document.querySelectorAll("[data-runner-tab]").forEach(btn=>btn.classList.toggle("is-active",btn.dataset.runnerTab===currentMainTab));
   document.querySelectorAll("[data-runner-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.runnerPanel===currentMainTab));
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
-  if(currentMainTab==="races"){markInvitesSeen("races");if(currentRaceTab==="invites")markInvitesSeen();}
+  if(currentMainTab==="races"){markVisibleInvitesSeen();updateInviteNotifications();}
   if(currentMainTab==="races"&&currentRaceTab==="history")hydrateVisibleRanks();
   if(currentMainTab==="profile"){renderProfileStats();void refreshOrganizerSummary();}
   window.scrollTo({top:0,behavior:"auto"});
@@ -409,7 +420,7 @@ function setRaceTab(tab){
   document.querySelectorAll("[data-race-tab]").forEach(btn=>btn.classList.toggle("is-active",btn.dataset.raceTab===currentRaceTab));
   document.querySelectorAll("[data-race-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.racePanel===currentRaceTab));
   if(currentRaceTab==="history")hydrateVisibleRanks();
-  if(currentMainTab==="races"&&currentRaceTab==="invites"){markInvitesSeen("races");markInvitesSeen();}
+  if(currentMainTab==="races"&&currentRaceTab==="invites"){markVisibleInvitesSeen();updateInviteNotifications();}
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-race-panel="${currentRaceTab}"]`));
 }
 
@@ -542,24 +553,74 @@ function refreshActiveEvents(app){
   })();
   return request.promise;
 }
-function stopInvitationRealtime(){for(const unsub of inviteUnsubs.splice(0)){try{unsub?.();}catch(_){}}inviteEmailRows.clear();inviteUidRows.clear();}
+function stopInvitationRealtime(){
+  const session = invitationSession;
+  invitationSession = null;
+  if (session) {
+    for (const listener of session.listeners.values()) listener.unsubscribe?.();
+  }
+  inviteEmailRows.clear();
+  inviteUidRows.clear();
+}
+
 function mergeInvitationRows(){
-  const merged=new Map([...inviteEmailRows,...inviteUidRows]);inviteRows=[...merged.values()].filter(row=>String(row.status||"pending").toLowerCase()==="pending");
-  inviteRows.sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));if(currentMainTab==="races"){markInvitesSeen("races");if(currentRaceTab==="invites")markInvitesSeen();}renderInvitations();updateInviteNotifications();renderDashboard();
+  // Both queries can return the same invitation. The UID query takes precedence.
+  const merged = new Map([...inviteEmailRows, ...inviteUidRows]);
+  inviteRows = [...merged.values()].sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  if (currentMainTab === "races") markVisibleInvitesSeen();
+  renderInvitations();
+  renderDashboard();
 }
 function invitationMap(snap){const map=new Map();snap.forEach(d=>{const row=d.data()||{};if(String(row.status||"pending").toLowerCase()==="pending")map.set(d.id,{id:d.id,...row});});return map;}
 function renderInvitations(){
   text(els.inviteCount,inviteRows.length);updateInviteNotifications();if(!els.inviteEvents)return;
   if(!inviteRows.length){els.inviteEvents.innerHTML='<div class="empty-card"><strong>Sin invitaciones pendientes</strong><span>Las nuevas invitaciones aparecerán aquí en tiempo real.</span></div>';return;}
   els.inviteEvents.innerHTML=inviteRows.map(row=>`<article class="event invite-event"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera de orientación")}</strong><span class="event-date">Invitación para ${esc(row.targetUsername?`@${row.targetUsername}`:(row.targetEmail||currentUser?.email||"tu cuenta"))}</span></div><span class="pill invite">INVITACIÓN</span></div><div class="invite-copy">Confirma si quieres participar. Si aceptas, MILITOPO te asignará automáticamente tu plaza y recorrido.</div><div class="invite-actions"><button class="btn invite-accept" type="button" data-accept-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}>ACEPTAR</button><button class="btn invite-reject" type="button" data-reject-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}>RECHAZAR</button></div></article>`).join("");
-  els.inviteEvents.querySelectorAll("[data-accept-invite]").forEach(btn=>btn.addEventListener("click",()=>acceptInvitation(btn.dataset.acceptInvite)));
-  els.inviteEvents.querySelectorAll("[data-reject-invite]").forEach(btn=>btn.addEventListener("click",()=>rejectInvitation(btn.dataset.rejectInvite)));
 }
+
+els.inviteEvents?.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button || button.disabled) return;
+  if (button.dataset.acceptInvite) void acceptInvitation(button.dataset.acceptInvite);
+  else if (button.dataset.rejectInvite) void rejectInvitation(button.dataset.rejectInvite);
+});
+
 function startInvitationRealtime(app){
-  stopInvitationRealtime();if(!currentUser?.uid||!currentUser?.email)return;const db=getFirestore(app),email=String(currentUser.email||"").trim().toLowerCase(),uid=String(currentUser.uid||"");
-  const onError=error=>{console.warn("[MILITOPO runner invitations]",error);};
-  inviteUnsubs.push(onSnapshot(query(collection(db,"invitations"),where("targetEmail","==",email)),snap=>{inviteEmailRows=invitationMap(snap);mergeInvitationRows();},onError));
-  inviteUnsubs.push(onSnapshot(query(collection(db,"invitations"),where("targetUid","==",uid)),snap=>{inviteUidRows=invitationMap(snap);mergeInvitationRows();},onError));
+  const uid = currentUser?.uid;
+  const email = String(currentUser?.email || "").trim().toLowerCase();
+  if (!isRunnerAccount(uid) || !email) {
+    stopInvitationRealtime();
+    if (inviteRows.length) mergeInvitationRows();
+    return;
+  }
+  if (invitationSession?.uid !== uid || invitationSession.email !== email || invitationSession.app !== app) {
+    stopInvitationRealtime();
+    if (inviteRows.length) mergeInvitationRows();
+    invitationSession = {app, uid, email, listeners:new Map()};
+  }
+  const session = invitationSession;
+  for (const [field, value] of [["targetEmail", email], ["targetUid", uid]]) {
+    if (session.listeners.has(field)) continue;
+    const listener = {};
+    session.listeners.set(field, listener);
+    const current = () => invitationSession === session && session.listeners.get(field) === listener && isRunnerAccount(uid);
+    const onError = error => {
+      if (session.listeners.get(field) !== listener) return;
+      session.listeners.delete(field);
+      console.warn("[MILITOPO runner invitations]", field, error);
+    };
+    try {
+      const source = query(collection(getFirestore(app), "invitations"), where(field, "==", value));
+      listener.unsubscribe = onSnapshot(source, snapshot => {
+        if (!current()) return;
+        if (field === "targetEmail") inviteEmailRows = invitationMap(snapshot);
+        else inviteUidRows = invitationMap(snapshot);
+        mergeInvitationRows();
+      }, onError);
+    } catch (error) {
+      onError(error);
+    }
+  }
 }
 async function acceptInvitation(invitationId){
   if(inviteBusy||!invitationId||!functions)return;const row=inviteRows.find(item=>String(item.id)===String(invitationId));
@@ -583,7 +644,6 @@ async function rejectInvitation(invitationId){
     inviteEmailRows.delete(String(invitationId));
     inviteUidRows.delete(String(invitationId));
     mergeInvitationRows();
-    renderDashboard();
   }catch(error){console.error("[MILITOPO runner reject invitation]",error);setStatus(`No se pudo rechazar la invitación. ${String(error?.message||"")}`,"err");}
   finally{inviteBusy=false;renderInvitations();}
 }
@@ -875,6 +935,7 @@ function clearRunnerLists(){
   postRaceRefreshTimer=0;
   accountRecoveryGeneration++;
   activeRows=[];historyRows=[];inviteRows=[];
+  renderInvitations();
   completedEventIds.clear();classificationCache.clear();
   renderActiveEvents(activeRows);renderHistory(true);renderInvitations();renderDashboard();renderProfileStats();
 }
@@ -1022,6 +1083,8 @@ window.addEventListener("militopo:v2-race-local-snapshot",updateResumeRace);
 window.addEventListener("militopo:v2-runner-race-closed",updateResumeRace);
 window.addEventListener("militopo:v2-race-event-finished",updateResumeRace);
 window.addEventListener("militopo:v2-auth-signed-out",()=>{
+  stopInvitationRealtime();
+  if(inviteRows.length) mergeInvitationRows();
   organizerUid="";clearOrganizerSummary();
   recoveryAccountUid=null;
   updateResumeRace();
