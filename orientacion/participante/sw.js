@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.0.90";
+const BUILD_ID="2.0.91";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
@@ -21,7 +21,7 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.0.78",
   "../js/premium/experience-picker.js?v=2.0.82",
-  "./runner-home-v4.js?v=2.0.89",
+  "./runner-home-v4.js?v=2.0.91",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -33,7 +33,7 @@ const APP_SHELL=[
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "./runner-history-v2.js?v=2.0.89","./runner-live-loader.js?v=2.0.78","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-history-v2.js?v=2.0.89","./runner-live-loader.js?v=2.0.91","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -54,7 +54,7 @@ const APP_SHELL=[
   "../../js/v2/live/runner-track-v2.js?v=v2-p03-gps-reconciliation-20261023",
   "../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
   "../../js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928",
-  "./runner-controls-v2.js?v=2.0.78",
+  "./runner-controls-v2.js?v=2.0.91",
   "../../js/v2/live/start-authorization.js?v=2.0.78",
   "./runner-race-v2.js?v=2.0.78"
 ];
@@ -95,22 +95,8 @@ function usableVersionedAsset(response,url){
 }
 // No instalar actualizaciones nuevas durante una carrera activa, incluso con
 // la PWA cerrada: runner-resilience-v2 guarda un lock en Cache Storage.
-const UPDATE_GUARD_CACHE="militopo-v2-update-guard";
-const UPDATE_GUARD_URL=new URL("./__militopo_active_race_lock__",self.registration.scope).href;
-async function activeRaceUpdateLock(){
-  try{
-    const cache=await caches.open(UPDATE_GUARD_CACHE),res=await cache.match(UPDATE_GUARD_URL);
-    if(!res)return null;
-    const data=await res.json();
-    const fresh=Date.now()-Number(data?.updatedAt||0)<=36*60*60*1000&&Number(data?.updatedAt||0)>0;
-    if(fresh&&["racing","started"].includes(String(data?.status||"").toLowerCase())&&data?.eventId&&data?.runId)return data;
-    if(!fresh)await cache.delete(UPDATE_GUARD_URL);
-  }catch(_){}
-  return null;
-}
 self.addEventListener("install",event=>{event.waitUntil((async()=>{
-  const lock=await activeRaceUpdateLock();
-  if(lock)throw new Error(`MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE:${lock.eventId}:${lock.runId}`);
+  if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
   const cache=await caches.open(CACHE_NAME);
   // Si falla un archivo local, conserva el SW anterior en vez de instalar una PWA parcial.
   await Promise.all(APP_SHELL.map(url=>cache.add(new Request(url,{cache:"reload"}))));
@@ -167,7 +153,7 @@ async function canActivateMilitopoUpdate() {
   try {
     const cache = await caches.open("militopo-v2-update-guard");
     const scope = self.registration.scope;
-    const root = scope.includes("/orientacion/") ? scope.slice(0,scope.indexOf("orientacion/")) : scope;
+    const root = new URL("../../",scope);
     for (const path of ["__militopo_active_race_lock__", "orientacion/participante/__militopo_active_race_lock__"]) {
       const response = await cache.match(new URL(path,root).href);
       if (!response) continue;

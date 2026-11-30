@@ -80,7 +80,8 @@
   }
   function syncPayload(){
     const rows=[];const seen=new Set();
-    for(const raw of state.journal||[]){
+    // Una copia anterior puede contener intentos pendientes ausentes del diario.
+    for(const raw of [...state.journal,...state.queue]){
       if(!raw||typeof raw!=="object")continue;
       const attempt=String(raw.attemptId||"");
       const fallback=`${Number(raw.order||0)}|${canonical(raw.checkpointId)}|${Number(raw.passedAtMs||0)}`;
@@ -170,7 +171,7 @@
       const attempt=String(item?.attemptId||"");
       if(!attempt||seen.has(attempt)||state.serverAttemptIds.has(attempt))continue;
       const order=Math.max(0,Number(item?.order||0));
-      if(canonical(item?.checkpointId)!=="FINISH"&&order<=state.serverCompletedCount)continue;
+      if(canonical(item?.checkpointId)==="FINISH" ? state.serverFinishValidated : order<=state.serverCompletedCount)continue;
       pending.push({...item});seen.add(attempt);
     }
     pending.sort((a,b)=>Number(a.order||9999)-Number(b.order||9999));
