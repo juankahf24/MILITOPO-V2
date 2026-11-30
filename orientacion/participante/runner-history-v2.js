@@ -3,12 +3,42 @@
   "use strict";
   const VERSION="v2-r9m-overzoom-persistente-20261011";
   const state={root:null,map:null,base:null,baseKey:"mapant",layers:{},trackLayer:null,routeLayer:null,checkpointLayer:null,playLayer:null,detail:null,classification:null,points:[],duration:0,current:0,speed:1,playing:false,raf:0,lastFrame:0,marker:null,trail:null,objectiveMarker:null,checkpointMarkers:new Map(),racePlan:null,racePlanUrl:"",layerMenuOpen:false,heading:null};
+  let viewGeneration = 0, layerGeneration = 0, layoutTimer = 0;
   const q=id=>document.getElementById(id);
   const esc=v=>String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
   const validCoord=(lat,lng)=>Number.isFinite(Number(lat))&&Number.isFinite(Number(lng))&&Number(lat)>=-90&&Number(lat)<=90&&Number(lng)>=-180&&Number(lng)<=180;
   const fmtDuration=ms=>{const n=Number(ms);if(!Number.isFinite(n)||n<0)return "—";const total=Math.floor(n/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return h?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`;};
   const fmtDistance=m=>{const n=Math.max(0,Number(m||0));return n>=1000?`${(n/1000).toFixed(n>=10000?1:2)} km`:`${Math.round(n)} m`;};
-  const loadScript=(src,test)=>new Promise((resolve,reject)=>{if(test())return resolve();const found=[...document.scripts].find(s=>s.src===new URL(src,location.href).href);if(found){const t=setInterval(()=>{if(test()){clearInterval(t);resolve();}},60);setTimeout(()=>{clearInterval(t);test()?resolve():reject(new Error("No se pudo cargar la librería."));},9000);return;}const s=document.createElement("script");s.src=src;s.async=true;s.onload=()=>test()?resolve():reject(new Error("Librería no disponible."));s.onerror=()=>reject(new Error("No se pudo cargar la librería."));document.head.appendChild(s);});
+  const pendingScripts = new Map();
+  function loadScript(src, available) {
+    if (available()) return Promise.resolve();
+    const url = new URL(src, location.href).href;
+    if (pendingScripts.has(url)) return pendingScripts.get(url);
+    const existing = [...document.scripts].find(script => script.src === url);
+    const script = existing || document.createElement("script");
+    const task = new Promise((resolve, reject) => {
+      function finish() {
+        clearTimeout(timer);
+        script.removeEventListener("load", finish);
+        script.removeEventListener("error", finish);
+        if (available()) resolve();
+        else {
+          if (!existing) script.remove();
+          reject(new Error("No se pudo cargar la librería."));
+        }
+      }
+      const timer = setTimeout(finish, 9000);
+      script.addEventListener("load", finish);
+      script.addEventListener("error", finish);
+      if (!existing) {
+        script.src = url;
+        script.async = true;
+        document.head.appendChild(script);
+      }
+    }).finally(() => pendingScripts.delete(url));
+    pendingScripts.set(url, task);
+    return task;
+  }
   async function ensureLeaflet(){
     if(!document.querySelector('link[data-militopo-leaflet]')){const l=document.createElement("link");l.rel="stylesheet";l.href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";l.dataset.militopoLeaflet="1";document.head.appendChild(l);}
     await loadScript("https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",()=>!!globalThis.L);
@@ -50,10 +80,50 @@
   function setLayerMenu(open){state.layerMenuOpen=!!open;q("r7hLayers")?.classList.toggle("open",state.layerMenuOpen);q("r7hLayerToggle")?.setAttribute("aria-expanded",state.layerMenuOpen?"true":"false");}
   function statusFor(id){const key=String(id||"").toUpperCase();const rows=Array.isArray(state.detail?.controlPasses)?state.detail.controlPasses:[];const row=rows.find(r=>String(r?.checkpointId||"").toUpperCase()===key);if(!row)return "pending";const src=String(row.source||"").toLowerCase(),st=String(row.state||"").toLowerCase();if(row.discarded||src==="discard"||st==="discarded")return "skip";if(row.detected||st==="validated"||["gps","qr","gps_track_recovery"].includes(src))return "ok";return "pending";}
   function markerHtml(cp){const type=String(cp.type||"BALIZA").toUpperCase(),id=type==="SALIDA"?"S":type==="LLEGADA"?"L":String(cp.checkpointId||"B").toUpperCase(),klass=type==="SALIDA"?"start":type==="LLEGADA"?"finish":statusFor(id);return `<div class="r7h-marker ${klass}">${esc(id.length>4?id.slice(-4):id)}</div>`;}
-  function ensureMap(){const L=globalThis.L;if(state.map||!L)return state.map;state.map=L.map(q("r7hMap"),{zoomControl:false,preferCanvas:true,maxZoom:25,zoomSnap:.25}).setView([40.2,-3.7],5);state.layers={mapant:globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,layers:"spain_mapant",styles:"",format:"image/png",transparent:false,version:"1.1.1",attribution:"© MapAnt / Trailmap",maxZoom:25}),ign:createIgnStableLayer(L,"ign"),aerial:createIgnStableLayer(L,"aerial")};state.base=state.layers.mapant.addTo(state.map);state.trackLayer=L.layerGroup().addTo(state.map);state.routeLayer=L.layerGroup().addTo(state.map);state.checkpointLayer=L.layerGroup().addTo(state.map);state.playLayer=L.layerGroup().addTo(state.map);return state.map;}
+  function ensureMap(){const L=globalThis.L;if(state.map||!L)return state.map;state.map=L.map(q("r7hMap"),{zoomControl:false,preferCanvas:true,maxZoom:25,zoomSnap:.25}).setView([40.2,-3.7],5);state.layers={mapant:globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,layers:"spain_mapant",styles:"",format:"image/png",transparent:false,version:"1.1.1",attribution:"© MapAnt / Trailmap",maxZoom:25}),ign:createIgnStableLayer(L,"ign"),aerial:createIgnStableLayer(L,"aerial")};state.base=state.layers[state.baseKey].addTo(state.map);state.root.querySelectorAll("[data-r7-layer]").forEach(button=>button.classList.toggle("active",button.dataset.r7Layer===state.baseKey));state.trackLayer=L.layerGroup().addTo(state.map);state.routeLayer=L.layerGroup().addTo(state.map);state.checkpointLayer=L.layerGroup().addTo(state.map);state.playLayer=L.layerGroup().addTo(state.map);return state.map;}
   function cleanupRacePlan(){if(state.racePlanUrl){try{URL.revokeObjectURL(state.racePlanUrl);}catch(_){}state.racePlanUrl="";}state.racePlan=null;}
-  async function switchLayer(key){const map=ensureMap(),L=globalThis.L;if(!map||!L)return;const wanted=["mapant","ign","aerial","custom"].includes(key)?key:"mapant";setLayerMenu(false);try{if(state.base&&map.hasLayer(state.base))map.removeLayer(state.base);if(state.racePlan&&map.hasLayer(state.racePlan))map.removeLayer(state.racePlan);state.base=null;state.racePlan=null;if(wanted==="custom"){await ensureRacePlan();const d=await globalThis.MILITOPO_RACE_PLAN_HISTORY.getForEvent({eventId:state.detail?.event?.eventId});cleanupRacePlan();let url=String(d?.url||"");if(!url&&d?.blob){url=URL.createObjectURL(d.blob);state.racePlanUrl=url;}if(!url||!Array.isArray(d?.bounds))throw new Error("Plano no disponible");state.racePlan=L.imageOverlay(url,d.bounds,{opacity:1,interactive:false}).addTo(map);}else{state.base=state.layers[wanted].addTo(map);}state.baseKey=wanted;state.root.querySelectorAll("[data-r7-layer]").forEach(b=>b.classList.toggle("active",b.dataset.r7Layer===wanted));[state.routeLayer,state.trackLayer,state.checkpointLayer,state.playLayer].forEach(g=>{if(g){try{if(map.hasLayer(g))map.removeLayer(g);g.addTo(map);}catch(_){}}});}catch(error){console.warn("[MILITOPO R7B layer]",error);if(!state.base){state.base=state.layers.mapant.addTo(map);state.baseKey="mapant";}state.root.querySelectorAll("[data-r7-layer]").forEach(b=>b.classList.toggle("active",b.dataset.r7Layer===state.baseKey));}}
-  function renderMap(){const map=ensureMap(),L=globalThis.L,d=state.detail;if(!map||!L||!d)return;state.trackLayer.clearLayers();state.routeLayer.clearLayers();state.checkpointLayer.clearLayers();state.playLayer.clearLayers();state.checkpointMarkers.clear();state.marker=state.trail=state.objectiveMarker=null;state.heading=null;const track=(d.track||[]).filter(p=>validCoord(p.lat,p.lng)).map(p=>[Number(p.lat),Number(p.lng)]);if(track.length>1)L.polyline(track,{color:"#e6e4d7",weight:3,opacity:.58,lineCap:"round",lineJoin:"round"}).addTo(state.trackLayer);const cpMap=new Map((d.checkpoints||[]).map(cp=>[String(cp.checkpointId||"").toUpperCase(),cp]));const course=(d.courses||[]).find(c=>String(c.courseId||"")===String(d.result?.courseId||""));const routeCoords=[];if(course){(course.points||[]).forEach(id=>{const cp=cpMap.get(String(id||"").toUpperCase());if(cp&&validCoord(cp.lat,cp.lon))routeCoords.push([Number(cp.lat),Number(cp.lon)]);});}if(routeCoords.length>1)L.polyline(routeCoords,{color:"#c9a94f",weight:2,opacity:.55,dashArray:"5 7"}).addTo(state.routeLayer);(d.checkpoints||[]).forEach(cp=>{if(!validCoord(cp.lat,cp.lon))return;const icon=L.divIcon({className:"",html:markerHtml(cp),iconSize:[22,22],iconAnchor:[11,11]});const m=L.marker([Number(cp.lat),Number(cp.lon)],{icon,zIndexOffset:900}).addTo(state.checkpointLayer);m.on("click",()=>seekObjective(String(cp.type||"").toUpperCase()==="SALIDA"?"START":String(cp.type||"").toUpperCase()==="LLEGADA"?"FINISH":String(cp.checkpointId||"").toUpperCase()));state.checkpointMarkers.set(String(cp.type||"").toUpperCase()==="SALIDA"?"START":String(cp.type||"").toUpperCase()==="LLEGADA"?"FINISH":String(cp.checkpointId||"").toUpperCase(),{m,cp});});setTimeout(()=>{map.invalidateSize();fit();draw();},100);}
+  async function switchLayer(key) {
+    const map = state.map;
+    if (!map || !state.root?.classList.contains("open")) return;
+    const generation = ++layerGeneration;
+    const wanted = ["mapant","ign","aerial","custom"].includes(key) ? key : "mapant";
+    setLayerMenu(false);
+    try {
+      let layer = state.layers[wanted], ownedUrl = "";
+      if (wanted === "custom") {
+        const eventId = state.detail?.event?.eventId;
+        await ensureRacePlan();
+        if (generation !== layerGeneration) return;
+        const plan = await globalThis.MILITOPO_RACE_PLAN_HISTORY.getForEvent({eventId});
+        if (generation !== layerGeneration) return;
+        if (!(plan?.url || plan?.blob) || !Array.isArray(plan.bounds)) throw new Error("Plano no disponible");
+        if (!plan.url) ownedUrl = URL.createObjectURL(plan.blob);
+        try {
+          layer = globalThis.L.imageOverlay(plan.url || ownedUrl, plan.bounds, {opacity:1, interactive:false});
+          layer.addTo(map);
+        } catch (error) {
+          if (ownedUrl) URL.revokeObjectURL(ownedUrl);
+          throw error;
+        }
+      } else {
+        layer.addTo(map);
+      }
+      if (state.base && state.base !== layer) map.removeLayer(state.base);
+      removeRacePlanLayer();
+      state.base = wanted === "custom" ? null : layer;
+      state.racePlan = wanted === "custom" ? layer : null;
+      state.racePlanUrl = ownedUrl;
+      state.baseKey = wanted;
+      for (const group of [state.routeLayer,state.trackLayer,state.checkpointLayer,state.playLayer]) {
+        if (map.hasLayer(group)) map.removeLayer(group);
+        group.addTo(map);
+      }
+      state.root.querySelectorAll("[data-r7-layer]").forEach(button => button.classList.toggle("active", button.dataset.r7Layer === wanted));
+    } catch (error) {
+      if (generation === layerGeneration) console.warn("[MILITOPO R7B layer]", error);
+    }
+  }
+  function renderMap(){const map=ensureMap(),L=globalThis.L,d=state.detail;if(!map||!L||!d)return;state.trackLayer.clearLayers();state.routeLayer.clearLayers();state.checkpointLayer.clearLayers();state.playLayer.clearLayers();state.checkpointMarkers.clear();state.marker=state.trail=state.objectiveMarker=null;state.heading=null;const track=(d.track||[]).filter(p=>validCoord(p.lat,p.lng)).map(p=>[Number(p.lat),Number(p.lng)]);if(track.length>1)L.polyline(track,{color:"#e6e4d7",weight:3,opacity:.58,lineCap:"round",lineJoin:"round"}).addTo(state.trackLayer);const cpMap=new Map((d.checkpoints||[]).map(cp=>[String(cp.checkpointId||"").toUpperCase(),cp]));const course=(d.courses||[]).find(c=>String(c.courseId||"")===String(d.result?.courseId||""));const routeCoords=[];if(course){(course.points||[]).forEach(id=>{const cp=cpMap.get(String(id||"").toUpperCase());if(cp&&validCoord(cp.lat,cp.lon))routeCoords.push([Number(cp.lat),Number(cp.lon)]);});}if(routeCoords.length>1)L.polyline(routeCoords,{color:"#c9a94f",weight:2,opacity:.55,dashArray:"5 7"}).addTo(state.routeLayer);(d.checkpoints||[]).forEach(cp=>{if(!validCoord(cp.lat,cp.lon))return;const icon=L.divIcon({className:"",html:markerHtml(cp),iconSize:[22,22],iconAnchor:[11,11]});const m=L.marker([Number(cp.lat),Number(cp.lon)],{icon,zIndexOffset:900}).addTo(state.checkpointLayer);m.on("click",()=>seekObjective(String(cp.type||"").toUpperCase()==="SALIDA"?"START":String(cp.type||"").toUpperCase()==="LLEGADA"?"FINISH":String(cp.checkpointId||"").toUpperCase()));state.checkpointMarkers.set(String(cp.type||"").toUpperCase()==="SALIDA"?"START":String(cp.type||"").toUpperCase()==="LLEGADA"?"FINISH":String(cp.checkpointId||"").toUpperCase(),{m,cp});});clearTimeout(layoutTimer);layoutTimer=setTimeout(()=>{layoutTimer=0;map.invalidateSize();fit();draw();},100);}
   function fit(){const map=state.map,L=globalThis.L,d=state.detail;if(!map||!L||!d)return;const coords=[];(d.track||[]).forEach(p=>{if(validCoord(p.lat,p.lng))coords.push([Number(p.lat),Number(p.lng)]);});(d.checkpoints||[]).forEach(cp=>{if(validCoord(cp.lat,cp.lon))coords.push([Number(cp.lat),Number(cp.lon)]);});if(coords.length===1)map.setView(coords[0],16);else if(coords.length>1)map.fitBounds(L.latLngBounds(coords),{padding:[20,20],maxZoom:17});}
   function prepare(){const raw=(state.detail?.track||[]).filter(p=>validCoord(p.lat,p.lng)&&Number(p.at)>0).sort((a,b)=>Number(a.at)-Number(b.at));if(!raw.length){state.points=[];state.duration=state.current=0;state.heading=null;return;}const start=Math.max(0,Number(state.detail?.result?.startedAtMs||raw[0].at)),finish=Math.max(start,Number(state.detail?.result?.finishedAtMs||raw[raw.length-1].at));state.points=raw.map(p=>({...p,playMs:Math.max(0,Number(p.at)-start)}));state.duration=Math.max(0,finish-start,state.points[state.points.length-1].playMs);state.current=0;state.heading=null;}
   function pointAt(ms){const pts=state.points;if(!pts.length)return null;const t=Math.max(0,Math.min(state.duration,Number(ms)||0));if(t<=pts[0].playMs)return {...pts[0],index:0};const last=pts.length-1;if(t>=pts[last].playMs)return {...pts[last],index:last};let lo=0,hi=last;while(lo+1<hi){const mid=(lo+hi)>>1;if(pts[mid].playMs<=t)lo=mid;else hi=mid;}const a=pts[lo],b=pts[hi],span=Math.max(1,b.playMs-a.playMs),r=(t-a.playMs)/span;return {lat:a.lat+(b.lat-a.lat)*r,lng:a.lng+(b.lng-a.lng)*r,playMs:t,index:lo};}
@@ -72,7 +142,53 @@
   function stop(redraw=true){state.playing=false;state.lastFrame=0;if(state.raf){cancelAnimationFrame(state.raf);state.raf=0;}if(redraw)draw();}
   function removeRacePlanLayer(){if(state.map&&state.racePlan){try{if(state.map.hasLayer(state.racePlan))state.map.removeLayer(state.racePlan);}catch(_){}}cleanupRacePlan();}
   function normalizeBaseLayer(){const map=state.map;if(!map||!state.layers?.mapant)return;removeRacePlanLayer();if(state.base&&map.hasLayer(state.base))return;state.base=state.layers.mapant.addTo(map);state.baseKey="mapant";state.root?.querySelectorAll("[data-r7-layer]").forEach(b=>b.classList.toggle("active",b.dataset.r7Layer==="mapant"));}
-  function close(){stop(false);setLayerMenu(false);removeRacePlanLayer();if(state.baseKey==="custom")state.baseKey="mapant";state.root?.classList.remove("open");document.body.style.overflow="";}
-  async function open(payload={}){const detail=payload.detail||null;if(!detail?.result)throw new Error("No hay datos históricos para analizar.");await loadScript("../../js/v2/maps/runner-marker.js?v=2.0.78",()=>!!globalThis.MILITOPO_RUNNER_MARKER);state.detail=detail;state.classification=payload.classification||null;ensureRoot().classList.add("open");document.body.style.overflow="hidden";q("r7hTitle").textContent=payload.eventName||detail.event?.eventName||"Carrera";q("r7hDescription").textContent=String(detail.event?.description||"").trim().slice(0,500);q("r7hDescription").hidden=!q("r7hDescription").textContent;q("r7hOfficial").textContent=fmtDuration(detail.result.officialDurationMs);q("r7hDistance").textContent=fmtDistance(detail.result.trackDistanceM);q("r7hControls").textContent=`${Math.max(0,Number(detail.result.controlDetectedCount||0))}/${Math.max(0,Number(detail.result.controlExpectedCount||0))}`;q("r7hAccuracy").textContent=Number.isFinite(Number(detail.result.gpsAccuracy?.averageM))?`${Number(detail.result.gpsAccuracy.averageM).toFixed(1)} m`:"—";const my=payload.classification?.my||{};q("r7hRank").innerHTML=`<span><small>GENERAL</small><b>${my.generalRank?`${esc(my.generalRank)}º de ${esc(my.generalRankedCount||my.generalCount||"—")}`:"—"}</b></span><span><small>${esc(my.routeId||detail.result.courseId||"RECORRIDO")}</small><b>${my.routeRank?`${esc(my.routeRank)}º de ${esc(my.routeRankedCount||my.routeCount||"—")}`:"—"}</b></span>`;renderSeq();prepare();await ensureLeaflet();ensureMap();normalizeBaseLayer();renderMap();draw();}
+  function close() {
+    viewGeneration++;
+    layerGeneration++;
+    clearTimeout(layoutTimer);
+    stop(false);
+    setLayerMenu(false);
+    removeRacePlanLayer();
+    if (state.baseKey === "custom") state.baseKey = "mapant";
+    state.map?.remove();
+    Object.assign(state, {
+      map:null, base:null, layers:{}, trackLayer:null, routeLayer:null, checkpointLayer:null, playLayer:null,
+      marker:null, trail:null, objectiveMarker:null, detail:null, classification:null, points:[]
+    });
+    state.checkpointMarkers.clear();
+    state.root?.classList.remove("open");
+    document.body.style.overflow = "";
+  }
+  async function open(payload = {}) {
+    const detail=payload.detail||null;
+    if(!detail?.result)throw new Error("No hay datos históricos para analizar.");
+    const generation=++viewGeneration;
+    layerGeneration++;
+    clearTimeout(layoutTimer);
+    stop(false);
+    try { await loadScript("../../js/v2/maps/runner-marker.js?v=2.0.78",()=>!!globalThis.MILITOPO_RUNNER_MARKER); } catch (error) { if (generation === viewGeneration) throw error; return; }
+    if(generation!==viewGeneration)return;
+    state.detail=detail;
+    state.classification=payload.classification||null;
+    ensureRoot().classList.add("open");
+    document.body.style.overflow="hidden";
+    q("r7hTitle").textContent=payload.eventName||detail.event?.eventName||"Carrera";
+    q("r7hDescription").textContent=String(detail.event?.description||"").trim().slice(0,500);
+    q("r7hDescription").hidden=!q("r7hDescription").textContent;
+    q("r7hOfficial").textContent=fmtDuration(detail.result.officialDurationMs);
+    q("r7hDistance").textContent=fmtDistance(detail.result.trackDistanceM);
+    q("r7hControls").textContent=`${Math.max(0,Number(detail.result.controlDetectedCount||0))}/${Math.max(0,Number(detail.result.controlExpectedCount||0))}`;
+    q("r7hAccuracy").textContent=Number.isFinite(Number(detail.result.gpsAccuracy?.averageM))?`${Number(detail.result.gpsAccuracy.averageM).toFixed(1)} m`:"—";
+    const my=payload.classification?.my||{};
+    q("r7hRank").innerHTML=`<span><small>GENERAL</small><b>${my.generalRank?`${esc(my.generalRank)}º de ${esc(my.generalRankedCount||my.generalCount||"—")}`:"—"}</b></span><span><small>${esc(my.routeId||detail.result.courseId||"RECORRIDO")}</small><b>${my.routeRank?`${esc(my.routeRank)}º de ${esc(my.routeRankedCount||my.routeCount||"—")}`:"—"}</b></span>`;
+    renderSeq();
+    prepare();
+    try { await ensureLeaflet(); } catch (error) { if (generation === viewGeneration) throw error; return; }
+    if(generation!==viewGeneration)return;
+    ensureMap();
+    normalizeBaseLayer();
+    renderMap();
+    draw();
+  }
   globalThis.MILITOPO_RUNNER_HISTORY_V2={open,close,version:VERSION};
 })();
