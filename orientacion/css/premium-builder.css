@@ -460,3 +460,16 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 
 .mpb-field input[type="datetime-local"]{display:block;appearance:none;-webkit-appearance:none;inline-size:100%;min-inline-size:0;max-inline-size:100%;text-align:center}
 .mpb-field input[type="datetime-local"]::-webkit-date-and-time-value{min-width:0;text-align:center}
+
+.iof-measure-dialog{box-sizing:border-box;width:min(27rem,calc(100% - 2rem));max-height:85dvh;overflow:auto;margin:auto;padding:1.25rem;color:#f5f1e6;background:#20291b;border:1px solid #92783f;border-radius:18px}
+.iof-measure-dialog::backdrop{background:rgba(6,12,7,.74)}
+.iof-measure-dialog h3{margin:0;color:#f3d787;text-transform:capitalize}
+.iof-measure-dialog p{margin:.7rem 0 1rem;line-height:1.45}
+.iof-measure-values{display:flex;align-items:end;gap:.65rem}
+.iof-measure-values.stacked{flex-direction:column;align-items:stretch}
+.iof-measure-values label{display:grid;flex:1;min-width:0;gap:.4rem;font-weight:650}
+.iof-measure-values b{padding-bottom:.7rem;color:#f3d787}
+.iof-measure-values input{box-sizing:border-box;width:100%;min-width:0;min-height:44px;background:#11190f;color:#f5f1e6;border:1px solid #92783f;border-radius:8px;padding:.6rem;font-size:16px}
+.iof-measure-dialog footer{display:flex;gap:.65rem;margin-top:1rem}
+.iof-measure-dialog button{flex:1;min-height:44px;padding:.45rem;border:1px solid #92783f;border-radius:9px;background:#283525;color:#f5f1e6;font-weight:750}
+.iof-measure-dialog button[type=submit]{background:#f3d787;color:#221b0b}
