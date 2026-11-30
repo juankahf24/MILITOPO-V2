@@ -8505,6 +8505,69 @@ function effectiveIofFValue(desc){
     return "";
 }
 
+const IOF_DIMENSIONS = {
+    altura_profundidad: {fields:["Altura o profundidad"], help:"Mide la altura o la profundidad del elemento en metros.", examples:["2,5"]},
+    tamano: {fields:["Largo","Ancho"], help:"Introduce las dos dimensiones horizontales del elemento en metros.", examples:["8","4"], separator:"×"},
+    altura_pendiente: {fields:["Lado de arriba","Lado de abajo"], help:"En una ladera, mide la altura del elemento desde el suelo por el lado de arriba y por el de abajo.", examples:["0,5","3,0"], separator:"/"},
+    altura_dos_objetos: {fields:["Primer elemento","Segundo elemento"], help:"Cuando el control está entre dos elementos, indica sus alturas en metros. Se imprimen una encima de la otra, en ese orden.", examples:["2,0","3,0"]}
+};
+function readIofDimension(value){
+    const [kind,...values]=String(value||"").split(":");
+    if(!Object.hasOwn(IOF_DIMENSIONS,kind))return null;
+    const spec=IOF_DIMENSIONS[kind];
+    const filled=values.length===spec.fields.length && values.every(v=>v.length<=24 && /^(?:\d+(?:[.,]\d+)?|[.,]\d+)$/.test(v));
+    return {kind,spec,values,filled};
+}
+function iofDimensionText(dim){
+    return dim.filled ? dim.values.join(dim.spec.separator ? " "+dim.spec.separator+" " : " y ") : "";
+}
+function iofDimensionSvg(dim){
+    if(!dim.filled)return "";
+    const [a,b]=dim.values;
+    function number(value,x,y,size,width){
+        const fit=Math.min(size,width/(0.65*value.length));
+        return `<text x="${x}" y="${y}" text-anchor="middle" font-family="Arial,sans-serif" font-size="${fit}" font-weight="bold" fill="currentColor" stroke="none">${escapeHtml(value)}</text>`;
+    }
+    let content;
+    if(dim.kind==="altura_pendiente"){
+        content=number(a,30,34,32,53)+'<line x1="10" y1="90" x2="90" y2="10" style="stroke:currentColor;stroke-width:3"/>'+number(b,70,85,32,53);
+    }else if(dim.kind==="altura_dos_objetos"){
+        content=number(a,50,40,39,96)+number(b,50,86,39,96);
+    }else{
+        content=number(b ? a+"×"+b : a,50,64,46,98);
+    }
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 100 100" role="img" aria-label="${escapeHtml(iofDimensionText(dim))}">${content}</svg>`;
+}
+function editIofDimension(id,kind){
+    const dim=readIofDimension(kind);
+    if(!dim || !state.points?.[id] || document.querySelector(".iof-measure-dialog[open]") || rejectProtectedRaceMutation("editar descripciones IOF"))return;
+    const current=readIofDimension(state.iofDescriptions?.[id]?.f);
+    const eventId=state.eventId;
+    const dialog=document.createElement("dialog");
+    dialog.className="iof-measure-dialog";
+    dialog.setAttribute("aria-labelledby","iofMeasureTitle");
+    const {spec}=dim;
+    const fields=spec.fields.map((label,i)=>{
+        const value=current?.kind===kind && current.filled ? current.values[i] : "";
+        return `<label>${label} (m)<input type="text" inputmode="decimal" autocomplete="off" required maxlength="24" pattern="[0-9]+([.,][0-9]+)?|[.,][0-9]+" title="Escribe una medida en metros, con coma o punto decimal." value="${escapeHtml(value)}" placeholder="Ej. ${spec.examples[i]}"></label>`;
+    });
+    dialog.innerHTML=`<form><h3 id="iofMeasureTitle">${escapeHtml(iofOptionTextOnly("f",kind))}</h3><p>${spec.help}</p><div class="iof-measure-values ${kind==='altura_dos_objetos'?'stacked':''}">${fields.join(spec.separator ? '<b aria-hidden="true">'+spec.separator+'</b>' : '')}</div><footer><button type="button">Cancelar</button><button type="submit">Guardar medida</button></footer></form>`;
+    dialog.querySelector('[type="button"]').onclick=()=>dialog.close();
+    dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+    dialog.querySelector("form").onsubmit=e=>{
+        e.preventDefault();
+        if(state.eventId!==eventId || !state.points?.[id]){dialog.close();return;}
+        const values=Array.from(dialog.querySelectorAll("input"),input=>input.value.trim());
+        const encoded=[kind,...values].join(":");
+        if(!readIofDimension(encoded)?.filled)return;
+        const result=militopoPremiumUpdateIof(id,"f",encoded);
+        dialog.close();
+        if(!result.ok)toast(result.error);
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+}
+
 function iofFUsesSecondObject(fValue){
     const v=String(fValue||"");
     return v==="combo_cruce" || v==="combo_union";
@@ -8574,6 +8637,7 @@ function ensureIofDescriptions(){
     const validFields=["c","d","e","f","g","h","combo"];
     const isValid=(field,value)=>{
         if(!value)return true;
+        if(field==="f" && readIofDimension(value)?.filled)return true;
         if(field==="e"){
             return (IOF_OPTIONS.e||[]).some(x=>x[0]===value) || (IOF_OPTIONS.d||[]).some(x=>x[0]===value);
         }
@@ -8632,6 +8696,8 @@ function cleanIofLabel(label){
 function iofOfficialSymbol(group,value){
     const g=String(group||"");
     const v=String(value||"");
+    const dimension=g==="f" && readIofDimension(v);
+    if(dimension)return iofDimensionSvg(dimension);
     if(g==="f"&&isIofFComboValue(v))return iofComboSymbolSvg(comboKeyFromFValue(v));
     if(g==="combo")return iofComboSymbolSvg(v);
     return (IOF_SYMBOLS[g]&&IOF_SYMBOLS[g][v])||"";
@@ -8710,7 +8776,10 @@ function iofSymbol(group,value){
     if(g!=="f"&&customIofSymbols&&customIofSymbols[g]&&customIofSymbols[g][v]) return customIofSymbols[g][v];
     return iofOfficialSymbol(g,v);
 }
-function iofText(group,value){return iofOptionTextOnly(group,value);}
+function iofText(group,value){
+    const dimension=group==="f" && readIofDimension(value);
+    return dimension ? iofDimensionText(dimension) : iofOptionTextOnly(group,value);
+}
 
 
 function loadCustomIofSymbols(){
@@ -8973,13 +9042,15 @@ function renderIofDescriptionsEditor(){
 function iofSelectHtml(id,field,label,value){
     const sourceOptions=field==="e"?iofEOptionsForPoint(id):(IOF_OPTIONS[field]||[]);
     const optionGroup=field==="e"&&iofEUsesDOptions((state.iofDescriptions&&state.iofDescriptions[id])||{})?"d":field;
+    const dimension=field==="f" && readIofDimension(value);
+    const selected=dimension ? dimension.kind : value;
     const options=sourceOptions.map(([val,txt])=>{
-        return `<option value="${escapeHtml(val)}" ${val===(value||"")?"selected":""}>${escapeHtml(iofOptionLabel(optionGroup,val))}</option>`;
+        return `<option value="${escapeHtml(val)}" ${val===(selected||"")?"selected":""}>${escapeHtml(iofOptionLabel(optionGroup,val))}</option>`;
     }).join("");
     const cSvg=`<svg class="iof-c-letter-svg" viewBox="0 0 28 28" aria-label="C" role="img"><path d="M19.2 7.7C17.9 6.6 16.2 6 14.3 6C10.4 6 7.7 9.2 7.7 14C7.7 18.8 10.4 22 14.3 22C16.3 22 18 21.4 19.3 20.3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`;
     const labelHtml=field==="c"?`<label class="iof-c-label-fixed">${cSvg}<span class="iof-c-dot">·</span><span>SIMILAR</span></label>`:`<label>${escapeHtml(label)}</label>`;
-    const fEditButton="";
-    return `<div>${labelHtml}<select onchange="updateIofDescription('${id}','${field}',this.value)">${options}</select>${fEditButton}</div>`;
+    const fEditButton=dimension ? `<button type="button" data-point="${escapeHtml(id)}" data-kind="${dimension.kind}" onclick="editIofDimension(this.dataset.point,this.dataset.kind)">Editar medida</button>` : "";
+    return `<div>${labelHtml}<select onchange="if('${field}'==='f' && readIofDimension(this.value)){const kind=this.value; this.value=this.dataset.previous; editIofDimension('${id}',kind)}else updateIofDescription('${id}','${field}',this.value)" data-previous="${escapeHtml(selected||"")}">${options}</select>${fEditButton}</div>`;
 }
 
 
@@ -9284,7 +9355,7 @@ function iofDescriptionsSheetHtml(){
             <td class="symbol">${String(symbol||"").startsWith("<svg")?symbol:escapeHtml(symbol||"")}</td>
             <td>${escapeHtml(io.dText||p.desc||"")}</td>
             <td>${escapeHtml(io.eText||"")}</td>
-            <td>${escapeHtml(io.fText||"")}</td>
+            <td class="symbol">${readIofDimension(io.f) ? renderIofCellSymbol(io.fSymbol) : escapeHtml(io.fText||"")}</td>
             <td>${escapeHtml(io.gText||"")}</td>
             <td>${escapeHtml(io.hText||"")}</td>
             <td>${escapeHtml(io.text||"")}</td>
@@ -9348,7 +9419,7 @@ function allControlsPlanIofRows(pointIds){
             c:(io.cSymbol||raw("c")||""),
             d:(io.dSymbol||raw("d")||""),
             e:(io.eSymbol||raw("e")||""),
-            f:(io.fSymbol||io.fText||raw("f")||raw("combo")||""),
+            f:(io.fSymbol||io.fText||""),
             g:(io.gSymbol||raw("g")||""),
             h:(io.hSymbol||raw("h")||"")
         };
@@ -9529,7 +9600,7 @@ function participantPlanHtml(route){
             order:isStart?"▷":isFinish?"◎":n, markerOrder:n,
             type:isStart?"START":isFinish?"FINISH":"CONTROL",
             c:(io.cSymbol||raw("c")||""), d:(io.dSymbol||raw("d")||""), e:(io.eSymbol||raw("e")||""),
-            f:(io.fSymbol||io.fText||raw("f")||raw("combo")||""), g:(io.gSymbol||""), h:(io.hSymbol||raw("h")||"")
+            f:(io.fSymbol||io.fText||""), g:(io.gSymbol||""), h:(io.hSymbol||raw("h")||"")
         };
     });
 
@@ -11790,6 +11861,7 @@ function militopoPremiumIofModel(id){
         const symbolGroup=field==="e"&&iofEUsesDOptions(desc)?"d":field;
         return source.map(([value,label])=>({
             value:String(value||""),
+            manual:field==="f" && !!readIofDimension(value),
             label:iofOptionLabel(symbolGroup,value),
             text:iofOptionTextOnly(symbolGroup,value),
             symbol:iofSymbol(symbolGroup,value)
@@ -11804,9 +11876,10 @@ function militopoPremiumIofModel(id){
         baseOk:base.ok===true,
         missing:[...(base.missing||[])],
         complete:isIofComplete(id),
+        dimension:readIofDimension(fValue)?.kind||"",
         description:{
             c:String(desc.c||""),d:String(desc.d||""),e:String(desc.e||""),
-            f:String(fValue||""),g:String(desc.g||""),h:String(desc.h||""),
+            f:String(readIofDimension(fValue)?.kind||fValue||""),g:String(desc.g||""),h:String(desc.h||""),
             combo:String(desc.combo||""),text:String(desc.text||point.desc||"")
         },
         previewHtml:iofPreviewCells(id),
@@ -11932,6 +12005,7 @@ window.MILITOPO_R2_BRIDGE={
             return {ok:true,imported:matches.length};
         }catch(error){for(const [id,p] of Object.entries(previous))state.points[id]=p;saveState();return {ok:false,error:String(error?.message||error)};}
     },
+    editIofDimension,
     getIofModel(id){return militopoPremiumIofModel(id);},
     getIofSummary(){return militopoPremiumIofSummary();},
     updateIof(id,field,value){return militopoPremiumUpdateIof(id,field,value);},
