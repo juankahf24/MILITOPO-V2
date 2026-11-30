@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.0.90";
+const BUILD_ID="2.0.91";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -161,7 +161,7 @@ async function canActivateMilitopoUpdate() {
   try {
     const cache = await caches.open("militopo-v2-update-guard");
     const scope = self.registration.scope;
-    const root = scope.includes("/orientacion/") ? scope.slice(0,scope.indexOf("orientacion/")) : scope;
+    const root = new URL("../",scope);
     for (const path of ["__militopo_active_race_lock__", "orientacion/participante/__militopo_active_race_lock__"]) {
       const response = await cache.match(new URL(path,root).href);
       if (!response) continue;
