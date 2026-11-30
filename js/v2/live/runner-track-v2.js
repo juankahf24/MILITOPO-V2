@@ -16,7 +16,7 @@ const ACK_TIMEOUT_MS = 12000;
 
 const state = {
   services: null, context: null, key: "", queue: [], active: false,
-  flushing: false, timer: null, sent: 0, lastError: "", lastSeq: 0,
+  flushPromise: null, drainRequested: false, timer: null, sent: 0, lastError: "", lastSeq: 0,
   storageFailed: false, storageFailures: 0, hasStorageGap: false,
   recordChain: Promise.resolve(), dbPromise: null,
   recovering: false, registeringHistory: false, recoveryTimer: null, recoveryEpoch: 0
@@ -259,14 +259,14 @@ function recoveryStatus(status, detail = {}) {
 // identidad conocida y sesión Firebase coincidente. Prioridad a la carrera actual.
 async function recoverPending() {
   const user = globalThis.MILITOPO_V2_AUTH;
-  if (state.recovering || state.registeringHistory || state.active || state.flushing || navigator.onLine === false ||
+  if (state.recovering || state.registeringHistory || state.active || state.flushPromise || navigator.onLine === false ||
       user?.role !== "runner" || !user.uid) return false;
   const epoch = state.recoveryEpoch;
   state.recovering = true;
   let complete = true;
   try {
     const { auth } = await services();
-    const allowed = () => epoch === state.recoveryEpoch && !state.active && !state.flushing &&
+    const allowed = () => epoch === state.recoveryEpoch && !state.active && !state.flushPromise &&
       navigator.onLine !== false && auth?.currentUser?.uid === user.uid &&
       globalThis.MILITOPO_V2_AUTH?.uid === user.uid && globalThis.MILITOPO_V2_AUTH?.role === "runner";
     if (!allowed()) return false;
@@ -316,9 +316,9 @@ async function recoverPending() {
 // El historial ya descargado contiene propietario, evento y run exactos.
 // Solo enlazar claves locales idénticas; no dividir claves ni inferir run/owner.
 async function registerHistory(rows, uid) {
-  if (!Array.isArray(rows) || !uid || state.registeringHistory || state.recovering || state.active || state.flushing) return false;
+  if (!Array.isArray(rows) || !uid || state.registeringHistory || state.recovering || state.active || state.flushPromise) return false;
   const epoch = state.recoveryEpoch;
-  const allowed = () => epoch === state.recoveryEpoch && !state.active && !state.flushing &&
+  const allowed = () => epoch === state.recoveryEpoch && !state.active && !state.flushPromise &&
     globalThis.MILITOPO_V2_AUTH?.uid === uid && globalThis.MILITOPO_V2_AUTH?.role === "runner" &&
     state.services?.auth?.currentUser?.uid === uid;
   state.registeringHistory = true;
@@ -377,7 +377,10 @@ function scheduleRecovery() {
 async function flush({ force = false } = {}) {
   // Si hay un punto guardándose, no enviar antes de confirmar su durabilidad.
   await state.recordChain;
-  if (state.flushing) return false;
+  if (state.flushPromise) {
+    if (force) state.drainRequested = true;
+    return state.flushPromise;
+  }
   if (!state.queue.length) { if (!state.storageFailed) emit("synced"); return !state.storageFailed; }
   const context = state.context ? { ...state.context } : null;
   const base = trackBasePath(context), runKey = storageKey(context);
@@ -386,7 +389,11 @@ async function flush({ force = false } = {}) {
     emit("offline", { message: "Sin conexión. El track está en el dispositivo." });
     return false;
   }
-  state.flushing = true;
+  state.drainRequested = force;
+  state.flushPromise = Promise.resolve().then(() => sendQueued(context, runKey));
+  return state.flushPromise;
+}
+async function sendQueued(context, runKey) {
   emit("syncing");
   try {
     do {
@@ -404,17 +411,17 @@ async function flush({ force = false } = {}) {
       state.lastError = "";
       state.storageFailed = false;
       emit(state.queue.length ? "syncing" : "synced");
-    } while (force && state.queue.length);
+    } while (state.drainRequested && state.queue.length);
     return state.queue.length === 0 && !state.storageFailed;
   } catch (error) {
     state.lastError = String(error?.message || error);
     emit(navigator.onLine === false ? "offline" : "error", { message: state.lastError });
     return false;
-  } finally { state.flushing = false; }
+  } finally { state.flushPromise = null; state.drainRequested = false; }
 }
 async function start(context) {
   if (state.active && state.key === storageKey(context)) return true;
-  if (state.flushing) { failStorage(new Error("Hay una sincronización GPS anterior en curso.")); return false; }
+  if (state.flushPromise) { failStorage(new Error("Hay una sincronización GPS anterior en curso.")); return false; }
   await state.recordChain;
   state.active = false;
   try {
