@@ -1,3 +1,4 @@
+import { observeVisible } from "../ui/observe-visible.js?v=2.0.86";
 /* MILITOPO V2 · G5 · Cartografía del mapa Live del organizador.
    Base seleccionable: MAPANT / IGN / AÉREO / PLANO CARRERA.
    Las capas Live (balizas, corredores y trazas) permanecen por encima al cambiar de fondo. */
@@ -119,6 +120,9 @@ function ensureStyles() {
   document.head.appendChild(style);
 }
 
+let mapVisible = false;
+let mapRetry = 0;
+let unobserveMap;
 function ensurePanel() {
   if (state.panel?.isConnected) return state.panel;
   const monitor = document.getElementById("m2OrganizerLiveMonitor");
@@ -174,7 +178,17 @@ function ensurePanel() {
   panel.querySelector("#m2G5FitBtn")?.addEventListener("click", () => fitAll(true));
   state.panel = panel;
   render();
-  queueMicrotask(() => ensureMap());
+  unobserveMap?.();
+  unobserveMap = observeVisible(panel.querySelector("#m2G5Map"), visible => {
+    mapVisible = visible;
+    if (visible) {
+      state.map?.invalidateSize();
+      redrawMap();
+    } else {
+      clearTimeout(mapRetry);
+      mapRetry = 0;
+    }
+  });
   return panel;
 }
 
@@ -207,16 +221,22 @@ function buildBaseLayers(L) {
     aerial:createIgnStableLayer(L,"aerial",{maxNativeZoom:19,maxZoom:25})
   };
 }
-function ensureMap() {
-  if (state.mapReady || !state.panel?.isConnected) return state.map;
+function ensureMap(interactive = false) {
+  if ((!mapVisible && !interactive) || state.mapReady || !state.panel?.isConnected) return state.map;
   const L = globalThis.L;
   const node = state.panel.querySelector("#m2G5Map");
   if (!L || !node) {
     state.lastError = "El motor de mapa todavía no está disponible.";
     render();
-    setTimeout(ensureMap, 500);
+    if (!mapRetry) mapRetry = setTimeout(() => {
+      mapRetry = 0;
+      ensureMap();
+    }, 500);
     return null;
   }
+  clearTimeout(mapRetry);
+  mapRetry = 0;
+  if (state.lastError === "El motor de mapa todavía no está disponible.") state.lastError = "";
   state.map = L.map(node, { zoomControl:true, preferCanvas:true, maxZoom:25, zoomSnap:.25, zoomDelta:.5 }).setView([40.2, -3.7], 5);
   state.baseLayers = buildBaseLayers(L);
   state.baseLayer = state.baseLayers.mapant.addTo(state.map);
@@ -226,7 +246,7 @@ function ensureMap() {
   state.trackLayer = L.layerGroup().addTo(state.map);
   state.mapReady = true;
   renderLayerState();
-  setTimeout(() => state.map?.invalidateSize?.(), 100);
+  state.map.invalidateSize();
   redrawMap();
   return state.map;
 }
@@ -267,7 +287,7 @@ function bringLiveLayersToFront() {
   });
 }
 async function switchBaseLayer(key) {
-  if (!state.mapReady) ensureMap();
+  if (!state.mapReady) ensureMap(true);
   if (!state.map) return false;
   const wanted = ["mapant","ign","aerial","custom"].includes(String(key)) ? String(key) : "mapant";
   if (wanted === state.baseLayerKey && (wanted !== "custom" || state.racePlanLayer)) return true;
@@ -411,6 +431,7 @@ function redrawTrack() {
 }
 
 function redrawMap() {
+  if (!mapVisible) return;
   if (!state.mapReady) { ensureMap(); return; }
   redrawCheckpoints();
   redrawRunners();
@@ -671,10 +692,7 @@ function init() {
     });
   });
   globalThis.addEventListener("online", () => { const id = eventIdNow(); if (id) bindEvent(id); });
-  globalThis.addEventListener("resize", () => state.map?.invalidateSize?.());
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") setTimeout(() => state.map?.invalidateSize?.(), 120);
-  });
+  globalThis.addEventListener("resize", () => { if (mapVisible) state.map?.invalidateSize(); });
   if (globalThis.MILITOPO_V2_AUTH) onAuth({ detail:globalThis.MILITOPO_V2_AUTH });
 }
 

@@ -1,3 +1,4 @@
+import { observeVisible } from "../ui/observe-visible.js?v=2.0.86";
 /* MILITOPO V2 · F2C · Monitor Live del organizador.
    Solo lectura sobre Realtime Database V2.
    El Live heredado queda oculto en el organizador y se mantiene intacto como respaldo hasta F3. */
@@ -100,9 +101,17 @@ function refreshOfficialClocks() {
     if (syncEl) updateClockCell(syncEl, fmtAgo(Number(tr.dataset.lastSeen || 0)));
   });
 }
-function ensureClockTimer() {
-  if (state.clockTimer) return;
-  state.clockTimer = setInterval(refreshOfficialClocks, 1000);
+let tableVisible = false;
+let unobserveTable;
+function syncClockTimer() {
+  const needed = tableVisible && canManage() && state.panel?.querySelector('#m2F2CBody tr[data-started-at]:not([data-started-at="0"]):not([data-started-at=""])');
+  if (!needed) {
+    clearInterval(state.clockTimer);
+    state.clockTimer = null;
+  } else if (!state.clockTimer) {
+    refreshOfficialClocks();
+    state.clockTimer = setInterval(refreshOfficialClocks, 1000);
+  }
 }
 async function services() {
   if (!state.services) state.services = await globalThis.MILITOPO_V2.firebase();
@@ -176,7 +185,12 @@ function ensurePanel() {
     if (nav) nav.insertAdjacentElement("beforebegin", panel); else step.appendChild(panel);
   }
   panel.querySelector("#m2StartPermissions").addEventListener("click", approveStart);
+  unobserveTable?.();
   state.panel = panel;
+  unobserveTable = observeVisible(panel.querySelector("#m2F2CBody"), visible => {
+    tableVisible = visible;
+    syncClockTimer();
+  });
   render();
   return panel;
 }
@@ -305,6 +319,7 @@ function render() {
   if (!canManage()) {
     chip.textContent = "SIN PERMISOS";
     message.textContent = "Se necesita una cuenta verificada de ORGANIZADOR o SÚPER ADMINISTRADOR.";
+    syncClockTimer();
     return;
   }
   const pending = rows.filter(r => ["not_started","ready"].includes(normalizedStatus(r))).length;
@@ -336,10 +351,12 @@ function render() {
 
   if (!state.runId && !rows.length) {
     body.innerHTML = `<tr><td colspan="11">Todavía no hay corredores autorizados para el seguimiento.</td></tr>`;
+    syncClockTimer();
     return;
   }
   if (!rows.length) {
     body.innerHTML = `<tr><td colspan="11">La sesión no tiene corredores autorizados.</td></tr>`;
+    syncClockTimer();
     return;
   }
   body.innerHTML = rows.map(row => {
@@ -386,8 +403,7 @@ function render() {
       <td>${esc(fmtTime(finishedAt))}</td>
     </tr>`;
   }).join("");
-  refreshOfficialClocks();
-  ensureClockTimer();
+  syncClockTimer();
 }
 function clearListeners() {
   try { state.unsubActive?.(); } catch (_) {}
