@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.0.88";
+const BUILD_ID="2.0.89";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
@@ -21,7 +21,7 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.0.78",
   "../js/premium/experience-picker.js?v=2.0.82",
-  "./runner-home-v4.js?v=2.0.87",
+  "./runner-home-v4.js?v=2.0.89",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -33,7 +33,7 @@ const APP_SHELL=[
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "./runner-history-v2.js?v=2.0.87","./runner-live-loader.js?v=2.0.78","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-history-v2.js?v=2.0.89","./runner-live-loader.js?v=2.0.78","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
