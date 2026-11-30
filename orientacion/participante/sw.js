@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.0.91";
+const BUILD_ID="2.0.92";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
@@ -21,7 +21,7 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.0.78",
   "../js/premium/experience-picker.js?v=2.0.82",
-  "./runner-home-v4.js?v=2.0.91",
+  "./runner-home-v4.js?v=2.0.92",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -33,7 +33,7 @@ const APP_SHELL=[
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "./runner-history-v2.js?v=2.0.89","./runner-live-loader.js?v=2.0.91","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-history-v2.js?v=2.0.89","./runner-live-loader.js?v=2.0.92","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -51,7 +51,7 @@ const APP_SHELL=[
   "../../js/v2/live/runner-session-v2.js?v=v2-f210-close-presence-20261031",
   "../js/live/live-phase2.js?v=v2-f231-sin-archivado-20261102",
   "../../js/v2/maps/race-plan-history.js?v=v2-r7e-runner-coherence-20261008",
-  "../../js/v2/live/runner-track-v2.js?v=v2-p03-gps-reconciliation-20261023",
+  "../../js/v2/live/runner-track-v2.js?v=2.0.92",
   "../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
   "../../js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928",
   "./runner-controls-v2.js?v=2.0.91",
