@@ -353,6 +353,7 @@ function iofEditorHtml(selected){
       ${[["c","C · SIMILAR"],["d","D · ELEMENTO"],["e","E · ASPECTO"],["f","F · DIMENSIÓN"],["g","G · SITUACIÓN"],["h","H · INFO"]].map(([key,label])=>`<label><span>${label}</span><select data-mpb-iof-field="${key}" data-mpb-iof-point="${esc(selected.id)}" ${model.placed?"":"disabled"}>${optionHtml(model.options?.[key],model.description?.[key])}</select></label>`).join("")}
       <label class="mpb-iof-text"><span>TEXTO / NOTA <em>OPCIONAL</em></span><input type="text" data-mpb-iof-field="text" data-mpb-iof-point="${esc(selected.id)}" value="${esc(model.description?.text||"")}" maxlength="120" ${model.placed?"":"disabled"} placeholder="Observación auxiliar"></label>
     </div>
+    ${model.dimension&&model.placed?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-measure="${esc(selected.id)}">Editar medida · F</button>`:""}
     <div class="mpb-iof-actions">${model.complete?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-iof-pending="${esc(selected.id)}">EDITAR / MARCAR PENDIENTE</button>`:""}<button type="button" class="mpb-btn mpb-btn-primary" data-mpb-iof-save-next="${esc(selected.id)}" ${model.placed?"":"disabled"}>${model.complete?"SIGUIENTE PUNTO":"GUARDAR Y SIGUIENTE"} <span>→</span></button></div>
     ${model.readableText?`<p class="mpb-iof-readable">${esc(model.readableText)}</p>`:""}
   </section>`;
@@ -986,6 +987,15 @@ async function onInput(event){
   if(target?.id==="mpbAtakFile"&&event.type==="change"){const file=target.files?.[0];await readAtakFile(file);target.value="";return}
   if(target?.id==="mpbRouteCount"){if(event?.type==="change")await handleRouteCountChange(target.value);return}
   if(target?.id==="mpbLocationSearch"&&event?.type==="input"){state.draft.locationName=String(target.value||"").trimStart();state.draft.lat="";state.draft.lon="";state.locationResults=[];saveDraft();state.blockerMessage="";footer();return}
+  if(event.type==="change" && target?.dataset?.mpbIofField==="f"){
+    const id=target.dataset.mpbIofPoint, kind=target.value, api=r2();
+    const model=api?.getIofModel(id);
+    if(model?.options.f.some(option=>option.value===kind && option.manual)){
+      target.value=model.description.f;
+      api.editIofDimension(id,kind);
+      return;
+    }
+  }
   if(target?.matches?.("[data-mpb-iof-field]")&&event.type==="change"){const result=r2()?.updateIof?.(target.dataset.mpbIofPoint,target.dataset.mpbIofField,target.value);if(!result?.ok)notify(result?.error||"No se pudo actualizar la descripción IOF.");refreshControlsUi();return}
   if(target?.id==="mpbCustomMapLibrary"&&event.type==="change"){selectCustomMap(target.value);return}
   syncInputs();state.blockerMessage="";footer();
@@ -994,6 +1004,11 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.matches("[data-mpb-measure]")){
+    const id=t.dataset.mpbMeasure, api=r2();
+    api.editIofDimension(id,api.getIofModel(id).dimension);
+    return;
+  }
   if(t.matches("[data-mpb-type],[data-mpb-restore-local],[data-mpb-layer]"))state.freshPristine=false;
   if(t.matches("[data-mpb-print-review]")){state.printAdjust=false;showPrintMap();return}
   if(t.matches("[data-mpb-print-adjust]")){if(!printEditable())return;state.printAdjust=!state.printAdjust;showPrintMap();return}
