@@ -4,6 +4,7 @@
   var VERSION = "militopo-r5b-utm-atak-20261019";
   var files = [
     "js/config/iof-symbols-baked.js",
+    "js/config/iof-g-editor.js",
     "js/core/app-main.js",
     "js/pdf/pdf-professional.js",
     "js/results/results-v16.js",
@@ -15,6 +16,6 @@
     base = current.split("/").slice(0, -1).join("/") + "/";
   }
   for (var i = 0; i < files.length; i++) {
-    document.write('<script src="' + base + files[i].replace(/^js\//, "") + '?v=' + ((files[i] === "js/core/app-main.js" || files[i] === "js/config/iof-symbols-baked.js") ? "2.0.88" : files[i] === "js/results/results-classification-fix.js" ? "2.0.26" : files[i] === "js/pdf/pdf-professional.js" ? "2.0.42" : VERSION) + '"><\/script>');
+    document.write('<script src="' + base + files[i].replace(/^js\//, "") + '?v=' + ((files[i] === "js/core/app-main.js" || files[i] === "js/config/iof-g-editor.js") ? "2.0.96" : files[i] === "js/config/iof-symbols-baked.js" ? "2.0.88" : files[i] === "js/results/results-classification-fix.js" ? "2.0.26" : files[i] === "js/pdf/pdf-professional.js" ? "2.0.42" : VERSION) + '"><\/script>');
   }
 })();
