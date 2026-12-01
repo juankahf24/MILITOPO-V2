@@ -21,13 +21,26 @@ window.MilitopoGEditor = (() => {
     const strokes = entry.lines.map(points => points.length === 1
       ? '<circle class="fill" cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="2.5"/>'
       : '<polyline points="'+points.map(p=>p.join(",")).join(" ")+'"/>').join("");
-    if (original && !angle && !strokes) return original;
+    const figures = (entry.shapes || []).map(shape => {
+      const [x,y] = shape.from, [ex,ey] = shape.to;
+      if (shape.type === "line") return '<line x1="'+x+'" y1="'+y+'" x2="'+ex+'" y2="'+ey+'"/>';
+      if (shape.type === "circle") {
+        const radius = Math.min(Math.hypot(ex-x,ey-y),x,y,100-x,100-y);
+        return '<circle cx="'+x+'" cy="'+y+'" r="'+radius+'"/>';
+      }
+      return '<rect x="'+Math.min(x,ex)+'" y="'+Math.min(y,ey)+'" width="'+Math.abs(ex-x)+'" height="'+Math.abs(ey-y)+'" style="fill:none;stroke:#111;stroke-width:4"/>';
+    }).join("");
+    if (original && !angle && !strokes && !figures) return original;
     const base = original ? original.replace(/^<svg\b/,'<svg width="100" height="100"') : shape;
-    return '<svg xmlns="http://www.w3.org/2000/svg" class="iof-g-svg" viewBox="0 0 100 100"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate('+angle+' 50 50)">'+base+'</g>'+strokes+'</g></svg>';
+    return '<svg xmlns="http://www.w3.org/2000/svg" class="iof-g-svg" viewBox="0 0 100 100"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate('+angle+' 50 50)">'+base+'</g>'+strokes+figures+'</g></svg>';
+  }
+  function validPoint(p) {
+    return Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
   }
   function valid(e) {
     return e && /^[a-z0-9_]+$/.test(e.id) && typeof e.name==="string" && e.name.trim().length &&
       (Object.hasOwn(originals,e.base)||Object.hasOwn(templates,e.base)||e.base==="blank") &&
+      (e.shapes === undefined || (Array.isArray(e.shapes) && e.shapes.every(shape => ["line","circle","rect"].includes(shape.type) && validPoint(shape.from) && validPoint(shape.to)))) &&
       Number.isInteger(e.direction)&&e.direction>=0&&e.direction<8&&Array.isArray(e.lines)&&
       e.lines.every(line=>Array.isArray(line)&&line.length&&line.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=100)));
   }
@@ -54,29 +67,35 @@ window.MilitopoGEditor = (() => {
       <label>Símbolo que vas a editar<select data-id></select></label>
       <label>Plantilla<select data-base></select></label><label data-dir-label>Orientación<select data-dir></select></label>
       <label>Nombre en la tabla G<input data-name maxlength="90" autocomplete="off"></label>
+      <label>Herramienta<select data-tool><option value="free">Trazo libre</option><option value="line">Línea recta</option><option value="circle">Círculo</option><option value="rect">Rectángulo</option></select></label>
+      <small data-help></small>
       <div data-pad aria-label="Vista previa y zona de dibujo"></div>
-      <small>Dibuja con el dedo sobre el símbolo. Para crear uno desde cero, elige «Dibujo libre».</small>
-      <button data-undo>Deshacer trazo</button><div class="g-actions"><button data-save>Guardar cambios</button><button data-new>Añadir como nuevo</button></div>
+      <small>Puedes añadir varias líneas rectas para formar un polígono. Para crear un símbolo desde cero, elige la plantilla «Dibujo libre».</small>
+      <button data-undo>Deshacer último elemento</button><div class="g-actions"><button data-save>Guardar cambios</button><button data-new>Añadir como nuevo</button></div>
       <p data-status role="status"></p><footer><button data-export>Exportar catálogo</button><button data-close>Cerrar</button></footer>`;
     document.body.append(d);
     const q=s=>d.querySelector(s), id=q("[data-id]"),base=q("[data-base]"),dir=q("[data-dir]"),name=q("[data-name]"),pad=q("[data-pad]"),status=q("[data-status]");
-    let lines=[],drawing=null,dirty=false;
+    const tool=q("[data-tool]");
+    let lines=[],shapes=[],history=[],drawing=null,dirty=false;
+    const help = {free:"Dibuja con el dedo.",line:"Arrastra desde el inicio hasta el final de la línea.",circle:"Toca el centro y arrastra para ajustar el radio del círculo.",rect:"Arrastra entre dos esquinas opuestas del rectángulo."};
+    tool.onchange=()=>{q("[data-help]").textContent=help[tool.value];};
+    tool.onchange();
     function populate(key){id.replaceChildren(...options.filter(([v])=>v).map(([v,n])=>new Option(n,v)));id.value=key||id.options[0].value;}
     base.add(new Option("Gráfico original","original"));base.add(new Option("Dibujo libre","blank"));
     for(const [k,[label]] of Object.entries(templates))base.add(new Option(label,k));
     directions.forEach((v,i)=>dir.add(new Option(v,String(i))));
     let originalKey="",editing="";
-    function entry(){return {id:editing,name:name.value.trim(),base:base.value==="original"?originalKey:base.value,direction:Number(dir.value),lines};}
+    function entry(){return {id:editing,name:name.value.trim(),base:base.value==="original"?originalKey:base.value,direction:Number(dir.value),lines,shapes};}
     function paint(){
       const compass=Object.hasOwn(templates,base.value) && base.value!=="curva";
       for(let i=0;i<8;i++)dir.options[i].text=compass?directions[i]:i*45+"°";
       dir.previousSibling.textContent=compass?"Orientación":"Giro respecto al dibujo original";
       dir.disabled=base.value==="blank";
-      pad.innerHTML=geometry(entry());q("[data-undo]").disabled=!lines.length;}
+      pad.innerHTML=geometry(entry());q("[data-undo]").disabled=!lines.length&&!shapes.length;}
     function load(){editing=id.value;const e=drafts.get(editing);originalKey=e?.base||editing;
       base.options[0].disabled=!Object.hasOwn(originals,originalKey);
       base.value=base.options[0].disabled?e.base:"original";dir.value=String(e?.direction||0);
-      name.value=id.selectedOptions[0].text;lines=structuredClone(e?.lines||[]);drawing=null;dirty=false;paint();}
+      name.value=id.selectedOptions[0].text;lines=structuredClone(e?.lines||[]);shapes=structuredClone(e?.shapes||[]);history=[...lines.map(()=>"free"),...shapes.map(()=>"shape")];drawing=null;dirty=false;paint();}
     populate(selected);load();
     id.onchange=()=>{if(dirty&&!confirm("¿Descartar los cambios sin guardar?")){id.value=editing;return;}status.textContent="";load();};
     function changeTemplate(){dirty=true;
@@ -84,13 +103,40 @@ window.MilitopoGEditor = (() => {
       paint();}
     base.onchange=dir.onchange=changeTemplate;name.oninput=()=>{dirty=true;};
     function point(e){const rect=pad.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top].map(v=>Math.max(0,Math.min(100,Math.round(v*100/rect.width))));}
-    pad.onpointerdown=e=>{if(!e.isPrimary||e.button!==0)return;drawing=[point(e)];lines.push(drawing);dirty=true;pad.setPointerCapture(e.pointerId);paint();};
-    pad.onpointermove=e=>{if(!drawing||!e.isPrimary)return;const p=point(e),last=drawing.at(-1);if(p[0]!==last[0]||p[1]!==last[1]){drawing.push(p);paint();}};
+    pad.onpointerdown=e=>{
+      if(!e.isPrimary||e.button!==0)return;
+      const start=point(e);
+      if(tool.value==="free"){
+        drawing={points:[start]};
+        lines.push(drawing.points);
+        history.push("free");
+      }else{
+        drawing={type:tool.value,from:start,to:start};
+        shapes.push(drawing);
+        history.push("shape");
+      }
+      dirty=true;
+      pad.setPointerCapture(e.pointerId);
+      paint();
+    };
+    pad.onpointermove=e=>{
+      if(!drawing||!e.isPrimary)return;
+      const p=point(e);
+      if(drawing.points){
+        const last=drawing.points.at(-1);
+        if(p[0]!==last[0]||p[1]!==last[1])drawing.points.push(p);
+      }else drawing.to=p;
+      paint();
+    };
+    pad.onpointerup=e=>{if(drawing){pad.onpointermove(e);drawing=null;}};
     pad.onlostpointercapture=()=>{drawing=null;};
-    q("[data-undo]").onclick=()=>{lines.pop();dirty=true;paint();};
+    q("[data-undo]").onclick=()=>{
+      if(history.pop()==="shape")shapes.pop();else lines.pop();
+      drawing=null;dirty=true;paint();
+    };
     function save(asNew){
       const e=entry();if(/[<>&"']/.test(e.name)){status.textContent="Utiliza un nombre sin signos de marcado.";return;}
-      if(!e.name||(e.base==="blank"&&!lines.length)){status.textContent="Escribe un nombre y añade un dibujo.";return;}
+      if(!e.name||(e.base==="blank"&&!lines.length&&!shapes.length)){status.textContent="Escribe un nombre y añade un dibujo.";return;}
       if(options.some(([k,n])=>(asNew||k!==editing)&&n.localeCompare(e.name,"es",{sensitivity:"base"})===0)){status.textContent="Ese nombre ya existe. Elige otro para distinguir el símbolo.";return;}
       if(asNew)e.id="g_"+crypto.randomUUID().replaceAll("-","");
       const next=new Map(drafts);e.svg=geometry(e);next.set(e.id,e);
