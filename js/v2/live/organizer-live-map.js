@@ -522,7 +522,11 @@ function renderToolbar() {
     state.optionsKey = optionsKey;
     select.innerHTML = `<option value="">TRAZA · NINGÚN CORREDOR</option>` + rows.map(([uid,row]) => `<option value="${esc(uid)}">${esc(participantName(row))}</option>`).join("");
     if (previous && rows.some(([uid]) => uid === previous)) select.value = previous;
-    else if (state.selectedUid) { state.selectedUid = ""; select.value = ""; }
+    else if (state.selectedUid) {
+      state.selectedUid = "";
+      select.value = "";
+      bindTrack().catch(() => {});
+    }
   }
   trackBtn.disabled = !state.runId || rows.length === 0;
   trackBtn.textContent = state.selectedUid ? "ACTUALIZAR TRAZA" : "VER TRAZA";
@@ -551,7 +555,16 @@ function render() {
   updateEmpty();
 }
 
+// Cada suscripción pertenece a una selección concreta. También se descartan
+// callbacks ya encolados cuando se cambia de carrera, sesión o corredor.
+let eventGeneration = 0;
+let runGeneration = 0;
+let trackGeneration = 0;
+let bindingEvent = false;
+
 function clearRunListeners() {
+  runGeneration++;
+  trackGeneration++;
   try { state.unsubParticipants?.(); } catch (_) {}
   try { state.unsubTrack?.(); } catch (_) {}
   state.unsubParticipants = null;
@@ -561,9 +574,11 @@ function clearRunListeners() {
   state.runnerColors.clear();
   state.trackPoints = [];
   state.selectedUid = "";
-  state.optionsKey = "";
+  state.optionsKey = null;
 }
 function clearAllListeners() {
+  eventGeneration++;
+  bindingEvent = false;
   clearRunListeners();
   try { state.unsubActive?.(); } catch (_) {}
   try { state.unsubCheckpoints?.(); } catch (_) {}
@@ -579,17 +594,17 @@ async function resolveOwner(eventId) {
   const ownerUid = String(data.ownerUid || "").trim();
   if (!ownerUid) throw new Error("EVENT_OWNER_MISSING");
   if (roleOf() !== "super_admin" && ownerUid !== String(state.auth?.uid || "")) throw new Error("EVENT_NOT_OWNED");
-  state.eventStatus = String(data.status || "draft").toLowerCase();
-  return ownerUid;
+  return {ownerUid, status:String(data.status || "draft").toLowerCase()};
 }
 
-async function bindCheckpoints() {
+function bindCheckpoints(generation) {
   try { state.unsubCheckpoints?.(); } catch (_) {}
   state.unsubCheckpoints = null;
   state.checkpoints = {};
   if (!state.eventId) { redrawMap(); return; }
-  const { firestore } = await services();
+  const { firestore } = state.services;
   state.unsubCheckpoints = onSnapshot(collection(firestore, "events", state.eventId, "checkpoints"), snap => {
+    if (generation !== eventGeneration) return;
     const next = {};
     snap.forEach(cpDoc => {
       const data = cpDoc.data() || {};
@@ -599,6 +614,7 @@ async function bindCheckpoints() {
     state.lastError = "";
     render(); redrawMap();
   }, error => {
+    if (generation !== eventGeneration) return;
     console.warn("[MILITOPO G5] checkpoints", error);
     state.lastError = "No se pudieron cargar las balizas del evento.";
     render();
@@ -606,24 +622,19 @@ async function bindCheckpoints() {
 }
 
 async function bindParticipants() {
-  try { state.unsubParticipants?.(); } catch (_) {}
-  state.unsubParticipants = null;
-  state.participants = {};
-  state.runnerMotion.clear();
-  state.runnerColors.clear();
-  state.trackPoints = [];
-  try { state.unsubTrack?.(); } catch (_) {}
-  state.unsubTrack = null;
-  state.selectedUid = "";
+  clearRunListeners();
+  const generation = runGeneration;
   render(); redrawMap();
   if (!state.runId || !state.ownerUid || !state.eventId) return;
-  const { database } = await services();
+  const { database } = state.services;
   const path = `v2/live/${state.ownerUid}/${state.eventId}/runs/${state.runId}/participants`;
   state.unsubParticipants = onValue(ref(database, path), snap => {
+    if (generation !== runGeneration) return;
     state.participants = snap.exists() ? (snap.val() || {}) : {};
     state.lastError = "";
     render(); redrawMap();
   }, error => {
+    if (generation !== runGeneration) return;
     console.error("[MILITOPO G5] participants", error);
     state.lastError = "No se pudieron recibir las posiciones Live.";
     render();
@@ -631,18 +642,21 @@ async function bindParticipants() {
 }
 
 async function bindTrack() {
+  const generation = ++trackGeneration;
   try { state.unsubTrack?.(); } catch (_) {}
   state.unsubTrack = null;
   state.trackPoints = [];
   redrawMap();
   if (!state.selectedUid || !state.runId || !state.ownerUid || !state.eventId) return;
-  const { database } = await services();
+  const { database } = state.services;
   const path = `v2/live/${state.ownerUid}/${state.eventId}/runs/${state.runId}/tracks/${state.selectedUid}`;
   state.unsubTrack = onValue(ref(database, path), snap => {
+    if (generation !== trackGeneration) return;
     const raw = snap.exists() ? (snap.val() || {}) : {};
     state.trackPoints = Object.values(raw).filter(Boolean).sort((a,b) => Number(a.seq || a.at || 0) - Number(b.seq || b.at || 0));
     redrawMap();
   }, error => {
+    if (generation !== trackGeneration) return;
     console.error("[MILITOPO G5] track", error);
     state.lastError = "No se pudo cargar la traza del corredor seleccionado.";
     render();
@@ -652,8 +666,10 @@ async function bindTrack() {
 async function bindEvent(eventId) {
   const nextId = String(eventId || "").trim();
   if (!nextId || !canManage()) return;
-  if (nextId === state.eventId && state.unsubActive) return;
+  if (nextId === state.eventId && (bindingEvent || state.unsubActive)) return;
   clearAllListeners();
+  const generation = eventGeneration;
+  bindingEvent = true;
   state.checkpoints = {};
   state.eventId = nextId;
   state.ownerUid = "";
@@ -664,11 +680,15 @@ async function bindEvent(eventId) {
   state.racePlanError = "";
   render(); redrawMap();
   try {
-    state.ownerUid = await resolveOwner(nextId);
-    await bindCheckpoints();
-    const { database } = await services();
+    const event = await resolveOwner(nextId);
+    if (generation !== eventGeneration) return;
+    state.ownerUid = event.ownerUid;
+    state.eventStatus = event.status;
+    bindCheckpoints(generation);
+    const { database } = state.services;
     const activePath = `v2/live/${state.ownerUid}/${state.eventId}/activeRun`;
     state.unsubActive = onValue(ref(database, activePath), snap => {
+      if (generation !== eventGeneration) return;
       const active = snap.exists() ? (snap.val() || {}) : {};
       const nextRunId = String(active.runId || "").trim();
       const changed = nextRunId !== state.runId;
@@ -678,19 +698,33 @@ async function bindEvent(eventId) {
       render();
       if (changed) bindParticipants().catch(() => {});
     }, error => {
+      if (generation !== eventGeneration) return;
       console.error("[MILITOPO G5] activeRun", error);
       state.lastError = "No se pudo conectar el mapa con la sesión Live V2.";
       render();
     });
   } catch (error) {
+    if (generation !== eventGeneration) return;
     console.error("[MILITOPO G5] bindEvent", error);
     state.lastError = "No se pudo preparar el mapa Live para este evento.";
     render();
+  } finally {
+    if (generation === eventGeneration) bindingEvent = false;
   }
 }
 
+function resetSession() {
+  clearAllListeners();
+  Object.assign(state, {auth:null, eventId:"", ownerUid:"", runId:"", runStatus:"", eventStatus:"draft", checkpoints:{}, fittedKey:"", lastError:""});
+  renderToolbar();
+  render();
+  redrawMap();
+}
+
 function onAuth(event) {
-  state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
+  const auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
+  if (state.auth && (auth?.uid !== state.auth.uid || auth?.role !== state.auth.role || auth?.emailVerified !== state.auth.emailVerified)) resetSession();
+  state.auth = auth;
   ensurePanel();
   const id = eventIdNow();
   if (id) bindEvent(id);
@@ -714,6 +748,7 @@ function onCustomMapChanged(event) {
 function init() {
   ensurePanel();
   globalThis.addEventListener("militopo:v2-auth-ready", onAuth);
+  globalThis.addEventListener("militopo:v2-auth-signed-out", resetSession);
   globalThis.addEventListener("militopo:v2-orientation-custom-map", onCustomMapChanged);
   ["militopo:v2-event-status", "militopo:v2-event-status-changed", "militopo:v2-live-run-changed"].forEach(name => {
     globalThis.addEventListener(name, event => {
