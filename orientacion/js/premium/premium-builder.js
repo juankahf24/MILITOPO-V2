@@ -353,6 +353,7 @@ function iofEditorHtml(selected){
       ${[["c","C · SIMILAR"],["d","D · ELEMENTO"],["e","E · ASPECTO"],["f","F · DIMENSIÓN"],["g","G · SITUACIÓN"],["h","H · INFO"]].map(([key,label])=>`<label><span>${label}</span><select data-mpb-iof-field="${key}" data-mpb-iof-point="${esc(selected.id)}" ${model.placed?"":"disabled"}>${optionHtml(model.options?.[key],model.description?.[key])}</select></label>`).join("")}
       <label class="mpb-iof-text"><span>TEXTO / NOTA <em>OPCIONAL</em></span><input type="text" data-mpb-iof-field="text" data-mpb-iof-point="${esc(selected.id)}" value="${esc(model.description?.text||"")}" maxlength="120" ${model.placed?"":"disabled"} placeholder="Observación auxiliar"></label>
     </div>
+    ${role()==="super_admin"?'<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-edit-g>Editar catálogo · G</button>':""}
     ${model.dimension&&model.placed?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-measure="${esc(selected.id)}">Editar medida · F</button>`:""}
     <div class="mpb-iof-actions">${model.complete?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-iof-pending="${esc(selected.id)}">EDITAR / MARCAR PENDIENTE</button>`:""}<button type="button" class="mpb-btn mpb-btn-primary" data-mpb-iof-save-next="${esc(selected.id)}" ${model.placed?"":"disabled"}>${model.complete?"SIGUIENTE PUNTO":"GUARDAR Y SIGUIENTE"} <span>→</span></button></div>
     ${model.readableText?`<p class="mpb-iof-readable">${esc(model.readableText)}</p>`:""}
@@ -1004,6 +1005,11 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.matches("[data-mpb-edit-g]") && role()==="super_admin"){
+    const current=r2()?.getIofModel(state.selectedControlId)?.description?.g;
+    globalThis.MilitopoGEditor.open(current,refreshControlsUi);
+    return;
+  }
   if(t.matches("[data-mpb-measure]")){
     const id=t.dataset.mpbMeasure, api=r2();
     api.editIofDimension(id,api.getIofModel(id).dimension);
