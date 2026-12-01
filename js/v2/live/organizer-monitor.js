@@ -96,10 +96,13 @@ function refreshOfficialClocks() {
     const rawEl = tr.querySelector("[data-role='real-time']");
     const officialEl = tr.querySelector("[data-role='official-time']");
     const syncEl = tr.querySelector("[data-role='last-sync']");
+    if (rawEl) rawEl.dataset.sortValue = String(raw);
+    if (officialEl) officialEl.dataset.sortValue = String(raw + penalty);
     if (rawEl) updateClockCell(rawEl, fmtDuration(raw));
     if (officialEl) updateClockCell(officialEl, fmtDuration(raw + penalty));
     if (syncEl) updateClockCell(syncEl, fmtAgo(Number(tr.dataset.lastSeen || 0)));
   });
+  window.MILITOPO_TABLE_SORT?.apply(document.getElementById("m2F2CBody"), [5,7]);
 }
 let tableVisible = false;
 let unobserveTable;
@@ -390,19 +393,20 @@ function render() {
     const finalOfficial = st === "finished" && row.officialDurationMs != null && Number.isFinite(Number(row.officialDurationMs)) ? Math.max(0, Number(row.officialDurationMs)) : (rawDuration == null ? null : rawDuration + finalPenalty);
     const lastSeen = Math.max(0, Number(row.lastSeen || row.updatedAt || 0));
     return `<tr data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
-      <td><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
+      <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
       <td><span class="m2-f2c-state ${cls}">${esc(label)}</span></td>
-      <td><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong></td>
+      <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong></td>
       <td><strong>${pendingControls}</strong></td>
       <td><strong>${discardedControls}</strong></td>
-      <td class="m2-f2c-time" data-role="official-time">${finalOfficial == null ? "—" : fmtDuration(finalOfficial)}</td>
-      <td class="m2-f2c-time m2-f2c-penalty">${finalPenalty ? `+${fmtDuration(finalPenalty)}` : (hasStarted ? "+00:00:00" : "—")}</td>
-      <td class="m2-f2c-time" data-role="real-time">${rawDuration == null ? "—" : fmtDuration(rawDuration)}</td>
-      <td data-role="last-sync">${esc(fmtAgo(lastSeen))}</td>
-      <td>${esc(fmtTime(startedAt))}</td>
-      <td>${esc(fmtTime(finishedAt))}</td>
+      <td class="m2-f2c-time" data-role="official-time" data-sort-value="${esc(finalOfficial ?? "")}">${finalOfficial == null ? "—" : fmtDuration(finalOfficial)}</td>
+      <td class="m2-f2c-time m2-f2c-penalty" data-sort-value="${esc(hasStarted ? finalPenalty : "")}">${finalPenalty ? `+${fmtDuration(finalPenalty)}` : (hasStarted ? "+00:00:00" : "—")}</td>
+      <td class="m2-f2c-time" data-role="real-time" data-sort-value="${esc(rawDuration ?? "")}">${rawDuration == null ? "—" : fmtDuration(rawDuration)}</td>
+      <td data-role="last-sync" data-sort-value="${esc(lastSeen || "")}">${esc(fmtAgo(lastSeen))}</td>
+      <td data-sort-value="${esc(startedAt || "")}">${esc(fmtTime(startedAt))}</td>
+      <td data-sort-value="${esc(finishedAt || "")}">${esc(fmtTime(finishedAt))}</td>
     </tr>`;
   }).join("");
+  window.MILITOPO_TABLE_SORT?.bind(body);
   syncClockTimer();
 }
 function clearListeners() {
