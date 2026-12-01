@@ -18,31 +18,39 @@ window.MilitopoGEditor = (() => {
     const original = originals[entry.base];
     const shape = templates[entry.base]?.[1] || "";
     const angle = entry.direction * 45;
-    const strokes = entry.lines.map(points => points.length === 1
-      ? '<circle class="fill" cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="2.5"/>'
-      : '<polyline points="'+points.map(p=>p.join(",")).join(" ")+'"/>').join("");
+    const strokes = entry.lines.map((points,i) => {
+      const width = entry.lineWidths?.[i] ?? 4;
+      return points.length === 1
+        ? '<circle class="fill" cx="'+points[0][0]+'" cy="'+points[0][1]+'" r="'+width/2+'"/>'
+        : '<polyline style="fill:none;stroke:#111;stroke-width:'+width+'" points="'+points.map(p=>p.join(",")).join(" ")+'"/>';
+    }).join("");
     const figures = (entry.shapes || []).map(shape => {
       const [x,y] = shape.from, [ex,ey] = shape.to;
-      if (shape.type === "line") return '<line x1="'+x+'" y1="'+y+'" x2="'+ex+'" y2="'+ey+'"/>';
+      const style = ' style="fill:none;stroke:#111;stroke-width:'+(shape.width ?? 4)+'"';
+      if (shape.type === "line") return '<line'+style+' x1="'+x+'" y1="'+y+'" x2="'+ex+'" y2="'+ey+'"/>';
       if (shape.type === "circle") {
         const radius = Math.min(Math.hypot(ex-x,ey-y),x,y,100-x,100-y);
-        return '<circle cx="'+x+'" cy="'+y+'" r="'+radius+'"/>';
+        return '<circle'+style+' cx="'+x+'" cy="'+y+'" r="'+radius+'"/>';
       }
-      return '<rect x="'+Math.min(x,ex)+'" y="'+Math.min(y,ey)+'" width="'+Math.abs(ex-x)+'" height="'+Math.abs(ey-y)+'" style="fill:none;stroke:#111;stroke-width:4"/>';
+      return '<rect'+style+' x="'+Math.min(x,ex)+'" y="'+Math.min(y,ey)+'" width="'+Math.abs(ex-x)+'" height="'+Math.abs(ey-y)+'"/>';
     }).join("");
     if (original && !angle && !strokes && !figures) return original;
     const base = original ? original.replace(/^<svg\b/,'<svg width="100" height="100"') : shape;
     return '<svg xmlns="http://www.w3.org/2000/svg" class="iof-g-svg" viewBox="0 0 100 100"><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate('+angle+' 50 50)">'+base+'</g>'+strokes+figures+'</g></svg>';
   }
   function validPoint(p) {
-    return Array.isArray(p) && p.length === 2 && p.every(n => Number.isInteger(n) && n >= 0 && n <= 100);
+    return Array.isArray(p) && p.length === 2 && p.every(n => Number.isFinite(n) && n >= 0 && n <= 100);
+  }
+  function validWidth(value) {
+    return Number.isFinite(value) && value >= 1 && value <= 10;
   }
   function valid(e) {
     return e && /^[a-z0-9_]+$/.test(e.id) && typeof e.name==="string" && e.name.trim().length &&
       (Object.hasOwn(originals,e.base)||Object.hasOwn(templates,e.base)||e.base==="blank") &&
-      (e.shapes === undefined || (Array.isArray(e.shapes) && e.shapes.every(shape => ["line","circle","rect"].includes(shape.type) && validPoint(shape.from) && validPoint(shape.to)))) &&
+      (e.shapes === undefined || (Array.isArray(e.shapes) && e.shapes.every(shape => ["line","circle","rect"].includes(shape.type) && validPoint(shape.from) && validPoint(shape.to) && (shape.width === undefined || validWidth(shape.width))))) &&
+      (e.lineWidths === undefined || (Array.isArray(e.lineWidths) && e.lineWidths.length === e.lines.length && e.lineWidths.every(validWidth))) &&
       Number.isInteger(e.direction)&&e.direction>=0&&e.direction<8&&Array.isArray(e.lines)&&
-      e.lines.every(line=>Array.isArray(line)&&line.length&&line.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=100)));
+      e.lines.every(line=>Array.isArray(line)&&line.length&&line.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=100)));
   }
   function apply(e) {
     const row=options.find(([id])=>id===e.id);
@@ -62,21 +70,29 @@ window.MilitopoGEditor = (() => {
     if(readError){alert("No se pudo leer el catálogo local. Conserva los datos de este navegador.");return;}
     const d=document.createElement("dialog");d.id="iofGWorkshop";d.className="iof-measure-dialog";
     d.setAttribute("aria-label","Editor de símbolos G");
-    d.innerHTML=`<h3>Catálogo de símbolos G</h3>
-      <p>Los cambios se prueban en este dispositivo. Exporta el catálogo cuando esté listo para publicarlo.</p>
-      <label>Símbolo que vas a editar<select data-id></select></label>
-      <label>Plantilla<select data-base></select></label><label data-dir-label>Orientación<select data-dir></select></label>
-      <label>Nombre en la tabla G<input data-name maxlength="90" autocomplete="off"></label>
-      <label>Herramienta<select data-tool><option value="free">Trazo libre</option><option value="line">Línea recta</option><option value="circle">Círculo</option><option value="rect">Rectángulo</option></select></label>
-      <small data-help></small>
-      <div data-pad aria-label="Vista previa y zona de dibujo"></div>
-      <small>Puedes añadir varias líneas rectas para formar un polígono. Para crear un símbolo desde cero, elige la plantilla «Dibujo libre».</small>
-      <button data-undo>Deshacer último elemento</button><div class="g-actions"><button data-save>Guardar cambios</button><button data-new>Añadir como nuevo</button></div>
-      <p data-status role="status"></p><footer><button data-export>Exportar catálogo</button><button data-close>Cerrar</button></footer>`;
+    d.innerHTML=`<header class="g-header"><h3>Editor de símbolos G</h3><button data-close>Cerrar</button></header>
+      <details class="g-settings"><summary>Catálogo, nombre y plantilla</summary><div>
+        <p>Guarda y exporta el catálogo para conservar tus cambios.</p>
+        <label>Símbolo que vas a editar<select data-id></select></label>
+        <label>Plantilla<select data-base></select></label>
+        <label data-dir-label>Orientación<select data-dir></select></label>
+        <label>Nombre en la tabla G<input data-name maxlength="90" autocomplete="off"></label>
+        <button data-export>Exportar catálogo</button>
+      </div></details>
+      <div class="g-tools">
+        <label>Herramienta<select data-tool><option value="free">Trazo libre</option><option value="line">Línea recta</option><option value="circle">Círculo</option><option value="rect">Rectángulo</option></select></label>
+        <label>Grosor nuevo trazo <output data-width-label>4</output><input data-width type="range" min="1" max="10" step=".5" value="4"></label>
+        <button data-undo>Deshacer</button>
+        <small data-help></small>
+      </div>
+      <div class="g-stage"><div data-pad aria-label="Vista previa y zona de dibujo"></div></div>
+      <div class="g-bottom"><p data-status role="status"></p><footer><button data-save>Guardar cambios</button><button data-new>Añadir como nuevo</button></footer></div>`;
     document.body.append(d);
     const q=s=>d.querySelector(s), id=q("[data-id]"),base=q("[data-base]"),dir=q("[data-dir]"),name=q("[data-name]"),pad=q("[data-pad]"),status=q("[data-status]");
     const tool=q("[data-tool]");
-    let lines=[],shapes=[],history=[],drawing=null,dirty=false;
+    const width=q("[data-width]");
+    width.oninput=()=>{q("[data-width-label]").value=width.value;};
+    let lineWidths=[],lines=[],shapes=[],history=[],drawing=null,dirty=false;
     const help = {free:"Dibuja con el dedo.",line:"Arrastra desde el inicio hasta el final de la línea.",circle:"Toca el centro y arrastra para ajustar el radio del círculo.",rect:"Arrastra entre dos esquinas opuestas del rectángulo."};
     tool.onchange=()=>{q("[data-help]").textContent=help[tool.value];};
     tool.onchange();
@@ -85,7 +101,7 @@ window.MilitopoGEditor = (() => {
     for(const [k,[label]] of Object.entries(templates))base.add(new Option(label,k));
     directions.forEach((v,i)=>dir.add(new Option(v,String(i))));
     let originalKey="",editing="";
-    function entry(){return {id:editing,name:name.value.trim(),base:base.value==="original"?originalKey:base.value,direction:Number(dir.value),lines,shapes};}
+    function entry(){return {id:editing,name:name.value.trim(),base:base.value==="original"?originalKey:base.value,direction:Number(dir.value),lines,lineWidths,shapes};}
     function paint(){
       const compass=Object.hasOwn(templates,base.value) && base.value!=="curva";
       for(let i=0;i<8;i++)dir.options[i].text=compass?directions[i]:i*45+"°";
@@ -95,23 +111,24 @@ window.MilitopoGEditor = (() => {
     function load(){editing=id.value;const e=drafts.get(editing);originalKey=e?.base||editing;
       base.options[0].disabled=!Object.hasOwn(originals,originalKey);
       base.value=base.options[0].disabled?e.base:"original";dir.value=String(e?.direction||0);
-      name.value=id.selectedOptions[0].text;lines=structuredClone(e?.lines||[]);shapes=structuredClone(e?.shapes||[]);history=[...lines.map(()=>"free"),...shapes.map(()=>"shape")];drawing=null;dirty=false;paint();}
+      name.value=id.selectedOptions[0].text;lines=structuredClone(e?.lines||[]);lineWidths=e?.lineWidths?.slice()||lines.map(()=>4);shapes=structuredClone(e?.shapes||[]);history=[...lines.map(()=>"free"),...shapes.map(()=>"shape")];drawing=null;dirty=false;paint();}
     populate(selected);load();
     id.onchange=()=>{if(dirty&&!confirm("¿Descartar los cambios sin guardar?")){id.value=editing;return;}status.textContent="";load();};
     function changeTemplate(){dirty=true;
       if(templates[base.value])name.value=templates[base.value][0]+(base.value==="curva"?"":" "+directions[Number(dir.value)]);
       paint();}
     base.onchange=dir.onchange=changeTemplate;name.oninput=()=>{dirty=true;};
-    function point(e){const rect=pad.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top].map(v=>Math.max(0,Math.min(100,Math.round(v*100/rect.width))));}
+    function point(e){const rect=pad.getBoundingClientRect();return [e.clientX-rect.left,e.clientY-rect.top].map(v=>Math.max(0,Math.min(100,Math.round(v*1000/rect.width)/10)));}
     pad.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       const start=point(e);
       if(tool.value==="free"){
         drawing={points:[start]};
         lines.push(drawing.points);
+        lineWidths.push(Number(width.value));
         history.push("free");
       }else{
-        drawing={type:tool.value,from:start,to:start};
+        drawing={type:tool.value,from:start,to:start,width:Number(width.value)};
         shapes.push(drawing);
         history.push("shape");
       }
@@ -131,7 +148,7 @@ window.MilitopoGEditor = (() => {
     pad.onpointerup=e=>{if(drawing){pad.onpointermove(e);drawing=null;}};
     pad.onlostpointercapture=()=>{drawing=null;};
     q("[data-undo]").onclick=()=>{
-      if(history.pop()==="shape")shapes.pop();else lines.pop();
+      if(history.pop()==="shape")shapes.pop();else {lines.pop();lineWidths.pop();}
       drawing=null;dirty=true;paint();
     };
     function save(asNew){
@@ -154,7 +171,14 @@ window.MilitopoGEditor = (() => {
     };
     function close(){if(!dirty||confirm("¿Cerrar y descartar los cambios sin guardar?"))d.close();}
     d.oncancel=e=>{e.preventDefault();close();};q("[data-close]").onclick=close;
-    d.onclose=()=>{d.remove();onClose();};d.showModal();
+    const stage=q(".g-stage");
+    const resize=new ResizeObserver(()=>{
+      const size=Math.max(0,Math.floor(Math.min(stage.clientWidth,stage.clientHeight)));
+      pad.style.width=size+"px";
+    });
+    d.onclose=()=>{resize.disconnect();d.remove();onClose();};
+    d.showModal();
+    resize.observe(stage);
   }
   return {init,open,symbol};
 })();
