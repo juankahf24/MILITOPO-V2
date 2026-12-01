@@ -308,8 +308,9 @@ function renderClassification() {
   if (!rows.length) { body.innerHTML = `<tr><td colspan="10" class="m2-h2-empty">${state.classError ? "No se pudo cargar la clasificación." : "Todavía no hay participantes clasificables."}</td></tr>`; return; }
   body.innerHTML = rows.map(row => {
     const status = ["finished","incomplete","not_started"].includes(String(row.status)) ? String(row.status) : "not_started";
-    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong></td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td>${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc(RESULT_ES[status])}</span></td></tr>`;
+    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong></td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc(RESULT_ES[status])}</span></td></tr>`;
   }).join("");
+  window.MILITOPO_TABLE_SORT?.bind(body);
 }
 function exportReady(){
   const data=state.classification;
@@ -435,19 +436,20 @@ function render() {
       <td><strong>${esc(runnerName(row))}</strong></td>
       <td><span class="m2-h2-state ${esc(status)}">${esc(RESULT_ES[status])}</span></td>
       <td>${esc(route)}</td>
-      <td class="m2-h2-num">${esc(formatDateTime(row.startedAtMs))}</td>
-      <td class="m2-h2-num">${esc(formatDateTime(row.finishedAtMs))}</td>
-      <td class="m2-h2-num">${esc(formatDuration(row.durationMs))}</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.startedAtMs || "")}">${esc(formatDateTime(row.startedAtMs))}</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.finishedAtMs || "")}">${esc(formatDateTime(row.finishedAtMs))}</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.durationMs ?? "")}">${esc(formatDuration(row.durationMs))}</td>
       <td class="m2-h2-num m2-h2-counter">${status === "not_started" ? "—" : esc(countOrDash(row.discardedControlCount))}</td>
       <td class="m2-h2-num m2-h2-counter">${status === "not_started" ? "—" : esc(countOrDash(row.pendingControlCount ?? row.controlMissingCount))}</td>
-      <td class="m2-h2-num m2-h2-penalty">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penalty))}${penaltyEvidence(row)}`}</td>
-      <td class="m2-h2-num m2-h2-official">${esc(formatDuration(official))}</td>
+      <td class="m2-h2-num m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penalty))}${penaltyEvidence(row)}`}</td>
+      <td class="m2-h2-num m2-h2-official" data-sort-value="${esc(official ?? "")}">${esc(formatDuration(official))}</td>
       <td class="m2-h2-num">${nonnegativeMetric(row.controlExpectedCount) > 0 ? `${esc(countOrDash(row.controlDetectedCount ?? row.controlCompletedCount))} / ${esc(countOrDash(row.controlExpectedCount))}` : "—"}</td>
       <td class="m2-h2-num">${esc(sourceBreakdown(row))}</td>
-      <td class="m2-h2-num">${esc(formatDistance(row.trackDistanceM))}</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.trackDistanceM ?? "")}">${esc(formatDistance(row.trackDistanceM))}</td>
       <td class="m2-h2-num">${esc(Number(row.trackPointCount || 0))} puntos · ${esc(Number(row.trackChunkCount || 0))} bloques</td>
     </tr>`;
   }).join("");
+  window.MILITOPO_TABLE_SORT?.bind(body);
   renderMainView();
   renderClassification();
 }
