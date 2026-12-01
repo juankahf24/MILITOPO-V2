@@ -8681,6 +8681,8 @@ const MILITOPO_BAKED_IOF_SYMBOLS=window.MILITOPO_BAKED_IOF_SYMBOLS||{};
 })();
 
 
+window.MilitopoGEditor?.init(IOF_OPTIONS.g,IOF_SYMBOLS.g);
+
 function cleanIofLabel(label){
     return String(label||"")
         .replace(/^C\d+\s+/,"")
@@ -8724,6 +8726,7 @@ function shortIofTextForSelect(txt){
 
 
 function iofSelectOptionSymbol(group,value){
+    if(group==="g" && window.MilitopoGEditor?.symbol(value))return "";
     if(group==="f"&&isIofFComboValue(value)){const k=comboKeyFromFValue(value);const m={cruce:"×",union:"Y",curva:"⌒"};return m[k]||"";}
     if(group==="c"){
         const m={norte:"↑",este:"→",sureste:"↘",sur:"↓",oeste:"←",noreste:"↗",sudoeste:"↙",noroeste:"↖",superior:"●─",inferior:"─●",medio:"│●│",derecha:"││●",izquierda:"●││"};
@@ -8773,6 +8776,7 @@ function iofOptionTextOnly(group,value){
 function iofSymbol(group,value){
     const g=String(group||"");
     const v=String(value||"");
+    if(g==="g" && window.MilitopoGEditor?.symbol(v))return window.MilitopoGEditor.symbol(v);
     if(g!=="f"&&customIofSymbols&&customIofSymbols[g]&&customIofSymbols[g][v]) return customIofSymbols[g][v];
     return iofOfficialSymbol(g,v);
 }
