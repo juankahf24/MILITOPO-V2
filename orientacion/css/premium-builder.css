@@ -473,3 +473,14 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 .iof-measure-dialog footer{display:flex;gap:.65rem;margin-top:1rem}
 .iof-measure-dialog button{flex:1;min-height:44px;padding:.45rem;border:1px solid #92783f;border-radius:9px;background:#283525;color:#f5f1e6;font-weight:750}
 .iof-measure-dialog button[type=submit]{background:#f3d787;color:#221b0b}
+
+#iofGWorkshop{width:min(32rem,calc(100% - 1rem));z-index:2147483647}
+#iofGWorkshop label{display:grid;gap:.2rem;margin:.5rem 0;color:#f3d787}
+#iofGWorkshop select,#iofGWorkshop input{width:100%;min-height:44px;background:#10190e;color:#fff;border:1px solid #92783f;border-radius:.5rem;font:inherit;padding:.45rem;box-sizing:border-box}
+#iofGWorkshop [data-pad]{margin:.6rem auto;width:min(42vw,10rem);aspect-ratio:1;background:#fff;color:#111;touch-action:none;border-radius:.4rem;overflow:hidden}
+#iofGWorkshop [data-pad]>svg{display:block;width:100%;height:100%;pointer-events:none}
+#iofGWorkshop .iof-g-svg :is(path,circle,line,polyline,polygon,ellipse){fill:none;stroke:#111;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+#iofGWorkshop .iof-g-svg .fill{fill:#111;stroke:none}
+#iofGWorkshop small{display:block;margin:.4rem 0}
+#iofGWorkshop .g-actions{display:flex;gap:.5rem;margin-top:.5rem}
+#iofGWorkshop [data-save]{background:#e8c679;color:#1c200f}
