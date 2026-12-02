@@ -18,6 +18,7 @@ window.MilitopoIofEditor = (() => {
     pie:["Al pie",'<circle cx="50" cy="55" r="21"/><path d="M50 13v13h14"/>'],
     curva:["Curva",'<path d="M68 20L34 47q-4 3 0 6l34 27"/>']
   };
+  const published = new Map();
   let options, originals, drafts = new Map(), readError = false;
   function curvePath(points,closed) {
     if(!points.length)return "";
@@ -54,7 +55,7 @@ window.MilitopoIofEditor = (() => {
       }
       return '<rect'+style+' x="'+Math.min(x,ex)+'" y="'+Math.min(y,ey)+'" width="'+Math.abs(ex-x)+'" height="'+Math.abs(ey-y)+'"/>';
     });
-    const base = original ? original.replace(/^<svg\b/,'<svg width="100" height="100"') : shape;
+    const base = original ? original.replace(/^<svg\b/,'<svg style="width:100px;height:100px" width="100" height="100"') : shape;
     const erasures=entry.erasures||[];
     if (original && !angle && !strokes.length && !figures.length && !erasures.length) return original;
     let content='<g transform="rotate('+angle+' 50 50)">'+base+'</g>';
@@ -115,14 +116,19 @@ window.MilitopoIofEditor = (() => {
       if(!id || (group==="f" && readIofDimension(id)))continue;
       originals[id]=iofSymbol(group,id)||symbols[id]||"";
     }
+    for (const entry of window.MILITOPO_IOF_PUBLISHED?.[group] || []) {
+      published.set(entry.id, {...entry, svg:geometry(entry)});
+      apply(entry);
+    }
     try {
       const entries=JSON.parse(localStorage.getItem(storageKey)||"[]");
       if(!Array.isArray(entries)||!entries.every(valid))throw Error();
       for(const entry of entries){entry.svg=geometry(entry);drafts.set(entry.id,entry);apply(entry);}
     } catch {readError=true;}
   }
-  function symbol(id){return drafts.get(id)?.svg;}
-  function entries(){return [...drafts.values()].map(({svg,...rest})=>structuredClone(rest));}
+  function savedEntry(id){return drafts.get(id) || published.get(id);}
+  function symbol(id){return savedEntry(id)?.svg;}
+  function entries(){return [...new Map([...published, ...drafts]).values()].map(({svg,...rest})=>structuredClone(rest));}
   function open(selected,onClose) {
     if(!options||document.querySelector("#iofGWorkshop"))return;
     if(readError){alert("No se pudo leer el catálogo local. Conserva los datos de este navegador.");return;}
@@ -201,7 +207,7 @@ window.MilitopoIofEditor = (() => {
       }
       q("[data-undo]").disabled=!history.length&&!pendingCurve;
     }
-    function load(){editing=id.value;const e=drafts.get(editing);originalKey=e?.base||editing;
+    function load(){editing=id.value;const e=savedEntry(editing);originalKey=e?.base||editing;
       base.options[0].disabled=!Object.hasOwn(originals,originalKey);
       base.value=base.options[0].disabled?(e?.base||"blank"):"original";dir.value=String(e?.direction||0);
       name.value=id.selectedOptions[0]?.text||"Nuevo símbolo";lines=structuredClone(e?.lines||[]);lineWidths=e?.lineWidths?.slice()||lines.map(()=>4);shapes=structuredClone(e?.shapes||[]);erasures=structuredClone(e?.erasures||[]);pendingCurve=null;pointDrag=null;curveUndo=[];history=structuredClone(e?.order)||[...lines.map(()=>"free"),...shapes.map(()=>"shape"),...erasures.map(()=>"erase")];drawing=null;dirty=false;paint();}
