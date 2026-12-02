@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.0.99";
+const BUILD_ID="2.0.100";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -39,8 +39,8 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.0.78",
   "./css/orientation-modes.css?v=2.0.78",
-  "./css/premium-builder.css?v=2.0.99",
-  "./js/app.js?v=2.0.99",
+  "./css/premium-builder.css?v=2.0.100",
+  "./js/app.js?v=2.0.100",
   "./js/premium/package-flow.js?v=2.0.61",
   "./js/ui/r1-shell.js?v=2.0.78",
   "./js/ui/r8-super-admin.js?v=militopo-f231-sin-archivado-20261102",
@@ -54,7 +54,7 @@ const CORE_ASSETS=[
   "./js/premium/orientation-modes.js?v=2.0.82",
   "./assets/r1/militopo-compass-r2k.png?v=r2k-direct-logo-20261003",
   "./js/config/iof-symbols-baked.js?v=2.0.88",
-  "./js/config/iof-g-editor.js?v=2.0.99",
+  "./js/config/iof-g-editor.js?v=2.0.100",
   "./js/core/app-main.js?v=2.0.99",
   "./js/pdf/pdf-professional.js?v=2.0.42",
   "./js/results/results-v16.js?v=militopo-r5b-utm-atak-20261019",
