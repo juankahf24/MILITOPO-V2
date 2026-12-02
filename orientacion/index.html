@@ -174,8 +174,8 @@ body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
       </div>
       <div class="block r3-config-field">
         <label>Equidistancia del plano</label>
-        <input id="planEquidistanceInput" type="number" min="1" step="0.5" value="5" onchange="updatePlanScaleSetting()">
-        <div class="help">Por defecto 5 m. Usa la equidistancia real del plano.</div>
+        <input id="planEquidistanceInput" type="number" min="0" step="any" value="5" onchange="updatePlanScaleSetting(true)">
+        <div class="help">Consulta la leyenda de la capa elegida. En la ortofoto aérea se indica «Sin curvas de nivel».</div>
       </div>
     </div>
   </section>
@@ -729,12 +729,12 @@ body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
 <script src="js/vendor/qr.js?v=modular-fase2"></script>
-<script src="js/app.js?v=2.0.102"></script>
+<script src="js/app.js?v=2.0.103"></script>
 <script src="js/ui/r1-shell.js?v=2.0.78"></script>
 <script src="js/ui/r2-map-workspace.js?v=2.0.78"></script>
 <script src="js/premium/premium-core.js?v=premium-p0a-20261011"></script>
 <script src="js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019"></script>
-<script type="module" src="js/premium/premium-builder.js?v=2.0.99"></script>
+<script type="module" src="js/premium/premium-builder.js?v=2.0.103"></script>
 <script type="module" src="js/premium/premium-home.js?v=2.0.83"></script>
 <script src="js/premium/experience-picker.js?v=2.0.82"></script>
 <script src="js/premium/orientation-modes.js?v=2.0.82"></script>
@@ -807,7 +807,7 @@ body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
     });
 })();
 </script>
-<script defer src="../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.102" data-sw="./sw.js"></script>
+<script defer src="../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.103" data-sw="./sw.js"></script>
 <script type="module" src="js/premium/package-flow.js?v=2.0.61"></script>
 </body>
 </html>
