@@ -30,7 +30,7 @@ function legacyControlCount(){const n=Number(document.getElementById("controlCou
 function legacyControlsPerRoute(){const n=Number(document.getElementById("controlsPerRoute")?.value);return Number.isFinite(n)&&n>0?Math.min(30,Math.trunc(n)):8}
 function nowLocalRounded(){const d=new Date(Date.now()+60*60*1000);d.setMinutes(Math.ceil(d.getMinutes()/15)*15,0,0);const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
 function plusHours(local,h){const d=new Date(local);if(Number.isNaN(d.getTime()))return "";d.setHours(d.getHours()+h);const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
-function freshDraft(){const start=nowLocalRounded(),controlCount=legacyControlCount();return {planScale:10000,printMarginMm:5,pdfPlanCenterManual:null,raceType:"training",name:"",description:"",participantCount:20,controlCount,mapLayer:"pnoa",mapCenterLat:"40.4168",mapCenterLon:"-3.7038",mapZoom:12,mapAreaConfirmed:true,customMapId:"",customMapName:"",customMapFormat:"",startAt:start,endAt:plusHours(start,4),locationName:"",lat:"",lon:"",googleMapType:"satellite",locationZoom:16,routeCount:1,controlsPerRoute:Math.min(controlCount,legacyControlsPerRoute()),itineraries:{},timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Madrid"}}
+function freshDraft(){const start=nowLocalRounded(),controlCount=legacyControlCount();return {planContourLegend:null,planScale:10000,printMarginMm:5,pdfPlanCenterManual:null,raceType:"training",name:"",description:"",participantCount:20,controlCount,mapLayer:"pnoa",mapCenterLat:"40.4168",mapCenterLon:"-3.7038",mapZoom:12,mapAreaConfirmed:true,customMapId:"",customMapName:"",customMapFormat:"",startAt:start,endAt:plusHours(start,4),locationName:"",lat:"",lon:"",googleMapType:"satellite",locationZoom:16,routeCount:1,controlsPerRoute:Math.min(controlCount,legacyControlsPerRoute()),itineraries:{},timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Madrid"}}
 function newDraftStorageKey(){return DRAFT_KEY+":"+encodeURIComponent(currentDraftOwner())}
 function draftStorageKey(){return state.mode==="resume"&&state.eventId?EVENT_DRAFT_PREFIX+state.eventId:newDraftStorageKey()}
 function currentDraftOwner(){return String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"")}
@@ -165,10 +165,13 @@ function hydrateExisting(eventId){
   const print=globalThis.MILITOPO_PRINT_SETTINGS?.get?.();
   if(print?.eventId===eventId)Object.assign(base,print);
   if(meta)Object.assign(base,{raceType:meta.raceType||base.raceType,description:meta.description||"",mapLayer:meta.mapSelection?.layer||base.mapLayer,mapCenterLat:meta.mapSelection?.workCenter?.lat??"",mapCenterLon:meta.mapSelection?.workCenter?.lon??"",mapZoom:meta.mapSelection?.workCenter?.zoom??13,mapAreaConfirmed:Boolean(meta.mapSelection?.workCenter),customMapId:meta.mapSelection?.customMap?.id||"",customMapName:meta.mapSelection?.customMap?.name||"",customMapFormat:meta.mapSelection?.customMap?.format||"",startAt:localDateTime(meta.scheduledStartAt)||base.startAt,endAt:localDateTime(meta.scheduledEndAt)||base.endAt,timeZone:meta.timeZone||base.timeZone,locationName:meta.meetingPoint?.name||"",lat:meta.meetingPoint?.lat??"",lon:meta.meetingPoint?.lon??"",routeCount:meta.premiumRouteCount||base.routeCount,controlsPerRoute:meta.premiumControlsPerRoute||base.controlsPerRoute,itineraries:meta.premiumItineraries||base.itineraries||{}});
-  if(meta){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual"])if(Object.hasOwn(meta,key))base[key]=meta[key];}
+  if(meta){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend"])if(Object.hasOwn(meta,key))base[key]=meta[key];}
   if(eventDraft)Object.assign(base,eventDraft);
   // La estructura cargada es la referencia; los ajustes locales pendientes se aplican al guardarlos.
-  if(print?.eventId===eventId){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual"])base[key]=print[key];}
+  if(print?.eventId===eventId){
+    for(const key of ["planScale","printMarginMm","pdfPlanCenterManual"])base[key]=print[key];
+    if(print.planContourLegend)base.planContourLegend=print.planContourLegend;
+  }
   base.name=String(base.name||ctx.eventName||document.getElementById("eventName")?.value||"").trim();
   const legacyCount=Number(document.getElementById("participantCount")?.value);if(Number.isFinite(legacyCount)&&legacyCount>0&&!eventDraft?.participantCount)base.participantCount=Math.min(100,legacyCount);
   if(snap?.controls?.length)base.controlCount=snap.controls.length;
@@ -263,12 +266,12 @@ function renderData(){return `<section class="mpb-step">${stepHead(2,"Dale ident
   <div class="mpb-insight"><span>CONFIGURACIÓN ACTIVA</span><strong>${typeLabel(state.draft.raceType)}</strong><p>${state.draft.raceType==="competition"?"Las categorías y clasificación por categoría aparecerán más adelante.":"Las opciones competitivas permanecerán ocultas para mantener el flujo sencillo."}</p></div></section>`}
 function customLibraryOptions(){const src=document.getElementById("orientationGeoTiffLibrary");if(!src)return `<option value="">— Sin plano guardado —</option>`;const selected=String(state.draft.customMapId||activeCustomMap()?.id||"");const renderNode=node=>{if(node.tagName==="OPTGROUP")return `<optgroup label="${esc(node.label)}">${[...node.children].map(renderNode).join("")}</optgroup>`;if(node.tagName==="OPTION")return `<option value="${esc(node.value)}" ${String(node.value)===selected?"selected":""}>${esc(node.textContent||"")}</option>`;return ""};return [...src.children].map(renderNode).join("")||`<option value="">— Sin plano guardado —</option>`}
 function printEditable(){return !state.eventId||["draft","prepared"].includes(lifecycleStatus());}
-function printSettings(){return {planScale:Number(state.draft?.planScale)===7500?7500:10000,printMarginMm:Math.min(15,Math.max(5,Number(state.draft?.printMarginMm)||5)),pdfPlanCenterManual:state.draft?.pdfPlanCenterManual||null};}
+function printSettings(){return {planContourLegend:state.draft?.planContourLegend||null,planScale:Number(state.draft?.planScale)===7500?7500:10000,printMarginMm:Math.min(15,Math.max(5,Number(state.draft?.printMarginMm)||5)),pdfPlanCenterManual:state.draft?.pdfPlanCenterManual||null};}
 function applyPrintSettings(){
   const context=bridge()?.shell?.current?.()||{};
   if(!state.eventId||String(context.eventId||"")!==String(state.eventId))return false;
   const api=globalThis.MILITOPO_PRINT_SETTINGS,current=api?.get?.(),desired=printSettings();
-  if(current&&["planScale","printMarginMm","pdfPlanCenterManual"].every(k=>JSON.stringify(current[k])===JSON.stringify(desired[k])))return true;
+  if(current&&["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend"].every(k=>JSON.stringify(current[k])===JSON.stringify(desired[k])))return true;
   return api?.set?.(desired)===true;
 }
 function printGeometry(){return globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.(printSettings(),controlOrder().filter(pointPlaced).map(p=>({...p,lat:Number(p.lat),lon:Number(p.lon)})),validWorkCenter()?{lat:Number(state.draft.mapCenterLat),lon:Number(state.draft.mapCenterLon)}:validCoords()?{lat:Number(state.draft.lat),lon:Number(state.draft.lon)}:null);}
@@ -299,8 +302,18 @@ function focusPrintMap(){
 function showPrintMap(){state.step=5;state.controlsPhase="placement";state.printFocusPending=true;render();}
 
 
+function contourLegendField(){
+  const api=globalThis.MILITOPO_PRINT_SETTINGS;
+  if(!api)return "";
+  const {mapLayer,customMapId,planContourLegend}=state.draft;
+  const source=api.contourSourceKey(mapLayer,customMapId);
+  if(!source)return `<p class="mpb-field"><span>EQUIDISTANCIA</span><strong>${api.printContourText(mapLayer,customMapId,planContourLegend)}</strong></p>`;
+  const value=planContourLegend?.source===source?planContourLegend.metres:"";
+  return `<label class="mpb-field"><span>EQUIDISTANCIA SEGÚN LA LEYENDA (m)</span><input id="mpbContourInterval" type="number" step="any" min="0" inputmode="decimal" placeholder="Ej. 2,5" value="${esc(value)}" ${printEditable()?"":"disabled"}><small>Introduce el desnivel entre curvas consecutivas de este plano. Si lo dejas vacío, el PDF indicará «Consultar leyenda».</small></label>`;
+}
 function renderPlan(){const custom=activeCustomMap(),importText=state.importState?.message||"GeoTIFF / KMZ georreferenciado";return `<section class="mpb-step mpb-step-map">${stepHead(3,"Elige el plano y fija la zona","La cartografía se define antes de colocar controles para que todo el diseño nazca sobre la misma referencia.","CARTOGRAFÍA")}
   <label class="mpb-field"><span>ESCALA DEL PDF IMPRESO</span><select id="mpbPrintScale" ${printEditable()?"":"disabled"}><option value="7500" ${Number(state.draft.planScale)===7500?"selected":""}>1:7.500 · 1 cm = 75 m</option><option value="10000" ${Number(state.draft.planScale)!==7500?"selected":""}>1:10.000 · 1 cm = 100 m</option></select><small>A4 horizontal · imprimir a tamaño real (100 %). El encuadre se ajusta en el paso 6.</small></label>
+  ${contourLegendField()}
   <div class="mpb-map-layout"><div class="mpb-map-choice mpb-card"><div class="mpb-section-label"><span>CAPA BASE</span><small>Selecciona una</small></div><div class="mpb-layer-grid">
     <button type="button" class="mpb-layer-card ${state.draft.mapLayer==="mapant"?"is-selected":""}" data-mpb-layer="mapant" aria-pressed="${state.draft.mapLayer==="mapant"}"><span>TOPO</span><div><strong>MAPANT</strong><small>Orientación y lectura del terreno.</small></div></button>
     <button type="button" class="mpb-layer-card ${state.draft.mapLayer==="ign"?"is-selected":""}" data-mpb-layer="ign" aria-pressed="${state.draft.mapLayer==="ign"}"><span>IGN</span><div><strong>IGN</strong><small>Mapa raster oficial.</small></div></button>
@@ -978,6 +991,19 @@ function reuse(){syncInputs();close();premium.get("organizer-home")?.showRaces?.
 async function onInput(event){
   const target=event?.target;
   if(target)state.freshPristine=false;
+  if(target?.id==="mpbContourInterval"){
+    if(event.type!=="change" || !printEditable())return;
+    const source=globalThis.MILITOPO_PRINT_SETTINGS.contourSourceKey(state.draft.mapLayer,state.draft.customMapId);
+    if(!source)return;
+    const metres=target.valueAsNumber;
+    if(target.validity.badInput || (target.value!=="" && !(metres>0))){
+      notify("Introduce una equidistancia mayor que cero.");
+      target.value=state.draft.planContourLegend?.source===source?state.draft.planContourLegend.metres:"";
+      return;
+    }
+    state.draft.planContourLegend=target.value===""?null:{source,metres};
+    applyPrintSettings();saveDraft();return;
+  }
   if(target?.id==="mpbPrintScale"){
     if(event.type!=="change")return;
     if(!printEditable()){notify("El diseño publicado está bloqueado.");return}
