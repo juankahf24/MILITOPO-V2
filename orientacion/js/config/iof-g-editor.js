@@ -123,7 +123,11 @@ window.MilitopoIofEditor = (() => {
     try {
       const entries=JSON.parse(localStorage.getItem(storageKey)||"[]");
       if(!Array.isArray(entries)||!entries.every(valid))throw Error();
-      for(const entry of entries){entry.svg=geometry(entry);drafts.set(entry.id,entry);apply(entry);}
+      for(const entry of entries){
+        // Un borrador anterior puede conservar el nombre publicado y tener trazos propios.
+        if(group==="d" && entry.id==="monticulo" && entry.name==="Montículo" && !entry.labelRevision)entry.name="Cota";
+        entry.svg=geometry(entry);drafts.set(entry.id,entry);apply(entry);
+      }
     } catch {readError=true;}
   }
   function savedEntry(id){return drafts.get(id) || published.get(id);}
@@ -315,6 +319,7 @@ window.MilitopoIofEditor = (() => {
       if(!e.name||(e.base==="blank"&&!lines.length&&!shapes.length)){status.textContent="Escribe un nombre y añade un dibujo.";return;}
       if(options.some(([k,n])=>(asNew||k!==editing)&&n.localeCompare(e.name,"es",{sensitivity:"base"})===0)){status.textContent="Ese nombre ya existe. Elige otro para distinguir el símbolo.";return;}
       if(asNew || !e.id)e.id=group+"_"+crypto.randomUUID().replaceAll("-","");
+      if(group==="d" && e.id==="monticulo")e.labelRevision=1;
       const next=new Map(drafts);e.svg=geometry(e);next.set(e.id,e);
       try{localStorage.setItem(storageKey,JSON.stringify([...next.values()].map(({svg,...rest})=>rest)));}
       catch{status.textContent="No se pudo guardar en este dispositivo.";return;}
