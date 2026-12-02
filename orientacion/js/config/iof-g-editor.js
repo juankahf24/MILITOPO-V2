@@ -95,7 +95,12 @@ window.MilitopoIofEditor = (() => {
       Number.isInteger(e.direction)&&e.direction>=0&&e.direction<8&&Array.isArray(e.lines)&&
       e.lines.every(line=>Array.isArray(line)&&line.length&&line.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isFinite(n)&&n>=0&&n<=100))) &&
       (e.order===undefined || (Array.isArray(e.order) &&
-        e.order.every(operation=>["free","shape","erase"].includes(operation)) &&
+        e.order.every(operation=>["free","shape","erase"].includes(operation) ||
+          (operation && operation.type==="move" && Number.isInteger(operation.shapeIndex) &&
+           operation.shapeIndex>=0 && operation.shapeIndex<(e.shapes||[]).length &&
+           Number.isInteger(operation.pointIndex) && operation.pointIndex>=0 &&
+           operation.pointIndex<(e.shapes[operation.shapeIndex].points||[]).length &&
+           validPoint(operation.from) && validPoint(operation.to))) &&
         e.order.filter(x=>x==="free").length===e.lines.length &&
         e.order.filter(x=>x==="shape").length===(e.shapes||[]).length &&
         e.order.filter(x=>x==="erase").length===(e.erasures||[]).length));
@@ -133,7 +138,7 @@ window.MilitopoIofEditor = (() => {
         <button data-export>Exportar todos los símbolos · C–H</button>
       </div></details>
       <div class="g-tools">
-        <label>Herramienta<select data-tool><option value="free">Trazo libre</option><option value="line">Línea recta</option><option value="circle">Círculo</option><option value="rect">Rectángulo</option><option value="curve_open">Curva abierta</option><option value="curve_closed">Curva cerrada</option><option value="erase">Goma</option></select></label>
+        <label>Herramienta<select data-tool><option value="free">Trazo libre</option><option value="line">Línea recta</option><option value="circle">Círculo</option><option value="rect">Rectángulo</option><option value="curve_open">Curva abierta</option><option value="curve_closed">Curva cerrada</option><option value="erase">Goma</option><option value="edit">Ajustar puntos</option></select></label>
         <label>Grosor nuevo trazo <output data-width-label>4</output><input data-width type="range" min="1" max="10" step=".5" value="4"></label>
         <button data-undo>Deshacer</button><button data-curve-finish hidden>Terminar curva</button>
         <small data-help></small>
@@ -145,12 +150,13 @@ window.MilitopoIofEditor = (() => {
     const tool=q("[data-tool]");
     const width=q("[data-width]");
     width.oninput=()=>{q("[data-width-label]").value=width.value;};
-    let lineWidths=[],lines=[],shapes=[],erasures=[],history=[],drawing=null,dirty=false,pendingCurve=null;
-    const help = {free:"Dibuja con el dedo.",line:"Arrastra desde el inicio hasta el final de la línea.",circle:"Toca el centro y arrastra para ajustar el radio del círculo.",rect:"Arrastra entre dos esquinas opuestas del rectángulo.",curve_open:"Toca varios puntos por donde pasará la curva. Pulsa Terminar curva.",curve_closed:"Toca al menos tres puntos alrededor del contorno. Pulsa Terminar curva para cerrarlo.",erase:"Arrastra la goma sobre la parte que quieres borrar. Ajusta su tamaño con Grosor."};
+    let lineWidths=[],lines=[],shapes=[],erasures=[],history=[],drawing=null,dirty=false,pendingCurve=null,pointDrag=null,curveUndo=[];
+    const help = {free:"Dibuja con el dedo.",line:"Arrastra desde el inicio hasta el final de la línea.",circle:"Toca el centro y arrastra para ajustar el radio del círculo.",rect:"Arrastra entre dos esquinas opuestas del rectángulo.",curve_open:"Toca para añadir puntos. Arrastra los puntos azules para ajustar la curva y pulsa Terminar curva.",curve_closed:"Toca al menos tres puntos. Arrástralos para ajustar el contorno y pulsa Terminar curva.",erase:"Arrastra la goma sobre la parte que quieres borrar. Ajusta su tamaño con Grosor.",edit:"Arrastra los puntos azules de las curvas terminadas para ajustar su forma."};
     tool.onchange=()=>{
       if(pendingCurve && !finishCurve()){tool.value=pendingCurve.type;return;}
       q("[data-help]").textContent=help[tool.value];
       q("[data-curve-finish]").hidden=!tool.value.startsWith("curve_");
+      paint();
     };
     function populate(key){
       const available=options.filter(([v])=>v && !(group==="f" && readIofDimension(v)));
@@ -162,6 +168,20 @@ window.MilitopoIofEditor = (() => {
     directions.forEach((v,i)=>dir.add(new Option(v,String(i))));
     let originalKey="",editing="";
     function entry(){return {id:editing,name:name.value.trim(),base:base.value==="original"?originalKey:base.value,direction:Number(dir.value),lines,lineWidths,shapes,erasures,order:history.slice()};}
+    function editableCurves(){
+      if(pendingCurve)return [{curve:pendingCurve,index:-1}];
+      if(!tool.value.startsWith("curve_") && tool.value!=="edit")return [];
+      return shapes.map((curve,index)=>({curve,index})).filter(({curve})=>curve.type.startsWith("curve_"));
+    }
+    function nearestPoint(location){
+      const radius=18*100/pad.getBoundingClientRect().width;
+      let closest=null,distance=radius;
+      for(const {curve,index} of editableCurves())curve.points.forEach((value,pointIndex)=>{
+        const delta=Math.hypot(value[0]-location[0],value[1]-location[1]);
+        if(delta<distance){distance=delta;closest={curve,index,pointIndex};}
+      });
+      return closest;
+    }
     function paint(){
       const compass=Object.hasOwn(templates,base.value) && base.value!=="curva";
       for(let i=0;i<8;i++)dir.options[i].text=compass?directions[i]:i*45+"°";
@@ -170,12 +190,12 @@ window.MilitopoIofEditor = (() => {
       const preview=entry();
       if(pendingCurve)preview.shapes=[...shapes,pendingCurve];
       pad.innerHTML=geometry(preview);
-      if(pendingCurve){
-        const svg=pad.querySelector("svg");
-        for(const [x,y] of pendingCurve.points){
+      const svg=pad.querySelector("svg");
+      for(const {curve} of editableCurves()){
+        for(const [x,y] of curve.points){
           const dot=document.createElementNS("http://www.w3.org/2000/svg","circle");
-          dot.setAttribute("cx",x);dot.setAttribute("cy",y);dot.setAttribute("r","1.2");
-          dot.setAttribute("style","fill:#1e76bf;stroke:none");
+          dot.setAttribute("cx",x);dot.setAttribute("cy",y);dot.setAttribute("r","1.4");
+          dot.setAttribute("style","fill:#1e76bf;stroke:#fff;stroke-width:.4");
           svg.append(dot);
         }
       }
@@ -184,7 +204,7 @@ window.MilitopoIofEditor = (() => {
     function load(){editing=id.value;const e=drafts.get(editing);originalKey=e?.base||editing;
       base.options[0].disabled=!Object.hasOwn(originals,originalKey);
       base.value=base.options[0].disabled?(e?.base||"blank"):"original";dir.value=String(e?.direction||0);
-      name.value=id.selectedOptions[0]?.text||"Nuevo símbolo";lines=structuredClone(e?.lines||[]);lineWidths=e?.lineWidths?.slice()||lines.map(()=>4);shapes=structuredClone(e?.shapes||[]);erasures=structuredClone(e?.erasures||[]);pendingCurve=null;history=e?.order?.slice()||[...lines.map(()=>"free"),...shapes.map(()=>"shape"),...erasures.map(()=>"erase")];drawing=null;dirty=false;paint();}
+      name.value=id.selectedOptions[0]?.text||"Nuevo símbolo";lines=structuredClone(e?.lines||[]);lineWidths=e?.lineWidths?.slice()||lines.map(()=>4);shapes=structuredClone(e?.shapes||[]);erasures=structuredClone(e?.erasures||[]);pendingCurve=null;pointDrag=null;curveUndo=[];history=structuredClone(e?.order)||[...lines.map(()=>"free"),...shapes.map(()=>"shape"),...erasures.map(()=>"erase")];drawing=null;dirty=false;paint();}
     populate(selected);load();tool.onchange();
     function finishCurve(){
       if(!pendingCurve)return true;
@@ -193,13 +213,13 @@ window.MilitopoIofEditor = (() => {
         status.textContent="Añade al menos "+minimum+" puntos para terminar la curva.";
         return false;
       }
-      shapes.push(pendingCurve);history.push("shape");pendingCurve=null;dirty=true;paint();
+      shapes.push(pendingCurve);history.push("shape");pendingCurve=null;curveUndo=[];dirty=true;paint();
       status.textContent="Curva terminada.";return true;
     }
     q("[data-curve-finish]").onclick=finishCurve;
     id.onchange=()=>{if(dirty&&!confirm("¿Descartar los cambios sin guardar?")){id.value=editing;return;}status.textContent="";load();};
     function changeTemplate(){
-      pendingCurve=null;
+      pendingCurve=null;curveUndo=[];
       dirty=true;
       if(templates[base.value])name.value=templates[base.value][0]+(base.value==="curva"?"":" "+directions[Number(dir.value)]);
       paint();}
@@ -208,8 +228,17 @@ window.MilitopoIofEditor = (() => {
     pad.onpointerdown=e=>{
       if(!e.isPrimary||e.button!==0)return;
       const start=point(e);
+      const handle=nearestPoint(start);
+      if(handle){
+        pointDrag={...handle,from:handle.curve.points[handle.pointIndex].slice(),
+          previous:handle.index<0?structuredClone(handle.curve.points):null,pointerId:e.pointerId};
+        pad.setPointerCapture(e.pointerId);
+        return;
+      }
+      if(tool.value==="edit")return;
       if(tool.value.startsWith("curve_")){
         if(!pendingCurve)pendingCurve={type:tool.value,points:[],width:Number(width.value)};
+        curveUndo.push(structuredClone(pendingCurve.points));
         pendingCurve.points.push(start);dirty=true;paint();return;
       }
       if(tool.value==="erase"){
@@ -230,23 +259,45 @@ window.MilitopoIofEditor = (() => {
       paint();
     };
     pad.onpointermove=e=>{
-      if(!drawing||!e.isPrimary)return;
+      if(!e.isPrimary)return;
       const p=point(e);
+      if(pointDrag){
+        if(pointDrag.pointerId!==e.pointerId)return;
+        pointDrag.curve.points[pointDrag.pointIndex]=p;
+        paint();return;
+      }
+      if(!drawing)return;
       if(drawing.points){
         const last=drawing.points.at(-1);
         if(p[0]!==last[0]||p[1]!==last[1])drawing.points.push(p);
       }else drawing.to=p;
       paint();
     };
-    pad.onpointerup=e=>{if(drawing){pad.onpointermove(e);drawing=null;}};
-    pad.onlostpointercapture=()=>{drawing=null;};
+    function endPointDrag(cancelled=false){
+      if(!pointDrag)return;
+      const drag=pointDrag,to=drag.curve.points[drag.pointIndex].slice();
+      pointDrag=null;
+      if(cancelled){drag.curve.points[drag.pointIndex]=drag.from;paint();return;}
+      if(to[0]===drag.from[0] && to[1]===drag.from[1])return;
+      if(drag.index<0)curveUndo.push(drag.previous);
+      else history.push({type:"move",shapeIndex:drag.index,pointIndex:drag.pointIndex,from:drag.from,to});
+      dirty=true;paint();
+    }
+    pad.onpointerup=e=>{
+      if(pointDrag?.pointerId===e.pointerId){pad.onpointermove(e);endPointDrag();}
+      if(drawing){pad.onpointermove(e);drawing=null;}
+    };
+    pad.onpointercancel=()=>{endPointDrag(true);drawing=null;};
+    pad.onlostpointercapture=()=>{endPointDrag();drawing=null;};
     q("[data-undo]").onclick=()=>{
       if(pendingCurve){
-        pendingCurve.points.pop();
-        if(!pendingCurve.points.length)pendingCurve=null;
+        pendingCurve.points=curveUndo.pop()||pendingCurve.points.slice(0,-1);
+        if(!pendingCurve.points.length){pendingCurve=null;curveUndo=[];}
       }else{
         const operation=history.pop();
-        if(operation==="erase")erasures.pop();
+        if(operation?.type==="move"){
+          shapes[operation.shapeIndex].points[operation.pointIndex]=operation.from.slice();
+        }else if(operation==="erase")erasures.pop();
         else if(operation==="shape")shapes.pop();
         else {lines.pop();lineWidths.pop();}
       }
