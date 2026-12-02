@@ -508,3 +508,6 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 }
 
 .mpb-iof-catalogues{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:10px 0}.mpb-iof-catalogues [data-mpb-export-iof]{grid-column:1/-1}
+
+#iofGWorkshop [data-curve-finish]{grid-column:1/-1;background:#e8c679;color:#1c200f}
+#iofGWorkshop [data-curve-finish][hidden]{display:none}
