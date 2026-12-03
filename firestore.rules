@@ -165,9 +165,13 @@ service cloud.firestore {
     }
 
 
+    function canWriteOwnProfile() {
+      return signedIn() && !exists(/databases/$(database)/documents/adminAccountDeletions/$(request.auth.uid));
+    }
+
     match /users/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isSuperAdmin());
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if canWriteOwnProfile() && request.auth.uid == uid
                     && request.resource.data.uid == request.auth.uid
                     && !request.resource.data.keys().hasAny(["role", "roleMirror", "accountStatus", "permissions"])
                     && (!request.resource.data.keys().hasAny(["emailVerified"])
@@ -176,7 +180,7 @@ service cloud.firestore {
                         || (validUsernameKey(request.resource.data.usernameKey)
                             && request.resource.data.username == request.resource.data.usernameKey
                             && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameKey)).data.uid == uid));
-      allow update: if signedIn() && request.auth.uid == uid
+      allow update: if canWriteOwnProfile() && request.auth.uid == uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
                       "displayName", "firstName", "lastName", "photoURL", "preferences", "updatedAt",
                       "emailVerified", "username", "usernameKey"
@@ -196,7 +200,7 @@ service cloud.firestore {
     // Append-only evidence: a user may record their own acceptance, never rewrite it.
     match /users/{uid}/legalAcceptances/{version} {
       allow read: if signedIn() && (request.auth.uid == uid || isSuperAdmin());
-      allow create: if signedIn() && request.auth.uid == uid
+      allow create: if canWriteOwnProfile() && request.auth.uid == uid
         && version == "2026-11-14"
         && request.resource.data.keys().hasOnly(["version", "acceptedAt", "termsAccepted", "privacyInformed", "adultConfirmed"])
         && request.resource.data.version == version
@@ -210,7 +214,7 @@ service cloud.firestore {
     match /usernames/{usernameKey} {
       allow get: if validUsernameKey(usernameKey);
       allow list: if verified() && isOrganizer();
-      allow create: if signedIn()
+      allow create: if canWriteOwnProfile()
                     && validUsernameKey(usernameKey)
                     && request.resource.data.keys().hasOnly([
                       "uid", "username", "usernameKey", "displayName", "createdAt", "updatedAt"
@@ -218,7 +222,7 @@ service cloud.firestore {
                     && request.resource.data.uid == request.auth.uid
                     && request.resource.data.username == usernameKey
                     && request.resource.data.usernameKey == usernameKey;
-      allow update: if signedIn()
+      allow update: if canWriteOwnProfile()
                     && resource.data.uid == request.auth.uid
                     && request.resource.data.uid == resource.data.uid
                     && request.resource.data.username == resource.data.username
