@@ -7,6 +7,8 @@ const { onValueWritten } = require("firebase-functions/v2/database");
 const { createReconciler } = require("./p03-track-reconcile");
 const { analyzeItinerary } = require("./itinerary-analysis");
 const { initializeApp } = require("firebase-admin/app");
+const { createAccountManagement } = require("./admin/account-management");
+const { getStorage } = require("firebase-admin/storage");
 const { getAuth } = require("firebase-admin/auth");
 const { getFirestore, FieldValue } = require("firebase-admin/firestore");
 const { getDatabase } = require("firebase-admin/database");
@@ -21,6 +23,9 @@ const auth = getAuth();
 const rtdb = getDatabase();
 const gpsReconciler = createReconciler({ db, rtdb, FieldValue });
 const VALID_ROLES = new Set(["runner", "organizer", "super_admin"]);
+const accounts = createAccountManagement({
+  auth, db, bucket: () => getStorage().bucket(), FieldValue, HttpsError, requireSuperAdmin, roles: VALID_ROLES
+});
 const LIVE_STATES = new Set(["prepared", "published", "live", "finished"]);
 
 function requireAuth(request) {
@@ -179,30 +184,24 @@ exports.publishPreparedEvent = onCall({ enforceAppCheck: false }, async request 
 
 exports.ensureUserProfile = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
-  const user = await auth.getUser(identity.uid);
-  const existingClaims = user.customClaims || {};
-  const role = VALID_ROLES.has(existingClaims.role) ? existingClaims.role : "runner";
-
-  if (existingClaims.role !== role) {
-    await auth.setCustomUserClaims(user.uid, { ...existingClaims, role });
-  }
-
-  const ref = db.collection("users").doc(user.uid);
-  const snap = await ref.get();
-  const profile = {
-    uid: user.uid,
-    email: user.email || null,
-    emailVerified: Boolean(user.emailVerified),
-    displayName: user.displayName || null,
-    photoURL: user.photoURL || null,
-    roleMirror: role,
-    accountStatus: "active",
-    updatedAt: FieldValue.serverTimestamp()
-  };
-  if (!snap.exists) profile.createdAt = FieldValue.serverTimestamp();
-  await ref.set(profile, { merge: true });
-
-  return { uid: user.uid, role, emailVerified: Boolean(user.emailVerified) };
+  const ref = db.collection("users").doc(identity.uid);
+  const marker = db.collection("adminAccountDeletions").doc(identity.uid);
+  return db.runTransaction(async tx => {
+    const [profile, deletion] = await tx.getAll(ref, marker);
+    if (deletion.exists) throw new HttpsError("permission-denied", "Esta cuenta está de baja.");
+    // Authentication owns the role. A profile refresh must never overwrite a grant.
+    const current = await auth.getUser(identity.uid);
+    if (current.disabled) throw new HttpsError("permission-denied", "Esta cuenta está desactivada.");
+    const currentRole = VALID_ROLES.has(current.customClaims?.role) ? current.customClaims.role : "runner";
+    tx.set(ref, {
+      uid: current.uid, email: current.email || null, emailVerified: Boolean(current.emailVerified),
+      displayName: current.displayName || profile.data()?.displayName || null,
+      photoURL: current.photoURL || profile.data()?.photoURL || null,
+      roleMirror: currentRole, accountStatus: "active", updatedAt: FieldValue.serverTimestamp(),
+      ...(!profile.exists ? { createdAt: FieldValue.serverTimestamp() } : {})
+    }, { merge: true });
+    return { uid: current.uid, role: currentRole, emailVerified: Boolean(current.emailVerified) };
+  });
 });
 
 function timestampMs(value) {
@@ -332,7 +331,7 @@ async function buildUserOverview(targetUid) {
 }
 
 exports.getAdminUserOverview = onCall({ enforceAppCheck: false }, async request => {
-  requireSuperAdmin(request);
+  await accounts.currentAdmin(request);
   const targetUid = String(request.data?.uid || "").trim();
   if (!targetUid || targetUid.length > 180) {
     throw new HttpsError("invalid-argument", "UID de usuario no válido.");
@@ -362,29 +361,9 @@ exports.getMyUserOverview = onCall({ enforceAppCheck: false }, async request => 
   }
 });
 
-exports.setUserRole = onCall({ enforceAppCheck: false }, async request => {
-  const actor = requireSuperAdmin(request);
-  const targetUid = String(request.data?.uid || "").trim();
-  const role = String(request.data?.role || "").trim().toLowerCase();
-  if (!targetUid || !VALID_ROLES.has(role)) {
-    throw new HttpsError("invalid-argument", "UID o rol no válido.");
-  }
-
-  const target = await auth.getUser(targetUid);
-  if ((role === "organizer" || role === "super_admin") && !target.emailVerified) {
-    throw new HttpsError("failed-precondition", "El usuario debe verificar el correo antes de recibir permisos elevados.");
-  }
-
-  const claims = target.customClaims || {};
-  await auth.setCustomUserClaims(targetUid, { ...claims, role });
-  await db.collection("users").doc(targetUid).set({
-    roleMirror: role,
-    updatedAt: FieldValue.serverTimestamp()
-  }, { merge: true });
-  await appendAudit("USER_ROLE_CHANGED", actor.uid, targetUid, { role });
-  return { ok: true, uid: targetUid, role };
-});
-
+exports.listAdminAccounts = onCall({ enforceAppCheck: false }, accounts.list);
+exports.setUserRole = onCall({ enforceAppCheck: false }, accounts.setRole);
+exports.deleteAdminAccount = onCall({ enforceAppCheck: false }, accounts.remove);
 
 async function syncLiveAccessForEvent(identity, eventId, suppliedEventSnap = null, writeLive = true) {
   const eventRef = db.collection("events").doc(eventId);
