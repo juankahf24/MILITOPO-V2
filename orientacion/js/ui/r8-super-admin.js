@@ -90,6 +90,7 @@ function ensureUi(){
 }
 function setStatus(message,error=false){const el=$("#r8AdminStatus",ensureUi());if(!el)return;el.textContent=String(message||"");el.classList.toggle("is-error",Boolean(error))}
 function setTab(tab){
+  if(tab!=="users"){state.selectedUserId="";state.userDetail=null;state.overlay?.classList.remove("has-user-profile");}
   state.tab=["summary","users","events"].includes(tab)?tab:"summary";
   if(state.tab==="users")state.usersVisible=USER_PAGE_SIZE;
   if(state.tab==="events")state.eventsVisible=EVENT_PAGE_SIZE;
@@ -115,7 +116,7 @@ function renderSummary(){
     <button type="button" class="militopo-nav-target" data-r8-summary-filter="draft"><strong>${counts.draft||0}</strong><span>BORRADORES</span><small>En preparación</small></button>
     <button type="button" class="militopo-nav-target" data-r8-summary-filter="closed"><strong>${closed}</strong><span>CERRADAS</span><small>Finalizadas</small></button>
   </div></section>
-  <section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>ACTIVIDAD DE CARRERAS</strong><small>Las 5 carreras actualizadas más recientemente</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-events>VER TODAS</button></div><div class="r8-event-list">${recent.length?recent.map(eventRowHtml).join(""):'<div class="r8-admin-empty">Todavía no hay carreras.</div>'}</div></section>`;
+  <section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>ACTIVIDAD DE CARRERAS</strong><small>Las 5 carreras actualizadas más recientemente</small></div></div><div class="r8-event-list">${recent.length?recent.map(eventRowHtml).join(""):'<div class="r8-admin-empty">Todavía no hay carreras.</div>'}</div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-events>VER TODAS</button></section>`;
 }
 function filteredUsers(){const q=searchKey(state.userQuery.trim().replace(/^@/,""));return state.users.filter(row=>{if(state.roleFilter!=="all"&&userRole(row)!==state.roleFilter)return false;if(!q)return true;return [row.displayName,row.username,row.usernameKey,row.email].some(value=>searchKey(value).includes(q))})}
 function userRoleCounts(){const counts={runner:0,organizer:0,super_admin:0};state.users.forEach(row=>counts[userRole(row)]++);return counts}
@@ -340,8 +341,9 @@ async function openUserDetail(uid){
 function openOrganizerCenter(query=""){
   const center=globalThis.MILITOPO_V2_ORGANIZER_CENTER;
   if(!center?.open){toast("CARGAR CARRERA todavía se está iniciando.");return}
-  state.tab="events";close();
-  setTimeout(()=>{try{center.open({returnToAdmin:true,query:String(query||"")})}catch(error){console.error("[MILITOPO R8 center]",error);toast("No se pudo abrir CARGAR CARRERA.");open()}},60);
+  const embedded=state.overlay?.classList.contains("r8-embedded");
+  state.tab="events";if(!embedded)close();
+  setTimeout(()=>{try{center.open({returnToAdmin:true,query:String(query||"")})}catch(error){console.error("[MILITOPO R8 center]",error);toast("No se pudo abrir CARGAR CARRERA.");if(!embedded)open()}},60);
 }
 function onClick(event){
   if(event.target===state.overlay||event.target.closest("[data-r8-close]")){close();return}
@@ -372,8 +374,32 @@ function onChange(event){
   if(event.target.matches("[data-r8-role-filter]")){state.roleFilter=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();return}
   if(event.target.matches("[data-r8-event-status]")){state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
 }
-function open(tab){state.auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!isSuperAdmin()){toast("Esta zona requiere SÚPER ADMINISTRADOR.");return false}const overlay=ensureUi();overlay.classList.add("is-open");document.body.style.overflow="hidden";setTab(tab==="users"?tab:state.tab||"summary");refresh();return true}
-function close(){if(!state.overlay?.classList.contains("is-open"))return;detailEpoch++;state.selectedUserId="";state.userDetail=null;state.overlay.classList.remove("has-user-profile");state.overlay.classList.remove("is-open");document.body.style.overflow=""}
+function mount(host){
+  if(!isSuperAdmin())return false;
+  const panel=ensureUi();
+  host.append(panel);
+  panel.classList.add("is-open","r8-embedded");
+  const shell=panel.querySelector(".r8-admin-shell");
+  shell.setAttribute("role","region");
+  shell.removeAttribute("aria-modal");
+  setTab("users");
+  refresh();
+  return true;
+}
+function unmount(){
+  const panel=state.overlay;
+  if(!panel?.classList.contains("r8-embedded"))return;
+  detailEpoch++;
+  state.selectedUserId="";
+  state.userDetail=null;
+  panel.classList.remove("r8-embedded","is-open","has-user-profile");
+  const shell=panel.querySelector(".r8-admin-shell");
+  shell.setAttribute("role","dialog");
+  shell.setAttribute("aria-modal","true");
+  document.body.append(panel);
+}
+function open(tab){unmount();state.auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!isSuperAdmin()){toast("Esta zona requiere SÚPER ADMINISTRADOR.");return false}const overlay=ensureUi();overlay.classList.add("is-open");document.body.style.overflow="hidden";setTab(tab==="users"?tab:state.tab||"summary");refresh();return true}
+function close(){if(state.overlay?.classList.contains("r8-embedded")){unmount();return;}if(!state.overlay?.classList.contains("is-open"))return;detailEpoch++;state.selectedUserId="";state.userDetail=null;state.overlay.classList.remove("has-user-profile");state.overlay.classList.remove("is-open");document.body.style.overflow=""}
 function onAuth(detail){
   if(state.auth?.uid!==detail?.uid||detail?.role!=="super_admin"){
     sessionEpoch++;detailEpoch++;
@@ -384,8 +410,8 @@ function onAuth(detail){
   state.auth=detail||null;
 }
 
-globalThis.MILITOPO_R8_SUPER_ADMIN=Object.freeze({open,close,refresh});
+globalThis.MILITOPO_R8_SUPER_ADMIN=Object.freeze({open,close,refresh,mount,unmount});
 globalThis.addEventListener("militopo:r8-open-admin",open);
 globalThis.addEventListener("militopo:v2-auth-ready",event=>onAuth(event.detail));
-globalThis.addEventListener("militopo:r8-return-admin",()=>{state.tab="events";setTimeout(()=>open(),30)});
+globalThis.addEventListener("militopo:r8-return-admin",()=>{if(state.overlay?.classList.contains("r8-embedded")){setTab("events");return;}state.tab="events";setTimeout(()=>open(),30)});
 if(globalThis.MILITOPO_V2_AUTH)onAuth(globalThis.MILITOPO_V2_AUTH);
