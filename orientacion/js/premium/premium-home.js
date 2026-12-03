@@ -100,8 +100,8 @@ function runnerProfileSection(){
 let profileTab="personal";
 function profileHtml(){
   const a=state.auth||{},p=state.profile,u=p.user||{},username=String(u.usernameKey||u.username||a.username||"").replace(/^@/,"").trim();
-  const tabs=[["personal","Mis datos"],["organization","Organización"],["performance","Rendimiento"]];
-  if(role()==="super_admin")tabs.push(["admin","Usuarios y roles"]);
+  const tabs=[["personal","Mis datos","user"],["organization","Organización","calendar"],["performance","Rendimiento","chart"]];
+  if(role()==="super_admin")tabs.push(["admin","Usuarios y roles","users"]);
   const active=tabs.some(([id])=>id===profileTab)?profileTab:"personal";
   let content;
   switch(active){
@@ -114,7 +114,7 @@ ${personalProfileHtml(u,a.email||"")}
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
   return `<section class="mpp-r3-page-head mpp-profile-head"><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><h1>Mi perfil</h1></section>
-    <nav class="mpp-profile-tabs" aria-label="Secciones de mi perfil">${tabs.map(([id,label])=>`<button type="button" data-mpp-profile-tab="${id}" aria-pressed="${id===active}">${label}</button>`).join("")}</nav>
+    <nav class="mpp-profile-tabs" aria-label="Secciones de mi perfil">${tabs.map(([id,label,symbol])=>`<button type="button" data-mpp-profile-tab="${id}" aria-pressed="${id===active}">${icon(symbol)}<span>${label}</span></button>`).join("")}</nav>
     <section class="mpp-r3-profile mpp-r4-profile">${content}</section>`;
 }
 async function loadProfile(force=false){
