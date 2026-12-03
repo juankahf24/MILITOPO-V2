@@ -1793,3 +1793,6 @@ body.r1-shell-active.r1-map-home:not(.militopo-premium-home-open,.mor-choice-ope
 .r4-live-notice button.r4-live-start{display:block;width:100%;min-height:58px;padding:16px;border-radius:14px;background:#e8c170;color:#173323;border:1px solid #efd491;font:900 15px/1.3 system-ui}
 .r4-live-notice.is-ready button.r4-live-start{background:#218849;border-color:#49b96f;color:#fff;box-shadow:0 6px 20px #102b2340}
 .r4-live-notice button.r4-live-start:disabled{opacity:.6;cursor:wait}
+
+#r8AdminOverlay .r8-delete-account{flex:0 0 auto;min-height:44px;max-width:8em;padding:6px 10px;border:1px solid #d88d80;border-radius:12px;background:#401e1c;color:#ffe1db;font:600 .85rem/1.2 system-ui}
+#r8AdminOverlay .r8-user-profile-title{min-width:0}
