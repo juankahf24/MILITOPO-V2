@@ -12,6 +12,8 @@ const state={
   eventQuery:"",eventStatusFilter:"all",eventsVisible:EVENT_PAGE_SIZE,selectedEventId:"",
   selectedUserId:"",userDetail:null,userDetailLoading:false,userDetailError:"",usersScrollTop:0
 };
+let sessionEpoch=0;
+let detailEpoch=0;
 const $=(s,r=document)=>r.querySelector(s);
 const esc=value=>String(value??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
 const searchKey=value=>String(value??"").toLocaleLowerCase("es").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
@@ -96,7 +98,7 @@ function setTab(tab){
   overlay.querySelectorAll("[data-r8-view]").forEach(view=>view.hidden=view.dataset.r8View!==state.tab);
   render();
 }
-function userRole(row){return cleanRole(row.roleMirror||row.role)}
+function userRole(row){return cleanRole(row.role||row.roleMirror)}
 function ownerLabel(uid){const user=state.users.find(row=>row.uid===uid);return user?String(user.displayName||user.username||user.email||uid):uid||"Sin organizador"}
 function metrics(){const roles={runner:0,organizer:0,super_admin:0};state.users.forEach(row=>roles[userRole(row)]++);const live=state.events.filter(row=>String(row.status)==="live").length;return {users:state.users.length,...roles,events:state.events.length,live}}
 function renderSummary(){
@@ -115,7 +117,7 @@ function renderSummary(){
   </div></section>
   <section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>ACTIVIDAD DE CARRERAS</strong><small>Las 5 carreras actualizadas más recientemente</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-events>VER TODAS</button></div><div class="r8-event-list">${recent.length?recent.map(eventRowHtml).join(""):'<div class="r8-admin-empty">Todavía no hay carreras.</div>'}</div></section>`;
 }
-function filteredUsers(){const q=searchKey(state.userQuery.trim());return state.users.filter(row=>{if(state.roleFilter!=="all"&&userRole(row)!==state.roleFilter)return false;if(!q)return true;return [row.displayName,row.username,row.usernameKey,row.email].some(value=>searchKey(value).includes(q))})}
+function filteredUsers(){const q=searchKey(state.userQuery.trim().replace(/^@/,""));return state.users.filter(row=>{if(state.roleFilter!=="all"&&userRole(row)!==state.roleFilter)return false;if(!q)return true;return [row.displayName,row.username,row.usernameKey,row.email].some(value=>searchKey(value).includes(q))})}
 function userRoleCounts(){const counts={runner:0,organizer:0,super_admin:0};state.users.forEach(row=>counts[userRole(row)]++);return counts}
 function renderUserSummary(){
   const counts=userRoleCounts();
@@ -143,7 +145,8 @@ function renderUserDetail(){
   const role=userRole(row);
   const display=String(row.displayName||row.email||"Usuario");
   const headPhoto=profilePhoto(row.photoURL,role,"");
-  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios">${icon("back")}<span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div></div></header>`;
+  const deleteAction=row.uid===state.auth?.uid?"":`<button type="button" class="r8-delete-account" data-r8-delete="${esc(row.uid)}">Eliminar cuenta</button>`;
+  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios">${icon("back")}<span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div></header>`;
   if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main></section>`;
   if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main></section>`;
   const d=state.userDetail;if(!d)return "";
@@ -247,24 +250,66 @@ function renderEvents(){
 }
 function render(){if(!state.overlay)return;if(state.tab==="summary")renderSummary();else if(state.tab==="users")renderUsers();else renderEvents()}
 async function services(){if(state.services)return state.services;if(!globalThis.MILITOPO_V2?.firebase)throw new Error("Backend de MILITOPO no disponible.");state.services=await globalThis.MILITOPO_V2.firebase();return state.services}
+async function loadAccounts(svc, epoch) {
+  const rows=[];
+  let pageToken=null;
+  do {
+    const {data}=await svc.callable("listAdminAccounts",{pageToken});
+    if(epoch!==sessionEpoch)return [];
+    rows.push(...data.users);
+    pageToken=data.nextPageToken;
+  } while(pageToken);
+  return rows;
+}
+
 async function refresh(){
   if(state.loading)return;if(!isSuperAdmin()){setStatus("Acceso reservado a SÚPER ADMINISTRADOR.",true);return}
-  state.loading=true;setStatus("Actualizando usuarios y carreras…");
+  const epoch=sessionEpoch;state.loading=true;setStatus("Actualizando usuarios y carreras…");
   try{
-    const svc=await services();const [usersSnap,eventsSnap]=await Promise.all([getDocs(collection(svc.firestore,"users")),getDocs(collection(svc.firestore,"events"))]);
-    state.users=[];usersSnap.forEach(doc=>state.users.push({uid:doc.id,...(doc.data()||{})}));
+    const svc=await services();const [users,eventsSnap]=await Promise.all([loadAccounts(svc,epoch),getDocs(collection(svc.firestore,"events"))]);
+    if(epoch!==sessionEpoch)return;
+    state.users=users;
     state.events=[];eventsSnap.forEach(doc=>{const data=doc.data()||{};if(String(data.kind||"orientation")!=="orientation")return;state.events.push({eventId:doc.id,...data})});
     state.users.sort((a,b)=>String(a.displayName||a.email||a.uid).localeCompare(String(b.displayName||b.email||b.uid),"es"));
     setStatus(`Actualizado · ${state.users.length} usuarios · ${state.events.length} carreras`);render();
-  }catch(error){console.error("[MILITOPO R8]",error);setStatus(`No se pudo cargar administración: ${String(error?.message||error)}`,true)}finally{state.loading=false}
+  }catch(error){if(epoch!==sessionEpoch)return;console.error("[MILITOPO R8]",error);setStatus(`No se pudo cargar administración: ${String(error?.message||error)}`,true)}finally{if(epoch===sessionEpoch)state.loading=false}
 }
 async function applyRole(button){
   const row=button.closest("[data-r8-user-row]");if(!row)return;const uid=row.dataset.r8UserRow,select=$("[data-r8-role]",row),role=cleanRole(select?.value);const user=state.users.find(item=>item.uid===uid);if(!user||uid===state.auth?.uid)return;
+  const epoch=sessionEpoch,expectedRole=userRole(user);if(expectedRole===role)return;
   const name=user.displayName||user.email||uid;const question=`Cambiar el rol de ${name} a ${roleLabel(role)}.\n\nEste cambio modifica sus permisos de MILITOPO.`;let accepted=true;
-  if(typeof globalThis.MILITOPO_CONFIRM==="function")accepted=await globalThis.MILITOPO_CONFIRM(question,{title:"CAMBIAR ROL",confirmText:"APLICAR ROL"});else accepted=window.confirm(question);if(!accepted)return;
+  if(typeof globalThis.MILITOPO_CONFIRM==="function")accepted=await globalThis.MILITOPO_CONFIRM(question,{title:"CAMBIAR ROL",confirmText:"APLICAR ROL"});else accepted=window.confirm(question);if(!accepted||epoch!==sessionEpoch)return;
   button.disabled=true;setStatus(`Aplicando rol ${roleLabel(role)}…`);
-  try{const svc=await services();await svc.callable("setUserRole",{uid,role});user.roleMirror=role;if(state.selectedUserId===uid&&state.userDetail?.account)state.userDetail.account.role=role;setStatus(`Rol actualizado: ${name} · ${roleLabel(role)}`);render()}catch(error){console.error("[MILITOPO R8 role]",error);setStatus(`No se pudo cambiar el rol: ${String(error?.message||error)}`,true);button.disabled=false}
+  try{const svc=await services();await svc.callable("setUserRole",{uid,role,expectedRole});if(epoch!==sessionEpoch)return;user.role=role;if(state.selectedUserId===uid&&state.userDetail?.account)state.userDetail.account.role=role;setStatus(`Rol actualizado: ${name} · ${roleLabel(role)}`);render()}catch(error){if(epoch!==sessionEpoch)return;console.error("[MILITOPO R8 role]",error);setStatus(`No se pudo cambiar el rol: ${String(error?.message||error)}`,true);button.disabled=false}
 }
+async function deleteAccount(button) {
+  const uid=button.dataset.r8Delete;
+  const user=state.users.find(row=>row.uid===uid);
+  if(!user||uid===state.auth?.uid||uid!==state.selectedUserId)return;
+  const epoch=sessionEpoch;
+  const label=user.email||user.username||uid;
+  const message=`¿Eliminar definitivamente la cuenta de ${label}? Perderá el acceso y se borrarán su perfil y su foto. Sus carreras y resultados históricos se conservarán.`;
+  button.disabled=true;
+  try {
+    const ok=globalThis.MILITOPO_CONFIRM
+      ? await globalThis.MILITOPO_CONFIRM(message,{title:"Eliminar cuenta",confirmText:"Eliminar definitivamente",danger:true})
+      : window.confirm(message);
+    if(!ok||epoch!==sessionEpoch||uid!==state.selectedUserId)return;
+    const svc=await services();
+    await svc.callable("deleteAdminAccount",{uid,confirmUid:uid,expectedRole:userRole(user)});
+    if(epoch!==sessionEpoch)return;
+    state.users=state.users.filter(row=>row.uid!==uid);
+    if(state.selectedUserId===uid){state.selectedUserId="";state.userDetail=null;}
+    setStatus(`Cuenta eliminada · ${label}`);
+    render();
+  } catch(error) {
+    if(epoch!==sessionEpoch)return;
+    state.selectedUserId="";
+    setStatus(`No se pudo completar la baja de ${label}. ${error.message||error}`,true);
+    render();
+  } finally {button.disabled=false;}
+}
+
 async function saveOwnProfilePhoto(blob){
   const svc=await services(),user=svc.auth?.currentUser;if(!user||!blob||user.uid!==state.selectedUserId)throw new Error("Solo puedes cambiar tu propia foto.");
   const storageSdk=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js"),authSdk=await import("https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js");
@@ -284,11 +329,13 @@ function openListProfilePhoto(uid){
 async function openUserDetail(uid){
   uid=String(uid||"").trim();if(!uid)return;
   state.usersScrollTop=$(".r8-admin-body",state.overlay)?.scrollTop||0;
+  const ticket=++detailEpoch;
+  const current=()=>ticket===detailEpoch&&state.selectedUserId===uid;
   state.selectedUserId=uid;state.userDetail=null;state.userDetailError="";state.userDetailLoading=true;renderUsers();
   setTimeout(()=>{const card=$("[data-r8-user-detail-card]",state.overlay);if(card)card.scrollTop=0},20);
-  try{const svc=await services();const result=await svc.callable("getAdminUserOverview",{uid});state.userDetail=result?.data||null;if(!state.userDetail)throw new Error("La ficha no devolvió datos.");}
-  catch(error){console.error("[MILITOPO R8 user detail]",error);const message=String(error?.message||error||"");state.userDetailError=message.includes("not-found")?"No se encontró esta cuenta.":message.includes("permission")?"No tienes permiso para consultar esta ficha.":"No se pudo cargar la ficha completa. Comprueba que la Function getAdminUserOverview está desplegada.";}
-  finally{state.userDetailLoading=false;renderUsers();setTimeout(()=>{const card=$("[data-r8-user-detail-card]",state.overlay);if(card)card.scrollTop=0},20)}
+  try{const svc=await services();const result=await svc.callable("getAdminUserOverview",{uid});if(!current())return;state.userDetail=result?.data||null;if(!state.userDetail)throw new Error("La ficha no devolvió datos.");}
+  catch(error){if(!current())return;console.error("[MILITOPO R8 user detail]",error);const message=String(error?.message||error||"");state.userDetailError=message.includes("not-found")?"No se encontró esta cuenta.":message.includes("permission")?"No tienes permiso para consultar esta ficha.":"No se pudo cargar la ficha completa. Comprueba que la Function getAdminUserOverview está desplegada.";}
+  finally{if(current()){state.userDetailLoading=false;renderUsers();setTimeout(()=>{const card=$("[data-r8-user-detail-card]",state.overlay);if(card)card.scrollTop=0},20)}}
 }
 function openOrganizerCenter(query=""){
   const center=globalThis.MILITOPO_V2_ORGANIZER_CENTER;
@@ -306,6 +353,7 @@ function onClick(event){
   const userView=event.target.closest("[data-r8-user-view]");if(userView){openUserDetail(userView.dataset.r8UserView);return}
   const photoAction=event.target.closest("[data-r8-profile-photo-action]");if(photoAction){openSelectedProfilePhoto(photoAction.dataset.r8ProfilePhotoAction);return}
   if(event.target.closest("[data-r8-close-user-detail]")){state.selectedUserId="";state.userDetail=null;state.userDetailError="";state.userDetailLoading=false;renderUsers();setTimeout(()=>{const body=$(".r8-admin-body",state.overlay);if(body)body.scrollTop=state.usersScrollTop||0},0);return}
+  const del=event.target.closest("[data-r8-delete]");if(del){void deleteAccount(del);return}
   const apply=event.target.closest("[data-r8-apply-role]");if(apply){applyRole(apply);return}
   if(event.target.closest("[data-r8-open-events]")){state.eventStatusFilter="all";setTab("events");return}
   if(event.target.closest("[data-r8-open-users]")){setTab("users");return}
@@ -324,9 +372,17 @@ function onChange(event){
   if(event.target.matches("[data-r8-role-filter]")){state.roleFilter=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();return}
   if(event.target.matches("[data-r8-event-status]")){state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
 }
-function open(){state.auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!isSuperAdmin()){toast("Esta zona requiere SÚPER ADMINISTRADOR.");return false}const overlay=ensureUi();overlay.classList.add("is-open");document.body.style.overflow="hidden";setTab(state.tab||"summary");refresh();return true}
-function close(){if(!state.overlay)return;state.overlay.classList.remove("is-open");document.body.style.overflow=""}
-function onAuth(detail){state.auth=detail||null;if(!isSuperAdmin())close()}
+function open(tab){state.auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!isSuperAdmin()){toast("Esta zona requiere SÚPER ADMINISTRADOR.");return false}const overlay=ensureUi();overlay.classList.add("is-open");document.body.style.overflow="hidden";setTab(tab==="users"?tab:state.tab||"summary");refresh();return true}
+function close(){if(!state.overlay?.classList.contains("is-open"))return;detailEpoch++;state.selectedUserId="";state.userDetail=null;state.overlay.classList.remove("has-user-profile");state.overlay.classList.remove("is-open");document.body.style.overflow=""}
+function onAuth(detail){
+  if(state.auth?.uid!==detail?.uid||detail?.role!=="super_admin"){
+    sessionEpoch++;detailEpoch++;
+    close();
+    Object.assign(state,{users:[],events:[],selectedUserId:"",selectedEventId:"",userDetail:null,userDetailError:"",userDetailLoading:false,userQuery:"",eventQuery:"",roleFilter:"all",tab:"summary",loading:false});
+    state.overlay?.remove();state.overlay=null;
+  }
+  state.auth=detail||null;
+}
 
 globalThis.MILITOPO_R8_SUPER_ADMIN=Object.freeze({open,close,refresh});
 globalThis.addEventListener("militopo:r8-open-admin",open);
