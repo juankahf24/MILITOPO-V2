@@ -1796,3 +1796,20 @@ body.r1-shell-active.r1-map-home:not(.militopo-premium-home-open,.mor-choice-ope
 
 #r8AdminOverlay .r8-delete-account{flex:0 0 auto;min-height:44px;max-width:8em;padding:6px 10px;border:1px solid #d88d80;border-radius:12px;background:#401e1c;color:#ffe1db;font:600 .85rem/1.2 system-ui}
 #r8AdminOverlay .r8-user-profile-title{min-width:0}
+
+#militopoPremiumHome .mpp-profile-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));gap:6px;margin:0 0 12px}
+#militopoPremiumHome .mpp-profile-tabs button{min-height:44px;padding:7px;border-radius:12px;border:1px solid #92783f;background:#20291b;color:#f5f1e6;font-weight:750}
+#militopoPremiumHome .mpp-profile-tabs button[aria-pressed=true],
+#r8AdminOverlay .r8-admin-tabs button[aria-selected=true]{background:linear-gradient(115deg,#f3d787,#deb05a)!important;border-color:#ffe8a6!important;color:#221c0d!important;-webkit-text-fill-color:#221c0d!important}
+#r8AdminOverlay.r8-embedded{position:static;height:auto;padding:0;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+#r8AdminOverlay.r8-embedded .r8-admin-shell{display:block;height:auto;box-shadow:none}
+#r8AdminOverlay.r8-embedded .r8-admin-head{display:none}
+#r8AdminOverlay.r8-embedded .r8-admin-body{overflow:visible}
+#r8AdminOverlay [data-r8-open-events]{display:block;width:100%;margin-top:12px}
+#r8AdminOverlay .r8-admin-toolbar :is(input,select),#militopoPremiumHome .mpp-r3-filters :is(label,select){min-width:0;min-height:44px;border:1.5px solid #c9a860!important;border-radius:10px;background-color:#172318!important;color:#fff4d8!important;-webkit-text-fill-color:#fff4d8!important}
+#r8AdminOverlay .r8-admin-toolbar select,#militopoPremiumHome .mpp-r3-filters select{
+  appearance:none;-webkit-appearance:none;padding-right:2.1rem!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 24' fill='none' stroke='%23ffe398' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 9 5-5 5 5m-10 6 5 5 5-5'/%3E%3C/svg%3E")!important;
+  background-position:right .55rem center!important;background-repeat:no-repeat!important;background-size:16px 21px!important
+}
+#r8AdminOverlay .r8-admin-toolbar :focus-visible,#militopoPremiumHome .mpp-r3-filters :focus-visible{outline:2px solid #ffe398;outline-offset:2px}
