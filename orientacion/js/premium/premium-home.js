@@ -102,6 +102,7 @@ function profileHtml(){
     case "admin": content='<div data-profile-admin></div>';break;
     default: content=`<article class="mpp-r4-identity"><button type="button" class="mpp-r4-avatar" data-mpp-action="profile-photo" aria-label="Ver o editar foto">${profileAvatar(u,a)}</button><div class="mpp-r4-identity-main"><h2>${esc(u.displayName||a.displayName||a.email||"Usuario MILITOPO")}</h2>${username?`<strong>@${esc(username)}</strong>`:""}<small>${esc(a.email||"")}</small></div><span class="mpp-r4-role">${role()==="super_admin"?"SÚPER ADMIN":"ORGANIZADOR"}</span></article>
 ${personalProfileHtml(u,a.email||"")}
+<button type="button" class="mp-help-trigger" data-mpp-action="help">${role()==="super_admin"?"Ayuda y mensajes privados":"Ayuda y contacto"}</button>
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
   return `<section class="mpp-r3-page-head mpp-profile-head"><button type="button" data-mpp-action="home">VOLVER AL CENTRO</button><h1>Mi perfil</h1></section>
@@ -252,6 +253,11 @@ async function run(action){
     try{if(typeof globalThis.MILITOPO_V2_LOGOUT!=="function")throw new Error("El acceso todavía está cargando. Vuelve a intentarlo.");await globalThis.MILITOPO_V2_LOGOUT();}
     catch(error){message("No se pudo cerrar sesión. "+String(error?.message||error));}
     finally{state.logoutBusy=false;}return true;
+  }
+  if(action==="help"){
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.0.108");await openSupport(await globalThis.MILITOPO_V2.firebase());}
+    catch(error){message(error.message||"No se pudo abrir Ayuda.");}
+    return true;
   }
   if(action==="profile-photo"){void editPersonal(true);return true}
   if(action==="more-races"){state.raceLimit+=10;refreshRaceList();return true}if(!canManage())return false;
