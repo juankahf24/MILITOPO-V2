@@ -1859,3 +1859,10 @@ body.r1-shell-active.r1-map-home:not(.militopo-premium-home-open,.mor-choice-ope
   background-position:right .55rem center!important;background-repeat:no-repeat!important;background-size:16px 21px!important
 }
 #r8AdminOverlay .r8-admin-toolbar :focus-visible,#militopoPremiumHome .mpp-r3-filters :focus-visible{outline:2px solid #ffe398;outline-offset:2px}
+
+#r8AdminOverlay button.militopo-nav-target::after,
+#militopoPremiumHome :is(.mpp-profile-head,.mpp-r4-profile,.mpp-profile-tabs) button.militopo-nav-target::after {display:none!important;content:none!important}
+#r8AdminOverlay button.militopo-nav-target,
+#militopoPremiumHome :is(.mpp-profile-head,.mpp-r4-profile,.mpp-profile-tabs) button.militopo-nav-target {
+  padding-inline:8px!important;text-align:center!important;justify-content:center;justify-items:center
+}

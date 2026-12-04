@@ -1,0 +1,8 @@
+.orientation-race-facts {
+  display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px;
+  margin:8px 0; padding:8px 4px; border-block:1px solid #857345;
+}
+.orientation-race-facts > div {display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;min-width:0}
+.orientation-race-facts dt {font:600 .68rem/1.2 system-ui;color:#ded9c8;overflow-wrap:anywhere}
+.orientation-race-facts dd {order:-1;margin:0;color:#f3d787;font:750 1rem/1.2 system-ui;font-variant-numeric:tabular-nums}
+#militopoPremiumHome .mpp-r3-race-list article {display:grid;grid-template-columns:minmax(0,1fr)}
