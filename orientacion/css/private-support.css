@@ -16,3 +16,26 @@
 .mp-help-message small{color:#ead299}
 .mp-help-message p{margin:0;white-space:pre-wrap}
 @media(max-width:600px){.mp-help-dialog[open]{inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}}
+.mp-message-access{display:flex;justify-content:flex-end;margin:4px 0 8px}
+html body .mp-message-access .mp-message-entry{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;width:auto;min-height:44px;padding:7px 15px;border:1px solid #a6c5a5;border-radius:22px;background:#193c30;color:#f6fff9;font:700 .88rem/1.2 system-ui}
+.mp-message-entry svg{flex:none}
+.mp-entry-dot{display:none}
+html[data-mp-unread] .mp-message-entry .mp-entry-dot,.mp-room-dot{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:#ffcf48;box-shadow:0 0 0 2px #3d3315}
+html[data-mp-unread] .mp-message-entry .mp-entry-dot{position:absolute;right:2px;top:1px}
+#r8AdminOverlay .mp-profile-close{flex:none;display:grid;place-items:center;margin-left:auto;width:44px;height:44px;border:1px solid #bec8bd;border-radius:50%;background:#fff;color:#203229;font:400 1.65rem/1 system-ui}
+#r8AdminOverlay .mp-contact-card{display:inline-flex;align-items:center;gap:10px;width:auto;padding:7px 15px;margin-top:6px;border:0;border-radius:14px;background:#f8fffb;color:#087343;font:700 .94rem/1.2 system-ui}
+.mp-contact-card span{display:grid;text-align:left}.mp-contact-card small{font-size:.72rem;color:#17663e}
+#r8AdminOverlay .r8-user-profile-full{grid-template-rows:auto minmax(0,1fr) auto}
+#r8AdminOverlay .r8-user-profile-full>.r8-delete-account{align-self:end;justify-self:end;width:auto;max-width:none;margin:4px 12px max(6px,env(safe-area-inset-bottom))}
+#r8AdminOverlay .mp-row-chat{border:1px solid #a9d8bd;border-radius:10px;background:#e4faec;color:#115637;font:700 .8rem system-ui;padding:6px 12px}
+#r8AdminOverlay .r8-user-compact-actions{flex-wrap:wrap}
+.mp-help-dialog [data-channels]{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px}
+.mp-help-dialog [data-channels] .mp-channel{display:inline-flex;flex:1 1 130px;align-items:center;justify-content:center;gap:8px;color:#21382e;background:#fff;border:0;text-decoration:none;margin:0}
+.mp-channel svg{width:24px;height:24px;flex:none}.mp-help-dialog details{width:100%}
+.mp-help-thread{grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:4px 8px;padding:12px!important}
+.mp-help-thread time,.mp-help-thread small{font:500 .75rem system-ui;color:#ded6bf}
+.mp-help-thread span{grid-column:1/-1}.mp-room-dot{width:9px;height:9px;vertical-align:middle}
+.mp-message-access,.mp-help-tabs{display:flex;align-items:center;gap:8px}
+html body .mp-message-access .mp-help-shortcut{width:auto;min-height:44px;padding:6px 12px;color:#deeee3;background:#233029;border:1px solid #6c9079;border-radius:22px;font:650 .81rem/1.2 system-ui}
+.mp-help-tabs>button{flex:1}
+.mp-help-tabs>[aria-pressed=true]{color:#252619;background:#efd288}
