@@ -1,3 +1,4 @@
+import {eventTimestampMs as tsMs} from "../core/race-facts.js?v=2.0.107";
 /* MILITOPO · R8J · SÚPER ADMINISTRADOR
    Administración global: usuarios/roles, fichas profesionales y supervisión de carreras.
    R8I compacta la ficha seleccionada en una pantalla fija sin scroll e integra foto de perfil. */
@@ -21,7 +22,7 @@ const cleanRole=value=>["runner","organizer","super_admin"].includes(String(valu
 const roleLabel=value=>({runner:"CORREDOR",organizer:"ORGANIZADOR",super_admin:"SÚPER ADMIN"}[cleanRole(value)]||"CORREDOR");
 const statusLabel=value=>({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADO",live:"EN DIRECTO",finished:"FINALIZADO",archived:"FINALIZADO"}[String(value||"draft").toLowerCase()]||String(value||"BORRADOR").toUpperCase());
 const resultStatusLabel=value=>({finished:"FINALIZADA",incomplete:"ABANDONO",not_started:"NO SALIÓ"}[String(value||"not_started").toLowerCase()]||String(value||"—").toUpperCase());
-const tsMs=value=>{try{if(Number.isFinite(Number(value))&&Number(value)>0)return Number(value);if(typeof value?.toMillis==="function")return value.toMillis();if(value?.seconds)return Number(value.seconds)*1000;const n=Date.parse(value);return Number.isFinite(n)?n:0}catch(_){return 0}};
+
 const statusKeys=["draft","prepared","published","live","finished"];
 const eventStatus = value => String(value || "draft").toLowerCase() === "archived" ? "finished" : String(value || "draft").toLowerCase();
 
@@ -147,7 +148,7 @@ function renderUserDetail(){
   const display=String(row.displayName||row.email||"Usuario");
   const headPhoto=profilePhoto(row.photoURL,role,"");
   const deleteAction=row.uid===state.auth?.uid?"":`<button type="button" class="r8-delete-account" data-r8-delete="${esc(row.uid)}">Eliminar cuenta</button>`;
-  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios">${icon("back")}<span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div></header>`;
+  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios"><span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div></header>`;
   if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main></section>`;
   if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main></section>`;
   const d=state.userDetail;if(!d)return "";
