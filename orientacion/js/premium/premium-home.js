@@ -1,3 +1,4 @@
+import {watchMessages} from "../ui/private-support.js?v=2.0.109";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -29,6 +30,7 @@ function ensure(){if(state.root?.isConnected)return state.root;
   root.innerHTML=`<div class="mpp-home-scroll"><div class="mpp-home-inner">
     <header class="mpp-r3-header"><div class="mpp-r3-identity"><img src="../icons/militopo-512.png" alt="" width="48" height="48"><div><span>ORIENTACIÓN / MILITOPO</span><strong>Centro de carreras</strong></div></div>
     <div class="mpp-r3-tools"><button type="button" data-mpp-action="profile" aria-label="Mi perfil y estadísticas" title="Mi perfil">${icon("user")}</button><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
+    <div class="mp-message-access"><button class="mp-message-entry" data-message-entry type="button" data-mpp-action="help"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M6 8h10M6 12h7"/></svg> Mensajes<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <div class="mpp-r3-notice" data-mpp-notice role="status" hidden></div>
     <main data-mpp-view class="mpp-r3-view"></main>
     <footer class="mpp-r3-footer"><span>MILITOPO ORIENTACIÓN</span><span>Una cuenta · Dos experiencias</span></footer>
@@ -102,7 +104,7 @@ function profileHtml(){
     case "admin": content='<div data-profile-admin></div>';break;
     default: content=`<article class="mpp-r4-identity"><button type="button" class="mpp-r4-avatar" data-mpp-action="profile-photo" aria-label="Ver o editar foto">${profileAvatar(u,a)}</button><div class="mpp-r4-identity-main"><h2>${esc(u.displayName||a.displayName||a.email||"Usuario MILITOPO")}</h2>${username?`<strong>@${esc(username)}</strong>`:""}<small>${esc(a.email||"")}</small></div><span class="mpp-r4-role">${role()==="super_admin"?"SÚPER ADMIN":"ORGANIZADOR"}</span></article>
 ${personalProfileHtml(u,a.email||"")}
-<button type="button" class="mp-help-trigger" data-mpp-action="help">${role()==="super_admin"?"Ayuda y mensajes privados":"Ayuda y contacto"}</button>
+
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
   return `<section class="mpp-r3-page-head mpp-profile-head"><button type="button" data-mpp-action="home">VOLVER AL CENTRO</button><h1>Mi perfil</h1></section>
@@ -255,7 +257,7 @@ async function run(action){
     finally{state.logoutBusy=false;}return true;
   }
   if(action==="help"){
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.0.108");await openSupport(await globalThis.MILITOPO_V2.firebase());}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.0.109");await openSupport(await globalThis.MILITOPO_V2.firebase());}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -309,7 +311,7 @@ function onInput(e){
     refreshRaceList();
   }
 }
-function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;fetchRows(false);if(state.screen==="profile")void loadProfile();return true}
+function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;globalThis.MILITOPO_V2.firebase().then(watchMessages).catch(()=>{});fetchRows(false);if(state.screen==="profile")void loadProfile();return true}
 async function prepare(){if(open("home")!==true)throw new Error("No se pudo abrir el Centro de Carreras.");await fetchRows(Boolean(state.rowsError));if(state.rowsError&&!state.rowsLoaded)throw new Error(state.rowsError);return state.root;}
 function close(){if(state.root?.querySelector("[data-profile-admin]")){globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();renderedView="";}state.powerMenu?.close();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-home-open");state.opened=false}
 function refresh(){if(state.opened)render(true)}
