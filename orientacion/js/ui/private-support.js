@@ -3,7 +3,41 @@ import {onAuthStateChanged} from "https://www.gstatic.com/firebasejs/12.19.0/fir
 const escape = value => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let current = null;
 
-export async function openSupport({auth, callable}, recipient) {
+// One badge monitor per page, including pages that restore a suspended session.
+let monitor = null;
+export function watchMessages({auth, callable}) {
+  if(!auth)return;
+  if (monitor?.auth === auth) { monitor.refresh(); return; }
+  monitor?.stop();
+  let epoch=0, inFlight=false, activeUid="", lastCheck=0;
+  const paint=unread=>{
+    document.documentElement.toggleAttribute("data-mp-unread",unread);
+    document.querySelectorAll("[data-message-entry]").forEach(button=>{
+      button.setAttribute("aria-label",button.textContent.trim()+(unread?", mensajes sin leer":""));
+    });
+  };
+  async function refresh(force=false) {
+    const uid=auth.currentUser?.uid || "";
+    if(activeUid!==uid){epoch++;activeUid=uid;lastCheck=0;inFlight=false;paint(false);}
+    if (!uid || document.hidden || !navigator.onLine || !document.querySelector("[data-message-entry]")?.getClientRects().length) return;
+    if(force===true){epoch++;inFlight=false;} else if(inFlight || Date.now()-lastCheck<15000)return;
+    const generation=epoch;inFlight=true;lastCheck=Date.now();
+    try{
+      const {data}=await callable("privateSupport",{action:"unread"});
+      if(generation===epoch && uid===auth.currentUser?.uid)paint(data.unread===true);
+    }catch(error){if(generation===epoch && error.code==="functions/permission-denied")paint(false);}
+    finally{if(generation===epoch)inFlight=false;}
+  }
+  const timer=setInterval(refresh,30000);
+  document.addEventListener("visibilitychange",refresh);window.addEventListener("online",refresh);
+  const unsubscribe=onAuthStateChanged(auth,()=>refresh());
+  monitor={auth,refresh,stop(){epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
+  refresh();
+}
+const whatsappIcon=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="#128c48"><path d="M20.52 3.45A11.88 11.88 0 0 0 12.06 0C5.48 0 .13 5.34.13 11.91c0 2.1.55 4.15 1.59 5.95L.03 24l6.32-1.66a11.97 11.97 0 0 0 5.7 1.45h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.46-8.43zM12.06 21.78a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.15 6.46 6.6 2 12.07 2a9.85 9.85 0 0 1 7 2.9 9.82 9.82 0 0 1 2.9 7c0 5.46-4.45 9.88-9.91 9.88zm5.44-7.4c-.3-.15-1.76-.87-2.03-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.41-1.49-.89-.79-1.49-1.77-1.66-2.07-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.68-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.3 1.26.48 1.69.62.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>`;
+const mailIcon=`<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="4" fill="#2670c1"/><path d="m3 7 9 6 9-6" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>`;
+
+export async function openSupport({auth, callable}, recipient, initialView="messages") {
   if(current?.open)return;
   const actor = auth?.currentUser;
   if(!actor)throw new Error("Inicia sesión para abrir Ayuda.");
@@ -11,13 +45,15 @@ export async function openSupport({auth, callable}, recipient) {
   current = dialog;
   dialog.className="mp-help-dialog";
   dialog.setAttribute("aria-label","Ayuda y mensajes privados");
-  dialog.innerHTML=`<header><strong>Ayuda y mensajes</strong><button type="button" data-close>Cerrar</button></header>
-    <main><section data-channels></section><nav data-navigation></nav><h2 data-title></h2>
-    <p data-status role="status">Conectando…</p><div data-list></div><div data-pages></div></main>
+  dialog.innerHTML=`<header><strong>Centro de mensajes</strong><button type="button" data-close>Cerrar</button></header>
+    <nav class="mp-help-tabs" aria-label="Secciones de contacto"><button type="button" data-mode="messages">Mensajes</button><button type="button" data-mode="contacts">Ayuda y contacto</button></nav>
+    <main><section data-channels hidden></section><section data-chat><nav data-navigation></nav><h2 data-title></h2>
+    <div data-list></div><div data-pages></div></section><p data-status role="status">Conectando…</p></main>
     <form data-compose hidden><label>Mensaje privado<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`;
   document.body.append(dialog);dialog.showModal();
   const el=key=>dialog.querySelector(key);
-  let generation=0, timer, admin=false, destination=recipient, inbox=false, previous=[], before=null, next=null;
+  let mode=initialView, ready=false;
+  let acknowledged=null, generation=0, timer, admin=false, destination=recipient, inbox=false, previous=[], before=null, next=null;
   let sending=false, pending=null, loading=false, last="", loadFailed=false, revision=null;
   const valid=()=>dialog.open && auth.currentUser?.uid===actor.uid;
   const call=async(action,options={})=>{
@@ -34,27 +70,28 @@ export async function openSupport({auth, callable}, recipient) {
   const status=msg=>el("[data-status]").textContent=msg;
   const error=e=>{if(!valid())return;
     if(["functions/permission-denied","functions/unauthenticated"].includes(e.code)){
-      generation++;clearInterval(timer);el("[data-list]").replaceChildren();el("[data-channels]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
+      ready=false;generation++;clearInterval(timer);el("[data-list]").replaceChildren();el("[data-channels]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
     }
     status(e.message||"No se pudo conectar. Vuelve a intentarlo.");};
 
   function channels(info){
     const email=info.email||"",phone=info.phone||"";
-    el("[data-channels]").innerHTML=`${phone?`<a href="https://wa.me/${encodeURIComponent(phone.replace(/^\+/,""))}" target="_blank" rel="noopener noreferrer">WhatsApp</a>`:""}
-      ${email?`<a href="mailto:${encodeURIComponent(email).replace("%40","@")}">Correo de ayuda</a>`:""}
+    el("[data-channels]").innerHTML=`${phone?`<a href="https://wa.me/${encodeURIComponent(phone.replace(/^\+/,""))}" target="_blank" rel="noopener noreferrer" class="mp-channel">${whatsappIcon}WhatsApp</a>`:""}
+      ${email?`<a href="mailto:${encodeURIComponent(email).replace("%40","@")}" class="mp-channel">${mailIcon}Correo electrónico</a>`:""}
       ${admin?`<details><summary>Contacto de ayuda</summary><form data-settings><label>WhatsApp con prefijo internacional<input type="tel" name="phone" placeholder="+34…" value="${escape(phone)}"></label><label>Correo de ayuda<input type="email" name="email" value="${escape(email)}"></label><button>Guardar contacto</button></form></details>`:""}`;
+    if(!phone&&!email&&!admin)el("[data-channels]").textContent="Puedes escribir a administración desde Mensajes.";
     const form=el("[data-settings]");
     if(form)form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector("button");button.disabled=true;
       try{channels(await call("configure",Object.fromEntries(new FormData(form))));status("Contacto guardado.");}catch(e){error(e);}finally{button.disabled=false;}
     };
   }
   async function load(poll=false){
-    if(!valid()||loading)return;
+    if(!ready||mode!=="messages"||!valid()||loading)return;
     const ticket=generation;
     loading=true;
     try{
       const data=await call(inbox?"inbox":"messages",{uid:destination?.uid||actor.uid,before,...(poll&&revision?{revision}:{})});
-      if(ticket!==generation)return;
+      if(ticket!==generation || mode!=="messages" || document.hidden)return;
       if(data.unchanged){
         if(loadFailed)status("");
         loadFailed=false;
@@ -64,7 +101,7 @@ export async function openSupport({auth, callable}, recipient) {
       next=data.next;
       const rows=inbox?data.rows:[...data.rows].reverse();
       const html=rows.map(row=>inbox?
-        `<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}"><strong>${escape(row.name)}</strong><span>${escape(row.preview)}</span></button>`:
+        `<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}"><strong>${escape(row.name)}${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${row.at?escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})):""}</time><small>${escape(({runner:"Corredor",organizer:"Organizador",super_admin:"Súper admin"})[row.role]||"Cuenta MILITOPO")}</small><span>${row.author?escape(row.author)+": ":""}${escape(row.preview)}</span></button>`:
         `<article class="mp-help-message" data-mine="${row.mine}"><small>${row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p></article>`
       ).join("") || (inbox?"Todavía no hay conversaciones.":"Escribe el primer mensaje.");
       if(html!==last){
@@ -73,20 +110,35 @@ export async function openSupport({auth, callable}, recipient) {
         if(!inbox && (!last||atEnd))main.scrollTop=main.scrollHeight;
         last=html;
       }
+      const latest=data.rows[0]?.id;
+      if(!inbox && !before && latest && latest!==acknowledged && !document.hidden && valid()){
+        await call("read",{uid:destination?.uid||actor.uid,latest});
+        if(ticket!==generation)return;
+        acknowledged=latest;monitor?.refresh(true);
+      }
       el("[data-pages]").innerHTML=(previous.length?'<button data-newer>Más recientes</button>':'')+(next?'<button data-older>Más antiguos</button>':'');
       if(loadFailed||el("[data-status]").textContent==="Cargando…")status("");loadFailed=false;
-    }catch(e){if(ticket===generation){loadFailed=true;error(e);}}finally{if(ticket===generation)loading=false;}
+    }catch(e){if(ticket===generation){revision=null;loadFailed=true;error(e);}}finally{if(ticket===generation)loading=false;}
+  }
+  function setMode(value){
+    mode=value;
+    el("[data-chat]").hidden=mode!=="messages";
+    el("[data-channels]").hidden=mode!=="contacts";
+    el("[data-compose]").hidden=!ready || mode!=="messages" || inbox;
+    dialog.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.mode===mode)));
+    if(ready){status("");if(mode==="messages")void load();}
   }
   function show(target, isInbox){
-    generation++;loading=false;previous=[];before=null;next=null;last="";revision=null;destination=target;inbox=isInbox;
+    generation++;loading=false;previous=[];before=null;next=null;last="";revision=null;acknowledged=null;destination=target;inbox=isInbox;
     el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();
     el("[data-title]").textContent=inbox?"Conversaciones privadas":admin?target?.name||"Conversación privada":"Mensaje a administración";
     el("[data-navigation]").innerHTML=admin&&!inbox?'<button data-inbox>Ver conversaciones</button>':'';
-    el("[data-compose]").hidden=inbox;
-    el("textarea").value="";pending=null;status("Cargando…");void load();
+    el("[data-compose]").hidden=inbox || mode!=="messages";
+    el("textarea").value="";pending=null;setMode(mode);
   }
   dialog.addEventListener("click",e=>{
     if(sending)return;
+    const switcher=e.target.closest("[data-mode]");if(switcher){setMode(switcher.dataset.mode);return;}
     const btn=e.target.closest("[data-thread]");
     if(btn)show({uid:btn.dataset.thread,name:btn.dataset.name},false);
     else if(e.target.closest("[data-inbox]"))show(null,true);
@@ -105,7 +157,8 @@ export async function openSupport({auth, callable}, recipient) {
       input.value="";pending=null;before=null;previous=[];generation++;loading=false;last="";status("Enviado.");await load();
     }catch(e){error(e);}finally{sending=false;input.readOnly=false;form.querySelector("button").disabled=false;}
   };
-  try{const info=await call("contacts");admin=info.admin;channels(info);show(recipient,admin&&!recipient);
+  setMode(mode);
+  try{const info=await call("contacts");admin=info.admin;ready=true;channels(info);show(recipient,admin&&!recipient);
     timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }

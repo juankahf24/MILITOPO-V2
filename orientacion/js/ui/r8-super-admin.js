@@ -137,6 +137,7 @@ function userRowHtml(row){
     <div class="r8-user-compact-actions">
       <select class="r8-user-role r8-user-role-compact" data-r8-role ${self?'disabled title="Tu propio rol no se cambia desde este panel"':""} aria-label="Rol de ${esc(display)}"><option value="runner" ${role==="runner"?"selected":""}>CORREDOR</option><option value="organizer" ${role==="organizer"?"selected":""}>ORGANIZADOR</option><option value="super_admin" ${role==="super_admin"?"selected":""}>SÚPER ADMIN</option></select>
       ${self?"":`<button type="button" class="r8-user-apply r8-user-apply-icon" data-r8-apply-role title="Aplicar cambio de rol" aria-label="Aplicar cambio de rol">${icon("check")}</button>`}
+      ${self?"":`<button type="button" class="mp-row-chat" data-support-user="${esc(row.uid)}" aria-label="Chat con ${esc(display)}">Chat</button>`}
       <button type="button" class="r8-user-view" data-r8-user-view="${esc(row.uid)}">${icon("eye")}<span>VER</span></button>
     </div>
   </article>`;
@@ -148,11 +149,11 @@ function renderUserDetail(){
   const role=userRole(row);
   const display=String(row.displayName||row.email||"Usuario");
   const headPhoto=profilePhoto(row.photoURL,role,"");
-  const messageAction=row.uid===state.auth?.uid?"":`<button type="button" class="mp-help-trigger" data-support-user="${esc(row.uid)}">Mensaje privado</button>`;
+  const messageAction=row.uid===state.auth?.uid?"":`<button type="button" class="mp-contact-card" data-support-user="${esc(row.uid)}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 3 5-2 2c1 3 4 6 7 7l2-2 5 3c-1 5-5 4-9 2C7 17 2 11 2 6c0-2 2-3 4-3Z"/></svg><span><b>Contactar</b><small>Mensaje privado</small></span></button>`;
   const deleteAction=row.uid===state.auth?.uid?"":`<button type="button" class="r8-delete-account" data-r8-delete="${esc(row.uid)}">Eliminar cuenta</button>`;
-  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios"><span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div>${messageAction}</header>`;
-  if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main></section>`;
-  if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main></section>`;
+  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div><button type="button" class="mp-profile-close" data-r8-close-user-detail aria-label="Cerrar perfil">×</button></div>${messageAction}</header>`;
+  if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main>${deleteAction}</section>`;
+  if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main>${deleteAction}</section>`;
   const d=state.userDetail;if(!d)return "";
   const account=d.account||{},profile=d.profile||{},runner=d.runner||{},organizer=d.organizer||{};
   const verified=account.emailVerified===true,active=!account.disabled;
@@ -198,7 +199,7 @@ function renderUserDetail(){
         ${organizerVisible?`<div class="r8-user-detail-section r8-organizer-activity"><div class="r8-user-detail-label"><strong>ACTIVIDAD COMO ORGANIZADOR</strong><small>Resumen de carreras creadas</small></div><div class="r8-profile-line-list r8-organizer-line-list">${organizerLines}</div></div>`:""}
       </div>
     </section>
-  </div></main></section>`;
+  </div></main>${deleteAction}</section>`;
 }
 
 function renderUsers(){
@@ -353,7 +354,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.0.108");
+    const {openSupport}=await import("./private-support.js?v=2.0.109");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }
