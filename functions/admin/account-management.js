@@ -110,8 +110,9 @@ function createAccountManagement({ auth, db, bucket, FieldValue, HttpsError, req
         if (!target.disabled) await auth.updateUser(uid, { disabled: true });
         await auth.revokeRefreshTokens(uid);
       }
-      // Only private profile data and the username reservation belong to this operation.
+      // Remove account-owned private data while preserving race records.
       await db.recursiveDelete(profiles.doc(uid));
+      await db.recursiveDelete(db.collection("privateSupport").doc(uid));
       const aliases = await db.collection("usernames").where("uid", "==", uid).get();
       for (const alias of aliases.docs) {
         await db.runTransaction(async tx => {
