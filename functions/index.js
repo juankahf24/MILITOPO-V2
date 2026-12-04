@@ -3624,3 +3624,7 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
     return {ok:true,eventId,participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
   });
 });
+
+const { createPrivateSupport } = require("./private-support");
+exports.privateSupport = onCall({ enforceAppCheck: false },
+  createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified}));
