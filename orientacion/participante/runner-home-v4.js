@@ -1113,3 +1113,10 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState!==
 
 globalThis.MILITOPO_RUNNER_PREPARE=prepareRunnerEntry;
 if (!wantsPicker) void boot();
+
+document.getElementById("rhHelp")?.addEventListener("click",async()=>{
+  try{
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.0.108");
+    await openSupport({auth,callable:(name,data)=>httpsCallable(functions,name)(data)});
+  }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","error");}
+});
