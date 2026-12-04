@@ -27,6 +27,39 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
       return {email, phone};
     }
     const thread = threads.doc(uid);
+    const incoming = admin && actor.uid !== uid ? "userMessage" : "supportMessage";
+    if (data.action === "unread") {
+      const own = (await threads.doc(actor.uid).get()).data();
+      if (own?.supportMessage && own.supportMessage !== own.ownerRead) return {unread:true};
+      if (!admin) return {unread:false};
+      // Each administrator has a separate receipt. Skip previously cleared history.
+      const receipt = threads.doc(actor.uid).collection("settings").doc("inbox");
+      const cutoff = (await receipt.get()).get("through");
+      let query = threads.orderBy("lastUserAt","desc");
+      if (cutoff) query = query.where("lastUserAt",">=",cutoff);
+      let cursor, newest;
+      for (;;) {
+        const batch = await (cursor ? query.startAfter(cursor) : query).limit(40).get();
+        newest ??= batch.docs[0]?.get("lastUserAt");
+        if (batch.docs.some(d => !d.get("seenBy")?.includes(actor.uid))) return {unread:true};
+        if (batch.size < 40) break;
+        cursor = batch.docs[batch.size-1];
+      }
+      if (newest && (!cutoff || !newest.isEqual(cutoff))) await receipt.set({through:newest});
+      return {unread:false};
+    }
+    if (data.action === "read") {
+      if (!validId(data.latest)) fail("invalid-argument","Mensaje no válido.");
+      await db.runTransaction(async tx => {
+        const snapshot = await tx.get(thread);
+        const row = snapshot.data();
+        if (!row || row.latest !== data.latest || !row[incoming]) return;
+        if (incoming === "userMessage") {
+          if (!row.seenBy?.includes(actor.uid)) tx.set(thread,{seenBy:FieldValue.arrayUnion(actor.uid)},{merge:true});
+        } else if (row.ownerRead !== row.supportMessage) tx.set(thread,{ownerRead:row.supportMessage},{merge:true});
+      });
+      return {ok:true};
+    }
     if (data.action === "send") {
       const body = typeof data.text === "string" ? data.text.trim() : "";
       if (!body || body.length > 2000 || typeof data.id !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.id)) fail("invalid-argument", "Escribe un mensaje de hasta 2000 caracteres.");
@@ -42,7 +75,10 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
         }
         const at = FieldValue.serverTimestamp();
         tx.set(ref,{sender:actor.uid, support:admin, text:body, at});
-        tx.set(thread,{name:recipient.displayName || recipient.email || uid, preview:body.slice(0,100), at});
+        const delivery = admin ? {supportMessage:data.id} : {userMessage:data.id,lastUserAt:at,seenBy:[]};
+        tx.set(thread,{name:recipient.displayName || recipient.email || uid, preview:body.slice(0,100),
+          role:recipient.customClaims?.role || "runner", sender:actor.uid, author:actor.displayName || (admin?"Administración":recipient.email||uid),
+          latest:data.id, at, ...delivery, ...(actor.uid===uid && admin?{ownerRead:data.id}:{})},{merge:true});
       });
       return {ok:true};
     }
@@ -63,14 +99,17 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
       const at = snap.get("at");
       return JSON.stringify([snap.id, at.seconds, at.nanoseconds]);
     };
-    if (!data.before && typeof data.revision === "string") {
+    if (!inbox && !data.before && typeof data.revision === "string") {
       const latest = await query.limit(1).get();
       if (revision(latest.docs[0]) === data.revision) return {unchanged:true};
     }
     const page = await query.limit(31).get();
     const rows = page.docs.slice(0,30).map(snap => {
       const row = snap.data();
-      return inbox ? {id:snap.id,name:row.name,preview:row.preview} :
+      return inbox ? {id:snap.id,name:row.name,preview:row.preview,at:row.at.toMillis(),
+        role:row.role || "",author:row.sender===actor.uid?"Tú":row.author || "",
+        unread:snap.id===actor.uid ? Boolean(row.supportMessage && row.ownerRead!==row.supportMessage) :
+          Boolean(row.userMessage && !row.seenBy?.includes(actor.uid))} :
         {id:snap.id,text:row.text,mine:row.sender===actor.uid,support:row.support,at:row.at.toMillis()};
     });
     return {rows, revision:revision(page.docs[0]), next:page.size>30 ? rows[29].id : null};
