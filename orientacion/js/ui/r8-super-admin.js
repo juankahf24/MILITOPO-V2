@@ -90,7 +90,8 @@ function ensureUi(){
   return overlay;
 }
 function setStatus(message,error=false){const el=$("#r8AdminStatus",ensureUi());if(!el)return;el.textContent=String(message||"");el.classList.toggle("is-error",Boolean(error))}
-function setTab(tab){
+function setTab(tab, eventId=""){
+  state.selectedEventId=eventId;
   if(tab!=="users"){state.selectedUserId="";state.userDetail=null;state.overlay?.classList.remove("has-user-profile");}
   state.tab=["summary","users","events"].includes(tab)?tab:"summary";
   if(state.tab==="users")state.usersVisible=USER_PAGE_SIZE;
@@ -147,8 +148,9 @@ function renderUserDetail(){
   const role=userRole(row);
   const display=String(row.displayName||row.email||"Usuario");
   const headPhoto=profilePhoto(row.photoURL,role,"");
+  const messageAction=row.uid===state.auth?.uid?"":`<button type="button" class="mp-help-trigger" data-support-user="${esc(row.uid)}">Mensaje privado</button>`;
   const deleteAction=row.uid===state.auth?.uid?"":`<button type="button" class="r8-delete-account" data-r8-delete="${esc(row.uid)}">Eliminar cuenta</button>`;
-  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios"><span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div></header>`;
+  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><button type="button" class="r8-user-profile-back" data-r8-close-user-detail aria-label="Volver a usuarios"><span>VOLVER</span></button><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div>${deleteAction}</div>${messageAction}</header>`;
   if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main></section>`;
   if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main></section>`;
   const d=state.userDetail;if(!d)return "";
@@ -210,16 +212,17 @@ function eventRowHtml(row){
   const controlCount=Math.max(0,Math.trunc(Number(row.controlCount)||0));
   const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
   const metrics=[participantCount?`${participantCount} plazas`:"",controlCount?`${controlCount} balizas`:"",routeCount?`${routeCount} recorridos`:""].filter(Boolean).join(" · ");
-  return `<div class="r8-event-row"><div class="r8-event-copy"><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><span>${esc(row.eventId||"")}</span><small><b>ORGANIZADOR</b> · ${esc(ownerLabel(String(row.ownerUid||"")))}</small>${metrics?`<small>${esc(metrics)}</small>`:""}<small>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</small></div><div class="r8-event-side"><b class="r8-event-status" data-status="${esc(eventStatus(row.status))}">${esc(statusLabel(row.status))}</b><button type="button" class="r8-event-detail-btn militopo-nav-target" data-r8-event-detail="${esc(row.eventId)}">VER FICHA</button></div></div>`;
+  return `<div class="r8-event-row"><div class="r8-event-copy"><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><span>${esc(row.eventId||"")}</span><small><b>ORGANIZADOR</b> · ${esc(ownerLabel(String(row.ownerUid||"")))}</small>${metrics?`<small>${esc(metrics)}</small>`:""}<small>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</small></div><div class="r8-event-side"><b class="r8-event-status" data-status="${esc(eventStatus(row.status))}">${esc(statusLabel(row.status))}</b><button type="button" class="r8-event-detail-btn militopo-nav-target" data-r8-event-detail="${esc(row.eventId)}" aria-expanded="${state.tab==="events" && state.selectedEventId===row.eventId}">VER FICHA</button></div></div>`;
 }
 function renderEventDetail(){
+  if(!state.selectedEventId)return "";
   const row=state.events.find(item=>item.eventId===state.selectedEventId);if(!row)return "";
   const owner=state.users.find(user=>user.uid===String(row.ownerUid||""));
   const participantCount=Math.max(0,Math.trunc(Number(row.participantCount)||0));
   const controlCount=Math.max(0,Math.trunc(Number(row.controlCount)||0));
   const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
   const controlsPerRoute=Math.max(0,Math.trunc(Number(row.controlsPerRoute)||0));
-  return `<section class="r8-event-detail" data-r8-event-detail-card><div class="r8-event-detail-head"><div><span>FICHA DE SUPERVISIÓN</span><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><small>${esc(row.eventId||"")}</small></div><button type="button" data-r8-close-event-detail aria-label="Cerrar ficha">✕</button></div><div class="r8-event-detail-grid"><div><strong>${esc(statusLabel(row.status))}</strong><span>ESTADO</span></div><div><strong>${participantCount}</strong><span>PARTICIPANTES</span></div><div><strong>${controlCount}</strong><span>BALIZAS</span></div><div><strong>${routeCount||"—"}</strong><span>RECORRIDOS</span></div><div><strong>${controlsPerRoute||"—"}</strong><span>BALIZAS / REC.</span></div><div><strong>${esc(formatDate(row.updatedAt||row.createdAt))}</strong><span>ÚLTIMA ACT.</span></div></div><div class="r8-event-detail-owner"><b>ORGANIZADOR</b><span>${esc(ownerLabel(String(row.ownerUid||"")))}</span>${owner?.email?`<small>${esc(owner.email)}</small>`:""}</div><button type="button" class="r8-event-detail-open militopo-nav-target" data-r8-open-organizer-center="${esc(row.eventId)}">LOCALIZAR EN CARGAR CARRERA</button></section>`;
+  return `<section class="r8-event-detail" tabindex="-1" aria-label="Ficha de supervisión" data-r8-event-detail-card><div class="r8-event-detail-head"><div><span>FICHA DE SUPERVISIÓN</span><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><small>${esc(row.eventId||"")}</small></div><button type="button" data-r8-close-event-detail aria-label="Cerrar ficha">✕</button></div><div class="r8-event-detail-grid"><div><strong>${esc(statusLabel(row.status))}</strong><span>ESTADO</span></div><div><strong>${participantCount}</strong><span>PARTICIPANTES</span></div><div><strong>${controlCount}</strong><span>BALIZAS</span></div><div><strong>${routeCount||"—"}</strong><span>RECORRIDOS</span></div><div><strong>${controlsPerRoute||"—"}</strong><span>BALIZAS / REC.</span></div><div><strong>${esc(formatDate(row.updatedAt||row.createdAt))}</strong><span>ÚLTIMA ACT.</span></div></div><div class="r8-event-detail-owner"><b>ORGANIZADOR</b><span>${esc(ownerLabel(String(row.ownerUid||"")))}</span>${owner?.email?`<small>${esc(owner.email)}</small>`:""}</div><button type="button" class="r8-event-detail-open militopo-nav-target" data-r8-open-organizer-center="${esc(row.eventId)}">LOCALIZAR EN CARGAR CARRERA</button></section>`;
 }
 function eventCounts(rows=state.events){const counts=Object.fromEntries(statusKeys.map(key=>[key,0]));rows.forEach(row=>{const key=eventStatus(row.status);if(key in counts)counts[key]++});return counts}
 function filteredEvents(){
@@ -346,7 +349,16 @@ function openOrganizerCenter(query=""){
   state.tab="events";if(!embedded)close();
   setTimeout(()=>{try{center.open({returnToAdmin:true,query:String(query||"")})}catch(error){console.error("[MILITOPO R8 center]",error);toast("No se pudo abrir CARGAR CARRERA.");if(!embedded)open()}},60);
 }
+async function contactUser(uid){
+  const row=state.users.find(user=>user.uid===uid);
+  if(!row||!isSuperAdmin())return;
+  try{
+    const {openSupport}=await import("./private-support.js?v=2.0.108");
+    await openSupport(await services(),{uid,name:row.displayName||row.email||uid});
+  }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
+}
 function onClick(event){
+  const contact=event.target.closest("[data-support-user]");if(contact){void contactUser(contact.dataset.supportUser);return;}
   if(event.target===state.overlay||event.target.closest("[data-r8-close]")){close();return}
   const tab=event.target.closest("[data-r8-tab]");if(tab){setTab(tab.dataset.r8Tab);return}
   if(event.target.closest("[data-r8-refresh]")){refresh();return}
@@ -362,18 +374,22 @@ function onClick(event){
   if(event.target.closest("[data-r8-open-users]")){setTab("users");return}
   const summaryFilter=event.target.closest("[data-r8-summary-filter]");if(summaryFilter){state.eventStatusFilter=summaryFilter.dataset.r8SummaryFilter||"all";state.eventQuery="";setTab("events");return}
   const openCenter=event.target.closest("[data-r8-open-organizer-center]");if(openCenter){openOrganizerCenter(openCenter.dataset.r8OpenOrganizerCenter||"");return}
-  const detail=event.target.closest("[data-r8-event-detail]");if(detail){state.selectedEventId=detail.dataset.r8EventDetail||"";if(state.tab!=="events")setTab("events");else renderEvents();setTimeout(()=>$("[data-r8-event-detail-card]",state.overlay)?.scrollIntoView?.({block:"nearest",behavior:"smooth"}),20);return}
-  if(event.target.closest("[data-r8-close-event-detail]")){state.selectedEventId="";renderEvents();return}
-  const chip=event.target.closest("[data-r8-event-chip]");if(chip){const key=chip.dataset.r8EventChip;state.eventStatusFilter=key==="closed"?"closed":key;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();return}
+  const detail=event.target.closest("[data-r8-event-detail]");if(detail){state.selectedEventId=detail.dataset.r8EventDetail||"";if(state.tab!=="events")setTab("events",state.selectedEventId);else renderEvents();requestAnimationFrame(()=>{const card=$("[data-r8-event-detail-card]",state.overlay);card?.focus({preventScroll:true});card?.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});});return}
+  if(event.target.closest("[data-r8-close-event-detail]")){
+    const id=state.selectedEventId;state.selectedEventId="";renderEvents();
+    $(`[data-r8-view="events"] [data-r8-event-detail="${CSS.escape(id)}"]`,state.overlay)?.focus();
+    return;
+  }
+  const chip=event.target.closest("[data-r8-event-chip]");if(chip){const key=chip.dataset.r8EventChip;state.selectedEventId="";state.eventStatusFilter=key==="closed"?"closed":key;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();return}
   if(event.target.closest("[data-r8-load-more]")){state.eventsVisible+=EVENT_PAGE_SIZE;renderEvents();return}
 }
 function onInput(event){
   if(event.target.matches("[data-r8-user-search]")){state.userQuery=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();const next=$("[data-r8-user-search]",state.overlay);if(next){next.focus({preventScroll:true});try{next.setSelectionRange(state.userQuery.length,state.userQuery.length)}catch(_){}}return}
-  if(event.target.matches("[data-r8-event-search]")){state.eventQuery=event.target.value;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();const next=$("[data-r8-event-search]",state.overlay);if(next){next.focus();try{next.setSelectionRange(state.eventQuery.length,state.eventQuery.length)}catch(_){}}}
+  if(event.target.matches("[data-r8-event-search]")){state.selectedEventId="";state.eventQuery=event.target.value;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();const next=$("[data-r8-event-search]",state.overlay);if(next){next.focus();try{next.setSelectionRange(state.eventQuery.length,state.eventQuery.length)}catch(_){}}}
 }
 function onChange(event){
   if(event.target.matches("[data-r8-role-filter]")){state.roleFilter=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();return}
-  if(event.target.matches("[data-r8-event-status]")){state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
+  if(event.target.matches("[data-r8-event-status]")){state.selectedEventId="";state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
 }
 function mount(host){
   if(!isSuperAdmin())return false;
