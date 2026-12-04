@@ -2774,6 +2774,15 @@ exports.runnerFinishRace = onCall({ enforceAppCheck: false }, async request => {
 // Primero buscamos únicamente eventos activos y después comprobamos el
 // documento members/{uid} de cada candidato. Las carreras FINALIZADAS no se
 // muestran en "Mis carreras"; quedarán para la futura vista de historial.
+function raceDesignCounts(event) {
+  return {
+    participantCount: event.participantCount ?? null,
+    controlCount: event.controlCount ?? null,
+    courseSyncedCount: event.courseSyncedCount ?? null,
+    controlsPerRoute: event.controlsPerRoute ?? null
+  };
+}
+
 exports.getRunnerLiveEvents = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
   const uid = String(identity.uid || "").trim();
@@ -2826,6 +2835,7 @@ exports.getRunnerLiveEvents = onCall({ enforceAppCheck: false }, async request =
         eventId,
         eventName: String(data.eventName || "Carrera de orientación").slice(0, 140),
         description: String((data.description) || "").trim().slice(0, 500),
+        raceDesign: raceDesignCounts(data),
         ownerUid,
         status,
         liveRunId: String(activeRun.runId || data.liveRunId || ""),
@@ -2893,6 +2903,7 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           eventId: String(row.eventId || eventSnap?.id || "").slice(0, 120),
           eventName: String(row.eventName || eventData.eventName || "Carrera de orientación").slice(0, 140),
           description: String((eventData.description ?? row.description) || "").trim().slice(0, 500),
+          raceDesign: raceDesignCounts(eventData),
           eventStatus: String(eventData.status || "").toLowerCase(),
           ownerUid: String(row.ownerUid || eventData.ownerUid || "").slice(0, 160),
           runId: String(row.runId || "").slice(0, 180),
