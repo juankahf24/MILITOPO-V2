@@ -30,7 +30,7 @@ function ensure(){if(state.root?.isConnected)return state.root;
   root.innerHTML=`<div class="mpp-home-scroll"><div class="mpp-home-inner">
     <header class="mpp-r3-header"><div class="mpp-r3-identity"><img src="../icons/militopo-512.png" alt="" width="48" height="48"><div><span>ORIENTACIÓN / MILITOPO</span><strong>Centro de carreras</strong></div></div>
     <div class="mpp-r3-tools"><button type="button" data-mpp-action="profile" aria-label="Mi perfil y estadísticas" title="Mi perfil">${icon("user")}</button><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
-    <div class="mp-message-access"><button class="mp-message-entry" data-message-entry type="button" data-mpp-action="help"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M6 8h10M6 12h7"/></svg> Mensajes<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
+    <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#659cf4"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1.25" fill="#fff"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <div class="mpp-r3-notice" data-mpp-notice role="status" hidden></div>
     <main data-mpp-view class="mpp-r3-view"></main>
     <footer class="mpp-r3-footer"><span>MILITOPO ORIENTACIÓN</span><span>Una cuenta · Dos experiencias</span></footer>
@@ -256,8 +256,8 @@ async function run(action){
     catch(error){message("No se pudo cerrar sesión. "+String(error?.message||error));}
     finally{state.logoutBusy=false;}return true;
   }
-  if(action==="help"){
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.0.109");await openSupport(await globalThis.MILITOPO_V2.firebase());}
+  if(action==="help" || action==="contact-help"){
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.0.109");await openSupport(await globalThis.MILITOPO_V2.firebase(),null,action==="contact-help"?"contacts":"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
