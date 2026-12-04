@@ -1,0 +1,18 @@
+.mp-help-trigger,.mp-help-dialog :is(button,a,summary){min-height:44px;padding:8px 14px;border:1px solid #aa9157;border-radius:12px;background:#233023;color:#f5eddb;font:650 .9rem/1.3 system-ui;cursor:pointer}
+.mp-help-dialog[open]{display:flex;flex-direction:column;gap:12px;width:min(560px,100%);height:min(78dvh,740px);box-sizing:border-box;padding:16px;margin:auto;border:1px solid #ab945b;border-radius:18px;background:#152016;color:#f5f1e6;font:1rem/1.45 system-ui}
+.mp-help-dialog::backdrop{background:#040905c9}
+.mp-help-dialog header{display:flex;justify-content:space-between;align-items:center}
+.mp-help-dialog main{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}
+.mp-help-dialog :is(form,label,[data-list]){display:grid;gap:8px}
+.mp-help-dialog [hidden]{display:none!important}
+.mp-help-dialog :is(input,textarea){box-sizing:border-box;width:100%;padding:10px;font:inherit;color:#fff;background:#101912;border:1px solid #97824f;border-radius:10px}
+.mp-help-dialog [data-compose] button{background:#ebc87a;color:#241e10}
+.mp-help-dialog [data-channels] a{display:inline-flex;align-items:center;box-sizing:border-box;margin:0 6px 6px 0}
+.mp-help-dialog details form{padding:10px}
+.mp-help-dialog h2{font-size:1.15rem}
+.mp-help-thread,.mp-help-message{display:grid;text-align:left;overflow-wrap:anywhere;gap:4px}
+.mp-help-message{max-width:85%;justify-self:start;padding:9px 13px;border-radius:14px;background:#314333}
+.mp-help-message[data-mine=true]{justify-self:end;background:#49412a}
+.mp-help-message small{color:#ead299}
+.mp-help-message p{margin:0;white-space:pre-wrap}
+@media(max-width:600px){.mp-help-dialog[open]{inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom))}}
