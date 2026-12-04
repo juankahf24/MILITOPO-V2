@@ -1,3 +1,4 @@
+import {watchMessages} from "../js/ui/private-support.js?v=2.0.109";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -103,6 +104,7 @@ function runnerAuthContext(){
 function publishRunnerAuth(){
   const ctx=runnerAuthContext();if(!ctx)return;
   globalThis.MILITOPO_V2_AUTH={...ctx};
+  if(auth && functions)watchMessages({auth,callable:(name,data)=>httpsCallable(functions,name)(data)});
   try{globalThis.dispatchEvent(new CustomEvent("militopo:v2-auth-ready",{detail:{...ctx}}));}catch(_){}
 }
 function updateConnectivity(){
@@ -1114,9 +1116,11 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState!==
 globalThis.MILITOPO_RUNNER_PREPARE=prepareRunnerEntry;
 if (!wantsPicker) void boot();
 
-document.getElementById("rhHelp")?.addEventListener("click",async()=>{
+async function openRunnerSupport(mode){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.0.108");
-    await openSupport({auth,callable:(name,data)=>httpsCallable(functions,name)(data)});
-  }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","error");}
-});
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.0.109");
+    await openSupport({auth,callable:(name,data)=>httpsCallable(functions,name)(data)},null,mode);
+  }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
+}
+document.getElementById("rhHelp")?.addEventListener("click",()=>openRunnerSupport("contacts"));
+document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSupport("messages"));

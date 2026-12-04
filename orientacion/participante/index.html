@@ -204,7 +204,7 @@ body.runner-choosing > .runner-home {display:none}
 <script src="../js/premium/experience-picker.js?v=2.0.82"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.0.107">
-<link rel="stylesheet" href="../css/private-support.css?v=2.0.108">
+<link rel="stylesheet" href="../css/private-support.css?v=2.0.109">
 </head>
 <body>
 <script>window.MILITOPO_TRANSITION?.bootEntry("runner");</script>
@@ -220,6 +220,7 @@ body.runner-choosing > .runner-home {display:none}
       </div>
     </header>
 
+    <div class="mp-message-access"><button type="button" id="rhHelp" class="mp-help-shortcut">Ayuda y contacto</button><button type="button" id="rhMessages" class="mp-message-entry" data-message-entry><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M20 14a3 3 0 0 1-3 3H9l-5 4v-4a3 3 0 0 1-2-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3z"/><path d="M6 8h10M6 12h7"/></svg> Mensajes<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <nav class="runner-tabs" aria-label="MILITOPO">
       <button type="button" class="is-active" data-runner-tab="home" aria-label="Inicio">
         <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></svg><span>INICIO</span>
@@ -293,7 +294,7 @@ body.runner-choosing > .runner-home {display:none}
             <span class="profile-role-badge" id="rhRoleBadge" aria-label="Rol de usuario">CORREDOR</span>
           </div>
         </div>
-        <div id="rhPersonalProfile"></div><button type="button" class="mp-help-trigger" id="rhHelp">Ayuda y contacto</button>
+        <div id="rhPersonalProfile"></div>
         <div class="profile-photo-status" id="rhPhotoStatus" role="status"></div>
         <nav class="profile-tabs" aria-label="Perfil del corredor">
           <button type="button" class="is-active" data-profile-tab="summary">RESUMEN</button>
@@ -373,8 +374,8 @@ body.runner-choosing > .runner-home {display:none}
       if(retry)retry.style.display="block";
     },12000);
   </script>
-  <script type="module" src="./runner-home-v4.js?v=2.0.108"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.0.109"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.108" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.0.78" data-release="2.0.109" data-sw="./sw.js"></script>
 </body>
 </html>
