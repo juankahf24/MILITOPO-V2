@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.0.109";
+const BUILD_ID="2.0.110";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -30,7 +30,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "../js/v2/ui/pwa-update.js?v=2.0.78",
+  "../js/v2/ui/pwa-update.js?v=2.0.110",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
   "./css/r1-shell.css?v=2.0.107",
@@ -49,10 +49,10 @@ const CORE_ASSETS=[
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/premium-builder.js?v=2.0.103",
   "./js/ui/private-support.js?v=2.0.109",
-  "./css/private-support.css?v=2.0.109",
+  "./css/private-support.css?v=2.0.110",
   "./js/core/race-facts.js?v=2.0.107",
   "./css/race-facts.css?v=2.0.107",
-  "./js/premium/premium-home.js?v=2.0.109",
+  "./js/premium/premium-home.js?v=2.0.110",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
   "./js/premium/experience-picker.js?v=2.0.82",
   "./js/premium/orientation-modes.js?v=2.0.82",
