@@ -24,7 +24,7 @@
       document.querySelector("body > .container"),
       document.querySelector("#militopoPremiumHome .mpp-home-inner"),
       document.getElementById("r1WorkspaceBody")
-    ].filter(Boolean);
+    ].filter(Boolean).map(host => host.querySelector(":scope > [data-version-row]") || host);
   }
   function ensureVersionLabels() {
     const hosts = getVersionHosts();
