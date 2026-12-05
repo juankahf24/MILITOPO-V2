@@ -3628,3 +3628,7 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
 const { createPrivateSupport } = require("./private-support");
 exports.privateSupport = onCall({ enforceAppCheck: false },
   createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified}));
+
+const { createRaceChat } = require("./race-chat");
+exports.raceChat = onCall({ enforceAppCheck: false },
+  createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, FieldValue}));

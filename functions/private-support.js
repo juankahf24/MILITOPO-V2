@@ -17,13 +17,44 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
     const uid = data.uid ?? actor.uid;
     if (!validId(uid)) fail("invalid-argument", "Cuenta no válida.");
     if (uid !== actor.uid && !admin) fail("permission-denied", "Solo puedes abrir tu conversación.");
+    if(data.action==="identities"){
+      if(!admin || !Array.isArray(data.ids) || data.ids.length>30 || !data.ids.every(validId)) fail("permission-denied","No puedes consultar estas identidades.");
+      const ids=[...new Set(data.ids)];
+      if(!ids.length)return {people:[]};
+      const [profiles,records]=await Promise.all([
+        db.getAll(...ids.map(id=>db.collection("users").doc(id))),
+        auth.getUsers(ids.map(uid=>({uid})))
+      ]);
+      const accounts=new Map(records.users.map(u=>[u.uid,u]));
+      return {people:profiles.map(p=>({uid:p.id,name:p.get("displayName") || accounts.get(p.id)?.displayName || "",photo:p.get("photoURL") || accounts.get(p.id)?.photoURL || ""}))};
+    }
+    if(data.action==="peer"){
+      const room=await threads.doc(actor.uid).get();
+      const last=room.get("supportMessage");
+      const reply=last && await room.ref.collection("messages").doc(last).get();
+      let agent=reply && reply.get("sender");
+      if(!agent)agent=(await contacts.get()).get("contactUid");
+      if(!agent){
+        const candidates=await db.collection("users").where("roleMirror","==","super_admin").limit(1).get();
+        agent=candidates.docs[0]?.id;
+      }
+      if(agent){
+        let account;
+        try{account=await auth.getUser(agent);}catch(e){if(e.code!=="auth/user-not-found")throw e;}
+        if(account?.customClaims?.role==="super_admin" && !account.disabled){
+          const profile=await db.collection("users").doc(agent).get();
+          return {name:profile.get("displayName") || account.displayName || "Administración",photo:profile.get("photoURL") || account.photoURL || ""};
+        }
+      }
+      return {name:"Administración MILITOPO",photo:""};
+    }
     if (data.action === "contacts") return {...safeContacts((await contacts.get()).data()), admin};
     if (data.action === "configure") {
       if (!admin) fail("permission-denied", "Se necesita un súper administrador.");
       const email = String(data.email || "").trim();
       const phone = String(data.phone || "").trim().replace(/[ ()-]/g,"");
       if ((phone && !/^\+[1-9]\d{6,14}$/.test(phone)) || (email && (email.length > 254 || !/^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(email)))) fail("invalid-argument", "Revisa el correo y el teléfono con prefijo internacional.");
-      await contacts.set({email, phone});
+      await contacts.set({email, phone,contactUid:actor.uid});
       return {email, phone};
     }
     const thread = threads.doc(uid);
