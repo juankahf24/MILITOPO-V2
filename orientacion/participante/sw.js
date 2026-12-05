@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.0.111";
+const BUILD_ID="2.0.112";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/table-sort.js?v=2.0.95",
@@ -22,11 +22,11 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.0.78",
   "../js/premium/experience-picker.js?v=2.0.82",
-  "../js/ui/private-support.js?v=2.0.111",
-  "../css/private-support.css?v=2.0.111",
+  "../js/ui/private-support.js?v=2.0.112",
+  "../css/private-support.css?v=2.0.112",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.0.111",
+  "./runner-home-v4.js?v=2.0.112",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
