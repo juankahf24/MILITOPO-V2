@@ -1,4 +1,4 @@
-import {watchMessages} from "../js/ui/private-support.js?v=2.0.112";
+import {watchMessages} from "../js/ui/private-support.js?v=2.0.113";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -1125,7 +1125,7 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.0.112");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.0.113");
     await openSupport({auth,callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
