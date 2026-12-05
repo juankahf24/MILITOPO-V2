@@ -37,19 +37,32 @@ export function watchMessages({auth, callable}) {
 const whatsappIcon=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="#128c48"><path d="M20.52 3.45A11.88 11.88 0 0 0 12.06 0C5.48 0 .13 5.34.13 11.91c0 2.1.55 4.15 1.59 5.95L.03 24l6.32-1.66a11.97 11.97 0 0 0 5.7 1.45h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.46-8.43zM12.06 21.78a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.15 6.46 6.6 2 12.07 2a9.85 9.85 0 0 1 7 2.9 9.82 9.82 0 0 1 2.9 7c0 5.46-4.45 9.88-9.91 9.88zm5.44-7.4c-.3-.15-1.76-.87-2.03-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.41-1.49-.89-.79-1.49-1.77-1.66-2.07-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.68-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.3 1.26.48 1.69.62.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>`;
 const mailIcon=`<svg aria-hidden="true" viewBox="0 0 24 24"><rect x="1" y="4" width="22" height="16" rx="4" fill="#2670c1"/><path d="m3 7 9 6 9-6" fill="none" stroke="white" stroke-width="2" stroke-linejoin="round"/></svg>`;
 
+const symbol = (paths) => `<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths}"/></svg>`;
+const chatIcon=symbol("M4 4h16v12H9l-5 4z M8 8h8 M8 12h5");
+const helpIcon=symbol("M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2 M12 17h.01");
+function avatar(name,photo){
+  const initials=String(name||"M").trim().split(/\s+/u).slice(0,2).map(word=>Array.from(word)[0]).join("").toUpperCase();
+  const img=typeof photo==="string" && photo.startsWith("https://")?`<img alt="" src="${escape(photo)}" referrerpolicy="no-referrer">`:"";
+  return `<span aria-hidden="true" class="mp-chat-avatar">${escape(initials)}${img}</span>`;
+}
+
 export async function openSupport({auth, callable}, recipient, initialView="messages") {
   if(current?.open)return;
   const actor = auth?.currentUser;
   if(!actor)throw new Error("Inicia sesión para abrir Ayuda.");
+  const group=recipient?.eventId || "";
+  const people=new Map();
+  let peer={name:"Administración MILITOPO"};
   const dialog = document.createElement("dialog");
   current = dialog;
   dialog.className="mp-help-dialog";
-  dialog.setAttribute("aria-label","Ayuda y mensajes privados");
-  dialog.innerHTML=`<header><strong>Centro de mensajes</strong><button type="button" data-close>Cerrar</button></header>
-    <nav class="mp-help-tabs" aria-label="Secciones de contacto"><button type="button" data-mode="messages">Mensajes</button><button type="button" data-mode="contacts">Ayuda y contacto</button></nav>
+  dialog.setAttribute("aria-label",group?"Chat de la carrera":"Ayuda y mensajes privados");
+  dialog.addEventListener("error",event=>{if(event.target.matches?.(".mp-chat-avatar img"))event.target.remove();},true);
+  dialog.innerHTML=`<header><div data-peer></div><button type="button" data-close aria-label="Cerrar">×</button></header>
+    <nav class="mp-help-tabs" ${group?"hidden":""} aria-label="Secciones de contacto"><button type="button" data-mode="messages">${chatIcon}Mensajes</button><button type="button" data-mode="contacts">${helpIcon}Ayuda y contacto</button></nav>
     <main><section data-channels hidden></section><section data-chat><nav data-navigation></nav><h2 data-title></h2>
     <div data-list></div><div data-pages></div></section><p data-status role="status">Conectando…</p></main>
-    <form data-compose hidden><label>Mensaje privado<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`;
+    <form data-compose hidden><label>${group?"Mensaje al grupo":"Mensaje privado"}<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`;
   document.body.append(dialog);dialog.showModal();
   const el=key=>dialog.querySelector(key);
   let mode=initialView, ready=false;
@@ -58,7 +71,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   const valid=()=>dialog.open && auth.currentUser?.uid===actor.uid;
   const call=async(action,options={})=>{
     if(!valid())throw new Error("La sesión ha cambiado.");
-    const {data}=await callable("privateSupport",{action,...options});
+    const {data}=await callable(group?"raceChat":"privateSupport",group?{action,...options,eventId:group}:{action,...options});
     if(!valid())throw new Error("La sesión ha cambiado.");
     return data;
   };
@@ -70,7 +83,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   const status=msg=>el("[data-status]").textContent=msg;
   const error=e=>{if(!valid())return;
     if(["functions/permission-denied","functions/unauthenticated"].includes(e.code)){
-      ready=false;generation++;clearInterval(timer);el("[data-list]").replaceChildren();el("[data-channels]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
+      ready=false;generation++;clearInterval(timer);el("[data-list]").replaceChildren();el("[data-channels]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-peer]").textContent="Chat";el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
     }
     status(e.message||"No se pudo conectar. Vuelve a intentarlo.");};
 
@@ -84,6 +97,11 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     if(form)form.onsubmit=async e=>{e.preventDefault();const button=form.querySelector("button");button.disabled=true;
       try{channels(await call("configure",Object.fromEntries(new FormData(form))));status("Contacto guardado.");}catch(e){error(e);}finally{button.disabled=false;}
     };
+  }
+  function paintHeader(){
+    const person=group?recipient:inbox?{name:"Centro de mensajes"}:admin?destination:peer;
+    const name=person?.name||"Conversación privada";
+    el("[data-peer]").innerHTML=avatar(name,person?.photo)+`<div><strong>${escape(name)}</strong><small>${group?"Grupo de la carrera":inbox?"Administración MILITOPO":"Conversación privada"}</small></div>`;
   }
   async function load(poll=false){
     if(!ready||mode!=="messages"||!valid()||loading)return;
@@ -100,9 +118,21 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
       revision=data.revision;
       next=data.next;
       const rows=inbox?data.rows:[...data.rows].reverse();
+      if(inbox){
+        const ids=rows.filter(row=>!people.has(row.id)).map(row=>row.id);
+        if(ids.length){
+          const result=await call("identities",{ids});
+          if(ticket!==generation || !valid())return;
+          for(const person of result.people)people.set(person.uid,person);
+        }
+      }else if(!group && !admin && !before){
+        peer=await call("peer");
+        if(ticket!==generation || !valid())return;
+        paintHeader();
+      }
       const html=rows.map(row=>inbox?
-        `<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}"><strong>${escape(row.name)}${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${row.at?escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})):""}</time><small>${escape(({runner:"Corredor",organizer:"Organizador",super_admin:"Súper admin"})[row.role]||"Cuenta MILITOPO")}</small><span>${row.author?escape(row.author)+": ":""}${escape(row.preview)}</span></button>`:
-        `<article class="mp-help-message" data-mine="${row.mine}"><small>${row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p></article>`
+        `<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}">${avatar(people.get(row.id)?.name||row.name,people.get(row.id)?.photo)}<strong>${escape(people.get(row.id)?.name||row.name)}${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${row.at?escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})):""}</time><small>${escape(({runner:"Corredor",organizer:"Organizador",super_admin:"Súper admin"})[row.role]||"Cuenta MILITOPO")}</small><span>${row.author?escape(row.author)+": ":""}${escape(row.preview)}</span></button>`:
+        `<article class="mp-help-message" data-mine="${row.mine}" data-organizer="${row.organizer===true}">${group?avatar(row.name,row.photo):""}<small>${group?escape(row.name)+(row.organizer?" · Organizador":"")+(row.mine?" · Tú":""):row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p></article>`
       ).join("") || (inbox?"Todavía no hay conversaciones.":"Escribe el primer mensaje.");
       if(html!==last){
         const main=el("main"),atEnd=main.scrollHeight-main.clientHeight-main.scrollTop<35;
@@ -111,7 +141,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
         last=html;
       }
       const latest=data.rows[0]?.id;
-      if(!inbox && !before && latest && latest!==acknowledged && !document.hidden && valid()){
+      if(!group && !inbox && !before && latest && latest!==acknowledged && !document.hidden && valid()){
         await call("read",{uid:destination?.uid||actor.uid,latest});
         if(ticket!==generation)return;
         acknowledged=latest;monitor?.refresh(true);
@@ -131,7 +161,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   function show(target, isInbox){
     generation++;loading=false;previous=[];before=null;next=null;last="";revision=null;acknowledged=null;destination=target;inbox=isInbox;
     el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();
-    el("[data-title]").textContent=inbox?"Conversaciones privadas":admin?target?.name||"Conversación privada":"Mensaje a administración";
+    paintHeader();el("[data-title]").hidden=!inbox;el("[data-title]").textContent=inbox?"Conversaciones privadas":admin?target?.name||"Conversación privada":"Mensaje a administración";
     el("[data-navigation]").innerHTML=admin&&!inbox?'<button data-inbox>Ver conversaciones</button>':'';
     el("[data-compose]").hidden=inbox || mode!=="messages";
     el("textarea").value="";pending=null;setMode(mode);
@@ -140,7 +170,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     if(sending)return;
     const switcher=e.target.closest("[data-mode]");if(switcher){setMode(switcher.dataset.mode);return;}
     const btn=e.target.closest("[data-thread]");
-    if(btn)show({uid:btn.dataset.thread,name:btn.dataset.name},false);
+    if(btn)show({uid:btn.dataset.thread,name:btn.dataset.name,...people.get(btn.dataset.thread)},false);
     else if(e.target.closest("[data-inbox]"))show(null,true);
     else if(!loading && (e.target.closest("[data-newer]")||e.target.closest("[data-older]"))){
       if(e.target.closest("[data-older]")){previous.push(before);before=next;}else before=previous.pop();
@@ -158,7 +188,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     }catch(e){error(e);}finally{sending=false;input.readOnly=false;form.querySelector("button").disabled=false;}
   };
   setMode(mode);
-  try{const info=await call("contacts");admin=info.admin;ready=true;channels(info);show(recipient,admin&&!recipient);
+  try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;if(!group)channels(info);show(recipient,admin&&!recipient);
     timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }
