@@ -108,12 +108,22 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   dialog.addEventListener("error",event=>{if(event.target.matches?.(".mp-chat-avatar img")){const btn=event.target.parentNode;const fallback=document.createElement("span");fallback.className="mp-chat-avatar";fallback.textContent=btn.dataset.initials;btn.replaceWith(fallback);}},true);
   dialog.innerHTML=`<header><div data-peer></div><button type="button" data-close aria-label="Cerrar">×</button></header>
     ${helpOnly?`<main><section data-channels></section><p data-status role="status">Conectando…</p></main>`:`
+    ${group?'<aside class="mp-race-notice" data-notice hidden><strong>Aviso fijado</strong><p data-notice-text></p><small data-notice-author></small><button type="button" data-unpin hidden>Quitar aviso</button></aside>':""}
     <main><section data-chat><nav data-navigation></nav><h2 data-title></h2>
     <div data-list></div><div data-pages></div></section><p data-status role="status">Conectando…</p></main>
     <form data-compose hidden><label>${group?"Mensaje al grupo":"Mensaje privado"}<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`}`;
   document.body.append(dialog);dialog.showModal();
   const el=key=>dialog.querySelector(key);
-  let ready=false;
+  let ready=false, canPin=false, changingPin=false, pinId=null, pinEpoch=0;
+  function paintPin(pin){
+    const box=el("[data-notice]");
+    if(!box)return;
+    pinId=pin?.id || null;
+    box.hidden=!pinId;
+    el("[data-notice-text]").textContent=pin?.text || "";
+    el("[data-notice-author]").textContent=pin?.name || "";
+    el("[data-unpin]").hidden=!canPin;
+  }
   let acknowledged=null, generation=0, timer, admin=false, destination=recipient, inbox=false, previous=[], before=null, next=null;
   let sending=false, pending=null, loading=false, last="", loadFailed=false, revision=null;
   const valid=()=>dialog.open && auth.currentUser?.uid===actor.uid;
@@ -131,7 +141,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   const status=msg=>el("[data-status]").textContent=msg;
   const error=e=>{if(!valid())return;
     if(["functions/permission-denied","functions/unauthenticated"].includes(e.code)){
-      ready=false;generation++;clearInterval(timer);el(".mp-photo-viewer")?.close();if(helpOnly){el("[data-channels]").replaceChildren();status(e.message);return;}el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-peer]").textContent="Chat";el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
+      ready=false;generation++;pinEpoch++;canPin=false;paintPin(null);clearInterval(timer);el(".mp-photo-viewer")?.close();if(helpOnly){el("[data-channels]").replaceChildren();status(e.message);return;}el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();el("[data-navigation]").replaceChildren();el("[data-peer]").textContent="Chat";el("[data-title]").textContent="Ayuda";el("[data-compose]").hidden=true;
     }
     status(e.message||"No se pudo conectar. Vuelve a intentarlo.");};
 
@@ -185,11 +195,15 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   if(group)el("main").addEventListener("scroll",readVisibleGroup,{passive:true});
   async function load(poll=false){
     if(!ready||!valid()||loading)return;
-    const ticket=generation;
+    const ticket=generation, pinTicket=pinEpoch;
     loading=true;
     try{
       const data=await call(inbox?"inbox":"messages",{uid:destination?.uid||actor.uid,before,...(poll&&revision?{revision}:{})});
       if(ticket!==generation || document.hidden)return;
+      if(group && !changingPin && pinTicket===pinEpoch){
+        canPin=data.canPin===true;
+        paintPin(data.pin);
+      }
       if(data.unchanged){
         if(group)void readVisibleGroup();
         if(loadFailed)status("");
@@ -213,7 +227,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
       }
       const html=rows.map(row=>inbox?
         `<div class="mp-thread-row">${avatar(people.get(row.id)?.name||row.name,people.get(row.id)?.photo)}<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}"><strong>${escape(people.get(row.id)?.name||row.name)}${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${row.at?escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})):""}</time><small>${escape(({runner:"Corredor",organizer:"Organizador",super_admin:"Súper admin"})[row.role]||"Cuenta MILITOPO")}</small><span>${row.author?escape(row.author)+": ":""}${escape(row.preview)}</span></button></div>`:
-        `<article class="mp-help-message" data-mine="${row.mine}" data-organizer="${row.organizer===true}">${group?avatar(row.name,row.photo):""}<small>${group?escape(row.name)+(row.organizer?" · Organizador":"")+(row.mine?" · Tú":""):row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p></article>`
+        `<article class="mp-help-message" data-mine="${row.mine}" data-organizer="${row.organizer===true}">${group?avatar(row.name,row.photo):""}<small>${group?escape(row.name)+(row.organizer?" · Organizador":"")+(row.mine?" · Tú":""):row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p>${group&&canPin?'<button type="button" data-pin="'+escape(row.id)+'">Fijar aviso</button>':""}</article>`
       ).join("") || (inbox?"Todavía no hay conversaciones.":"Escribe el primer mensaje.");
       if(html!==last){
         displayedLatest=null;
@@ -242,6 +256,25 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     el("textarea").value="";pending=null;status("");void load();
   }
   dialog.addEventListener("click",e=>{
+    const pinButton=e.target.closest("[data-pin],[data-unpin]");
+    if(pinButton){
+      if(!group || !canPin || changingPin)return;
+      changingPin=true;pinEpoch++;
+      const ticket=generation;
+      pinButton.disabled=true;
+      (async()=>{
+        try{
+          const id=pinButton.dataset.pin;
+          const result=await call(id?"pin":"unpin",{id:id || null,expectedPin:pinId});
+          if(ticket===generation)paintPin(result.pin);
+        }catch(e){error(e);}
+        finally{
+          pinEpoch++;changingPin=false;pinButton.disabled=false;
+          if(valid() && ticket===generation)void load(true);
+        }
+      })();
+      return;
+    }
     if(sending)return;
     const picture=e.target.closest("[data-enlarge]");if(picture){enlarge(picture);return;}
     const btn=e.target.closest("[data-thread]");
