@@ -80,3 +80,10 @@ html body button.mp-group-entry{display:flex;align-items:center;justify-content:
 
 html body dialog.mp-help-dialog [data-compose] textarea{font-size:max(16px,1rem)!important;line-height:1.45}
 html body button.mp-group-entry[data-race-unread]::after{content:"";display:inline-block!important;position:static!important;flex:0 0 9px;width:9px;height:9px;margin:0 2px;border-radius:50%;background:#ffcf48!important;box-shadow:0 0 0 2px #58481c;opacity:1;transform:none}
+
+.mp-help-dialog .mp-race-notice{margin:8px 14px 0;padding:8px 12px;border-inline-start:3px solid #e6c170;border-radius:6px;background:#303523;overflow:auto;max-height:24%;flex:0 1 auto;overflow-wrap:anywhere}
+.mp-race-notice strong{color:#f3d787;font-size:.84rem}
+.mp-race-notice p{margin:3px 0;white-space:pre-wrap}
+.mp-race-notice small{color:#d6d3c4}
+.mp-help-dialog :is([data-pin],[data-unpin]){width:fit-content;justify-self:start;min-height:32px;padding:4px 10px;font-size:.75rem}
+.mp-race-notice [data-unpin]{margin-inline-start:12px}

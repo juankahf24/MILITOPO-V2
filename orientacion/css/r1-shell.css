@@ -1866,3 +1866,11 @@ body.r1-shell-active.r1-map-home:not(.militopo-premium-home-open,.mor-choice-ope
 #militopoPremiumHome :is(.mpp-profile-head,.mpp-r4-profile,.mpp-profile-tabs) button.militopo-nav-target {
   padding-inline:8px!important;text-align:center!important;justify-content:center;justify-items:center
 }
+
+#m2LiveIncidents:not([hidden]){padding:12px 14px;border:1px solid #92783f;border-radius:12px;background:#19261c;color:#f5f1e6}
+#m2LiveIncidents h3{margin:0;color:#f3d787}
+#m2LiveIncidents p{margin:6px 0 0}
+#m2LiveIncidents ul{margin:6px 0 0;padding:0;list-style:none}
+#m2LiveIncidents li{display:grid;gap:2px;padding:7px 0;overflow-wrap:anywhere}
+#m2LiveIncidents li+li{border-top:1px solid #576149}
+#m2LiveIncidents small{color:#d0d5c9}
