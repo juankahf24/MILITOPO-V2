@@ -10,7 +10,7 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
     const event=db.collection("events").doc(cleanEventId(data.eventId));
     const messages=event.collection("raceChat");
     const sending=data.action==="send";
-    if(!["messages","send","unread","read"].includes(data.action)) reject("invalid-argument","Acción desconocida.");
+    if(!["messages","send","unread","read","pin","unpin"].includes(data.action)) reject("invalid-argument","Acción desconocida.");
     const body=typeof data.text==="string"?data.text.trim():"";
     const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     if(sending && (!body || body.length>2000 || typeof data.id!=="string" || !uuid.test(data.id))) reject("invalid-argument","Escribe un mensaje de hasta 2000 caracteres.");
@@ -54,6 +54,22 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
         }
         return {ok:true};
       }
+      const pinRef=event.collection("system").doc("chatPin");
+      const pin=(await tx.get(pinRef)).data() || null;
+      if(data.action==="pin" || data.action==="unpin"){
+        if(!owner) reject("permission-denied","Solo el organizador de la carrera puede fijar avisos.");
+        if(data.expectedPin!==(pin?.id || null)) reject("failed-precondition","El aviso ha cambiado. Revisa el aviso actual.");
+        if(data.action==="unpin"){
+          if(pin) tx.delete(pinRef);
+          return {pin:null};
+        }
+        if(typeof data.id!=="string" || !uuid.test(data.id)) reject("invalid-argument","Mensaje no válido.");
+        const message=await tx.get(messages.doc(data.id));
+        if(!message.exists) reject("not-found","El mensaje ya no está disponible.");
+        const notice={id:message.id,name:message.get("name"),text:message.get("text")};
+        tx.set(pinRef,notice);
+        return {pin:notice};
+      }
       let query=messages.orderBy("at","desc");
       if(data.before){
         const cursor=await tx.get(messages.doc(data.before));
@@ -61,14 +77,14 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
         query=query.startAfter(cursor);
       }else if(data.revision){
         const newest=await tx.get(query.limit(1));
-        if((newest.docs[0]?.id || "empty")===data.revision)return {unchanged:true};
+        if((newest.docs[0]?.id || "empty")===data.revision)return {unchanged:true,pin,canPin:owner};
       }
       const page=await tx.get(query.limit(31));
       const rows=page.docs.slice(0,30).map(s=>{
         const m=s.data();
         return {id:s.id,text:m.text,name:m.name,photo:m.photo,organizer:m.organizer,mine:m.sender===uid,at:m.at.toMillis()};
       });
-      return {rows,revision:rows[0]?.id || "empty",next:page.size>30?rows[29].id:null};
+      return {rows,pin,canPin:owner,revision:rows[0]?.id || "empty",next:page.size>30?rows[29].id:null};
     });
   };
 }
