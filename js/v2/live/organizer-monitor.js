@@ -171,6 +171,9 @@ function ensurePanel() {
       <div class="m2-f2c-metric"><strong id="m2F2CFinished">0</strong><span>FINALIZADOS</span></div>
     </div>
     <div id="m2F2CRun" class="m2-f2c-run">Sin sesión de seguimiento cargada.</div>
+    <section id="m2LiveIncidents" tabindex="-1" hidden>
+      <h3>Incidencias LIVE</h3><div data-incident-list></div>
+    </section>
     <section id="m2StartPermissions" tabindex="-1" hidden>
       <h3>Autorizar salidas</h3>
       <p>Autoriza a cada corredor cuando pueda salir. El tiempo empieza cuando confirme en su móvil.</p>
@@ -189,7 +192,12 @@ function ensurePanel() {
   }
   panel.querySelector("#m2StartPermissions").addEventListener("click", approveStart);
   unobserveTable?.();
+  stopIncidentObserver?.();
   state.panel = panel;
+  stopIncidentObserver = observeVisible(panel.querySelector("#m2LiveIncidents"), visible => {
+    incidentsVisible = visible;
+    renderIncidents(panel);
+  });
   unobserveTable = observeVisible(panel.querySelector("#m2F2CBody"), visible => {
     tableVisible = visible;
     syncClockTimer();
@@ -261,6 +269,48 @@ function liveSignal(row, participantStatus, runStatus, eventStatus, runId, now =
   const online = row.online === true && fresh;
   return { visible: true, online, label: online ? "● EN LÍNEA" : "○ SIN CONEXIÓN" };
 }
+// Match the freshness window used by the organizer's live map.
+const GPS_WINDOW_MS = 30000;
+let incidentsVisible = false;
+let stopIncidentObserver, incidentTimer;
+function renderIncidents(panel) {
+  clearTimeout(incidentTimer);
+  const section = panel.querySelector("#m2LiveIncidents");
+  const list = section.querySelector("[data-incident-list]");
+  section.hidden = !canManage() || !state.runId || state.runStatus !== "active";
+  if (section.hidden) { list.replaceChildren(); return; }
+  if (!incidentsVisible) return;
+  const now = Date.now();
+  let nextCheck = Infinity;
+  const entries = [];
+  for (const row of participantRows()) {
+    const status = normalizedStatus(row);
+    let issue, detail;
+    if (["ready","not_started"].includes(status) && row.startAuthorization?.status === "pending") {
+      issue = "Solicita autorización de salida";
+    } else if (status === "racing") {
+      const gps = row.gps;
+      const hasFix = gps && Number.isFinite(gps.lat) && Number.isFinite(gps.lng) && gps.updatedAt > 0;
+      const last = Number(hasFix ? gps.updatedAt : row.startedAt) || 0;
+      const expires = Math.min(last, now) + GPS_WINDOW_MS + 1;
+      if (expires > now && (!hasFix || gps.active === true)) {
+        nextCheck = Math.min(nextCheck, expires);
+        continue;
+      }
+      issue = hasFix ? "GPS sin actualizar" : "Sin primera posición GPS";
+      detail = hasFix ? "Última posición · " + fmtTime(gps.updatedAt) : "Sin posición recibida";
+    } else continue;
+    const name = row.displayName || row.username || row.participantId || row.uid;
+    entries.push(`<li><strong>${esc(name)}</strong><span>${issue}</span>${detail ? `<small>${detail}</small>` : ""}</li>`);
+  }
+  const markup = state.lastError ? "<p>Seguimiento sin actualizar.</p>" :
+    entries.length ? `<ul>${entries.join("")}</ul>` : "<p>Sin incidencias.</p>";
+  if (list._incidentMarkup !== markup || !list.hasChildNodes()) {
+    list.innerHTML = markup;
+    list._incidentMarkup = markup;
+  }
+  if (Number.isFinite(nextCheck)) incidentTimer = setTimeout(() => renderIncidents(panel), nextCheck - now);
+}
 const approvalsInFlight = new Set();
 let approvalListKey = "";
 let approvalContext = "";
@@ -319,6 +369,7 @@ function render() {
   const body = panel.querySelector("#m2F2CBody");
   const rows = participantRows();
   renderApprovals(panel, rows);
+  renderIncidents(panel);
   if (!canManage()) {
     chip.textContent = "SIN PERMISOS";
     message.textContent = "Se necesita una cuenta verificada de ORGANIZADOR o SÚPER ADMINISTRADOR.";
