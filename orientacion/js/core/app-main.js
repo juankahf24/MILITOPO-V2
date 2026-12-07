@@ -10069,10 +10069,12 @@ async function applyMilitopoCloudRecoveredEvent(detail){
     // El asistente Premium conserva la cartografia, el itinerario, la
     // modalidad y el lugar de encuentro en el NUEVO id. No se trasladan
     // invitados, resultados, horarios de salida ni historicos personales.
-    if(reuseAsNew){
+    {
         try{
-            const meta={
-                premiumSchemaVersion:4,raceType:String(header.raceType||"training"),
+            const metaKey="militopo_premium_event_meta_v1:"+eventId;
+            const format={raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile"};
+            const meta=reuseAsNew ? {
+                premiumSchemaVersion:4, ...format,
                 description:String(header.description||""),
                 ...(mapSelection?{mapSelection:JSON.parse(JSON.stringify(mapSelection))}:{}),
                 premiumItineraries:JSON.parse(JSON.stringify(header.premiumItineraries||{})),
@@ -10080,11 +10082,9 @@ async function applyMilitopoCloudRecoveredEvent(detail){
                 timeZone:String(header.timeZone||"Europe/Madrid"),
                 premiumRouteCount:Math.max(1,Number(header.premiumRouteCount)||rebuilt.uniqueRouteCount||1),
                 premiumControlsPerRoute:Math.max(1,Number(header.premiumControlsPerRoute)||state.controlsPerRoute||1)
-            };
-            localStorage.setItem("militopo_premium_event_meta_v1:"+eventId,JSON.stringify(meta));
-            // Un borrador Premium anterior no se hereda: nuevos participantes
-            // y configuracion personal siempre comienzan desde la copia limpia.
-        }catch(error){console.warn("No se pudo conservar la metadata Premium local de la copia",error)}
+            } : {...JSON.parse(localStorage.getItem(metaKey)||"{}"), ...format};
+            localStorage.setItem(metaKey,JSON.stringify(meta));
+        }catch(error){console.warn("No se pudo conservar la configuración local del recorrido",error)}
     }
     // El encabezado visible se actualiza ANTES de emitir eventos o sincronizar.
     const inputId=document.getElementById("eventId");
