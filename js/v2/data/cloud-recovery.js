@@ -372,6 +372,8 @@ function normalizeHeader(id, data = {}) {
       ? {lat:Number(data.pdfPlanCenterManual.lat),lon:Number(data.pdfPlanCenterManual.lon)} : null,
     planEquidistanceM: Math.max(0.5, Number(data.planEquidistanceM) || 5),
     // Solo configuracion de diseno, nunca invitaciones, miembros, sesiones o resultados.
+    courseFormat: cleanString(data.courseFormat || "linear", 30),
+    punchMethod: cleanString(data.punchMethod || "mobile", 30),
     raceType: cleanString(data.raceType || "training", 30),
     description: cleanString(data.description || "", 500),
     mapSelection: data.mapSelection && typeof data.mapSelection === "object" ? data.mapSelection : null,
@@ -831,6 +833,7 @@ async function createIndependentRaceCopy(packet) {
   // Las referencias a plano propio pueden depender de una biblioteca local:
   // conservar metadata, nunca fingir que el raster se ha subido a Firestore.
   const designMeta = {
+    courseFormat:source.courseFormat, punchMethod:source.punchMethod,
     raceType:source.raceType, description:source.description,
     ...(source.mapSelection ? {mapSelection:source.mapSelection} : {}),
     premiumItineraries:source.premiumItineraries || {},
