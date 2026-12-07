@@ -1014,7 +1014,13 @@ function boot(){
         clearRunnerLists();
         generation=accountRecoveryGeneration;
       }
-      if(!user)throw new Error("No hay una sesión iniciada. Vuelve a la pantalla de acceso.");
+      if (!user) {
+        if (navigator.onLine) {
+          location.replace(new URL("../../acceso.html", import.meta.url).href);
+          return false;
+        }
+        throw new Error("Conecta el dispositivo para iniciar sesión.");
+      }
       if(currentUser?.uid!==user.uid)profile=null;
       currentUser=user;
       if(!user.emailVerified)throw new Error("Tu correo todavía no está verificado.");
