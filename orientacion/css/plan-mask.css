@@ -1,0 +1,17 @@
+dialog.mpm {box-sizing:border-box;position:fixed;inset:0;margin:0;width:100%;max-width:none;height:100%;height:100dvh;max-height:none;border:0;background:#142018;color:#f5f1e6;padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));overflow:auto;color-scheme:dark}
+dialog.mpm[open] {display:flex;flex-direction:column;gap:8px}
+.mpm header,.mpm footer,.mpm-tools {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.mpm header,.mpm footer {justify-content:space-between}
+.mpm h2,.mpm p {margin:0}.mpm h2 {font-size:1.2rem}
+.mpm button,.mpm select,.mpm input {font:inherit}
+.mpm button,.mpm select {min-height:40px;padding:5px 10px;border:1px solid #92783f;border-radius:8px;background:#243425;color:#f5f1e6}
+.mpm button:disabled {opacity:.5}.mpm .mpm-save,.mpm button[aria-pressed=true] {background:#f3d787;color:#162018}
+.mpm label {display:flex;align-items:center;gap:5px}
+.mpm-tools input[type=range] {width:6rem}
+.mpm .mpm-view {position:relative;isolation:isolate;flex:1;min-height:175px}
+.mpm .mpm-map,.mpm .mpm-view > canvas {position:absolute;inset:0;width:100%;height:100%}
+.mpm .mpm-view > canvas {z-index:650;touch-action:none}.mpm-map {z-index:auto}
+.mpm [hidden] {display:none!important}
+.mpm p {font-size:.87rem;line-height:1.3}
+.mpm details {border-block-end:1px solid #69754f;padding-bottom:4px}.mpm summary {cursor:pointer;color:#f3d787}
+.mpm details .mpm-tools {margin-top:5px}
