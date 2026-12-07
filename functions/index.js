@@ -1369,7 +1369,7 @@ function mergeLiveAndTrackControlAnalysis(trackAnalysis, liveProgress) {
   };
 }
 
-async function buildRunnerControlPlan(eventRef, member, eventId) {
+async function buildRunnerControlPlan(eventRef, member, eventId, eventData = null) {
   const route = (Array.isArray(member?.routePoints) ? member.routePoints : []).map(canonicalControlId).filter(Boolean);
   const expectedIds = route.filter(id => !["START", "FINISH"].includes(id));
   const checkpointsSnap = await eventRef.collection("checkpoints").get();
@@ -1396,6 +1396,12 @@ async function buildRunnerControlPlan(eventRef, member, eventId) {
     routeId: String(member?.routeId || member?.courseId || "").slice(0, 80) || null,
     participantId: String(member?.participantId || member?.webParticipantId || "").slice(0, 80) || null,
     expectedCount: expectedIds.length,
+    ...(eventData?.planMask ? {
+      planMask: eventData.planMask,
+      mapLayer: eventData.mapSelection?.layer || "mapant",
+      customMapId: String(eventData.mapSelection?.customMap?.id || ""),
+      start: checkpointMap.get("START") || null
+    } : {}),
     baseRadiusM: CONTROL_BASE_RADIUS_M,
     maxRadiusM: CONTROL_MAX_RADIUS_M,
     maxGpsAccuracyM: CONTROL_MAX_GPS_ACCURACY_M,
@@ -1959,7 +1965,7 @@ exports.runnerJoinLive = onCall({ enforceAppCheck: false }, async request => {
   const now = Date.now();
   const route = memberRouteSummary(ctx.member);
   const [controlPlan, controlProgressSnap] = await Promise.all([
-    buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId),
+    buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData),
     ctx.baseRef.child(`runs/${ctx.runId}/controlProgress/${ctx.uid}`).get()
   ]);
   const controlProgress = controlProgressSnap.exists() ? (controlProgressSnap.val() || {}) : null;
@@ -3179,6 +3185,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         eventName: String(result.eventName || eventData.eventName || "Carrera de orientación").slice(0, 140),
         description: String((eventData.description ?? result.description) || "").trim().slice(0, 500),
         status: String(eventData.status || "").toLowerCase(),
+        ...(eventData.planMask ? {planMask:eventData.planMask,customMapId:String(eventData.mapSelection?.customMap?.id || "")} : {}),
         planScale: Number(eventData.planScale) || null,
         planEquidistanceM: Number(eventData.planEquidistanceM) || null,
         checkpointCount: checkpoints.length,
