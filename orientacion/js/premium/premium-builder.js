@@ -30,7 +30,8 @@ function legacyControlCount(){const n=Number(document.getElementById("controlCou
 function legacyControlsPerRoute(){const n=Number(document.getElementById("controlsPerRoute")?.value);return Number.isFinite(n)&&n>0?Math.min(30,Math.trunc(n)):8}
 function nowLocalRounded(){const d=new Date(Date.now()+60*60*1000);d.setMinutes(Math.ceil(d.getMinutes()/15)*15,0,0);const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
 function plusHours(local,h){const d=new Date(local);if(Number.isNaN(d.getTime()))return "";d.setHours(d.getHours()+h);const p=n=>String(n).padStart(2,"0");return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`}
-function freshDraft(){const start=nowLocalRounded(),controlCount=legacyControlCount();return {planContourLegend:null,planScale:10000,printMarginMm:5,pdfPlanCenterManual:null,raceType:"competition",courseFormat:"linear",punchMethod:"mobile",name:"",description:"",participantCount:20,controlCount,mapLayer:"pnoa",mapCenterLat:"40.4168",mapCenterLon:"-3.7038",mapZoom:12,mapAreaConfirmed:true,customMapId:"",customMapName:"",customMapFormat:"",startAt:start,endAt:plusHours(start,4),locationName:"",lat:"",lon:"",googleMapType:"satellite",locationZoom:16,routeCount:1,controlsPerRoute:Math.min(controlCount,legacyControlsPerRoute()),itineraries:{},timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Madrid"}}
+let maskDialog = null;
+function freshDraft(){const start=nowLocalRounded(),controlCount=legacyControlCount();return {planMask:null,planContourLegend:null,planScale:10000,printMarginMm:5,pdfPlanCenterManual:null,raceType:"competition",courseFormat:"linear",punchMethod:"mobile",name:"",description:"",participantCount:20,controlCount,mapLayer:"pnoa",mapCenterLat:"40.4168",mapCenterLon:"-3.7038",mapZoom:12,mapAreaConfirmed:true,customMapId:"",customMapName:"",customMapFormat:"",startAt:start,endAt:plusHours(start,4),locationName:"",lat:"",lon:"",googleMapType:"satellite",locationZoom:16,routeCount:1,controlsPerRoute:Math.min(controlCount,legacyControlsPerRoute()),itineraries:{},timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"Europe/Madrid"}}
 function newDraftStorageKey(){return DRAFT_KEY+":"+encodeURIComponent(currentDraftOwner())}
 function draftStorageKey(){return state.mode==="resume"&&state.eventId?EVENT_DRAFT_PREFIX+state.eventId:newDraftStorageKey()}
 function currentDraftOwner(){return String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"")}
@@ -168,7 +169,7 @@ function hydrateExisting(eventId){
   const print=globalThis.MILITOPO_PRINT_SETTINGS?.get?.();
   if(print?.eventId===eventId)Object.assign(base,print);
   if(meta)Object.assign(base,{raceType:meta.raceType||base.raceType,courseFormat:meta.courseFormat||base.courseFormat,punchMethod:meta.punchMethod||base.punchMethod,description:meta.description||"",...(meta.mapSelection?{mapLayer:meta.mapSelection?.layer||base.mapLayer,mapCenterLat:meta.mapSelection?.workCenter?.lat??"",mapCenterLon:meta.mapSelection?.workCenter?.lon??"",mapZoom:meta.mapSelection?.workCenter?.zoom??13,mapAreaConfirmed:Boolean(meta.mapSelection?.workCenter),customMapId:meta.mapSelection?.customMap?.id||"",customMapName:meta.mapSelection?.customMap?.name||"",customMapFormat:meta.mapSelection?.customMap?.format||""}:{}),startAt:localDateTime(meta.scheduledStartAt)||base.startAt,endAt:localDateTime(meta.scheduledEndAt)||base.endAt,timeZone:meta.timeZone||base.timeZone,locationName:meta.meetingPoint?.name||"",lat:meta.meetingPoint?.lat??"",lon:meta.meetingPoint?.lon??"",routeCount:meta.premiumRouteCount||base.routeCount,controlsPerRoute:meta.premiumControlsPerRoute||base.controlsPerRoute,itineraries:meta.premiumItineraries||base.itineraries||{}});
-  if(meta){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend"])if(Object.hasOwn(meta,key))base[key]=meta[key];}
+  if(meta){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend","planMask"])if(Object.hasOwn(meta,key))base[key]=meta[key];}
   if(eventDraft)Object.assign(base,eventDraft);
   // La estructura cargada es la referencia; los ajustes locales pendientes se aplican al guardarlos.
   if(print?.eventId===eventId){
@@ -266,12 +267,12 @@ function renderData(){return `<section class="mpb-step">${stepHead(2,"Dale ident
   <div class="mpb-insight"><span>CONFIGURACIÓN ACTIVA</span><strong>${esc(formatLabel(state.draft))} · ${esc(punchLabel(state.draft))}</strong></div></section>`}
 function customLibraryOptions(){const src=document.getElementById("orientationGeoTiffLibrary");if(!src)return `<option value="">— Sin plano guardado —</option>`;const selected=String(state.draft.customMapId||activeCustomMap()?.id||"");const renderNode=node=>{if(node.tagName==="OPTGROUP")return `<optgroup label="${esc(node.label)}">${[...node.children].map(renderNode).join("")}</optgroup>`;if(node.tagName==="OPTION")return `<option value="${esc(node.value)}" ${String(node.value)===selected?"selected":""}>${esc(node.textContent||"")}</option>`;return ""};return [...src.children].map(renderNode).join("")||`<option value="">— Sin plano guardado —</option>`}
 function printEditable(){return !state.eventId||["draft","prepared"].includes(lifecycleStatus());}
-function printSettings(){return {planContourLegend:state.draft?.planContourLegend||null,planScale:Number(state.draft?.planScale)===7500?7500:10000,printMarginMm:Math.min(15,Math.max(5,Number(state.draft?.printMarginMm)||5)),pdfPlanCenterManual:state.draft?.pdfPlanCenterManual||null};}
+function printSettings(){return {planMask:state.draft?.planMask||null,planContourLegend:state.draft?.planContourLegend||null,planScale:Number(state.draft?.planScale)===7500?7500:10000,printMarginMm:Math.min(15,Math.max(5,Number(state.draft?.printMarginMm)||5)),pdfPlanCenterManual:state.draft?.pdfPlanCenterManual||null};}
 function applyPrintSettings(){
   const context=bridge()?.shell?.current?.()||{};
   if(!state.eventId||String(context.eventId||"")!==String(state.eventId))return false;
   const api=globalThis.MILITOPO_PRINT_SETTINGS,current=api?.get?.(),desired=printSettings();
-  if(current&&["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend"].every(k=>JSON.stringify(current[k])===JSON.stringify(desired[k])))return true;
+  if(current&&["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend","planMask"].every(k=>JSON.stringify(current[k])===JSON.stringify(desired[k])))return true;
   return api?.set?.(desired)===true;
 }
 function printGeometry(){return globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.(printSettings(),controlOrder().filter(pointPlaced).map(p=>({...p,lat:Number(p.lat),lon:Number(p.lon)})),validWorkCenter()?{lat:Number(state.draft.mapCenterLat),lon:Number(state.draft.mapCenterLon)}:validCoords()?{lat:Number(state.draft.lat),lon:Number(state.draft.lon)}:null);}
@@ -320,7 +321,10 @@ function renderPlan(){const custom=activeCustomMap(),importText=state.importStat
     <button type="button" class="mpb-layer-card ${state.draft.mapLayer==="pnoa"?"is-selected":""}" data-mpb-layer="pnoa" aria-pressed="${state.draft.mapLayer==="pnoa"}"><span>FOTO</span><div><strong>AÉREO</strong><small>PNOA para comprobar terreno real.</small></div></button>
     <button type="button" class="mpb-layer-card ${state.draft.mapLayer==="custom"?"is-selected":""}" data-mpb-layer="custom" aria-pressed="${state.draft.mapLayer==="custom"}"><span>+</span><div><strong>MI PLANO</strong><small>${esc(custom?.name||state.draft.customMapName||"GeoTIFF / KMZ")}</small></div></button>
   </div><div class="mpb-custom-map-box ${state.draft.mapLayer==="custom"?"is-visible":""}"><label class="mpb-field"><span>PLANO GUARDADO</span><select id="mpbCustomMapLibrary">${customLibraryOptions()}</select></label><button type="button" class="mpb-btn mpb-btn-soft" data-mpb-import-plan>CARGAR PLANO · GEOTIFF / KMZ</button><small data-mpb-import-status>${esc(importText)}</small></div><div class="mpb-map-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-map-geolocate>CENTRAR EN MI UBICACIÓN</button><span>${state.draft.mapAreaConfirmed&&validWorkCenter()?`ZONA FIJADA · ${Number(state.draft.mapCenterLat).toFixed(4)}, ${Number(state.draft.mapCenterLon).toFixed(4)}`:"Toca el mapa para fijar la zona de trabajo"}</span></div></div>
-  <div class="mpb-map-preview-wrap"><div id="mpbPlanMap" class="mpb-plan-map" aria-label="Vista previa del plano"></div></div></div></section>`}
+  <div class="mpb-map-preview-wrap"><div id="mpbPlanMap" class="mpb-plan-map" aria-label="Vista previa del plano"></div></div></div>
+  <div class="mpb-card"><div class="mpb-section-label"><span>PLANO DEL CORREDOR</span><small data-mask-status>${state.draft.planMask?"Parcial":"Completo"}</small></div>
+  <p>Oculta terreno o deja ventanas y pasillos visibles en el PDF individual y en el mapa del corredor.</p>
+  <button type="button" class="mpb-btn mpb-btn-soft" data-edit-plan-mask ${printEditable()?"":"disabled"}>Editar visibilidad del plano</button></div></section>`}
 function renderSchedule(){return `<section class="mpb-step">${stepHead(4,"Programa la carrera","Define la ventana operativa del evento. La hora informa y prepara; nunca inicia la carrera automáticamente.","TIEMPO")}
   <div class="mpb-card mpb-form-card"><div class="mpb-form mpb-form-two">${field("mpbStart","INICIO","datetime-local",state.draft.startAt)}${field("mpbEnd","FINAL PREVISTO","datetime-local",state.draft.endAt)}</div></div>
   <div class="mpb-schedule-preview"><div><small>INICIO</small><strong>${esc(fmtDate(state.draft.startAt))}</strong></div><span>→</span><div><small>FINAL PREVISTO</small><strong>${esc(fmtDate(state.draft.endAt))}</strong></div></div>
@@ -1031,6 +1035,35 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.matches("[data-edit-plan-mask]")){
+    const draft = state.draft;
+    const valid = () => state.opened && state.step === 2 && state.draft === draft &&
+      state.draftOwnerUid === currentDraftOwner() && canManage() && printEditable();
+    if (!valid() || maskDialog?.open) return;
+    if (!globalThis.L) { notify("El mapa todavía no está disponible."); return; }
+    try {
+      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.2");
+      if (!valid() || maskDialog?.open) return;
+      maskDialog = openMaskEditor({
+        center:state.planMap?.getCenter() || [Number(draft.mapCenterLat), Number(draft.mapCenterLon)],
+        zoom:state.planMap?.getZoom() ?? (Number(draft.mapZoom) || 13),
+        value:draft.planMask, layer:previewLayer(), bounds:printGeometry()?.bounds,
+        controls:controlOrder().filter(pointPlaced).map(p=>({id:p.id,lat:Number(p.lat),lng:Number(p.lon)})),
+        save(mask) {
+          if (!valid()) return false;
+          const previous = draft.planMask;
+          draft.planMask = mask;
+          const pristine = state.freshPristine;
+          state.freshPristine = false;
+          if (!saveDraft()) {draft.planMask=previous;state.freshPristine=pristine;return false;}
+          applyPrintSettings();
+          state.root.querySelector("[data-mask-status]").textContent = mask ? "Parcial" : "Completo";
+          return true;
+        }
+      });
+    } catch (error) {console.warn("[MILITOPO] Editor del plano",error);notify("No se pudo abrir el editor de visibilidad.");}
+    return;
+  }
   if(t.matches("[data-mpb-edit-iof]") && role()==="super_admin"){
     const group=t.dataset.mpbEditIof,model=r2()?.getIofModel(state.selectedControlId);
     globalThis.MilitopoIofEditor.open(group,model?.description?.[group],refreshControlsUi);
@@ -1065,7 +1098,7 @@ async function onClick(e){
 }
 function open(opts={}){if(!canManage())return false;state.planFocusPending=false;state.publicationEpoch++;state.printAdjust=false;state.printFocusPending=false;state.draftOwnerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");ensure();const ctx=bridge()?.shell?.current?.()||{};state.mode=opts.resumeCurrent?"resume":"create";state.eventId=state.mode==="resume"?String(opts.eventId||ctx.eventId||"").trim():"";if(state.mode==="resume"&&!state.eventId){notify("Carga una carrera antes de continuar la preparación.");return false}state.freshPristine=Boolean(opts.fresh&&state.mode==="create");state.hydrating=true;state.draft=state.mode==="resume"?hydrateExisting(state.eventId):(opts.fresh?freshDraft():readDraft());if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}if(opts.fresh&&state.mode==="create"){/* F2.25: no eliminar un borrador local anterior hasta que el usuario lo sustituya expresamente. */}const requested=Number(opts.step);state.step=Number.isFinite(requested)?Math.max(0,Math.min(steps.length-1,requested)):(state.mode==="resume"?suggestedResumeStep():0);const s=snapshot(),firstPending=controlOrder(s).find(p=>!pointPlaced(p)||!r2()?.getIofModel?.(p.id)?.complete);state.selectedControlId=firstPending?.id||s?.selectedPointId||"START";state.controlsPhase="placement";state.controlMethod="map";state.coordFormat="utm";state.atakPreview=null;state.atakFileName="";state.selectedRouteId=pendingResumeRoute(state.draft);loadRouteDraft(state.selectedRouteId);state.blockerMessage="";if(state.step===7)loadItineraryDraft(state.selectedRouteId);state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render()}finally{state.hydrating=false}return true}
 function resumeCurrent(){return open({resumeCurrent:true})}
-function close(){state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
+function close(){if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
 premium.register("event-builder",Object.freeze({open,resumeCurrent,close,getExportMapLayer,isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
 globalThis.addEventListener("militopo:v2-auth-ready",e=>{state.publicationEpoch++;state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(!canManage()||currentDraftOwner()!==state.draftOwnerUid)close()});

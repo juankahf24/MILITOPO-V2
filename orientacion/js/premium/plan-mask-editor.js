@@ -1,0 +1,184 @@
+export function openMaskEditor({layer, center, zoom, value, bounds, controls, save}) {
+  const api = globalThis.MilitopoPlanMask;
+  const empty = {version:1, hidden:false, shapes:[]};
+  const history = [api.normalize(value) || empty];
+  let index = 0, pending = null, pointer = null, frame = 0, preview = false, hint = "";
+  const dialog = document.createElement("dialog");
+  dialog.className = "mpm";
+  dialog.setAttribute("aria-label", "Visibilidad del plano PDF");
+  dialog.innerHTML = `<header><h2>Plano del corredor</h2><button data-close>Cancelar</button></header>
+    <div class="mpm-tools"><label>Herramienta <select data-tool>
+      <option value="move">Mover plano</option><option value="hide">Ocultar con pincel</option>
+      <option value="show">Revelar pasillo</option><option value="window">Abrir ventana circular</option>
+      <option value="hidePoly">Ocultar polígono</option><option value="showPoly">Revelar polígono</option></select></label>
+      <label data-size>Ancho <input type="range" min="5" max="500" step="5" value="60"><output>60 m</output></label>
+      <button data-finish hidden>Terminar polígono</button></div>
+    <details><summary>Fondo e historial</summary><div class="mpm-tools"><button data-clear>Mostrar todo</button>
+      <button data-hide>Ocultar todo</button><button data-fit>Encuadrar PDF</button><button data-undo>Deshacer</button><button data-redo>Rehacer</button></div></details>
+    <p role="status"></p><div class="mpm-view"><div class="mpm-map"></div><canvas aria-label="Zona de dibujo del plano"></canvas></div>
+    <footer><button data-preview aria-pressed="false">Vista del corredor</button><button class="mpm-save">Guardar plano</button></footer>`;
+  document.body.append(dialog);
+  dialog.showModal();
+  const el = s => dialog.querySelector(s);
+  const surface = el("canvas"), tool = el("select"), slider = el("input");
+  let map;
+  try {
+    map = L.map(el(".mpm-map"), {zoomAnimation:false, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
+    layer.addTo(map);
+  } catch (error) {
+    map?.remove();
+    dialog.remove();
+    throw error;
+  }
+  const polygon = () => tool.value.endsWith("Poly");
+  const current = () => history[index];
+  const project = p => map.latLngToContainerPoint([p.lat,p.lng]);
+  const pxPerMetre = p => map.options.crs.scale(map.getZoom()) /
+      (40075016.686 * Math.cos(p.lat * Math.PI / 180));
+  function redraw() {
+    frame = 0;
+    const w = surface.clientWidth, h = surface.clientHeight;
+    if (!w || !h) return;
+    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    if (surface.width !== Math.round(w * ratio) || surface.height !== Math.round(h * ratio)) {
+      surface.width = Math.round(w * ratio); surface.height = Math.round(h * ratio);
+    }
+    const ctx = surface.getContext("2d");
+    ctx.setTransform(ratio,0,0,ratio,0,0);
+    const mask = current();
+    api.paint(ctx,w,h,pending ? {...mask,shapes:[...mask.shapes,pending]} : mask,project,pxPerMetre);
+    // En edición se ve el terreno bajo la pintura. La vista del corredor es opaca.
+    if (!preview) {
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.fillStyle = "rgba(255,255,255,.62)"; ctx.fillRect(0,0,w,h);
+      ctx.globalCompositeOperation = "source-over";
+    }
+    if (pending && polygon()) {
+      ctx.strokeStyle = ctx.fillStyle = "#175aad"; ctx.lineWidth = 2;
+      ctx.beginPath();
+      pending.points.forEach((p,i) => {const a=project(p); if(i) ctx.lineTo(a.x,a.y); else ctx.moveTo(a.x,a.y);});
+      ctx.stroke();
+      for (const p of pending.points) {const a=project(p);ctx.beginPath();ctx.arc(a.x,a.y,4,0,2*Math.PI);ctx.fill();}
+    }
+    if (bounds) {
+      const nw = project({lat:bounds.north,lng:bounds.west});
+      const se = project({lat:bounds.south,lng:bounds.east});
+      ctx.save();
+      ctx.strokeStyle = "#8c5806";ctx.lineWidth = 2;ctx.setLineDash([6,4]);
+      ctx.strokeRect(nw.x,nw.y,se.x-nw.x,se.y-nw.y);ctx.restore();
+    }
+    ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle="#a11183";ctx.font="bold 12px sans-serif";
+    for (const p of controls) {
+      const a = project(p);
+      ctx.beginPath();ctx.arc(a.x,a.y,6,0,2*Math.PI);ctx.stroke();ctx.fillText(p.id,a.x+9,a.y-4);
+    }
+  }
+  function queue() { if (!frame) frame = requestAnimationFrame(redraw); }
+  function update() {
+    surface.style.pointerEvents = preview || tool.value === "move" ? "none" : "auto";
+    tool.disabled = preview || !!pending;
+    el("[data-size]").hidden = preview || polygon() || tool.value === "move";
+    el("[data-finish]").hidden = !polygon() || preview;
+    el("[data-finish]").disabled = !pending || pending.points.length < 3;
+    el("[data-undo]").disabled = preview || (!index && !pending);
+    el("[data-redo]").disabled = preview || !!pending || index === history.length - 1;
+    el("[data-clear]").disabled = el("[data-hide]").disabled = preview || !!pending;
+    el("[data-preview]").setAttribute("aria-pressed", String(preview));
+    el("[data-preview]").disabled = !!pending;
+    el(".mpm-save").disabled = !!pending;
+    el("[role=status]").textContent = hint || (preview ? "Vista del corredor en el móvil y en el PDF." :
+        polygon() ? "Toca los vértices y pulsa Terminar polígono." : tool.value === "move" ?
+        "Desplaza el plano y amplía la zona que quieres editar." : tool.value === "window" ?
+        "Toca el centro de la ventana. El ancho determina su diámetro." : "Arrastra sobre el plano. El ancho se mide sobre el terreno.");
+    queue();
+  }
+  function commit(next) {
+    history.splice(index + 1);
+    history.push(next);
+    if (history.length > 100) history.shift();
+    index = history.length - 1;
+    update();
+  }
+  function finish() {
+    if (!pending) return;
+    const next = {...current(),shapes:[...current().shapes,pending]};
+    pending = null;
+    commit(next);
+  }
+  function point(e) {
+    const rect = surface.getBoundingClientRect();
+    const p = map.containerPointToLatLng([e.clientX-rect.left,e.clientY-rect.top]).wrap();
+    return {lat:+Math.max(-85.05113,Math.min(85.05113,p.lat)).toFixed(6),lng:+p.lng.toFixed(6)};
+  }
+  let remaining = 0;
+  function addPoint(e, minimumDistance) {
+    if (!remaining) { hint = "Límite de puntos alcanzado. Guarda el dibujo o deshaz un trazo."; return; }
+    const p = point(e), last = pending.points.at(-1);
+    if (last && project(last).distanceTo(project(p)) < minimumDistance) return;
+    pending.points.push(p);
+    remaining--;
+  }
+  surface.onpointerdown = e => {
+    if (!e.isPrimary || e.button !== 0 || pointer !== null || preview || tool.value === "move") return;
+    hint = "";
+    if (!pending) {
+      remaining = api.maxPoints - current().shapes.reduce((sum,s)=>sum+s.points.length,0);
+      if (current().shapes.length >= api.maxShapes || remaining < (polygon()?3:1)) {
+        hint = "Dibujo completo. Deshaz un trazo para seguir editando."; update(); return;
+      }
+      pending = {type:polygon()?"polygon":"brush",reveal:["show","showPoly","window"].includes(tool.value),
+        width:Number(slider.value),points:[]};
+    }
+    pointer = e.pointerId;
+    surface.setPointerCapture(pointer);
+    addPoint(e,1);update();
+  };
+  surface.onpointermove = e => {
+    if (pointer !== e.pointerId || !pending || polygon() || tool.value === "window") return;
+    addPoint(e,4);queue();
+  };
+  surface.onpointerup = e => {
+    if (pointer !== e.pointerId) return;
+    pointer = null;
+    if (!polygon()) {
+      if (tool.value !== "window") addPoint(e,1);
+      finish();
+    } else update();
+  };
+  surface.onpointercancel = () => {
+    pointer = null;
+    if (!polygon()) pending = null;
+    update();
+  };
+  tool.onchange = () => {pending=null;hint="";update();};
+  slider.oninput = () => {el("output").value = slider.value+" m";};
+  el("[data-fit]").hidden = !bounds;
+  el("[data-fit]").onclick = () => {
+    map.fitBounds([[bounds.south,bounds.west],[bounds.north,bounds.east]],{padding:[8,8],animate:false});
+  };
+  el("[data-finish]").onclick = finish;
+  el("[data-clear]").onclick = () => {hint="";commit(empty);};
+  el("[data-hide]").onclick = () => {hint="";commit({...empty,hidden:true});};
+  el("[data-undo]").onclick = () => {
+    hint="";
+    if (pending) {pending.points.pop();if (!pending.points.length) pending=null;else remaining++;}
+    else if (index) index--;
+    update();
+  };
+  el("[data-redo]").onclick = () => {hint="";if (index < history.length-1) index++; update();};
+  el("[data-preview]").onclick = () => {preview=!preview;hint="";update();};
+  el(".mpm-save").onclick = () => {
+    if (save(api.normalize(current()))) dialog.close();
+    else {hint="No se ha podido guardar el plano. Revisa la sesión y el almacenamiento.";update();}
+  };
+  el("[data-close]").onclick = () => dialog.close();
+  const observer = new ResizeObserver(() => {map.invalidateSize({pan:false});queue();});
+  observer.observe(el(".mpm-view"));
+  map.on("move zoom resize",queue);
+  dialog.addEventListener("close",() => {
+    observer.disconnect();map.off("move zoom resize",queue);
+    cancelAnimationFrame(frame);map.remove();dialog.remove();
+  },{once:true});
+  update();
+  return dialog;
+}
