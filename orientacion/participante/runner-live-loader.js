@@ -4,7 +4,7 @@ await import("../../js/v2/live/runner-track-v2.js?v=2.0.92");
 await import("../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109");
 await import("./runner-controls-v2.js?v=2.0.91");
 await import("../../js/v2/live/start-authorization.js?v=2.0.78");
-await import("./runner-race-v2.js?v=2.0.78");
+await import("./runner-race-v2.js?v=2.1.2");
 await import("./runner-r9m-responsive.js?v=2.0.78");
 
 // Cargar el respaldo una vez identificada la sesión local del corredor.

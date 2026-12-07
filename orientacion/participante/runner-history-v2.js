@@ -135,7 +135,28 @@
   function setLayerMenu(open){state.layerMenuOpen=!!open;q("r7hLayers")?.classList.toggle("open",state.layerMenuOpen);q("r7hLayerToggle")?.setAttribute("aria-expanded",state.layerMenuOpen?"true":"false");}
   function statusFor(id){const key=String(id||"").toUpperCase();const rows=Array.isArray(state.detail?.controlPasses)?state.detail.controlPasses:[];const row=rows.find(r=>String(r?.checkpointId||"").toUpperCase()===key);if(!row)return "pending";const src=String(row.source||"").toLowerCase(),st=String(row.state||"").toLowerCase();if(row.discarded||src==="discard"||st==="discarded")return "skip";if(row.detected||st==="validated"||["gps","qr","gps_track_recovery"].includes(src))return "ok";return "pending";}
   function markerHtml(cp){const type=String(cp.type||"BALIZA").toUpperCase(),id=type==="SALIDA"?"S":type==="LLEGADA"?"L":String(cp.checkpointId||"B").toUpperCase(),klass=type==="SALIDA"?"start":type==="LLEGADA"?"finish":statusFor(id);return `<div class="r7h-marker ${klass}">${esc(id.length>4?id.slice(-4):id)}</div>`;}
-  function ensureMap(){const L=globalThis.L;if(state.map||!L)return state.map;state.map=L.map(q("r7hMap"),{zoomControl:false,preferCanvas:true,maxZoom:25,zoomSnap:.25}).setView([40.2,-3.7],5);state.layers={mapant:createHistoryMapant(L),ign:createIgnStableLayer(L,"ign"),aerial:createIgnStableLayer(L,"aerial")};state.base=state.layers[state.baseKey].addTo(state.map);state.root.querySelectorAll("[data-r7-layer]").forEach(button=>button.classList.toggle("active",button.dataset.r7Layer===state.baseKey));state.trackLayer=L.layerGroup().addTo(state.map);state.routeLayer=L.layerGroup().addTo(state.map);state.checkpointLayer=L.layerGroup().addTo(state.map);state.playLayer=L.layerGroup().addTo(state.map);return state.map;}
+  function ensureMap(){const L=globalThis.L;if(state.map||!L)return state.map;state.map=L.map(q("r7hMap"),{zoomControl:false,preferCanvas:true,maxZoom:25,zoomSnap:.25,...(state.detail?.event?.planMask ? {zoomAnimation:false,fadeAnimation:false,maxBounds:[[-85,-180],[85,180]],maxBoundsViscosity:1} : {})}).setView([40.2,-3.7],5);
+    if(state.detail?.event?.planMask) MilitopoRunnerPlan.coverMap(state.map,state.detail.event.planMask);
+    state.layers={mapant:createHistoryMapant(L),ign:createIgnStableLayer(L,"ign"),aerial:createIgnStableLayer(L,"aerial")};
+    if(state.detail?.event?.planMask) for(const layer of Object.values(state.layers)) layer.options.noWrap=true;
+    state.base=state.layers[state.baseKey].addTo(state.map);state.root.querySelectorAll("[data-r7-layer]").forEach(button=>button.classList.toggle("active",button.dataset.r7Layer===state.baseKey));state.trackLayer=L.layerGroup().addTo(state.map);state.routeLayer=L.layerGroup().addTo(state.map);state.checkpointLayer=L.layerGroup().addTo(state.map);state.playLayer=L.layerGroup().addTo(state.map);return state.map;}
+  function matchesCustomPlan(plan, id) {
+    return !!id && [id, "builtin:" + id].includes(plan?.id);
+  }
+  async function createLiveBase(plan,eventId) {
+    if (plan.mapLayer === "custom") {
+      await ensureRacePlan();
+      const raster = await globalThis.MILITOPO_RACE_PLAN_HISTORY.getForEvent({eventId});
+      if (!matchesCustomPlan(raster,plan.customMapId) || !Array.isArray(raster.bounds))
+        throw Error("El plano propio de esta carrera no está disponible en este dispositivo. Usa el PDF del recorrido.");
+      const url = raster.url ? null : URL.createObjectURL(raster.blob);
+      return {url,layer:L.imageOverlay(raster.url || url,raster.bounds,{pane:"tilePane",interactive:false})};
+    }
+    const layer = plan.mapLayer === "mapant" ? createHistoryMapant(L) :
+      createIgnStableLayer(L,plan.mapLayer === "pnoa" ? "aerial" : "ign");
+    layer.options.noWrap = true;
+    return {layer};
+  }
   function cleanupRacePlan(){if(state.racePlanUrl){try{URL.revokeObjectURL(state.racePlanUrl);}catch(_){}state.racePlanUrl="";}state.racePlan=null;}
   async function switchLayer(key) {
     const map = state.map;
@@ -151,10 +172,11 @@
         if (generation !== layerGeneration) return;
         const plan = await globalThis.MILITOPO_RACE_PLAN_HISTORY.getForEvent({eventId});
         if (generation !== layerGeneration) return;
+        if (state.detail?.event?.planMask && !matchesCustomPlan(plan,state.detail.event.customMapId)) throw Error("Plano propio no disponible.");
         if (!(plan?.url || plan?.blob) || !Array.isArray(plan.bounds)) throw new Error("Plano no disponible");
         if (!plan.url) ownedUrl = URL.createObjectURL(plan.blob);
         try {
-          layer = globalThis.L.imageOverlay(plan.url || ownedUrl, plan.bounds, {opacity:1, interactive:false});
+          layer = globalThis.L.imageOverlay(plan.url || ownedUrl, plan.bounds, {opacity:1, interactive:false,pane:"tilePane"});
           layer.addTo(map);
         } catch (error) {
           if (ownedUrl) URL.revokeObjectURL(ownedUrl);
@@ -256,6 +278,7 @@
   async function open(payload = {}) {
     const detail=payload.detail||null;
     if(!detail?.result)throw new Error("No hay datos históricos para analizar.");
+    if(state.map) close();
     const generation=++viewGeneration;
     layerGeneration++;
     clearTimeout(layoutTimer);
@@ -289,5 +312,7 @@
     renderMap();
     draw();
   }
-  globalThis.MILITOPO_RUNNER_HISTORY_V2={open,close,version:VERSION};
+  globalThis.MILITOPO_RUNNER_HISTORY_V2={open,close,version:VERSION,
+    openLivePlan(options){MilitopoRunnerPlan.open({...options,ensureLeaflet,createBase:createLiveBase});}
+  };
 })();
