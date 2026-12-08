@@ -8,9 +8,10 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   dialog.setAttribute("aria-label", "Visibilidad del plano PDF");
   dialog.innerHTML = `<header><h2>Plano del corredor</h2><button data-close>Cancelar</button></header>
     <div class="mpm-tools"><label>Herramienta <select data-tool>
-      <option value="move">Mover plano</option><option value="hide">Ocultar con pincel</option>
-      <option value="show">Revelar pasillo</option><option value="window">Abrir ventana circular</option>
-      <option value="hidePoly">Ocultar polígono</option><option value="showPoly">Revelar polígono</option></select></label>
+      <option value="move">Mover plano</option><option value="brush">Trazo libre</option>
+      <option value="circle">Círculo</option><option value="polygon">Polígono</option></select></label>
+      <label data-action>Acción <select aria-label="Acción de dibujo"><option value="hide">Pintar · ocultar terreno</option>
+      <option value="erase">Goma · recuperar terreno</option></select></label>
       <label data-size>Ancho <input type="range" min="5" max="500" step="5" value="60"><output>60 m</output></label>
       <button data-finish hidden>Terminar polígono</button></div>
     <details><summary>Fondo e historial</summary><div class="mpm-tools"><button data-clear>Mostrar todo</button>
@@ -20,7 +21,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   document.body.append(dialog);
   dialog.showModal();
   const el = s => dialog.querySelector(s);
-  const surface = el("canvas"), tool = el("select"), slider = el("input");
+  const surface = el("canvas"), tool = el("[data-tool]"), action = el("[data-action] select"), slider = el("input");
   let map;
   try {
     map = L.map(el(".mpm-map"), {zoomAnimation:false, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
@@ -30,7 +31,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     dialog.remove();
     throw error;
   }
-  const polygon = () => tool.value.endsWith("Poly");
+  const polygon = () => tool.value === "polygon";
   const current = () => history[index];
   const project = p => map.latLngToContainerPoint([p.lat,p.lng]);
   const pxPerMetre = p => map.options.crs.scale(map.getZoom()) /
@@ -76,6 +77,8 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   function queue() { if (!frame) frame = requestAnimationFrame(redraw); }
   function update() {
     surface.style.pointerEvents = preview || tool.value === "move" ? "none" : "auto";
+    el("[data-action]").hidden = preview || tool.value === "move";
+    action.disabled = !!pending;
     tool.disabled = preview || !!pending;
     el("[data-size]").hidden = preview || polygon() || tool.value === "move";
     el("[data-finish]").hidden = !polygon() || preview;
@@ -88,8 +91,9 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     el(".mpm-save").disabled = !!pending;
     el("[role=status]").textContent = hint || (preview ? "Vista del corredor en el móvil y en el PDF." :
         polygon() ? "Toca los vértices y pulsa Terminar polígono." : tool.value === "move" ?
-        "Desplaza el plano y amplía la zona que quieres editar." : tool.value === "window" ?
-        "Toca el centro de la ventana. El ancho determina su diámetro." : "Arrastra sobre el plano. El ancho se mide sobre el terreno.");
+        "Desplaza el plano y amplía la zona que quieres editar." : tool.value === "circle" ?
+        "Toca el centro del círculo. El ancho determina su diámetro." : "Dibuja con un dedo. Ajusta el ancho para trabajar con precisión.");
+    if (!preview && tool.value !== "move") el("[role=status]").textContent += " Usa dos dedos para desplazar el plano.";
     queue();
   }
   function commit(next) {
@@ -118,36 +122,71 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     pending.points.push(p);
     remaining--;
   }
+  const contacts = new Map();
+  let navigating = false, previousCount = 0;
+  function midpoint() {
+    const [a,b] = contacts.values();
+    return [(a.x+b.x)/2,(a.y+b.y)/2];
+  }
+  function cancelStroke() {
+    if (pending) {
+      remaining += pending.points.length - previousCount;
+      pending.points.length = previousCount;
+      if (!previousCount) pending = null;
+    }
+    pointer = null;
+  }
   surface.onpointerdown = e => {
-    if (!e.isPrimary || e.button !== 0 || pointer !== null || preview || tool.value === "move") return;
+    if (e.button !== 0 || preview || tool.value === "move") return;
+    surface.setPointerCapture(e.pointerId);
+    contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (contacts.size > 1 || navigating) {
+      if (!navigating && pointer !== null) cancelStroke();
+      navigating = true;
+      update();
+      return;
+    }
+    previousCount = pending?.points.length || 0;
     hint = "";
     if (!pending) {
       remaining = api.maxPoints - current().shapes.reduce((sum,s)=>sum+s.points.length,0);
       if (current().shapes.length >= api.maxShapes || remaining < (polygon()?3:1)) {
         hint = "Dibujo completo. Deshaz un trazo para seguir editando."; update(); return;
       }
-      pending = {type:polygon()?"polygon":"brush",reveal:["show","showPoly","window"].includes(tool.value),
+      pending = {type:polygon()?"polygon":"brush",reveal:action.value === "erase",
         width:Number(slider.value),points:[]};
     }
     pointer = e.pointerId;
-    surface.setPointerCapture(pointer);
     addPoint(e,1);update();
   };
   surface.onpointermove = e => {
-    if (pointer !== e.pointerId || !pending || polygon() || tool.value === "window") return;
-    addPoint(e,4);queue();
+    if (!contacts.has(e.pointerId)) return;
+    const before = contacts.size === 2 ? midpoint() : null;
+    contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if (navigating) {
+      if (before) {
+        const after = midpoint();
+        map.panBy([before[0]-after[0],before[1]-after[1]],{animate:false});
+      }
+      return;
+    }
+    if (pointer !== e.pointerId || !pending || polygon() || tool.value === "circle") return;
+    addPoint(e,2);queue();
   };
   surface.onpointerup = e => {
+    contacts.delete(e.pointerId);
+    if (!contacts.size) navigating = false;
     if (pointer !== e.pointerId) return;
     pointer = null;
     if (!polygon()) {
-      if (tool.value !== "window") addPoint(e,1);
+      if (tool.value !== "circle") addPoint(e,1);
       finish();
     } else update();
   };
-  surface.onpointercancel = () => {
-    pointer = null;
-    if (!polygon()) pending = null;
+  surface.onpointercancel = e => {
+    contacts.delete(e.pointerId);
+    if (!contacts.size) navigating = false;
+    if (pointer === e.pointerId) cancelStroke();
     update();
   };
   tool.onchange = () => {pending=null;hint="";update();};
@@ -156,6 +195,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   el("[data-fit]").onclick = () => {
     map.fitBounds([[bounds.south,bounds.west],[bounds.north,bounds.east]],{padding:[8,8],animate:false});
   };
+  if (bounds) el("[data-fit]").onclick();
   el("[data-finish]").onclick = finish;
   el("[data-clear]").onclick = () => {hint="";commit(empty);};
   el("[data-hide]").onclick = () => {hint="";commit({...empty,hidden:true});};
