@@ -165,6 +165,11 @@ let organizerUid = "";
 let runnerStarted = false;
 let wantsPicker = new URLSearchParams(location.search).get("experiencia") === "1";
 
+// El icono de la PWA participante abre la raíz sin parámetros.
+let checkLaunchExperience = (!document.referrer || performance.getEntriesByType("navigation")[0]?.type === "reload") &&
+  !location.search && !location.hash &&
+  (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches);
+
 function clearPickerRequest() {
   if (!wantsPicker) return;
   wantsPicker = false;
@@ -314,7 +319,7 @@ async function enableOrganizerModeIfAuthorized(user){
        vuelve a pasar por Auth/Firestore y sus reglas reales. */
     if(accountClosing || user.uid!==auth?.currentUser?.uid)return;
     if(claim!=="organizer"&&claim!=="super_admin"){
-      organizerUid="";clearOrganizerSummary();button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
+      checkLaunchExperience=false;organizerUid="";clearOrganizerSummary();button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
     }
     organizerUid=user.uid;
     button.hidden=false;
@@ -1034,6 +1039,20 @@ function boot(){
         globalThis.MILITOPO_RUNNER_OFFLINE_READY=true;return false;
       }
       globalThis.MILITOPO_RUNNER_OFFLINE_READY=false;
+      if(checkLaunchExperience && !canResumeSavedRace()){
+        const token=await withTimeout(user.getIdTokenResult(),8000,"No se pudo comprobar el tipo de cuenta.");
+        if(accountClosing || auth.currentUser?.uid!==user.uid)return false;
+        checkLaunchExperience=false;
+        if(["organizer","super_admin"].includes(token.claims.role)){
+          organizerUid=user.uid;
+          switchExperience.hidden=false;
+          openRunnerPicker(user);
+          accountRecoveryPending=false;
+          globalThis.MILITOPO_RUNNER_ENTRY_READY=true;
+          return true;
+        }
+      }
+      checkLaunchExperience=false;
       const eventsPromise=loadEvents(app);
       const profileLoaded=await loadProfile(app,user);
       if(accountClosing||auth?.currentUser?.uid!==user.uid)return false;
