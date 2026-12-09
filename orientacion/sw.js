@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.3";
+const BUILD_ID="2.1.4";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -9,7 +9,7 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 const CORE_ASSETS=[
   "./css/plan-mask.css?v=2.1.2",
   "./js/premium/plan-mask.js?v=2.1.2",
-  "./js/premium/plan-mask-editor.js?v=2.1.3",
+  "./js/premium/plan-mask-editor.js?v=2.1.4",
   "./js/table-sort.js?v=2.0.95",
   "../js/v2/maps/mapant-layer.js?v=2.0.78",
   "../js/v2/maps/runner-marker.js?v=2.0.78",
@@ -42,15 +42,15 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.0.78",
   "./css/orientation-modes.css?v=2.0.78",
-  "./css/premium-builder.css?v=2.0.100",
-  "./js/app.js?v=2.1.2",
+  "./css/premium-builder.css?v=2.1.4",
+  "./js/app.js?v=2.1.4",
   "./js/premium/package-flow.js?v=2.0.61",
   "./js/ui/r1-shell.js?v=2.1.0",
   "./js/ui/r8-super-admin.js?v=2.1.0",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
-  "./js/premium/premium-builder.js?v=2.1.3",
+  "./js/premium/premium-builder.js?v=2.1.4",
   "./js/ui/private-support.js?v=2.1.0",
   "./css/private-support.css?v=2.1.0",
   "./js/core/race-facts.js?v=2.0.107",
@@ -63,7 +63,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.2",
+  "./js/core/app-main.js?v=2.1.4",
   "./js/pdf/pdf-professional.js?v=2.0.42",
   "./js/results/results-v16.js?v=militopo-r5b-utm-atak-20261019",
   "./js/results/results-classification-fix.js?v=2.0.26",
@@ -94,7 +94,7 @@ const CORE_ASSETS=[
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.0",
-  "../js/v2/live/organizer-live-map.js?v=2.0.94",
+  "../js/v2/live/organizer-live-map.js?v=2.1.4",
   "../js/v2/data/event-results.js?v=2.0.95"
 ];
 
@@ -118,7 +118,7 @@ const REMOTE_ASSETS=[
   "https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",
   "https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js",
-  "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.min.js",
+  "https://cdn.jsdelivr.net/npm/geotiff@2.1.4/dist-browser/geotiff.min.js",
   "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"
 ];
 const TRUSTED_RUNTIME_ORIGINS=new Set([
