@@ -446,9 +446,9 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 
 
 /* F2.44: impresión integrada en Plano y Controles. */
-.mpb-print-settings{padding:18px;margin:16px 0}.mpb-print-actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.mpb-print-actions .mpb-field{max-width:220px}.mpb-controls-map .mpb-print-center{display:grid;place-items:center;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;background:transparent!important;color:#183d2b;border:0!important;border-radius:0!important;box-shadow:none!important;cursor:grab;box-sizing:border-box}
-.mpb-controls-map .mpb-print-center svg{display:block;width:40px;height:40px;max-width:none;pointer-events:none;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff)}
-.mpb-controls-map .mpb-print-center.leaflet-drag-target{cursor:grabbing}
+.mpb-print-settings{padding:18px;margin:16px 0}.mpb-print-actions{display:flex;gap:12px;align-items:end;flex-wrap:wrap}.mpb-print-actions .mpb-field{max-width:220px}.mpb-plan-map .mpb-print-center{display:grid;place-items:center;width:44px!important;height:44px!important;min-width:44px;min-height:44px;padding:0!important;background:transparent!important;color:#183d2b;border:0!important;border-radius:0!important;box-shadow:none!important;cursor:grab;box-sizing:border-box}
+.mpb-plan-map .mpb-print-center svg{display:block;width:40px;height:40px;max-width:none;pointer-events:none;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 0 1px #fff)}
+.mpb-plan-map .mpb-print-center.leaflet-drag-target{cursor:grabbing}
 #mpbControlsMap:focus{outline:none}
 
 .mpb-control-substeps button{cursor:pointer;font-family:inherit;min-height:44px}.mpb-control-substeps button:focus-visible{outline:3px solid #d49b21;outline-offset:2px}
@@ -511,3 +511,10 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 
 #iofGWorkshop [data-curve-finish]{grid-column:1/-1;background:#e8c679;color:#1c200f}
 #iofGWorkshop [data-curve-finish][hidden]{display:none}
+
+.mpb-card.mpb-runner-plan {display:grid;gap:.85rem;padding:clamp(16px,4vw,24px);min-width:0}
+.mpb-runner-plan .mpb-section-label {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0}
+.mpb-runner-plan [data-mask-status] {padding:.25em .65em;border:1px solid #92783f;border-radius:1em;color:#f3d787}
+.mpb-runner-plan p {margin:0;line-height:1.45}
+.mpb-runner-plan [data-edit-plan-mask] {width:100%;text-align:center;justify-content:center}
+.mpb-print-actions [hidden] {display:none!important}
