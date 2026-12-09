@@ -514,7 +514,9 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 
 .mpb-card.mpb-runner-plan {display:grid;gap:.85rem;padding:clamp(16px,4vw,24px);min-width:0}
 .mpb-runner-plan .mpb-section-label {display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin:0}
-.mpb-runner-plan [data-mask-status] {padding:.25em .65em;border:1px solid #92783f;border-radius:1em;color:#f3d787}
 .mpb-runner-plan p {margin:0;line-height:1.45}
 .mpb-runner-plan [data-edit-plan-mask] {width:100%;text-align:center;justify-content:center}
 .mpb-print-actions [hidden] {display:none!important}
+
+.mpb-plan-map {touch-action:none}
+.mpb-runner-plan #mpbMaskHelp {font-size:.875rem;color:#f3d787}
