@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.3";
+const BUILD_ID="2.1.4";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../css/plan-mask.css?v=2.1.2","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.2",
@@ -27,7 +27,7 @@ const APP_SHELL=[
   "../css/private-support.css?v=2.1.0",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.3",
+  "./runner-home-v4.js?v=2.1.4",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -39,7 +39,7 @@ const APP_SHELL=[
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "./runner-history-v2.js?v=2.1.2","./runner-live-loader.js?v=2.1.2","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-history-v2.js?v=2.1.4","./runner-live-loader.js?v=2.1.2","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -82,7 +82,7 @@ const OFFLINE_UI_ASSETS=[
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css",
   "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js",
   "https://cdn.jsdelivr.net/npm/proj4@2.11.0/dist/proj4.js",
-  "https://cdn.jsdelivr.net/npm/geotiff@2.1.3/dist-browser/geotiff.min.js",
+  "https://cdn.jsdelivr.net/npm/geotiff@2.1.4/dist-browser/geotiff.min.js",
   "https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js",
   "https://unpkg.com/leaflet@1.9.4/dist/images/layers.png",
   "https://unpkg.com/leaflet@1.9.4/dist/images/layers-2x.png",
