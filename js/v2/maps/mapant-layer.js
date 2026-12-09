@@ -19,15 +19,16 @@
 
   function create(L, options = {}) {
     const maxZoom = Math.min(nativeZoom, Number(options.maxZoom) || nativeZoom);
+    const limitMapZoom = options.limitMapZoom !== false;
     const Mapant = L.TileLayer.extend({
       onAdd(map) {
         this.previousMaxZoom = map.options.maxZoom;
         L.TileLayer.prototype.onAdd.call(this, map);
-        map.setMaxZoom(Math.min(maxZoom, this.previousMaxZoom ?? maxZoom));
+        if (limitMapZoom) map.setMaxZoom(Math.min(maxZoom, this.previousMaxZoom ?? maxZoom));
       },
       onRemove(map) {
         L.TileLayer.prototype.onRemove.call(this, map);
-        map.setMaxZoom(this.previousMaxZoom);
+        if (limitMapZoom) map.setMaxZoom(this.previousMaxZoom);
       },
       createTile(coords, done) {
         const image = document.createElement('img');
@@ -59,7 +60,7 @@
       }
     });
     return new Mapant('', {
-      attribution:'© MapAnt / Trailmap', minZoom:0, maxZoom, tileSize:256,
+      attribution:'© MapAnt / Trailmap', minZoom:0, maxZoom:limitMapZoom ? maxZoom : options.maxZoom ?? 25, maxNativeZoom:maxZoom, tileSize:256,
       keepBuffer:4, updateWhenIdle:false, updateWhenZooming:false
     });
   }
