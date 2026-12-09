@@ -1190,7 +1190,7 @@ function createIgnStableLayer(kind,options={}){
     const key=String(kind||'').toLowerCase();
     const aerial=key==='pnoa'||key==='aerial'||key==='aereo'||key==='aéreo';
     const maxZoom=Number(options.maxZoom||25);
-    const nativeMax=Number(options.maxNativeZoom||(aerial?19:20));
+    const nativeMax=Number(options.maxNativeZoom||(aerial?19:17));
     const minSourceZoom=Math.max(0,Number(options.minSourceZoom||5));
     const template=aerial
         ? 'https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg'
@@ -1261,7 +1261,7 @@ function createIgnStableLayer(kind,options={}){
         }
     });
     return new PersistentLayer({
-        attribution,minZoom:0,maxZoom,tileSize:256,
+        attribution,maxNativeZoom:nativeMax,minZoom:0,maxZoom,tileSize:256,
         keepBuffer:aerial?10:8,updateWhenIdle:false,updateWhenZooming:true
     });
 }
@@ -1481,7 +1481,7 @@ function renderPlanPdfPreview(){
     });
 }
 
-function initMap(){if(map)return;const step2MaxZoom=25;map=L.map("map",{zoomControl:true,maxZoom:step2MaxZoom,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:34,doubleClickZoom:true,boxZoom:true,touchZoom:true,bounceAtZoomLimits:false}).setView([40.4168,-3.7038],7);layers.mapant=createMapantWmtsLayer({maxZoom:step2MaxZoom,maxNativeZoom:19});layers.ign=createIgnStableLayer("ign",{maxZoom:step2MaxZoom,maxNativeZoom:20});layers.pnoa=createIgnStableLayer("pnoa",{maxZoom:step2MaxZoom,maxNativeZoom:19});const initialLayer=["mapant","ign","pnoa"].includes(state.selectedMapLayer)?state.selectedMapLayer:"mapant";map.setMaxZoom(step2MaxZoom);currentLayer=layers[initialLayer].addTo(map);document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===state.selectedMapLayer));markersLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);map.on("click",e=>{if(window.__MILITOPO_R2_TRACE_MODE__===true)return;if(rejectProtectedRaceMutation("colocar o mover balizas"))return;const p=state.points[selectedPointId];if(!p)return;const utm=latLonToUtm(e.latlng.lat,e.latlng.lng);p.lat=e.latlng.lat;p.lon=e.latlng.lng;p.utm=utm;p.elevation=null;document.getElementById("selectedUtm").value=utm;militopoR2OnPointGeometryChanged(p.id);renderPointsTable();renderMapMarkers();saveState();toast(`${p.id} colocado en el mapa`)});renderMapMarkers();fitAllPoints()}
+function initMap(){if(map)return;const step2MaxZoom=25;map=L.map("map",{zoomControl:true,maxZoom:step2MaxZoom,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:34,doubleClickZoom:true,boxZoom:true,touchZoom:true,bounceAtZoomLimits:false}).setView([40.4168,-3.7038],7);layers.mapant=createMapantWmtsLayer({maxZoom:step2MaxZoom,maxNativeZoom:19});layers.ign=createIgnStableLayer("ign",{maxZoom:step2MaxZoom,maxNativeZoom:17});layers.pnoa=createIgnStableLayer("pnoa",{maxZoom:step2MaxZoom,maxNativeZoom:19});const initialLayer=["mapant","ign","pnoa"].includes(state.selectedMapLayer)?state.selectedMapLayer:"mapant";map.setMaxZoom(step2MaxZoom);currentLayer=layers[initialLayer].addTo(map);document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===state.selectedMapLayer));markersLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);map.on("click",e=>{if(window.__MILITOPO_R2_TRACE_MODE__===true)return;if(rejectProtectedRaceMutation("colocar o mover balizas"))return;const p=state.points[selectedPointId];if(!p)return;const utm=latLonToUtm(e.latlng.lat,e.latlng.lng);p.lat=e.latlng.lat;p.lon=e.latlng.lng;p.utm=utm;p.elevation=null;document.getElementById("selectedUtm").value=utm;militopoR2OnPointGeometryChanged(p.id);renderPointsTable();renderMapMarkers();saveState();toast(`${p.id} colocado en el mapa`)});renderMapMarkers();fitAllPoints()}
 function bringPlanPreviewToFront(){
     try{
         if(pdfPlanPreviewRectangle&&typeof pdfPlanPreviewRectangle.bringToFront==="function")pdfPlanPreviewRectangle.bringToFront();
@@ -2933,7 +2933,7 @@ function manualRouteLatLng(pointId){
 function buildManualRouteBaseLayers(){
     return{
         mapant:createMapantWmtsLayer({maxZoom:25,maxNativeZoom:19}),
-        ign:createIgnStableLayer("ign",{maxZoom:25,maxNativeZoom:20}),
+        ign:createIgnStableLayer("ign",{maxZoom:25,maxNativeZoom:17}),
         pnoa:createIgnStableLayer("pnoa",{maxZoom:25,maxNativeZoom:19})
     };
 }
@@ -3409,7 +3409,7 @@ function initStep3RouteMapIfNeeded(){
 
     step3RouteLayers={
         mapant:createMapantWmtsLayer({maxZoom:step3MaxZoom,maxNativeZoom:19}),
-        ign:createIgnStableLayer("ign",{maxZoom:step3MaxZoom,maxNativeZoom:20}),
+        ign:createIgnStableLayer("ign",{maxZoom:step3MaxZoom,maxNativeZoom:17}),
         pnoa:createIgnStableLayer("pnoa",{maxZoom:step3MaxZoom,maxNativeZoom:19}),
         custom:null
     };
@@ -7326,7 +7326,7 @@ function assertPlanPhysicalLayout(frame){
 
 async function participantPlanPdfBlob(route){
     const geometry=getPlanPdfPreviewGeometry();
-    if(geometry?.outside.length)throw new Error("Hay puntos fuera del PDF. Ajusta el encuadre en el paso 6 o cambia la escala en el paso 3.");
+    if(geometry?.outside.length && !geometry.pdfPlanCenterManual)throw new Error("Hay puntos fuera del PDF. Guarda el encuadre en el paso 3.");
     await ensurePlanAssets();
     const jsPDF=await ensureJsPdf();
     const html2canvas=await ensureHtml2Canvas();
@@ -9682,7 +9682,7 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 const points=${json}; const commonBounds=${boundsJson}; const pdfLayerKey=${JSON.stringify(pdfLayerKey)}; window.militopoPlanExportBounds=commonBounds; window.militopoPlanExportLayer=pdfLayerKey;
 let map=null;try{if(globalThis.L)map=L.map('participantPlanMap',{zoomControl:false,attributionControl:false,preferCanvas:true,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false}).setView([commonBounds.centerLat,commonBounds.centerLon],15);}catch(error){console.warn("Vista de mapa no disponible",error)}
 function createPdfSelectedLayer(key){
-    if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:20,maxZoom:25});
+    if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:17,maxZoom:25});
     if(key==='pnoa')return L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg',{maxNativeZoom:19,maxZoom:25});
     if(key==='custom')return L.layerGroup();
     return globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,layers:'spain_mapant',styles:'',format:'image/png',transparent:false,version:'1.1.1',attribution:'© MapAnt / Trailmap',minZoom:0,maxZoom:22,tileSize:256,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:6});
@@ -12752,7 +12752,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     if(analysisNormalizedTrackCache.size>40)analysisNormalizedTrackCache.delete(analysisNormalizedTrackCache.keys().next().value);
     return normalized;
   }
-  function analysisTrackLayer(key){if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:20,maxZoom:25});if(key==='pnoa')return L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg',{maxNativeZoom:19,maxZoom:25});if(key==='custom'&&orientationGeoTiffRuntime?.ready)return L.imageOverlay(orientationGeoTiffRuntime.url,orientationGeoTiffRuntime.bounds,{opacity:1});return createMapantWmtsLayer({maxZoom:25,maxNativeZoom:19})}
+  function analysisTrackLayer(key){if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:17,maxZoom:25});if(key==='pnoa')return L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg',{maxNativeZoom:19,maxZoom:25});if(key==='custom'&&orientationGeoTiffRuntime?.ready)return L.imageOverlay(orientationGeoTiffRuntime.url,orientationGeoTiffRuntime.bounds,{opacity:1});return createMapantWmtsLayer({maxZoom:25,maxNativeZoom:19})}
   function ensureAnalysisTrackMap(){const el=document.getElementById('raceAnalysisTrackMap');if(!el||!window.L)return null;if(!analysisTrackMap){analysisTrackMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25}).setView([40.4168,-3.7038],7);analysisTrackGroup=L.layerGroup().addTo(analysisTrackMap);analysisTrackAnimationGroup=L.layerGroup().addTo(analysisTrackMap);analysisSmartInspectionGroup=L.layerGroup().addTo(analysisTrackMap);setAnalysisTrackLayer(analysisTrackBaseKey);setTimeout(()=>analysisTrackMap.invalidateSize(),80)}return analysisTrackMap}
   window.setAnalysisTrackLayer=function(key){if(key==='custom'&&!orientationGeoTiffRuntime?.ready){toast('Selecciona o carga primero un plano propio');return}analysisTrackBaseKey=key;const m=ensureAnalysisTrackMap();if(!m)return;if(analysisTrackBase)m.removeLayer(analysisTrackBase);analysisTrackBase=analysisTrackLayer(key);if(analysisTrackBase)analysisTrackBase.addTo(m);[analysisTrackGroup,analysisTrackAnimationGroup,analysisSmartInspectionGroup].forEach(g=>{if(g){m.removeLayer(g);g.addTo(m)}});document.querySelectorAll('[data-track-layer]').forEach(b=>b.classList.toggle('active',b.dataset.trackLayer===key));setTimeout(()=>{m.invalidateSize();if(key==='custom'&&orientationGeoTiffRuntime?.bounds){m.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[24,24],maxZoom:19,animate:true})}},80)};
   function clearAnalysisTrackView(){
