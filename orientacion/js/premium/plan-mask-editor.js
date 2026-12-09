@@ -8,7 +8,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   dialog.setAttribute("aria-label", "Visibilidad del plano PDF");
   dialog.innerHTML = `<header><h2>Plano del corredor</h2><button data-close>Cancelar</button></header>
     <div class="mpm-tools"><label>Herramienta <select data-tool>
-      <option value="move">Mover plano</option><option value="brush">Trazo libre</option>
+      <option value="brush">Trazo libre</option>
       <option value="circle">Círculo</option><option value="polygon">Polígono</option></select></label>
       <label data-action>Acción <select aria-label="Acción de dibujo"><option value="hide">Pintar · ocultar terreno</option>
       <option value="erase">Goma · recuperar terreno</option></select></label>
@@ -24,7 +24,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   const surface = el("canvas"), tool = el("[data-tool]"), action = el("[data-action] select"), slider = el("input");
   let map;
   try {
-    map = L.map(el(".mpm-map"), {zoomAnimation:false, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
+    map = L.map(el(".mpm-map"), {zoomAnimation:false, zoomSnap:0, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
     layer.addTo(map);
   } catch (error) {
     map?.remove();
@@ -76,11 +76,10 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   }
   function queue() { if (!frame) frame = requestAnimationFrame(redraw); }
   function update() {
-    surface.style.pointerEvents = preview || tool.value === "move" ? "none" : "auto";
-    el("[data-action]").hidden = preview || tool.value === "move";
+    el("[data-action]").hidden = preview;
     action.disabled = !!pending;
     tool.disabled = preview || !!pending;
-    el("[data-size]").hidden = preview || polygon() || tool.value === "move";
+    el("[data-size]").hidden = preview || polygon();
     el("[data-finish]").hidden = !polygon() || preview;
     el("[data-finish]").disabled = !pending || pending.points.length < 3;
     el("[data-undo]").disabled = preview || (!index && !pending);
@@ -90,10 +89,9 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     el("[data-preview]").disabled = !!pending;
     el(".mpm-save").disabled = !!pending;
     el("[role=status]").textContent = hint || (preview ? "Vista del corredor en el móvil y en el PDF." :
-        polygon() ? "Toca los vértices y pulsa Terminar polígono." : tool.value === "move" ?
-        "Desplaza el plano y amplía la zona que quieres editar." : tool.value === "circle" ?
+        polygon() ? "Toca los vértices y pulsa Terminar polígono." : tool.value === "circle" ?
         "Toca el centro del círculo. El ancho determina su diámetro." : "Dibuja con un dedo. Ajusta el ancho para trabajar con precisión.");
-    if (!preview && tool.value !== "move") el("[role=status]").textContent += " Usa dos dedos para desplazar el plano.";
+    if (!preview) el("[role=status]").textContent += " Desplaza con dos dedos o pellizca para cambiar el zoom.";
     queue();
   }
   function commit(next) {
@@ -124,9 +122,23 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   }
   const contacts = new Map();
   let navigating = false, previousCount = 0;
-  function midpoint() {
-    const [a,b] = contacts.values();
-    return [(a.x+b.x)/2,(a.y+b.y)/2];
+  let pinch=null;
+  function fingers(){
+    const [a,b]=contacts.values(), rect=surface.getBoundingClientRect();
+    return {mid:L.point((a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top),
+      span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  }
+  function startPinch(){
+    if(contacts.size!==2){pinch=null;return;}
+    const {mid,span}=fingers();
+    pinch={anchor:map.containerPointToLatLng(mid),zoom:map.getZoom(),span};
+  }
+  function movePinch(){
+    if(!pinch)return;
+    const {mid,span}=fingers();
+    const zoom=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),pinch.zoom+Math.log2(span/pinch.span)));
+    const center=map.project(pinch.anchor,zoom).add(map.getSize().divideBy(2)).subtract(mid);
+    map.setView(map.unproject(center,zoom),zoom,{animate:false});
   }
   function cancelStroke() {
     if (pending) {
@@ -137,15 +149,16 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     pointer = null;
   }
   surface.onpointerdown = e => {
-    if (e.button !== 0 || preview || tool.value === "move") return;
+    if (e.button !== 0) return;
     surface.setPointerCapture(e.pointerId);
     contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if (contacts.size > 1 || navigating) {
       if (!navigating && pointer !== null) cancelStroke();
-      navigating = true;
+      navigating = true;startPinch();
       update();
       return;
     }
+    if (preview) return;
     previousCount = pending?.points.length || 0;
     hint = "";
     if (!pending) {
@@ -161,13 +174,9 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   };
   surface.onpointermove = e => {
     if (!contacts.has(e.pointerId)) return;
-    const before = contacts.size === 2 ? midpoint() : null;
     contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if (navigating) {
-      if (before) {
-        const after = midpoint();
-        map.panBy([before[0]-after[0],before[1]-after[1]],{animate:false});
-      }
+      movePinch();
       return;
     }
     if (pointer !== e.pointerId || !pending || polygon() || tool.value === "circle") return;
@@ -175,6 +184,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   };
   surface.onpointerup = e => {
     contacts.delete(e.pointerId);
+    if(navigating)startPinch();
     if (!contacts.size) navigating = false;
     if (pointer !== e.pointerId) return;
     pointer = null;
@@ -185,6 +195,7 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   };
   surface.onpointercancel = e => {
     contacts.delete(e.pointerId);
+    if(navigating)startPinch();
     if (!contacts.size) navigating = false;
     if (pointer === e.pointerId) cancelStroke();
     update();
