@@ -790,7 +790,8 @@ async function enterAppCore(user) {
   } else {
     clearRunnerRestoreHint();
     if (document.body.dataset.screen === "access") {
-      const target = new URL("../../../", import.meta.url);
+      const target = location.pathname.endsWith("/participante/acceso.html")
+        ? new URL("./ramas.html", location.href) : new URL("../../../", import.meta.url);
       if (interactive) await transition.welcomeLogin(welcomeName, target);
       else await transition.navigate(target, {replace:true});
       return;
