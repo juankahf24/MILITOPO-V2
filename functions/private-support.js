@@ -59,6 +59,34 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
     }
     const thread = threads.doc(uid);
     const incoming = admin && actor.uid !== uid ? "userMessage" : "supportMessage";
+    const view = thread.collection("views").doc(actor.uid);
+    if (data.action === "archive") {
+      await db.runTransaction(async tx => {
+        const snap = await tx.get(thread);
+        if (!snap.exists) return;
+        if (snap.get("latest") !== data.latest) fail("failed-precondition","Hay un mensaje nuevo. Revisa la conversación.");
+        tx.set(view,{through:snap.get("at")});
+        if (incoming === "userMessage") tx.set(thread,{seenBy:FieldValue.arrayUnion(actor.uid)},{merge:true});
+        else if(snap.get("supportMessage")) tx.set(thread,{ownerRead:snap.get("supportMessage")},{merge:true});
+      });
+      return {ok:true};
+    }
+    const pinRef = thread.collection("settings").doc("pinned");
+    if (data.action === "pin" || data.action === "unpin") {
+      return db.runTransaction(async tx => {
+        const pin = (await tx.get(pinRef)).data();
+        const through=(await tx.get(view)).get("through");
+        const visiblePin=pin && (!through || pin.at.valueOf()>through.valueOf())?pin:null;
+        if ((visiblePin?.id || null)!==data.expectedPin) fail("failed-precondition","El mensaje fijado ha cambiado.");
+        if(data.action==="unpin"){tx.delete(pinRef);return {pin:null};}
+        if(!validId(data.id)) fail("invalid-argument","Mensaje no válido.");
+        const message=await tx.get(thread.collection("messages").doc(data.id));
+        if(!message.exists || (through && message.get("at").valueOf()<=through.valueOf())) fail("not-found","Mensaje no disponible.");
+        const notice={id:message.id,text:message.get("text"),name:message.get("name") || "",at:message.get("at")};
+        tx.set(pinRef,notice);
+        return {pin:notice};
+      });
+    }
     if (data.action === "unread") {
       const own = (await threads.doc(actor.uid).get()).data();
       if (own?.supportMessage && own.supportMessage !== own.ownerRead) return {unread:true};
@@ -104,8 +132,9 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
           if (existing.get("sender") !== actor.uid || existing.get("text") !== body) fail("already-exists","Vuelve a enviar el mensaje.");
           return;
         }
+        const profile=await tx.get(db.collection("users").doc(actor.uid));
         const at = FieldValue.serverTimestamp();
-        tx.set(ref,{sender:actor.uid, support:admin, text:body, at});
+        tx.set(ref,{sender:actor.uid, support:admin, name:profile.get("displayName") || actor.displayName || (admin?"Administración":"Corredor"), photo:profile.get("photoURL") || actor.photoURL || "", text:body, at});
         const delivery = admin ? {supportMessage:data.id} : {userMessage:data.id,lastUserAt:at,seenBy:[]};
         tx.set(thread,{name:recipient.displayName || recipient.email || uid, preview:body.slice(0,100),
           role:recipient.customClaims?.role || "runner", sender:actor.uid, author:actor.displayName || (admin?"Administración":recipient.email||uid),
@@ -115,7 +144,8 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
     }
     const inbox = data.action === "inbox";
     if (!inbox && data.action !== "messages") fail("invalid-argument","Acción desconocida.");
-    if (inbox && !admin) fail("permission-denied","Se necesita un súper administrador.");
+
+    if(inbox && !admin && data.before)fail("invalid-argument","La bandeja personal solo tiene una página.");
     const collection = inbox ? threads : thread.collection("messages");
     let query = collection.orderBy("at","desc");
     if (data.before) {
@@ -130,20 +160,38 @@ function createPrivateSupport({auth, db, FieldValue, HttpsError, requireVerified
       const at = snap.get("at");
       return JSON.stringify([snap.id, at.seconds, at.nanoseconds]);
     };
+    let pin=null;
+    if(!inbox){
+      const through=(await view.get()).get("through");
+      if(through)query=query.where("at",">",through);
+      pin=(await pinRef.get()).data() || null;
+      if(pin && through && pin.at.valueOf()<=through.valueOf())pin=null;
+    }
     if (!inbox && !data.before && typeof data.revision === "string") {
       const latest = await query.limit(1).get();
-      if (revision(latest.docs[0]) === data.revision) return {unchanged:true};
+      if (revision(latest.docs[0]) === data.revision) return {unchanged:true,pin,canPin:true};
     }
-    const page = await query.limit(31).get();
-    const rows = page.docs.slice(0,30).map(snap => {
+    const page = inbox && !admin ? {docs:[await thread.get()].filter(d=>d.exists),size:1} : await query.limit(31).get();
+    const batch=page.docs.slice(0,30);
+    let visible=batch;
+    if(inbox && batch.length){
+      const views=await db.getAll(...batch.map(d=>d.ref.collection("views").doc(actor.uid)));
+      visible=batch.filter((d,i)=>!views[i].get("through") || d.get("at").valueOf()>views[i].get("through").valueOf());
+    }
+    const legacyProfiles=new Map();
+    if(!inbox){
+      const ids=[...new Set(visible.filter(s=>!s.get("name") && validId(s.get("sender"))).map(s=>s.get("sender")))];
+      if(ids.length)for(const d of await db.getAll(...ids.map(id=>db.collection("users").doc(id))))legacyProfiles.set(d.id,d.data() || {});
+    }
+    const rows = visible.map(snap => {
       const row = snap.data();
-      return inbox ? {id:snap.id,name:row.name,preview:row.preview,at:row.at.toMillis(),
+      return inbox ? {id:snap.id,latest:row.latest,name:row.name,preview:row.preview,at:row.at.toMillis(),
         role:row.role || "",author:row.sender===actor.uid?"Tú":row.author || "",
         unread:snap.id===actor.uid ? Boolean(row.supportMessage && row.ownerRead!==row.supportMessage) :
           Boolean(row.userMessage && !row.seenBy?.includes(actor.uid))} :
-        {id:snap.id,text:row.text,mine:row.sender===actor.uid,support:row.support,at:row.at.toMillis()};
+        {id:snap.id,text:row.text,name:row.name || legacyProfiles.get(row.sender)?.displayName || "",photo:row.photo || legacyProfiles.get(row.sender)?.photoURL || "",mine:row.sender===actor.uid,support:row.support,at:row.at.toMillis()};
     });
-    return {rows, revision:revision(page.docs[0]), next:page.size>30 ? rows[29].id : null};
+    return {rows,pin,canPin:!inbox, revision:revision(page.docs[0]), next:page.size>30 ? batch[29].id : null};
   };
 }
 

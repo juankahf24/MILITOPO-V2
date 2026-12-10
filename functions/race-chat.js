@@ -10,7 +10,7 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
     const event=db.collection("events").doc(cleanEventId(data.eventId));
     const messages=event.collection("raceChat");
     const sending=data.action==="send";
-    if(!["messages","send","unread","read","pin","unpin"].includes(data.action)) reject("invalid-argument","Acción desconocida.");
+    if(!["messages","send","unread","read","pin","unpin","archive","inbox"].includes(data.action)) reject("invalid-argument","Acción desconocida.");
     const body=typeof data.text==="string"?data.text.trim():"";
     const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     if(sending && (!body || body.length>2000 || typeof data.id!=="string" || !uuid.test(data.id))) reject("invalid-argument","Escribe un mensaje de hasta 2000 caracteres.");
@@ -26,6 +26,18 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
       }
       const summary=event.collection("system").doc("chatActivity");
       const receipt=event.collection("chatReceipts").doc(uid);
+      if(data.action==="archive" || data.action==="inbox"){
+        const page=await tx.get(messages.orderBy("at","desc").limit(1));
+        const latest=page.docs[0];
+        if(data.action==="archive"){
+          if(!latest || latest.id!==data.latest)reject("failed-precondition","Hay un mensaje nuevo. Revisa la conversación.");
+          tx.set(receipt,{through:latest.get("sequence")||0,hiddenAt:latest.get("at")},{merge:true});
+          return {ok:true};
+        }
+        const cutoff=(await tx.get(receipt)).get("hiddenAt");
+        const visible=latest && (!cutoff || latest.get("at").valueOf()>cutoff.valueOf());
+        return {rows:visible?[{id:event.id,latest:latest.id,preview:latest.get("text"),author:latest.get("name"),at:latest.get("at").toMillis()}]:[],next:null};
+      }
       if(data.action==="unread"){
         const activity=await tx.get(summary);
         if(!activity.exists)return {unread:false};
@@ -37,7 +49,7 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
       if(data.action==="read"){
         const message=await tx.get(messages.doc(data.latest));
         const sequence=message.get("sequence");
-        if(sequence && sequence>((await tx.get(receipt)).get("through") || 0))tx.set(receipt,{through:sequence});
+        if(sequence && sequence>((await tx.get(receipt)).get("through") || 0))tx.set(receipt,{through:sequence},{merge:true});
         return {ok:true};
       }
       if(sending){
@@ -71,6 +83,8 @@ function createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, Fi
         return {pin:notice};
       }
       let query=messages.orderBy("at","desc");
+      const hiddenAt=(await tx.get(receipt)).get("hiddenAt");
+      if(hiddenAt)query=query.where("at",">",hiddenAt);
       if(data.before){
         const cursor=await tx.get(messages.doc(data.before));
         if(!cursor.exists) reject("failed-precondition","Vuelve a abrir la conversación.");
