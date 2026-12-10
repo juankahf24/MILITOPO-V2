@@ -1,4 +1,4 @@
-import {watchMessages} from "../ui/private-support.js?v=2.1.7";
+import {watchMessages} from "../ui/private-support.js?v=2.1.8";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -258,7 +258,7 @@ async function run(action){
   }
   if(action==="help" || action==="contact-help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.7");await openSupport(await globalThis.MILITOPO_V2.firebase(),race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.8");await openSupport(await globalThis.MILITOPO_V2.firebase(),race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
