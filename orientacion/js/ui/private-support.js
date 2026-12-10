@@ -114,15 +114,15 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
   let peer={name:"Administración MILITOPO"};
   const dialog = document.createElement("dialog");
   current = dialog;
-  dialog.className="mp-help-dialog";
+  dialog.className=helpOnly?"mp-help-dialog":"mp-help-dialog mp-conversation";
   dialog.setAttribute("aria-label",helpOnly?"Ayuda y contacto":group?"Chat de la carrera":"Chat privado");
   dialog.addEventListener("error",event=>{if(event.target.matches?.(".mp-chat-avatar img")){const btn=event.target.parentNode;const fallback=document.createElement("span");fallback.className="mp-chat-avatar";fallback.textContent=btn.dataset.initials;btn.replaceWith(fallback);}},true);
-  dialog.innerHTML=`<header><div data-peer></div><button type="button" data-close aria-label="Cerrar">×</button></header>
+  dialog.innerHTML=`<header><div data-peer></div><button type="button" data-close aria-label="Cerrar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>
     ${helpOnly?`<main><section data-channels></section><p data-status role="status">Conectando…</p></main>`:`
     <aside class="mp-race-notice" data-notice hidden><strong>Aviso fijado</strong><p data-notice-text></p><small data-notice-author></small><button type="button" data-unpin hidden>Quitar aviso</button></aside>
     <main><section data-chat><nav data-navigation></nav><h2 data-title></h2>
     <div data-list></div><div data-pages></div></section><p data-status role="status">Conectando…</p></main>
-    <form data-compose hidden><label>${group?"Mensaje al grupo":"Mensaje privado"}<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`}`;
+    <form data-compose hidden><textarea aria-label="Escribe un mensaje" placeholder="Escribe un mensaje…" required maxlength="2000" rows="1"></textarea><button type="submit" aria-label="Enviar mensaje"><svg aria-hidden="true" viewBox="0 0 24 24"><path fill="currentColor" d="M3 3.5 22 12 3 20.5l2-7.3 10-1.2-10-1.2z"/></svg></button></form>`}`;
   document.body.append(dialog);dialog.showModal();
   const el=key=>dialog.querySelector(key);
   let ready=false, canPin=false, changingPin=false, pinId=null, pinEpoch=0;
@@ -138,9 +138,22 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
   let acknowledged=null, generation=0, timer, admin=false, destination=recipient, inbox=false, previous=[], before=null, next=null;
   let sending=false, pending=null, loading=false, last="", loadFailed=false, revision=null;
   const valid=()=>dialog.open && auth.currentUser?.uid===actor.uid;
+  let legacyRaceInbox=false;
+  async function racePreview(eventId){
+    if(!legacyRaceInbox){
+      try{return (await callable("raceChat",{eventId,action:"inbox"})).data;}
+      catch(error){
+        if(!/acci[oó]n desconocida/i.test(error.message || ""))throw error;
+        legacyRaceInbox=true;
+      }
+    }
+    const {data}=await callable("raceChat",{eventId,action:"messages"});
+    const latest=data.rows[0];
+    return {rows:latest?[{id:eventId,preview:latest.text,at:latest.at,author:latest.name}]:[],next:null};
+  }
   const call=async(action,options={})=>{
     if(!valid())throw new Error("La sesión ha cambiado.");
-    const {data}=await callable(group?"raceChat":"privateSupport",group?{action,...options,eventId:group}:{action,...options});
+    const data=group && action==="inbox"?await racePreview(group):(await callable(group?"raceChat":"privateSupport",group?{action,...options,eventId:group}:{action,...options})).data;
     if(!valid())throw new Error("La sesión ha cambiado.");
     return data;
   };
@@ -189,7 +202,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
   function paintHeader(){
     const person=inbox?{name:"Conversaciones"}:group?destination:admin?destination:peer;
     const name=person?.name||"Conversación privada";
-    el("[data-peer]").innerHTML=avatar(name,person?.photo)+`<div><strong>${escape(group||inbox?name:firstName(name))}</strong><small>${group?"Grupo de la carrera":inbox?"Administración MILITOPO":"Conversación privada"}</small></div>`;
+    el("[data-peer]").innerHTML=avatar(name,person?.photo)+`<div><strong>${escape(group||inbox?name:firstName(name))}</strong>${group?"<small>Grupo de la carrera</small>":""}</div>`;
   }
   const clock=t=>new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
   let displayedLatest=null, readingGroup=false;
@@ -242,7 +255,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
         // Una página de carreras por consulta para acotar la carga en históricos largos.
         const rooms=await Promise.all(roomIds.slice(groupPage*6,groupPage*6+6).map(async eventId=>{
           try{
-            const {data}=await callable("raceChat",{eventId,action:"inbox"});
+            const data=await racePreview(eventId);
             return data.rows.map(row=>({...row,room:eventId}));
           }catch(e){if(e.code==="functions/permission-denied" || e.code==="functions/not-found")return [];throw e;}
         }));
@@ -254,7 +267,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
         if(inbox){
           const person=row.room?{name:roomNames.get(row.room)}:group?recipient:admin?people.get(row.id):peer;
           const name=group||row.room?person.name:firstName(person?.name || row.name);
-          return `<div class="mp-swipe" data-room="${escape(row.room||"")}"><button type="button" class="mp-delete" data-remove="${escape(row.id)}" data-latest="${escape(row.latest)}">Borrar</button><div class="mp-thread-row">${avatar(name,person?.photo)}<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(name)}"><strong>${escape(name)} ${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${escape(dayLabel(row.at))} · ${clock(row.at)}</time><span>${row.author?escape(firstName(row.author))+": ":""}${escape(row.preview)}</span></button><button type="button" data-options aria-label="Opciones de conversación">⋯</button></div></div>`;
+          return `<div class="mp-swipe" data-room="${escape(row.room||"")}"><button ${row.latest?"":"hidden"} type="button" class="mp-delete" data-remove="${escape(row.id)}" data-latest="${escape(row.latest)}">Borrar</button><div class="mp-thread-row">${avatar(name,person?.photo)}<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(name)}"><strong>${escape(name)} ${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${escape(dayLabel(row.at))} · ${clock(row.at)}</time><span>${row.author?escape(firstName(row.author))+": ":""}${escape(row.preview)}</span></button><button ${row.latest?"":"hidden"} type="button" data-options aria-label="Opciones de conversación">⋯</button></div></div>`;
         }
         const fallback=row.mine?actor:row.support?peer:destination;
         const name=firstName(row.name||fallback?.name||fallback?.displayName||(row.support?"Administración":"Corredor"));
@@ -288,7 +301,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
     group=isInbox?initialGroup:(target?.eventId||"");
     generation++;loading=false;previous=[];before=null;next=null;last="";revision=null;acknowledged=null;destination=target;inbox=isInbox;
     el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();paintPin(null);canPin=false;pinEpoch++;displayedLatest=null;
-    paintHeader();el("[data-title]").hidden=!inbox;el("[data-title]").textContent=inbox?"Conversaciones":admin?target?.name||"Conversación privada":"Mensaje a administración";
+    paintHeader();el("[data-title]").hidden=true;el("[data-title]").textContent=inbox?"Conversaciones":admin?target?.name||"Conversación privada":"Mensaje a administración";
     el("[data-navigation]").innerHTML=!inbox?'<button data-inbox>‹ Conversaciones</button>':group||!admin?'<button data-new>Escribir mensaje</button>':'';
     el("[data-compose]").hidden=inbox;
     el("textarea").value="";pending=null;status("");void load();
@@ -314,7 +327,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
     if(gesture?.id!==e.pointerId)return;
     const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
     if(Math.hypot(dx,dy)>8)clearTimeout(hold);
-    if(gesture.swipe && Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.5){
+    if(gesture.swipe?.querySelector("[data-options]:not([hidden])") && Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.5){
       gesture.swipe.classList.toggle("revealed",dx<0);
       swipedRow=gesture.swipe;
       suppressClickUntil=performance.now()+450;
@@ -324,6 +337,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
   let suppressClickUntil=0,swipedRow=null;
   for(const type of ["pointercancel","pointerup","pointerleave"])list.addEventListener(type,resetGesture);
   dialog.addEventListener("close",resetGesture,{once:true});
+  list.addEventListener("selectstart",e=>{if((e.target.closest ? e.target : e.target.parentElement)?.closest("[data-msg]"))e.preventDefault();});
   list.oncontextmenu=e=>{const message=e.target.closest("[data-msg]");if(message){e.preventDefault();pinMenu(message);}};
   list.onkeydown=e=>{if(e.target.matches("[data-msg]") && ["Enter"," "].includes(e.key)){e.preventDefault();pinMenu(e.target);}};
   dialog.addEventListener("click",e=>{
@@ -385,7 +399,7 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
     }catch(e){error(e);}finally{sending=false;input.readOnly=false;form.querySelector("button").disabled=false;}
   };
 
-  try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;show(recipient,Boolean(group)||!recipient);
+  try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;show(recipient,!recipient);
     timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }
