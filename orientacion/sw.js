@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.5";
+const BUILD_ID="2.1.6";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -7,9 +7,9 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 
 /* Rutas EXACTAS cargadas por orientacion/index.html y js/app.js. */
 const CORE_ASSETS=[
-  "./css/plan-mask.css?v=2.1.2",
+  "./css/plan-mask.css?v=2.1.6",
   "./js/premium/plan-mask.js?v=2.1.2",
-  "./js/premium/plan-mask-editor.js?v=2.1.4",
+  "./js/premium/plan-mask-editor.js?v=2.1.6",
   "./js/table-sort.js?v=2.0.95",
   "../js/v2/maps/mapant-layer.js?v=2.1.5",
   "../js/v2/maps/runner-marker.js?v=2.0.78",
@@ -33,7 +33,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "../js/v2/ui/pwa-update.js?v=2.0.110",
+  "../js/v2/ui/pwa-update.js?v=2.1.6",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
   "./css/r1-shell.css?v=2.1.0",
@@ -42,7 +42,7 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.0.78",
   "./css/orientation-modes.css?v=2.0.78",
-  "./css/premium-builder.css?v=2.1.5",
+  "./css/premium-builder.css?v=2.1.6",
   "./js/app.js?v=2.1.4",
   "./js/premium/package-flow.js?v=2.0.61",
   "./js/ui/r1-shell.js?v=2.1.0",
@@ -50,7 +50,7 @@ const CORE_ASSETS=[
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
-  "./js/premium/premium-builder.js?v=2.1.5",
+  "./js/premium/premium-builder.js?v=2.1.6",
   "./js/ui/private-support.js?v=2.1.0",
   "./css/private-support.css?v=2.1.0",
   "./js/core/race-facts.js?v=2.0.107",
