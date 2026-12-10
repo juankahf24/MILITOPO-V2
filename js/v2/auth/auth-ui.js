@@ -62,7 +62,7 @@ const RUNNER_HOME_URL = new URL("../../../orientacion/participante/", import.met
 async function routeRunnerToParticipant(welcomeName = null) {
   clearPostLoginSelector();
   try {
-    if (/\/orientacion\/participante\//.test(window.location.pathname)) return false;
+    if (document.body.dataset.screen !== "access" && /\/orientacion\/participante\//.test(window.location.pathname)) return false;
     // R5B: navegación interna de Auth. Evita que el beforeunload heredado de
     // Topografía muestre “¿Quieres salir del sitio web?” al enviar un runner
     // a su área después del login.

@@ -1,4 +1,6 @@
-const access = new URL("../../../acceso.html", import.meta.url);
+const root = new URL("../../../", import.meta.url);
+const inOrientation = location.pathname.startsWith(new URL("orientacion/", root).pathname);
+const access = new URL(inOrientation ? "orientacion/participante/acceso.html" : "acceso.html", root);
 
 export async function endSession(signOutUser) {
   const finish = async () => {
