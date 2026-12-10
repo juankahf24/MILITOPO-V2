@@ -128,7 +128,8 @@
     if(visible(document.getElementById("militopoV2AuthOverlay"))||visible(document.getElementById("militopoOrientationModes")))return false;
     if(document.documentElement.classList.contains("mp-cross-hold")||globalThis.MILITOPO_TRANSITION?.active?.())return false;
     const runner=document.getElementById("rhHeaderUser");
-    if(runner)return globalThis.MILITOPO_RUNNER_ENTRY_READY===true&&visible(runner)&&Boolean(runner.textContent.trim())&&runner.textContent.trim()!=="Cargando…";
+    if(runner)return visible(runner) && !document.body.classList.contains("runner-choosing") &&
+      !document.body.classList.contains("runner-organizing");
     const organizer=document.getElementById("militopoPremiumHome");
     return Boolean(organizer?.classList.contains("is-open")&&visible(organizer.querySelector("header")));
   }
@@ -224,7 +225,7 @@
       if (!active && registration) registration.update().catch(()=>{}).then(showIfWaiting);
     });
   });
-  window.addEventListener("load", async () => {
+  async function registerUpdater() {
     try {
       const reg = await navigator.serviceWorker.register(swPath, {updateViaCache:"none"});
       watch(reg);
@@ -232,6 +233,7 @@
       await reg.update().catch(()=>{});
       await showIfWaiting();
     } catch (_) { /* La app sigue funcionando con su versión existente. */ }
-  });
+  }
+  void registerUpdater();
   requestActiveVersion();
 })();
