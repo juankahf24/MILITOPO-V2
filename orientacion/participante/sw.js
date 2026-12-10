@@ -1,9 +1,9 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.4";
+const BUILD_ID="2.1.6";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
-  "../css/plan-mask.css?v=2.1.2","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.2",
+  "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.2",
   "../js/table-sort.js?v=2.0.95",
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
   "../../js/v2/maps/runner-marker.js?v=2.0.78",
@@ -27,15 +27,15 @@ const APP_SHELL=[
   "../css/private-support.css?v=2.1.0",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.4",
+  "./runner-home-v4.js?v=2.1.6",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
   "../../js/v2/bootstrap.js?v=v2-f3a-runner-sessionfix-20260923",
   "../../js/v2/auth/roles.js",
 
-  "../../js/v2/ui/pwa-update.js?v=2.0.110",
-  "./","./index.html","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
+  "../../js/v2/ui/pwa-update.js?v=2.1.6",
+  "./","./index.html","./acceso.html","../../js/v2/auth/auth-ui.js?v=2.1.6","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
@@ -115,10 +115,23 @@ self.addEventListener("install",event=>{event.waitUntil((async()=>{
     }
   }
   // Si falla una dependencia o su tipo no es válido, queda el SW anterior.
+  // Las URL externas llevan versión. Reutiliza una copia válida del corredor si el CDN falla.
+  const older=(await caches.keys()).filter(name=>
+    /^militopo-v2-participante-\d/.test(name) && name!==CACHE_NAME);
   await Promise.all(VERSIONED_ASSETS.map(async url=>{
-    const response=await fetch(new Request(url,{mode:"cors",credentials:"omit",cache:"reload",redirect:"error"}));
-    if(!usableVersionedAsset(response,new URL(url)))throw new Error("MILITOPO_DEPENDENCY_PRECACHE_FAILED:"+url);
-    await cache.put(url,response);
+    const address=new URL(url);
+    for(const name of older){
+      const saved=await (await caches.open(name)).match(url);
+      if(usableVersionedAsset(saved,address)){await cache.put(url,saved);return;}
+    }
+    try{
+      const response=await fetch(new Request(url,{mode:"cors",credentials:"omit",cache:"reload"}));
+      if(!usableVersionedAsset(response,address))throw new Error("Dependencia no disponible: "+url);
+      await cache.put(url,response);
+    }catch(error){
+      if(FIREBASE_SDK_ASSETS.includes(url))throw error;
+      // Historial, QR y planos pueden completar su caché al abrir esa función.
+    }
   }));
 })());});
 self.addEventListener("activate",event=>{event.waitUntil((async()=>{
@@ -209,7 +222,7 @@ self.addEventListener("fetch",event=>{
       const current=await getCurrentBuild(cache,req,url).catch(()=>undefined);
       if(current)return current;
       try{
-        const response=await fetch(new Request(req,versionedAsset?{cache:"no-store",mode:"cors",credentials:"omit",redirect:"error"}:{cache:"no-store"}));
+        const response=await fetch(new Request(req,versionedAsset?{cache:"no-store",mode:"cors",credentials:"omit"}:{cache:"no-store"}));
         if(response&&response.ok&&response.status!==206&&(!versionedAsset||usableVersionedAsset(response,url))){
           // No guardamos URLs de navegación con parámetros de evento/participante.
           if(req.mode!=="navigate"||!url.search){

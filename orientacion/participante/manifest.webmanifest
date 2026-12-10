@@ -4,7 +4,7 @@
   "description": "MILITOPO",
   "id": "./participante-app",
   "start_url": "./",
-  "scope": "./",
+  "scope": "../../",
   "display": "standalone",
   "orientation": "portrait-primary",
   "background_color": "#020e07",

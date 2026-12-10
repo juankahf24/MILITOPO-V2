@@ -1021,7 +1021,7 @@ function boot(){
       }
       if (!user) {
         if (navigator.onLine) {
-          location.replace(new URL("../../acceso.html", import.meta.url).href);
+          location.replace(new URL("./acceso.html", import.meta.url).href);
           return false;
         }
         throw new Error("Conecta el dispositivo para iniciar sesión.");
