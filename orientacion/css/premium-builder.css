@@ -520,3 +520,7 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 
 .mpb-plan-map {touch-action:none}
 .mpb-runner-plan #mpbMaskHelp {font-size:.875rem;color:#f3d787}
+
+/* Separa el mapa de la leyenda de equidistancia. */
+.mpb-step-map .mpb-map-preview-wrap {isolation:isolate;overflow:hidden}
+.mpb-step-map [data-plan-contours] {clear:both;display:flow-root;margin-block:16px}
