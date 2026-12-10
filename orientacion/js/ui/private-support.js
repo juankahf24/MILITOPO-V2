@@ -93,12 +93,23 @@ function avatar(name,photo){
   return `<span aria-hidden="true" class="mp-chat-avatar">${escape(initials)}</span>`;
 }
 
-export async function openSupport({auth, callable}, recipient, initialView="messages") {
+const firstName = name => String(name || "").trim().split(/\s+/)[0] || "Usuario";
+function dayLabel(time){
+  const day=new Date(time), today=new Date(), yesterday=new Date(today);
+  yesterday.setDate(today.getDate()-1);
+  if(day.toDateString()===today.toDateString())return "Hoy";
+  if(day.toDateString()===yesterday.toDateString())return "Ayer";
+  return day.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric"});
+}
+export async function openSupport({auth, callable, raceRooms}, recipient, initialView="messages") {
   if(current?.open)return;
   const actor = auth?.currentUser;
   if(!actor)throw new Error("Inicia sesión para abrir Ayuda.");
   const helpOnly=initialView==="contacts";
-  const group=recipient?.eventId || "";
+  let group=recipient?.eventId || "";
+  const initialGroup=group;
+  let groupPage=0;
+  const roomNames=new Map((raceRooms || []).map(r=>[r.eventId,r.eventName || "Carrera"]));
   const people=new Map();
   let peer={name:"Administración MILITOPO"};
   const dialog = document.createElement("dialog");
@@ -108,7 +119,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
   dialog.addEventListener("error",event=>{if(event.target.matches?.(".mp-chat-avatar img")){const btn=event.target.parentNode;const fallback=document.createElement("span");fallback.className="mp-chat-avatar";fallback.textContent=btn.dataset.initials;btn.replaceWith(fallback);}},true);
   dialog.innerHTML=`<header><div data-peer></div><button type="button" data-close aria-label="Cerrar">×</button></header>
     ${helpOnly?`<main><section data-channels></section><p data-status role="status">Conectando…</p></main>`:`
-    ${group?'<aside class="mp-race-notice" data-notice hidden><strong>Aviso fijado</strong><p data-notice-text></p><small data-notice-author></small><button type="button" data-unpin hidden>Quitar aviso</button></aside>':""}
+    <aside class="mp-race-notice" data-notice hidden><strong>Aviso fijado</strong><p data-notice-text></p><small data-notice-author></small><button type="button" data-unpin hidden>Quitar aviso</button></aside>
     <main><section data-chat><nav data-navigation></nav><h2 data-title></h2>
     <div data-list></div><div data-pages></div></section><p data-status role="status">Conectando…</p></main>
     <form data-compose hidden><label>${group?"Mensaje al grupo":"Mensaje privado"}<textarea required maxlength="2000" rows="2"></textarea></label><button>Enviar</button></form>`}`;
@@ -121,7 +132,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     pinId=pin?.id || null;
     box.hidden=!pinId;
     el("[data-notice-text]").textContent=pin?.text || "";
-    el("[data-notice-author]").textContent=pin?.name || "";
+    el("[data-notice-author]").textContent=pin?.name ? firstName(pin.name) : "";
     el("[data-unpin]").hidden=!canPin;
   }
   let acknowledged=null, generation=0, timer, admin=false, destination=recipient, inbox=false, previous=[], before=null, next=null;
@@ -176,13 +187,14 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     viewer.showModal();
   }
   function paintHeader(){
-    const person=group?recipient:inbox?{name:"Centro de mensajes"}:admin?destination:peer;
+    const person=inbox?{name:"Conversaciones"}:group?destination:admin?destination:peer;
     const name=person?.name||"Conversación privada";
-    el("[data-peer]").innerHTML=avatar(name,person?.photo)+`<div><strong>${escape(name)}</strong><small>${group?"Grupo de la carrera":inbox?"Administración MILITOPO":"Conversación privada"}</small></div>`;
+    el("[data-peer]").innerHTML=avatar(name,person?.photo)+`<div><strong>${escape(group||inbox?name:firstName(name))}</strong><small>${group?"Grupo de la carrera":inbox?"Administración MILITOPO":"Conversación privada"}</small></div>`;
   }
+  const clock=t=>new Date(t).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"});
   let displayedLatest=null, readingGroup=false;
   async function readVisibleGroup(){
-    if(!group || !displayedLatest || before || readingGroup || acknowledged===displayedLatest || document.hidden || !valid() || el(".mp-photo-viewer[open]"))return;
+    if(inbox || !group || !displayedLatest || before || readingGroup || acknowledged===displayedLatest || document.hidden || !valid() || el(".mp-photo-viewer[open]"))return;
     const main=el("main"),row=el("[data-list]")?.lastElementChild;
     if(!row || row.getBoundingClientRect().bottom>main.getBoundingClientRect().bottom+2)return;
     const latest=displayedLatest;
@@ -192,7 +204,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
       acknowledged=latest;monitor?.groups.afterRead(group);
     }catch(e){error(e);}finally{readingGroup=false;}
   }
-  if(group)el("main").addEventListener("scroll",readVisibleGroup,{passive:true});
+  el("main").addEventListener("scroll",readVisibleGroup,{passive:true});
   async function load(poll=false){
     if(!ready||!valid()||loading)return;
     const ticket=generation, pinTicket=pinEpoch;
@@ -200,7 +212,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     try{
       const data=await call(inbox?"inbox":"messages",{uid:destination?.uid||actor.uid,before,...(poll&&revision?{revision}:{})});
       if(ticket!==generation || document.hidden)return;
-      if(group && !changingPin && pinTicket===pinEpoch){
+      if(!inbox && !changingPin && pinTicket===pinEpoch){
         canPin=data.canPin===true;
         paintPin(data.pin);
       }
@@ -213,22 +225,43 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
       revision=data.revision;
       next=data.next;
       const rows=inbox?data.rows:[...data.rows].reverse();
-      if(inbox){
+      if(inbox && admin){
         const ids=rows.filter(row=>!people.has(row.id)).map(row=>row.id);
         if(ids.length){
           const result=await call("identities",{ids});
           if(ticket!==generation || !valid())return;
           for(const person of result.people)people.set(person.uid,person);
         }
-      }else if(!group && !admin && !before){
+      }else if(!group && !admin && !before && peer.name==="Administración MILITOPO"){
         peer=await call("peer");
         if(ticket!==generation || !valid())return;
         paintHeader();
       }
-      const html=rows.map(row=>inbox?
-        `<div class="mp-thread-row">${avatar(people.get(row.id)?.name||row.name,people.get(row.id)?.photo)}<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(row.name)}"><strong>${escape(people.get(row.id)?.name||row.name)}${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${row.at?escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"})):""}</time><small>${escape(({runner:"Corredor",organizer:"Organizador",super_admin:"Súper admin"})[row.role]||"Cuenta MILITOPO")}</small><span>${row.author?escape(row.author)+": ":""}${escape(row.preview)}</span></button></div>`:
-        `<article class="mp-help-message" data-mine="${row.mine}" data-organizer="${row.organizer===true}">${group?avatar(row.name,row.photo):""}<small>${group?escape(row.name)+(row.organizer?" · Organizador":"")+(row.mine?" · Tú":""):row.mine?"Tú":row.support?"Administración":escape(destination?.name||"Usuario")} · ${escape(new Date(row.at).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"}))}</small><p>${escape(row.text)}</p>${group&&canPin?'<button type="button" data-pin="'+escape(row.id)+'">Fijar aviso</button>':""}</article>`
-      ).join("") || (inbox?"Todavía no hay conversaciones.":"Escribe el primer mensaje.");
+      const roomIds=[...roomNames.keys()];
+      if(inbox && !group && !admin && roomIds.length){
+        // Una página de carreras por consulta para acotar la carga en históricos largos.
+        const rooms=await Promise.all(roomIds.slice(groupPage*6,groupPage*6+6).map(async eventId=>{
+          try{
+            const {data}=await callable("raceChat",{eventId,action:"inbox"});
+            return data.rows.map(row=>({...row,room:eventId}));
+          }catch(e){if(e.code==="functions/permission-denied" || e.code==="functions/not-found")return [];throw e;}
+        }));
+        if(ticket!==generation || !valid())return;
+        rows.push(...rooms.flat());rows.sort((a,b)=>b.at-a.at);
+      }
+      let previousDay="";
+      const html=rows.map(row=>{
+        if(inbox){
+          const person=row.room?{name:roomNames.get(row.room)}:group?recipient:admin?people.get(row.id):peer;
+          const name=group||row.room?person.name:firstName(person?.name || row.name);
+          return `<div class="mp-swipe" data-room="${escape(row.room||"")}"><button type="button" class="mp-delete" data-remove="${escape(row.id)}" data-latest="${escape(row.latest)}">Borrar</button><div class="mp-thread-row">${avatar(name,person?.photo)}<button class="mp-help-thread" data-thread="${escape(row.id)}" data-name="${escape(name)}"><strong>${escape(name)} ${row.unread?' <i class="mp-room-dot" aria-label="Sin leer"></i>':""}</strong><time>${escape(dayLabel(row.at))} · ${clock(row.at)}</time><span>${row.author?escape(firstName(row.author))+": ":""}${escape(row.preview)}</span></button><button type="button" data-options aria-label="Opciones de conversación">⋯</button></div></div>`;
+        }
+        const fallback=row.mine?actor:row.support?peer:destination;
+        const name=firstName(row.name||fallback?.name||fallback?.displayName||(row.support?"Administración":"Corredor"));
+        const day=dayLabel(row.at), chip=day===previousDay?"":`<span class="mp-day">${escape(day)}</span>`;
+        previousDay=day;
+        return chip+`<article class="mp-help-message" data-mine="${!!row.mine}" data-organizer="${row.organizer===true}" ${canPin?'tabindex="0" aria-label="Mensaje. Mantén pulsado para fijar" data-msg="'+escape(row.id)+'"':""}><div class="mp-byline">${avatar(name,row.photo||fallback?.photo||fallback?.photoURL)}<strong>${escape(name)}</strong>${row.organizer?'<small>Organizador</small>':''}</div><p>${escape(row.text)}</p><time>${clock(row.at)}</time></article>`;
+      }).join("") || (inbox?"Todavía no hay conversaciones.":"Escribe el primer mensaje.");
       if(html!==last){
         displayedLatest=null;
         const main=el("main"),atEnd=main.scrollHeight-main.clientHeight-main.scrollTop<35;
@@ -237,36 +270,91 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
         last=html;
       }
       const latest=data.rows[0]?.id;
-      if(group){displayedLatest=latest;void readVisibleGroup();}
+      if(group && !inbox){displayedLatest=latest;void readVisibleGroup();}
       if(!group && !inbox && !before && latest && latest!==acknowledged && !document.hidden && valid()){
         await call("read",{uid:destination?.uid||actor.uid,latest});
         if(ticket!==generation)return;
         acknowledged=latest;monitor?.refresh(true);
       }
       el("[data-pages]").innerHTML=(previous.length?'<button data-newer>Más recientes</button>':'')+(next?'<button data-older>Más antiguos</button>':'');
+      if(inbox && !admin && !group){
+        if(groupPage)el("[data-pages]").insertAdjacentHTML("beforeend",'<button data-room-page="-1">Carreras anteriores</button>');
+        if((groupPage+1)*6<roomIds.length)el("[data-pages]").insertAdjacentHTML("beforeend",'<button data-room-page="1">Más carreras</button>');
+      }
       if(loadFailed||el("[data-status]").textContent==="Cargando…")status("");loadFailed=false;
     }catch(e){if(ticket===generation){revision=null;loadFailed=true;error(e);}}finally{if(ticket===generation)loading=false;}
   }
   function show(target, isInbox){
+    group=isInbox?initialGroup:(target?.eventId||"");
     generation++;loading=false;previous=[];before=null;next=null;last="";revision=null;acknowledged=null;destination=target;inbox=isInbox;
-    el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();
-    paintHeader();el("[data-title]").hidden=!inbox;el("[data-title]").textContent=inbox?"Conversaciones privadas":admin?target?.name||"Conversación privada":"Mensaje a administración";
-    el("[data-navigation]").innerHTML=admin&&!inbox?'<button data-inbox>Ver conversaciones</button>':'';
+    el("[data-list]").replaceChildren();el("[data-pages]").replaceChildren();paintPin(null);canPin=false;pinEpoch++;displayedLatest=null;
+    paintHeader();el("[data-title]").hidden=!inbox;el("[data-title]").textContent=inbox?"Conversaciones":admin?target?.name||"Conversación privada":"Mensaje a administración";
+    el("[data-navigation]").innerHTML=!inbox?'<button data-inbox>‹ Conversaciones</button>':group||!admin?'<button data-new>Escribir mensaje</button>':'';
     el("[data-compose]").hidden=inbox;
     el("textarea").value="";pending=null;status("");void load();
   }
+  const list=el("[data-list]");
+  let gesture=null,hold=0;
+  function resetGesture(){clearTimeout(hold);gesture=null;}
+  function pinMenu(message){
+    if(!message || !canPin || inbox)return;
+    list.querySelector("[data-pin]")?.remove();
+    const button=document.createElement("button");
+    button.type="button";button.dataset.pin=message.dataset.msg;button.textContent="Fijar mensaje";
+    message.append(button);button.focus({preventScroll:true});
+  }
+  list.addEventListener("pointerdown",e=>{
+    resetGesture();
+    if(e.button!==0)return;
+    const swipe=e.target.closest(".mp-swipe"),message=e.target.closest("[data-msg]");
+    gesture={id:e.pointerId,x:e.clientX,y:e.clientY,swipe};
+    if(message && !e.target.closest("button"))hold=setTimeout(()=>pinMenu(message),500);
+  });
+  list.addEventListener("pointermove",e=>{
+    if(gesture?.id!==e.pointerId)return;
+    const dx=e.clientX-gesture.x,dy=e.clientY-gesture.y;
+    if(Math.hypot(dx,dy)>8)clearTimeout(hold);
+    if(gesture.swipe && Math.abs(dx)>40 && Math.abs(dx)>Math.abs(dy)*1.5){
+      gesture.swipe.classList.toggle("revealed",dx<0);
+      swipedRow=gesture.swipe;
+      suppressClickUntil=performance.now()+450;
+      resetGesture();
+    }
+  });
+  let suppressClickUntil=0,swipedRow=null;
+  for(const type of ["pointercancel","pointerup","pointerleave"])list.addEventListener(type,resetGesture);
+  dialog.addEventListener("close",resetGesture,{once:true});
+  list.oncontextmenu=e=>{const message=e.target.closest("[data-msg]");if(message){e.preventDefault();pinMenu(message);}};
+  list.onkeydown=e=>{if(e.target.matches("[data-msg]") && ["Enter"," "].includes(e.key)){e.preventDefault();pinMenu(e.target);}};
   dialog.addEventListener("click",e=>{
+    if(e.target.closest("[data-room-page]")){groupPage+=Number(e.target.closest("[data-room-page]").dataset.roomPage);show(null,true);return;}
+    if(performance.now()<suppressClickUntil && swipedRow?.contains(e.target) && e.target.closest(".mp-thread-row"))return;
+    if(e.target.closest("[data-options]")){e.target.closest(".mp-swipe").classList.toggle("revealed");return;}
+    const remove=e.target.closest("[data-remove]");
+    if(remove){
+      if(!window.confirm("¿Borrar esta conversación para ti? Los demás conservarán sus mensajes."))return;
+      remove.disabled=true;
+      const eventId=remove.closest("[data-room]").dataset.room || group;
+      const task=eventId?callable("raceChat",{action:"archive",eventId,latest:remove.dataset.latest}):call("archive",{uid:remove.dataset.remove,latest:remove.dataset.latest});
+      task.then(()=>{
+        if(!valid())return;
+        generation++;loading=false;revision=null;last="";void load();monitor?.refresh(true);
+        if(eventId)monitor?.groups.afterRead(eventId);
+      }).catch(error).finally(()=>{remove.disabled=false;});
+      return;
+    }
+    if(e.target.closest("[data-new]")){show(group?recipient:null,false);return;}
     const pinButton=e.target.closest("[data-pin],[data-unpin]");
     if(pinButton){
-      if(!group || !canPin || changingPin)return;
+      if(!canPin || changingPin)return;
       changingPin=true;pinEpoch++;
       const ticket=generation;
       pinButton.disabled=true;
       (async()=>{
         try{
           const id=pinButton.dataset.pin;
-          const result=await call(id?"pin":"unpin",{id:id || null,expectedPin:pinId});
-          if(ticket===generation)paintPin(result.pin);
+          const result=await call(id?"pin":"unpin",{uid:destination?.uid||actor.uid,id:id || null,expectedPin:pinId});
+          if(ticket===generation){paintPin(result.pin);if(id)pinButton.remove();}
         }catch(e){error(e);}
         finally{
           pinEpoch++;changingPin=false;pinButton.disabled=false;
@@ -278,7 +366,8 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     if(sending)return;
     const picture=e.target.closest("[data-enlarge]");if(picture){enlarge(picture);return;}
     const btn=e.target.closest("[data-thread]");
-    if(btn)show({uid:btn.dataset.thread,name:btn.dataset.name,...people.get(btn.dataset.thread)},false);
+    if(btn && btn.closest("[data-room]").dataset.room){show({eventId:btn.dataset.thread,name:btn.dataset.name},false);return;}
+    if(btn)show(group?recipient:{uid:btn.dataset.thread,name:btn.dataset.name,...people.get(btn.dataset.thread)},false);
     else if(e.target.closest("[data-inbox]"))show(null,true);
     else if(!loading && (e.target.closest("[data-newer]")||e.target.closest("[data-older]"))){
       if(e.target.closest("[data-older]")){previous.push(before);before=next;}else before=previous.pop();
@@ -296,7 +385,7 @@ export async function openSupport({auth, callable}, recipient, initialView="mess
     }catch(e){error(e);}finally{sending=false;input.readOnly=false;form.querySelector("button").disabled=false;}
   };
 
-  try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;show(recipient,admin&&!recipient);
+  try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;show(recipient,Boolean(group)||!recipient);
     timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }
