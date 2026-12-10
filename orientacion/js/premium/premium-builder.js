@@ -433,6 +433,7 @@ function controlMapHint(){
 }
 function updateControlMapHint(){const el=$("[data-mpb-control-map-hint]",state.root);if(el)el.textContent=controlMapHint();}
 function renderControls(){const positionMode=state.controlsPhase!=="iof";return `<section class="mpb-step mpb-step-controls">${stepHead(6,positionMode?"Coloca los puntos de la carrera":"Completa las descripciones IOF",positionMode?"Primero configura SALIDA, balizas y LLEGADA mediante mapa, coordenadas o ATAK. Después editarás las descripciones IOF.":"Con todos los puntos colocados, completa las columnas IOF. Puedes volver a la colocación sin perder ningún dato.","DISEÑO TÉCNICO")}
+  <button type="button" class="mpb-btn mpb-btn-soft" data-punch-workshop>Pinzas y tarjetas de ensayo</button>
   <div class="mpb-control-substeps"><button type="button" class="${positionMode?"is-active":"is-done"}" data-mpb-controls-phase="placement" aria-pressed="${positionMode}">01 · COLOCACIÓN</button><button type="button" class="${positionMode?"":"is-active"}" data-mpb-controls-phase="iof" aria-pressed="${!positionMode}">02 · DESCRIPCIONES IOF</button></div>
   <div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div><div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div></section>`}
 
@@ -1096,6 +1097,28 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.matches("[data-punch-workshop]")){
+    const draft=state.draft;
+    const valid=()=>state.opened && state.step===5 && state.draft===draft && canManage() && state.draftOwnerUid===currentDraftOwner();
+    try{
+      const {openPunchWorkshop}=await import("./punch-workshop.js?v=2.1.9");
+      if(!valid())return;
+      const controls=(snapshot()?.controls || []).map(p=>p.id);
+      if(!controls.length){notify("Crea primero las balizas de este diseño.");return;}
+      const routes=Array.from({length:routeTargetCount()},(_,i)=>{
+        const id=routeId(i+1);
+        return {id,controls:routeDetails(id)?.controls || []};
+      }).filter(r=>r.controls.length && r.controls.every(id=>controls.includes(id)));
+      openPunchWorkshop({title:draft.name,controls,routes,assigned:draft.classicPunches,editable:printEditable(),save:pins=>{
+        if(!valid() || !printEditable())return false;
+        const previous=draft.classicPunches;
+        draft.classicPunches=pins;state.freshPristine=false;
+        if(saveDraft())return true;
+        draft.classicPunches=previous;return false;
+      }});
+    }catch(error){notify("No se pudo abrir el catálogo de pinzas.");console.warn(error);}
+    return;
+  }
   if(t.matches("[data-edit-plan-mask]")){
     const draft = state.draft;
     const valid = () => state.opened && state.step === 2 && state.draft === draft &&
