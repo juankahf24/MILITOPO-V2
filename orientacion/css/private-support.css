@@ -106,3 +106,21 @@ html body button.mp-group-entry[data-race-unread]::after{content:"";display:inli
 .mp-swipe .mp-help-thread time{grid-column:1}
 .mp-swipe [data-options]{padding:4px 8px;min-width:32px}
 @media(prefers-reduced-motion:reduce){.mp-swipe .mp-thread-row{transition:none}}
+
+html body .mp-conversation > header {
+  padding:12px 16px;
+  min-height:66px;
+  box-sizing:border-box;
+  background:linear-gradient(95deg,rgba(8,21,14,.96),rgba(17,34,22,.80) 52%,rgba(27,34,18,.45)),url("../../assets/transition/militopo-landscape.webp") center 48% / cover;
+  border-bottom:1px solid #a48a50;
+}
+.mp-conversation [data-peer] strong{font:750 1.13rem/1.2 system-ui;color:#fff4d9}
+.mp-conversation [data-peer] .mp-chat-avatar{width:42px;height:42px;border:1px solid #b6a16c;background:#364633;color:#f6dfa3}
+html body .mp-conversation header button[data-close]{background:#102017df;border:1px solid #b4a376;color:#ffe8b3;border-radius:12px!important;box-shadow:0 2px 6px #0005}
+.mp-help-dialog [data-close] svg{width:19px;height:19px}
+html body dialog.mp-conversation form[data-compose]:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:end;gap:8px;padding:8px 12px;background:#17271b;border-top:1px solid #655c40}
+html body dialog.mp-conversation [data-compose] textarea{display:block;box-sizing:border-box;width:100%;height:44px;min-height:44px;resize:none;padding:10px 14px;border:1px solid #756d50;border-radius:18px;background:#0e1c13;color:#fff6e2;line-height:22px}
+html body dialog.mp-conversation [data-compose] button{display:grid;place-items:center;box-sizing:border-box;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;border-radius:50%;border:1px solid #f3d787;background:linear-gradient(145deg,#ffe5a7,#dab159);color:#14150f}
+.mp-conversation [data-compose] button svg{width:21px;height:21px}
+.mp-conversation [data-compose] button::after{display:none!important}
+.mp-conversation [data-msg],.mp-conversation [data-msg] *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
