@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="es" data-militopo-theme="tactical-gold"><head><meta charset="utf-8"><title>MILITOPO</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#07110b"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest"><base href="../../">
+<link rel="stylesheet" href="styles.css?v=2.0.78"><link rel="stylesheet" href="css/tactical-gold.css?v=2.0.78">
+<link rel="stylesheet" href="css/premium-transition.css?v=2.0.81"><script src="js/v2/ui/premium-transition.js?v=2.0.81"></script>
+</head><body class="startup-active"><div id="startupModeOverlay" class="startup-overlay startup-overlay-minimal is-open startup-sequence-run startup-buttons-ready" role="dialog" aria-modal="true" aria-labelledby="startupTitle">
+    <div class="startup-backdrop-grid" aria-hidden="true"></div>
+    <div class="startup-minimal-shell">
+        <div class="startup-minimal-logo-wrap">
+            <img class="startup-minimal-logo" src="icons/militopo-512.png" alt="Logo MILITOPO">
+        </div>
+        <h1 id="startupTitle" class="startup-minimal-title" aria-label="MILITOPO">
+            <span class="startup-title-letter" style="--startup-letter-index:0;" aria-hidden="true">M</span><span class="startup-title-letter" style="--startup-letter-index:1;" aria-hidden="true">I</span><span class="startup-title-letter" style="--startup-letter-index:2;" aria-hidden="true">L</span><span class="startup-title-letter" style="--startup-letter-index:3;" aria-hidden="true">I</span><span class="startup-title-letter" style="--startup-letter-index:4;" aria-hidden="true">T</span><span class="startup-title-letter" style="--startup-letter-index:5;" aria-hidden="true">O</span><span class="startup-title-letter" style="--startup-letter-index:6;" aria-hidden="true">P</span><span class="startup-title-letter" style="--startup-letter-index:7;" aria-hidden="true">O</span>
+        </h1>
+        <div class="startup-minimal-actions startup-seq-buttons" aria-label="Ramas disponibles">
+            <button id="startupTopoBtn" type="button" class="startup-minimal-btn startup-minimal-btn-primary startup-seq-btn">Entrar en Topografía</button>
+            <button id="startupOriBtn" type="button" class="startup-minimal-btn startup-minimal-btn-secondary startup-seq-btn">Entrar en Orientación</button>
+        </div>
+    </div>
+</div>
+
+<script>
+document.getElementById("startupOriBtn").onclick=()=>MILITOPO_TRANSITION.navigate(new URL("orientacion/participante/?experiencia=1",document.baseURI));
+document.getElementById("startupTopoBtn").onclick=()=>MILITOPO_TRANSITION.navigate(new URL("?modo=topografia",document.baseURI));
+window.MILITOPO_ENTRY_AUTH_READY=true;
+MILITOPO_TRANSITION.bootEntry("root");
+</script></body></html>
