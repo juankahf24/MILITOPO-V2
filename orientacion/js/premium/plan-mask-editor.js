@@ -13,9 +13,10 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
       <label data-action>Acción <select aria-label="Acción de dibujo"><option value="hide">Pintar · ocultar terreno</option>
       <option value="erase">Goma · recuperar terreno</option></select></label>
       <label data-size>Ancho <input type="range" min="5" max="500" step="5" value="60"><output>60 m</output></label>
+      <button data-undo>↶ Deshacer</button><button data-redo>↷ Rehacer</button>
       <button data-finish hidden>Terminar polígono</button></div>
-    <details><summary>Fondo e historial</summary><div class="mpm-tools"><button data-clear>Mostrar todo</button>
-      <button data-hide>Ocultar todo</button><button data-fit>Encuadrar PDF</button><button data-undo>Deshacer</button><button data-redo>Rehacer</button></div></details>
+    <details><summary>Fondo y encuadre</summary><div class="mpm-tools"><button data-clear>Mostrar todo</button>
+      <button data-hide>Ocultar todo</button><button data-fit>Encuadrar PDF</button></div></details>
     <p role="status"></p><div class="mpm-view"><div class="mpm-map"></div><canvas aria-label="Zona de dibujo del plano"></canvas></div>
     <footer><button data-preview aria-pressed="false">Vista del corredor</button><button class="mpm-save">Guardar plano</button></footer>`;
   document.body.append(dialog);
@@ -24,7 +25,9 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   const surface = el("canvas"), tool = el("[data-tool]"), action = el("[data-action] select"), slider = el("input");
   let map;
   try {
-    map = L.map(el(".mpm-map"), {zoomAnimation:false, zoomSnap:0, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
+    map = L.map(el(".mpm-map"), {zoomAnimation:false, dragging:false, touchZoom:true, zoomSnap:0, worldCopyJump:false, maxZoom:22}).setView(center, zoom);
+    if (layer instanceof L.GridLayer) L.setOptions(layer,{updateWhenZooming:false,updateWhenIdle:true});
+    map.getContainer().append(surface);
     layer.addTo(map);
   } catch (error) {
     map?.remove();
@@ -120,26 +123,8 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
     pending.points.push(p);
     remaining--;
   }
-  const contacts = new Map();
+  const contacts = new Set();
   let navigating = false, previousCount = 0;
-  let pinch=null;
-  function fingers(){
-    const [a,b]=contacts.values(), rect=surface.getBoundingClientRect();
-    return {mid:L.point((a.x+b.x)/2-rect.left,(a.y+b.y)/2-rect.top),
-      span:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
-  }
-  function startPinch(){
-    if(contacts.size!==2){pinch=null;return;}
-    const {mid,span}=fingers();
-    pinch={anchor:map.containerPointToLatLng(mid),zoom:map.getZoom(),span};
-  }
-  function movePinch(){
-    if(!pinch)return;
-    const {mid,span}=fingers();
-    const zoom=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),pinch.zoom+Math.log2(span/pinch.span)));
-    const center=map.project(pinch.anchor,zoom).add(map.getSize().divideBy(2)).subtract(mid);
-    map.setView(map.unproject(center,zoom),zoom,{animate:false});
-  }
   function cancelStroke() {
     if (pending) {
       remaining += pending.points.length - previousCount;
@@ -151,10 +136,10 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   surface.onpointerdown = e => {
     if (e.button !== 0) return;
     surface.setPointerCapture(e.pointerId);
-    contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    contacts.add(e.pointerId);
     if (contacts.size > 1 || navigating) {
       if (!navigating && pointer !== null) cancelStroke();
-      navigating = true;startPinch();
+      navigating = true;
       update();
       return;
     }
@@ -174,17 +159,12 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   };
   surface.onpointermove = e => {
     if (!contacts.has(e.pointerId)) return;
-    contacts.set(e.pointerId,{x:e.clientX,y:e.clientY});
-    if (navigating) {
-      movePinch();
-      return;
-    }
+    if (navigating) return;
     if (pointer !== e.pointerId || !pending || polygon() || tool.value === "circle") return;
     addPoint(e,2);queue();
   };
   surface.onpointerup = e => {
     contacts.delete(e.pointerId);
-    if(navigating)startPinch();
     if (!contacts.size) navigating = false;
     if (pointer !== e.pointerId) return;
     pointer = null;
@@ -195,7 +175,6 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
   };
   surface.onpointercancel = e => {
     contacts.delete(e.pointerId);
-    if(navigating)startPinch();
     if (!contacts.size) navigating = false;
     if (pointer === e.pointerId) cancelStroke();
     update();
