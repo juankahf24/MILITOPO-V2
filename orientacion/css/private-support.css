@@ -111,7 +111,7 @@ html body .mp-conversation > header {
   padding:12px 16px;
   min-height:66px;
   box-sizing:border-box;
-  background:linear-gradient(95deg,rgba(8,21,14,.96),rgba(17,34,22,.80) 52%,rgba(27,34,18,.45)),url("../../assets/transition/militopo-landscape.webp") center 48% / cover;
+  background:linear-gradient(122deg,transparent 58%,#bca35735 58.2%,transparent 58.7%,transparent 67%,#dbc17a24 67.2%,transparent 67.7%),radial-gradient(ellipse at 92% 0%,#46523a 0%,transparent 55%),linear-gradient(105deg,#0b1711,#24372d);
   border-bottom:1px solid #a48a50;
 }
 .mp-conversation [data-peer] strong{font:750 1.13rem/1.2 system-ui;color:#fff4d9}

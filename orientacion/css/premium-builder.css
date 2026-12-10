@@ -524,3 +524,11 @@ body.militopo-premium-builder-open{overflow:hidden!important}
 /* Separa el mapa de la leyenda de equidistancia. */
 .mpb-step-map .mpb-map-preview-wrap {isolation:isolate;overflow:hidden}
 .mpb-step-map [data-plan-contours] {clear:both;display:flow-root;margin-block:16px}
+
+dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;overflow:auto;background:#18251b;color:#f5f1e6;border:1px solid #a48a50;border-radius:16px;padding:20px;font:1rem/1.45 system-ui;color-scheme:dark}
+.mp-punch::backdrop{background:#07110bd9}
+.mp-punch header,.mp-punch label{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.mp-punch label{padding:5px 0}
+.mp-punch button,.mp-punch input,.mp-punch select{font:inherit;border:1px solid #88794d;border-radius:9px;padding:8px;color:#f5eddb;background:#283525;max-width:65%}
+.mp-punch button[data-print],.mp-punch button[data-save]{max-width:100%;margin-top:8px;background:#e8c67d;color:#181d12}
+.mp-punch [data-controls]{max-height:32dvh;overflow:auto}
