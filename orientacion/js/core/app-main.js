@@ -176,8 +176,8 @@ function init(){
         setupReusableExerciseImporter();
         fillSelect("participantCount",1,100,10,n=>`${n} participantes`);
         fillSelect("maxUniqueRoutes",1,30,15,n=>`${n} recorridos únicos máx.`);
-        fillSelect("controlCount",3,80,25,n=>`${n} balizas`);
-        fillSelect("controlsPerRoute",2,30,8,n=>`${n} balizas`);
+        fillSelect("controlCount",1,80,25,n=>`${n} balizas`);
+        fillSelect("controlsPerRoute",1,80,8,n=>`${n} balizas`);
         fillSelect("maxControlReuse",1,100,6,n=>`${n} usos máx.`);
 
         state.eventId=createFreshEventId();
@@ -8163,6 +8163,12 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         eventData.config.activeParticipantCount=materialRoutes.length;
         eventData.config.skippedParticipantCount=0;
         eventData.participantNames=Object.fromEntries(roster.map(m=>[m.participantId,m.displayName]));
+        const design=globalThis.MILITOPO_PACKAGE.publishedDesign();
+        const paper=design?.punchMethod==="classic";
+        if(paper){
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.10");
+            addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,roster,design.classicPunchAssignments);
+        }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
         zip.folder("Otros documentos");
 
@@ -8181,9 +8187,11 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         }
 
         const participantsFolder=zip.folder("Participantes");
-        const participantOfflineFolder=participantsFolder.folder("APP_PARTICIPANTE_OFFLINE");
-        try{await addParticipantOfflinePwaToZip(participantOfflineFolder,eventData)}catch(offlinePackErr){participantOfflineFolder.file("ERROR_EMPAQUETADO.txt",String(offlinePackErr&&offlinePackErr.message?offlinePackErr.message:offlinePackErr))}
-        const controlsFolder=zip.folder("QR_Balizas");
+        if(!paper){
+            const participantOfflineFolder=participantsFolder.folder("APP_PARTICIPANTE_OFFLINE");
+            try{await addParticipantOfflinePwaToZip(participantOfflineFolder,eventData)}catch(offlinePackErr){participantOfflineFolder.file("ERROR_EMPAQUETADO.txt",String(offlinePackErr&&offlinePackErr.message?offlinePackErr.message:offlinePackErr))}
+        }
+        const controlsFolder=paper?null:zip.folder("QR_Balizas");
         const pdfFolder=zip.folder("Planos_PDF");
         zip.folder("Plano Completo");
         if(typeof buildPrintScaleCalibrationPdfBlob==="function"){
@@ -8244,7 +8252,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             await zipUiYield();
             setZipStatus("warn",`Generando PDF y QR de participantes... ${participantQrCount+1}/${materialRoutes.length}`);
 
-            const payload=participantPayload(route.participantId);
+            const payload=paper?null:participantPayload(route.participantId);
             if(typeof participantPlanPdfBlob==="function"){
                 try{
                     updateZipProgress(++zipWorkDone,totalZipWork,`Generando PDF de plano ${participantQrCount+1}/${materialRoutes.length}`);
@@ -8258,14 +8266,14 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
                 }
             }
 
-            if(!isRouteSkipped(route)&&typeof addPrintableParticipantQrItem==="function"){
+            if(!paper&&!isRouteSkipped(route)&&typeof addPrintableParticipantQrItem==="function"){
                 printableParticipantQrItems.push(await addPrintableParticipantQrItem(route,payload));
             }
             participantQrCount++;
             await new Promise(r=>setTimeout(r,0));
         }
 
-        if(typeof participantAccessWebQrPdfBlob==="function"){
+        if(!paper&&typeof participantAccessWebQrPdfBlob==="function"){
             try{
                 participantsFolder.file("QR_ACCESO_WEB_PARTICIPANTE_A4.pdf",await checkedPdfExport(await participantAccessWebQrPdfBlob(printableParticipantQrItems),"QR de acceso web"));
             }catch(accessQrErr){
@@ -8296,7 +8304,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
 
         const printableControlQrItems=[];
 
-        for(const p of allPoints){
+        for(const p of (paper?[]:allPoints)){
             updateZipProgress(++zipWorkDone,totalZipWork,`Preparando hoja imprimible ${controlQrCount+1}/${allPoints.length}`);
             await zipUiYield();
             setZipStatus("warn",`Preparando QR de balizas imprimibles... ${controlQrCount+1}/${allPoints.length}`);
@@ -8317,8 +8325,8 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
 
         setZipStatus("warn","Comprobando el contenido y la coherencia de QR y GPX...");
         const audit=await auditOrganizerZipContent(zip);
-        const pointAudit=auditPrintedControlQrAgainstGpx(printableControlQrItems,generatedControlGpx,state.eventId);
-        const participantAudit=auditParticipantQrAssignmentsAgainstEvent(printableParticipantQrItems,eventData,activeMaterialRoutes);
+        const pointAudit=paper?{errors:[],checked:0}:auditPrintedControlQrAgainstGpx(printableControlQrItems,generatedControlGpx,state.eventId);
+        const participantAudit=paper?{errors:[],checked:0}:auditParticipantQrAssignmentsAgainstEvent(printableParticipantQrItems,eventData,activeMaterialRoutes);
         audit.errors.push(...pointAudit.errors,...participantAudit.errors);
         if(audit.errors.length){
             throw new Error(`ZIP no descargado: ${audit.errors.slice(0,3).join(" · ")}`);
@@ -8355,7 +8363,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         const warningCount=audit.warnings.length;
         const statusText=warningCount
             ? `ZIP descargado con ${warningCount} incidencia(s) de material: ${audit.warnings.slice(0,2).join(" · ")}. Revisa los archivos _ERROR.txt incluidos.`
-            : `ZIP generado y contenido comprobado. PDF: ${audit.counts.pdf}. GPX: ${audit.counts.gpx}. JSON: ${audit.counts.json}. QR participantes verificados: ${participantAudit.checked}. QR balizas: ${controlQrCount}. Balizas cotejadas QR/GPX: ${pointAudit.checked}.${skippedMaterialCount?` Reservas/descartados incluidos: ${skippedMaterialCount}.`:""}`;
+            : paper?"ZIP clásico preparado con tarjetas, plantillas de meta y montaje.": `ZIP generado y contenido comprobado. PDF: ${audit.counts.pdf}. GPX: ${audit.counts.gpx}. JSON: ${audit.counts.json}. QR participantes verificados: ${participantAudit.checked}. QR balizas: ${controlQrCount}. Balizas cotejadas QR/GPX: ${pointAudit.checked}.${skippedMaterialCount?` Reservas/descartados incluidos: ${skippedMaterialCount}.`:""}`;
         setZipStatus(warningCount?"warn":"ok",statusText);
         saveState();
         if(!globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__)toast(warningCount?"ZIP generado con avisos":"ZIP generado");
@@ -10075,7 +10083,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
     {
         try{
             const metaKey="militopo_premium_event_meta_v1:"+eventId;
-            const format={planMask:header.planMask||null,raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile"};
+            const format={classicPunchAssignments:Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[],planMask:header.planMask||null,raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile"};
             const meta=reuseAsNew ? {
                 premiumSchemaVersion:4, ...format,
                 description:String(header.description||""),
@@ -12050,8 +12058,9 @@ window.MILITOPO_R2_BRIDGE={
     configureControls(count){
         if(rejectProtectedRaceMutation("cambiar el número de balizas"))return false;
         const next=Math.max(1,Math.min(80,Math.trunc(Number(count)||1)));
-        if(Array.isArray(state.routes)&&state.routes.length&&next!==Number(state.controlCount||0)){
-            toast("No cambies el número de balizas después de crear recorridos. Edita primero los recorridos.");
+        const used=(state.routes||[]).flatMap(route=>route.points||[]).find(id=>/^B\d+$/.test(id)&&Number(id.slice(1))>next);
+        if(used){
+            toast("La baliza "+used+" está en un recorrido guardado. Consérvala o modifica ese recorrido antes de quitarla.");
             return false;
         }
         state.controlCount=next;
