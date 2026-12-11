@@ -1,5 +1,8 @@
 const labels={pending:"Sin revisar",ok:"Correcta",missing:"Sin perforar",wrong:"Incorrecta"};
 const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function identity(row){
+  return escape(row.displayName)+(row.username?' <small>@'+escape(row.username)+'</small>':'');
+}
 function status(row){
   if(row.start==null)return "Sin salir";
   if(row.finish==null)return "En carrera";
@@ -27,7 +30,7 @@ function ranking(rows){
     let rank=0,last=null;
     return '<section><h3>Recorrido '+escape(route)+'</h3>'+group.map((row,i)=>{
       const time=row.finish-row.start;if(last!==time){rank=i+1;last=time;}
-      return '<div class="mcf-row"><b>'+rank+'º · '+escape(row.displayName)+'</b><span>'+escape(row.slot)+' · '+duration(row)+'</span></div>';
+      return '<div class="mcf-row"><b>'+rank+'º · '+identity(row)+'</b><span>'+escape(row.slot)+' · '+duration(row)+'</span></div>';
     }).join("")+'</section>';
   }).join("");
 }
@@ -51,7 +54,7 @@ export function openClassicFinish({eventId,call,isCurrent}){
   function list(){
     editing=null;dirty=false;
     main.innerHTML='<nav><button data-tab="cards" aria-pressed="'+(mode==="cards")+'">Participantes</button><button data-tab="rank" aria-pressed="'+(mode==="rank")+'">Clasificación</button></nav>'+
-      (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+escape(r.displayName)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
+      (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+identity(r)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
       '<button data-refresh>Actualizar lista</button>';
   }
   async function load(){
@@ -68,7 +71,7 @@ export function openClassicFinish({eventId,call,isCurrent}){
   function card(row){
     editing=row;dirty=false;note.textContent="";
     const timeField=(key,label)=>'<label>'+label+'<span class="mcf-time"><input type="datetime-local" step="1" data-time="'+key+'" value="'+localValue(row[key])+'"><button type="button" data-now="'+key+'">Ahora</button></span></label>';
-    main.innerHTML='<button data-back>Volver a participantes</button><h3>'+escape(row.displayName)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><form>'+
+    main.innerHTML='<button data-back>Volver a participantes</button><h3>'+identity(row)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><form>'+
       timeField("start","Salida")+timeField("finish","Llegada")+'<fieldset><legend>Corrección por orden de recorrido</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
       row.points.map((id,i)=>'<label class="mcf-mark"><span>'+String(i+1)+' · '+escape(id)+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Casilla '+(i+1)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
       '</fieldset><button type="submit" class="mcf-save">Guardar tarjeta</button></form>';

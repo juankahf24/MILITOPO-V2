@@ -10,13 +10,19 @@ function printCard(doc, title, member, points, pins, answerKey, page, pages, sam
   doc.text(doc.splitTextToSize(title,170).slice(0,2),left,26);
   doc.text("Imprimir al 100 %. Recorta por el borde de la tarjeta.",left,40);
   if(sample)doc.text("Ensayo con marcas de muestra.",left,46);
-  doc.rect(left,top,cellWidth*2,24);
+  doc.rect(left,top,cellWidth*2,31);
   doc.setFontSize(9);
   doc.text(doc.splitTextToSize(member.displayName||member.participantId,52).slice(0,2),left+2,top+5);
-  doc.text(member.participantId+" / "+member.routeId,left+2,top+15);
-  doc.text("Arriba   |   Hoja "+page+" de "+pages,left+2,top+21);
+  if(member.username){
+    const handle="@"+member.username;
+    doc.setFontSize(Math.min(9,9*52/doc.getTextWidth(handle)));
+    doc.text(handle,left+2,top+16);
+    doc.setFontSize(9);
+  }
+  doc.text(member.participantId+" / "+member.routeId,left+2,top+22);
+  doc.text("Arriba   |   Hoja "+page+" de "+pages,left+2,top+28);
   points.forEach((id,index)=>{
-    const x=left+(index%2)*cellWidth,y=top+24+Math.floor(index/2)*cellHeight;
+    const x=left+(index%2)*cellWidth,y=top+31+Math.floor(index/2)*cellHeight;
     doc.rect(x,y,cellWidth,cellHeight);
     doc.text(String((page-1)*perSheet+index+1)+"  "+id,x+1.5,y+4);
     if(answerKey)drawMark(doc,pins[id],x+cellWidth/2,y+cellHeight*.61);
@@ -57,4 +63,13 @@ export function addClassicCards(zip,JsPDF,title,roster,assignments){
   zip.file("Pinzas/Tarjetas.pdf",blank.output("arraybuffer"));
   zip.file("Pinzas/Plantillas_meta.pdf",key.output("arraybuffer"));
   zip.file("Pinzas/Montaje.pdf",mount.output("arraybuffer"));
+  // The runner receives a map, its legend and their blank punch card in one PDF.
+  return function appendCard(doc,member){
+    const points=member.points.filter(id=>id!=="START"&&id!=="FINISH");
+    const pages=Math.ceil(points.length/perSheet), sample=points.some(id=>pins[id].sample);
+    for(let i=0;i<pages;i++){
+      doc.addPage("a4","portrait");
+      printCard(doc,title,member,points.slice(i*perSheet,(i+1)*perSheet),pins,false,i+1,pages,sample);
+    }
+  };
 }

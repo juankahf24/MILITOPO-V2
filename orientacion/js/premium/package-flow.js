@@ -3,7 +3,7 @@ import '../../../js/v2/bootstrap.js';
 import {doc,onSnapshot,collection,query,where} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {httpsCallable} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js';
 let review={id:'',members:[],invites:[],membersReady:false,invitesReady:false,error:''},reviewUnsubs=[];
-let publishedDesign=null;
+let publishedDesign=null,downloadUrl=null;
 let eventId='',header=null,unsub=null,running=false,roster=[],dialog=null,percentage=0,previousFocus=null;
 const currentId=()=>String(document.getElementById('eventId')?.value||'').trim();
 const ready=()=>Boolean(header?.registrationClosed===true&&header.status==='published'&&eventId===currentId());
@@ -11,7 +11,7 @@ const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;
 async function call(name,data){const services=await globalThis.MILITOPO_V2.firebase();return (await httpsCallable(services.functions,name)(data)).data;}
 function installStyle(){if(document.getElementById('mp-package-style'))return;const style=document.createElement('style');style.id='mp-package-style';style.textContent=`
 .mp-package-dialog{box-sizing:border-box;position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;padding:24px;background:#0d271d;color:#fff;z-index:2147483647;overflow:auto;font-family:system-ui,sans-serif}
-.mp-package-dialog::backdrop{background:#0d271d}.mp-package-dialog:not([open]){display:none}.mp-package-dialog[open]{display:grid;place-items:center}.mp-package-card{width:min(100%,520px);text-align:center}.mp-package-card h1{font-size:clamp(24px,5vw,36px);margin:22px 0 12px}.mp-package-card p{line-height:1.6;color:#d6e5dc;overflow-wrap:anywhere}.mp-package-card progress{width:100%;height:16px;accent-color:#e4ae3f}.mp-package-percent{font-size:52px;color:#efbd54;font-weight:800}.mp-package-card button{display:block;width:100%;min-height:52px;margin-top:14px;border:0;border-radius:14px;padding:14px;background:#e4ae3f;color:#10291e;font:700 16px system-ui;cursor:pointer}.mp-package-spinner{width:44px;height:44px;border:4px solid #476457;border-top-color:#e4ae3f;border-radius:50%;margin:auto;animation:mp-package-spin 1s linear infinite}@keyframes mp-package-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mp-package-spinner{animation:none}}
+.mp-package-dialog::backdrop{background:#0d271d}.mp-package-dialog:not([open]){display:none}.mp-package-dialog[open]{display:grid;place-items:center}.mp-package-card{width:min(100%,520px);text-align:center}.mp-package-card h1{font-size:clamp(24px,5vw,36px);margin:22px 0 12px}.mp-package-card p{line-height:1.6;color:#d6e5dc;overflow-wrap:anywhere}.mp-package-card a[download]{display:inline-block;padding:12px;color:#f3d787;font-weight:700}.mp-package-card progress{width:100%;height:16px;accent-color:#e4ae3f}.mp-package-percent{font-size:52px;color:#efbd54;font-weight:800}.mp-package-card button{display:block;width:100%;min-height:52px;margin-top:14px;border:0;border-radius:14px;padding:14px;background:#e4ae3f;color:#10291e;font:700 16px system-ui;cursor:pointer}.mp-package-spinner{width:44px;height:44px;border:4px solid #476457;border-top-color:#e4ae3f;border-radius:50%;margin:auto;animation:mp-package-spin 1s linear infinite}@keyframes mp-package-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.mp-package-spinner{animation:none}}
 .mp-registration{padding:18px;margin:16px 0;border:1px solid #cfdbc9;border-radius:16px;background:#f0f5ed;color:#163b29}.mp-registration button{min-height:48px;padding:12px;border:0;border-radius:10px;background:#174b33;color:white;font-weight:700}.mp-registration p{font-size:14px;line-height:1.5}
 
 .mp-registration{box-sizing:border-box;width:100%;max-width:100%;padding:clamp(16px,3vw,28px);background:#f7faf6;border:1px solid #d7e4d9;border-radius:22px;box-shadow:0 12px 32px #10291e12}
@@ -22,7 +22,7 @@ function installStyle(){if(document.getElementById('mp-package-style'))return;co
 #mpRegistrationReview{display:none}
 `;document.head.appendChild(style);}
 function openDialog(){installStyle();previousFocus=document.activeElement;dialog=document.createElement('dialog');dialog.className='mp-package-dialog';dialog.setAttribute('aria-labelledby','mp-package-title');dialog.addEventListener('cancel',e=>e.preventDefault());document.body.appendChild(dialog);dialog.showModal();}
-function closeDialog(){dialog?.close();dialog?.remove();dialog=null;running=false;roster=[];publishedDesign=null;previousFocus?.focus?.();refreshControls();}
+function closeDialog(){if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=null;}dialog?.close();dialog?.remove();dialog=null;running=false;roster=[];publishedDesign=null;previousFocus?.focus?.();refreshControls();}
 function screen(title,message,{done=false,error=false}={}){
  dialog.innerHTML=`<section class="mp-package-card mp-package-export ${done?'is-complete':error?'is-error':'is-preparing'}">${!done&&!error?'<div class="mp-package-spinner" aria-hidden="true"></div>':''}<small>MILITOPO · MATERIAL DE CARRERA</small><h1 id="mp-package-title">${esc(title)}</h1><p role="status">${esc(message)}</p>${!error?`<div class="mp-package-percent">${done?100:percentage}%</div><small>AVANCE ESTIMADO</small><progress max="100" value="${done?100:percentage}" aria-label="Preparación del ZIP"></progress>`:''}${done?'<p>Comprueba el archivo en Descargas. El navegador no puede confirmar por sí solo que se haya guardado.</p><button data-confirm>CONFIRMO QUE HE DESCARGADO EL ARCHIVO</button>':error?'<button data-confirm>VOLVER Y REVISAR</button>':''}</section>`;
  dialog.querySelector('[data-confirm]')?.addEventListener('click',closeDialog);dialog.querySelector('button')?.focus();
@@ -37,6 +37,7 @@ async function download(){
   const result=await call('getOrientationPackageRoster',{eventId:id});
   if(id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
   if(!result.punchMethod && header?.punchMethod==="classic")throw new Error("Actualiza la función getOrientationPackageRoster antes de descargar las tarjetas.");
+  if(result.punchMethod==="classic"&&result.rosterVersion!==2)throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
   publishedDesign=result;
   roster=result.participants||[];if(!roster.length)throw new Error('No hay participantes confirmados.');
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;
@@ -44,12 +45,18 @@ async function download(){
   if(!output?.ok)throw new Error(output?.error||'No se pudo generar el ZIP.');
   const warnings=output.warnings||[];
   screen(warnings.length?'ZIP preparado con avisos':'ZIP preparado',`${output.filename}. Descarga enviada al navegador.${warnings.length?' Revisa estas incidencias: '+warnings.join(' · '):''}`,{done:true});
+  if(output.blob){
+   downloadUrl=URL.createObjectURL(output.blob);
+   const link=document.createElement('a');
+   link.href=downloadUrl;link.download=output.filename;link.textContent='Guardar otra copia del ZIP';
+   dialog.querySelector('[data-confirm]').before(link);
+  }
   return output;
  }catch(error){screen('No se ha completado la descarga',error?.message||String(error),{error:true});return {ok:false,error:String(error?.message||error)};}
 }
 function confirmClosure(review){
  return new Promise(resolve=>{
-  dialog.innerHTML=`<section class="mp-package-card"><small>CIERRE DE INSCRIPCIONES</small><h1 id="mp-package-title">¿Cerrar participantes?</h1><div class="mp-close-stats"><article><strong>${Number(review.participantCount)||0}</strong><span>Confirmados con recorrido</span></article><article><strong>${Number(review.pendingCount)||0}</strong><span>Invitaciones sin responder</span></article></div><p>Las invitaciones pendientes quedarán bloqueadas. No podrás añadir ni retirar participantes. El ZIP incluirá únicamente a los participantes confirmados con su recorrido.</p><p>Este cierre no inicia ni finaliza la carrera. Revisa la tabla antes de confirmar; no hay opción de reabrir las inscripciones.</p><button class="mp-close-danger" data-accept-close>SÍ, CERRAR PARTICIPANTES</button><button class="mp-close-cancel" data-cancel-close>VOLVER A REVISAR</button></section>`;
+  dialog.innerHTML=`<section class="mp-package-card"><small>CIERRE DE INSCRIPCIONES</small><h1 id="mp-package-title">¿Cerrar participantes?</h1><div class="mp-close-stats"><article><strong>${Number(review.participantCount)||0}</strong><span>Confirmados con recorrido</span></article><article><strong>${Number(review.pendingCount)||0}</strong><span>Invitaciones sin responder</span></article></div><p>Las invitaciones pendientes quedarán bloqueadas. No podrás añadir ni retirar participantes. El ZIP incluirá únicamente a los participantes confirmados con su recorrido.</p>${header?.punchMethod==="classic"?"<p>Al confirmar, se preparará la descarga con los planos y tarjetas personales.</p>":""}<p>Este cierre no inicia ni finaliza la carrera. Revisa la tabla antes de confirmar; no hay opción de reabrir las inscripciones.</p><button class="mp-close-danger" data-accept-close>SÍ, CERRAR PARTICIPANTES</button><button class="mp-close-cancel" data-cancel-close>VOLVER A REVISAR</button></section>`;
   dialog.querySelector('[data-accept-close]').onclick=()=>resolve(true);
   const cancel=dialog.querySelector('[data-cancel-close]');cancel.onclick=()=>resolve(false);cancel.focus();
  });
@@ -65,11 +72,13 @@ async function closeRegistration(){
    screen('Cerrando participantes','Aplicando el cierre confirmado…');
    await call('closeOrientationRegistration',{eventId:id,confirmationToken:review.confirmationToken});
   }
-  screen('Participantes cerrados','Descarga el ZIP desde Gestionar carrera. Después abre LIVE para iniciar cuando comience la actividad.',{error:true});dialog.querySelector('button').textContent='VOLVER A LA CARRERA';
   if(header?.punchMethod==="classic"){
-   screen('Participantes cerrados','En Gestionar carrera, descarga el paquete con las tarjetas nominales, las plantillas de meta y la hoja de montaje.',{error:true});
-   dialog.querySelector('button').textContent='VOLVER A LA CARRERA';return;
+   closeDialog();
+   if(id!==currentId())return;
+   await download();
+   return;
   }
+  screen('Participantes cerrados','Descarga el ZIP desde Gestionar carrera. Después abre LIVE para iniciar cuando comience la actividad.',{error:true});dialog.querySelector('button').textContent='VOLVER A LA CARRERA';
   const live=document.createElement('button');live.textContent='IR A LIVE PARA INICIAR';live.className='mp-live-shortcut';live.onclick=()=>{closeDialog();openLive();};dialog.querySelector('.mp-package-card').appendChild(live);
  }catch(error){screen('No se pudieron cerrar las inscripciones',error?.message||String(error),{error:true});}
 }
@@ -106,7 +115,7 @@ function registrationHtml(){
  const pending=review.invites.filter(i=>String(i.status||'pending')==='pending');
  const removed=review.members.length-active.length;
  const name=row=>row.displayName||row.targetDisplayName||(row.username?'@'+row.username:'')||(row.targetUsername?'@'+row.targetUsername:'')||row.email||row.targetEmail||row.uid||row.id;
- return `<header class="mp-close-heading"><small>REVISIÓN FINAL DE INSCRIPCIONES</small><h2>${closed?'Participantes cerrados':'Cerrar participantes'}</h2><p>Comprueba quién correrá y qué recorrido tiene asignado antes de habilitar el paquete del organizador.</p></header>${review.error?`<p role="alert">${esc(review.error)}</p>`:!loaded?'<p role="status">Comprobando participantes e invitaciones…</p>':`<div class="mp-close-stats"><article><strong>${active.length}</strong><span>Participantes confirmados</span></article><article><strong>${pending.length}</strong><span>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</span></article></div><h3>Participantes y recorridos</h3><div class="mp-close-table"><table><thead><tr><th>Participante</th><th>Plaza</th><th>Recorrido</th></tr></thead><tbody>${active.length?active.map(m=>`<tr><td>${esc(name(m))}</td><td>${esc(m.participantId||m.webParticipantId||'Sin asignar')}</td><td>${esc(m.routeId||m.courseId||'Sin asignar')}</td></tr>`).join(''):'<tr><td colspan="3">Todavía no hay participantes confirmados.</td></tr>'}</tbody></table></div><h3>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</h3><div class="mp-close-table"><table><thead><tr><th>Usuario</th><th>Estado</th></tr></thead><tbody>${pending.length?pending.map(i=>`<tr><td>${esc(name(i))}</td><td>${closed?'Bloqueada por cierre':'Sin responder'}</td></tr>`).join(''):'<tr><td colspan="2">No quedan invitaciones pendientes.</td></tr>'}</tbody></table></div>${removed?`<p>${removed} participante(s) retirado(s): quedan fuera del ZIP.</p>`:''}`}
+ return `<header class="mp-close-heading"><small>REVISIÓN FINAL DE INSCRIPCIONES</small><h2>${closed?'Participantes cerrados':'Cerrar participantes'}</h2><p>Comprueba quién correrá y qué recorrido tiene asignado antes de habilitar el paquete del organizador.</p></header>${review.error?`<p role="alert">${esc(review.error)}</p>`:!loaded?'<p role="status">Comprobando participantes e invitaciones…</p>':`<div class="mp-close-stats"><article><strong>${active.length}</strong><span>Participantes confirmados</span></article><article><strong>${pending.length}</strong><span>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</span></article></div><h3>Participantes y recorridos</h3><div class="mp-close-table"><table><thead><tr><th>Participante</th><th>Plaza</th><th>Recorrido</th></tr></thead><tbody>${active.length?active.map(m=>`<tr><td>${esc(name(m))}${m.username&&m.displayName?`<br><small>@${esc(m.username)}</small>`:''}</td><td>${esc(m.participantId||m.webParticipantId||'Sin asignar')}</td><td>${esc(m.routeId||m.courseId||'Sin asignar')}</td></tr>`).join(''):'<tr><td colspan="3">Todavía no hay participantes confirmados.</td></tr>'}</tbody></table></div><h3>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</h3><div class="mp-close-table"><table><thead><tr><th>Usuario</th><th>Estado</th></tr></thead><tbody>${pending.length?pending.map(i=>`<tr><td>${esc(name(i))}</td><td>${closed?'Bloqueada por cierre':'Sin responder'}</td></tr>`).join(''):'<tr><td colspan="2">No quedan invitaciones pendientes.</td></tr>'}</tbody></table></div>${removed?`<p>${removed} participante(s) retirado(s): quedan fuera del ZIP.</p>`:''}`}
  <div class="mp-close-warning"><strong>${closed?'Inscripciones bloqueadas':'Qué ocurrirá al cerrar'}</strong><p>No se podrán añadir ni retirar participantes. Las invitaciones sin responder ya no podrán aceptarse. El ZIP incluirá a los participantes confirmados con recorrido; la carrera seguirá publicada hasta que la inicies.</p></div><button class="mp-close-danger" data-close-registration ${closed||!loaded||!active.length||header?.status!=='published'||running?'disabled':''}>${closed?'🔒 PARTICIPANTES CERRADOS':'CERRAR PARTICIPANTES'}</button>${closed&&header?.punchMethod==='classic'?'<p>Descarga tus tarjetas en Gestionar carrera → Paquete del organizador.</p>':closed?'<p>Descarga el ZIP desde Gestionar carrera → Paquete del organizador.</p><button class="mp-live-shortcut" data-open-live>IR A LIVE PARA INICIAR →</button>':''}`;
 }
 function refreshControls(){
@@ -147,7 +156,7 @@ async function openFinish(id){
  const uid=globalThis.MILITOPO_V2_AUTH?.uid;
  const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
  if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
- const {openClassicFinish}=await import("./classic-finish.js?v=2.1.11");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.13");
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
 globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
