@@ -1,4 +1,5 @@
 "use strict";
+const {confirmedClassicMembers, confirmedClassicMember} = require("./confirmed-classic");
 
 function createClassicFinish({db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent}) {
   const fail=(code,message)=>{throw new HttpsError(code,message);};
@@ -11,10 +12,9 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
     }
     return header;
   }
-  function participant(doc) {
-    const m=doc.data();
-    const points=Array.isArray(m.routePoints)?m.routePoints.filter(id=>!["START","FINISH"].includes(id)):[];
-    return {uid:doc.id,displayName:m.displayName||m.username||m.participantId||"",slot:m.participantId||m.webParticipantId||"",route:m.routeId||m.courseId||"",points};
+  function participant(member) {
+    return {uid:member.uid, username:member.username, displayName:member.displayName, slot:member.participantId,
+      route:member.routeId, points:member.points.filter(id=>!["START","FINISH"].includes(id))};
   }
   function empty() {return {version:0,start:null,finish:null,marks:[]};}
   function time(value) {
@@ -27,10 +27,10 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
     return db.runTransaction(async tx=>{
       const header=context(await tx.get(ref),actor),members=ref.collection("members"),cards=ref.collection("classicCards");
       if(data.action==="list"){
-        const [registered,results]=await Promise.all([tx.get(members),tx.get(cards)]);
+        const [registered,results]=await Promise.all([confirmedClassicMembers(db,tx,ref),tx.get(cards)]);
         const byMember=new Map(results.docs.map(d=>[d.id,d.data()]));
-        const rows=registered.docs.filter(d=>(d.data().status||"active")==="active").map(d=>{
-          const stored=byMember.get(d.id)||empty();
+        const rows=registered.map(d=>{
+          const stored=byMember.get(d.uid)||empty();
           return {...participant(d),start:stored.start,finish:stored.finish,marks:stored.marks,version:stored.version};
         });
         return {name:header.eventName||ref.id,rows,pins:header.classicPunchAssignments||[]};
@@ -38,8 +38,9 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
       if(data.action!=="save"||typeof data.uid!=="string"||!data.uid||data.uid.length>128||data.uid.includes("/")||['.','..'].includes(data.uid))fail("invalid-argument","Tarjeta desconocida.");
       const card=cards.doc(data.uid);
       const [m,stored]=await Promise.all([tx.get(members.doc(data.uid)),tx.get(card)]);
-      if(!m.exists||(m.data().status||"active")!=="active")fail("failed-precondition","El corredor no figura entre los confirmados.");
-      const runner=participant(m),previous=stored.exists?stored.data():empty();
+      const confirmed=await confirmedClassicMember(db,tx,ref,m);
+      if(!confirmed)fail("failed-precondition","El corredor no figura entre los confirmados.");
+      const runner=participant(confirmed),previous=stored.exists?stored.data():empty();
       const start=time(data.start),finish=time(data.finish);
       if(finish!==null&&(start===null||finish<start))fail("invalid-argument","La llegada requiere una salida anterior o igual.");
       if(!runner.slot||!runner.route||!runner.points.length||!Array.isArray(data.marks)||data.marks.length!==runner.points.length||

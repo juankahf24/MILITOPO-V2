@@ -770,8 +770,8 @@ exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request =>
     if (String(freshEvent.status || "").toLowerCase() !== "published") {
       throw new HttpsError("failed-precondition", "Solo puedes unirte mientras la carrera está PUBLICADA.");
     }
-    if (freshEvent.registrationClosed === true && !memberSnap.exists) throw new HttpsError("failed-precondition", "Las inscripciones están cerradas.");
     const { uidMatches } = assertInvitationRecipient(identity, invite);
+    if (invite.targetUid && !uidMatches) throw new HttpsError("permission-denied", "La invitación pertenece a otra cuenta.");
     const inviteStatus = String(invite.status || "pending").toLowerCase();
     if (inviteStatus === "revoked") throw new HttpsError("failed-precondition", "La invitación ha sido revocada.");
     if (!new Set(["pending", "accepted"]).has(inviteStatus)) throw new HttpsError("failed-precondition", "La invitación ya no está disponible.");
@@ -779,6 +779,13 @@ exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request =>
     const member = memberSnap.exists ? (memberSnap.data() || {}) : {};
     if (memberSnap.exists && String(member.status || "active").toLowerCase() === "removed") {
       throw new HttpsError("failed-precondition", "El organizador ha retirado temporalmente tu inscripción.");
+    }
+    if (freshEvent.registrationClosed === true) {
+      if (!memberSnap.exists || inviteStatus !== "accepted" || !uidMatches ||
+          (member.invitationId && member.invitationId !== invitationId)) {
+        throw new HttpsError("failed-precondition", "Las inscripciones están cerradas.");
+      }
+      return memberRouteSummary(member);
     }
     const stateData = assignmentSnap.exists ? (assignmentSnap.data() || {}) : {};
     const assignments = stateData.assignments && typeof stateData.assignments === "object" ? { ...stateData.assignments } : {};
@@ -3605,6 +3612,12 @@ exports.reconcileGpsOnEventFinishedV2 = onDocumentWritten({
   }
 });
 
+const {confirmedClassicMembers} = require("./confirmed-classic");
+function requireClassicIdentities(rows, report) {
+  if (rows.length !== report.participantCount) throw new HttpsError("failed-precondition","Hay inscripciones activas sin invitación aceptada por su cuenta. Revisa los participantes antes de continuar.");
+  if (rows.some(m => !m.username)) throw new HttpsError("failed-precondition","Falta el nombre de usuario de una cuenta confirmada. Revisa su perfil antes de preparar el material.");
+}
+
 // Cierre atómico: la aceptación concurrente también lee el documento del evento.
 exports.closeOrientationRegistration = onCall({ enforceAppCheck: false }, async request => {
   const identity=requireVerified(request),eventId=cleanEventId(request.data?.eventId),ref=db.collection("events").doc(eventId);
@@ -3613,6 +3626,7 @@ exports.closeOrientationRegistration = onCall({ enforceAppCheck: false }, async 
     if(header.registrationClosed===true)return {ok:true,eventId};
     const report=await readLiveStartReadiness(identity,eventId,tx);requireLiveStartReady(report);
     const invites=await tx.get(db.collection("invitations").where("eventId","==",eventId));
+    if (header.punchMethod === "classic") requireClassicIdentities(await confirmedClassicMembers(db,tx,ref,invites),report);
     const pendingIds=invites.docs.filter(d=>String(d.data().status||"pending")==="pending").map(d=>d.id).sort();
     const confirmationToken=createHash("sha256").update(JSON.stringify([report.revision,pendingIds])).digest("hex");
     if(request.data?.preview===true)return {ok:true,eventId,pendingCount:pendingIds.length,participantCount:report.participantCount,confirmationToken};
@@ -3628,6 +3642,12 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
     if(header.registrationClosed!==true)throw new HttpsError("failed-precondition","Publica la carrera y cierra participantes antes de descargar el ZIP.");
     if(header.status!=="published")throw new HttpsError("failed-precondition","Descarga el material antes de iniciar la carrera.");
     const report=await readLiveStartReadiness(identity,eventId,tx);requireLiveStartReady(report);
+    if (header.punchMethod === "classic") {
+      const confirmed = await confirmedClassicMembers(db,tx,ref);
+      requireClassicIdentities(confirmed,report);
+      const participants = confirmed.map(({uid,...material}) => material);
+      return {ok:true,eventId,punchMethod:"classic",rosterVersion:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+    }
     const members=await tx.get(ref.collection("members"));
     return {ok:true,eventId,punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
   });
