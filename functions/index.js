@@ -1019,6 +1019,7 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
   const eventData = eventSnap.data() || {};
   assertManagerForEvent(identity, eventData);
 
+  if(eventData.punchMethod==="classic")throw new HttpsError("failed-precondition","Esta carrera se ficha con tarjeta. Descarga el material y registra la salida y la llegada en papel.");
   const ownerUid = String(eventData.ownerUid || "").trim();
   if (!ownerUid) throw new HttpsError("failed-precondition", "El evento no tiene organizador.");
   const baseRef = rtdb.ref(`v2/live/${ownerUid}/${eventId}`);
@@ -3628,7 +3629,7 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
     if(header.status!=="published")throw new HttpsError("failed-precondition","Descarga el material antes de iniciar la carrera.");
     const report=await readLiveStartReadiness(identity,eventId,tx);requireLiveStartReady(report);
     const members=await tx.get(ref.collection("members"));
-    return {ok:true,eventId,participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
+    return {ok:true,eventId,punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
   });
 });
 
