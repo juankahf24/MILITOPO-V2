@@ -532,3 +532,7 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
 .mp-punch button,.mp-punch input,.mp-punch select{font:inherit;border:1px solid #88794d;border-radius:9px;padding:8px;color:#f5eddb;background:#283525;max-width:65%}
 .mp-punch button[data-print],.mp-punch button[data-save]{max-width:100%;margin-top:8px;background:#e8c67d;color:#181d12}
 .mp-punch [data-controls]{max-height:32dvh;overflow:auto}
+
+.mpb-punch-block{display:grid;gap:.55rem;margin:1rem 0 1.25rem}
+.mpb-punch-block .mpb-btn{justify-self:start;max-width:100%;white-space:normal}
+.mp-punch button[data-fill]{max-width:100%;margin-bottom:.75rem}
