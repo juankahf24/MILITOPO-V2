@@ -7324,7 +7324,7 @@ function assertPlanPhysicalLayout(frame){
     return {widthMm:actualW,heightMm:actualH,scale:Number(bounds.scale)};
 }
 
-async function participantPlanPdfBlob(route){
+async function participantPlanPdfBlob(route,member,appendCard){
     const geometry=getPlanPdfPreviewGeometry();
     if(geometry?.outside.length && !geometry.pdfPlanCenterManual)throw new Error("Hay puntos fuera del PDF. Guarda el encuadre en el paso 3.");
     await ensurePlanAssets();
@@ -7343,7 +7343,7 @@ async function participantPlanPdfBlob(route){
     document.body.appendChild(frame);
 
     try{
-        const html=participantPlanHtml(route);
+        const html=participantPlanHtml(route,appendCard ? member : null);
         frame.srcdoc=html;
         await new Promise((resolve,reject)=>{
             const t=setTimeout(()=>resolve(),6000);
@@ -7392,6 +7392,14 @@ async function participantPlanPdfBlob(route){
         // queden tan estirados y deja la leyenda más compacta, como en la zona marcada.
         const margin=Number(frame.contentWindow.militopoPlanExportBounds?.marginMm)||5;
         pdf.addImage(legendBack,"JPEG",margin,margin,232*(210-2*margin)/200,210-2*margin,undefined,"FAST");
+        if(member && appendCard){
+            const x=margin+232*(210-2*margin)/200+4;
+            const width=297-margin-x;
+            pdf.setFontSize(10);
+            const identity=[member.displayName,"@"+member.username,member.participantId+" / "+member.routeId];
+            pdf.text(identity.flatMap(line=>pdf.splitTextToSize(line,width)),x,margin+6);
+            appendCard(pdf,member);
+        }
 
         return pdf.output("blob");
     }catch(e){
@@ -8165,9 +8173,11 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         eventData.participantNames=Object.fromEntries(roster.map(m=>[m.participantId,m.displayName]));
         const design=globalThis.MILITOPO_PACKAGE.publishedDesign();
         const paper=design?.punchMethod==="classic";
+        let appendCard;
+        const membersBySlot=new Map(roster.map(m=>[m.participantId,m]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.10");
-            addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,roster,design.classicPunchAssignments);
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.13");
+            appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,roster,design.classicPunchAssignments);
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
         zip.folder("Otros documentos");
@@ -8258,9 +8268,10 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
                     updateZipProgress(++zipWorkDone,totalZipWork,`Generando PDF de plano ${participantQrCount+1}/${materialRoutes.length}`);
                     await zipUiYield();
                     setZipStatus("warn",`Generando PDF fiel de plano... ${participantQrCount+1}/${materialRoutes.length}`);
-                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route),`plano de ${route.participantId}`);
+                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route,membersBySlot.get(route.participantId),appendCard),`plano de ${route.participantId}`);
                     pdfFolder.file(`Plano_${route.participantId}_${route.routeId}.pdf`,pdfBlob);
                 }catch(pdfErr){
+                    if(paper)throw new Error("No se pudo preparar el plano y la tarjeta de "+route.participantId+": "+(pdfErr?.message||pdfErr));
                     console.warn("PDF plano no generado",route,pdfErr);
                     pdfFolder.file(`Plano_${route.participantId}_${route.routeId}_ERROR.txt`,`No se pudo generar este PDF. Motivo: ${pdfErr&&pdfErr.message?pdfErr.message:pdfErr}`);
                 }
@@ -8367,7 +8378,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         setZipStatus(warningCount?"warn":"ok",statusText);
         saveState();
         if(!globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__)toast(warningCount?"ZIP generado con avisos":"ZIP generado");
-        return {ok:true,filename,warnings:audit.warnings,validated:audit.counts};
+        return {ok:true,filename,blob,warnings:audit.warnings,validated:audit.counts};
     }catch(err){
         console.error("Error generando ZIP:",err);
         updateZipProgress(1,1,"Error generando ZIP");
@@ -9591,7 +9602,7 @@ function allControlsPlanHtml(){
 }
 
 
-function participantPlanHtml(route){
+function participantPlanHtml(route,member=null){
     const routeIndex=(state.routes||[]).findIndex(r=>r.routeId===route.routeId&&r.participantId===route.participantId);
     const metric=(state.metrics||[])[routeIndex]||{};
     const routePoints=(route.points||[]).map(id=>state.points[id]).filter(Boolean);
@@ -9675,7 +9686,7 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 .iof-letters div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #ff4fa3;font-size:8px}.iof-letters div:last-child{border-right:0}
 .iof-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;color:#ff4fa3;background:#fff}.iof-table td{border:1.3px solid #ff4fa3;height:17px;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;color:#ff4fa3}
 .iof-table .col-a{width:19px}.iof-table .col-b{width:34px}.iof-table .code{font-size:7px}.iof-table .fcell{font-size:6.1px;letter-spacing:-.2px}.iof-table .gcell{font-size:6.1px;letter-spacing:-.25px}.iof-table svg{width:18.8px;height:18.8px;color:#000!important;vertical-align:middle;display:inline-block;overflow:visible;filter:none!important}.iof-table svg path,.iof-table svg line,.iof-table svg polyline,.iof-table svg rect,.iof-table svg circle,.iof-table svg ellipse,.iof-table svg polygon{fill:none;stroke:currentColor;stroke-width:8.2;stroke-linecap:round;stroke-linejoin:round}.iof-table svg [fill]:not([fill="none"]):not([fill="transparent"]),.iof-table svg .fill,.iof-table svg.filled rect,.iof-table svg.filled circle,.iof-table svg.filled polygon,.iof-table svg text,.iof-table svg tspan{fill:currentColor}.iof-table svg text,.iof-table svg tspan{stroke:none}.iof-table svg image{filter:grayscale(100%) contrast(125%)!important}.footer{height:20mm;display:grid;grid-template-columns:125mm 1fr;align-items:center;padding:1.5mm 5mm 3mm;box-sizing:border-box;font-size:6.6px;background:#ebe3c8;border-top:2px solid #9a7b3f}
-.footer .tech{color:#354126;font-weight:900;line-height:1.12}.footer .note{text-align:right;font-weight:900;font-size:10px;color:#2f2a1e;line-height:1.2}.warn{color:${outOfBounds.length?"#a00000":"#354126"};font-weight:900}
+.footer .tech{color:#354126;font-weight:900;line-height:1.12}.footer .note{overflow-wrap:anywhere;text-align:right;font-weight:900;font-size:10px;color:#2f2a1e;line-height:1.2}.warn{color:${outOfBounds.length?"#a00000":"#354126"};font-weight:900}
 .leaflet-control-attribution{display:none}
 @media print{.toolbar{display:none}.sheet{margin:0;border:0}body{background:white}}
 .iof-table .iof-c-svg,.symCell .iof-c-svg{width:17.2px;height:17.2px;color:#000;display:inline-block;vertical-align:middle}.iof-table .iof-c-svg path,.iof-table .iof-c-svg line,.iof-table .iof-c-svg polyline,.symCell .iof-c-svg path,.symCell .iof-c-svg line,.symCell .iof-c-svg polyline{fill:none;stroke:currentColor;stroke-width:9.2;stroke-linecap:round;stroke-linejoin:round}.iof-table .iof-c-svg circle,.symCell .iof-c-svg circle{fill:currentColor;stroke:none}.iof-table .iof-g-svg{width:17.2px;height:17.2px;color:#000;vertical-align:middle}.iof-table .iof-g-svg path,.iof-table .iof-g-svg line,.iof-table .iof-g-svg rect,.iof-table .iof-g-svg circle,.iof-table .iof-g-svg ellipse,.iof-table .iof-g-svg polygon{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.iof-table .iof-g-svg .fill{fill:currentColor;stroke:none}.iof-table .iof-combo-svg,.symCell .iof-combo-svg,.symbol .iof-combo-svg{width:17.2px;height:17.2px;color:#000;display:inline-block;vertical-align:middle}</style></head><body>
@@ -9684,7 +9695,7 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 <div class="content"><div class="map-wrap"><div id="participantPlanMap" style="position:relative;z-index:0"></div>${maskImage?`<img class="participant-mask" alt="" src="${maskImage}" style="position:absolute;inset:0;width:100%;height:100%;z-index:350;pointer-events:none">`:""}<svg class="routeOverlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"><g id="courseLines"></g><g id="courseMarkers"></g></svg><div class="mapNorthCompass" aria-label="Norte del plano"><img src="${modernCompassImg}" alt="Brújula MILITOPO"></div></div>
 <div class="iof" style="border:2px solid #ff4fa3!important;color:#ff4fa3!important;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important"><div class="iof-desc-title" style="height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;border-bottom:2px solid #ff4fa3!important;color:#ff4fa3!important;background:#f2f2f2!important">DESCRIPCIÓN IOF</div><div class="iof-head" style="border-bottom:2px solid #ff4fa3!important;color:#ff4fa3!important"><div class="iof-title" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${eventTitle}</div><div class="iof-difficulty" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${difficulty}</div><div class="iof-metrics" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important"><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${routeNumber}</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${distance}</div><div style="color:#ff4fa3!important">${climb}</div></div><div class="iof-letters" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important"><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">A</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">B</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">C</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">D</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">E</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">F</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">G</div><div style="color:#ff4fa3!important">H</div></div></div>
 <table class="iof-table"><colgroup><col class="col-a"><col class="col-b"><col><col><col><col><col><col></colgroup><tbody>${pointData.map(p=>`<tr><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${escapeHtml(String(p.order))}</td><td class="code" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${escapeHtml(p.type==="START"?"SALIDA":p.type==="FINISH"?"META":p.id)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.c)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.d)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.e)}</td><td class="fcell" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.f)}</td><td class="gcell" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.g)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.h)}</td></tr>`).join("")}</tbody></table></div></div>
-<div class="footer"><div class="tech">FICHA TÉCNICA:<br>Evento: ${escapeHtml(state.eventId||"")}<br>Plano: ${escapeHtml(pdfLayerMeta.label)}<br>Escala: ${scaleLabel}<br>Equidistancia: ${contourText}<br>Ventana común: ${Math.round(terrainWidthM)} m × ${Math.round(terrainHeightM)} m = ${windowAreaKm2.toFixed(2)} km²<br>Centro UTM: ${escapeHtml(centerUtm)}<br>Recorrido: ${participant} / ${routeId}</div><div class="note">El deporte de orientación es respetuoso con el medio natural, cuida la naturaleza.</div></div></div>
+<div class="footer"><div class="tech">FICHA TÉCNICA:<br>Evento: ${escapeHtml(state.eventId||"")}<br>Plano: ${escapeHtml(pdfLayerMeta.label)}<br>Escala: ${scaleLabel}<br>Equidistancia: ${contourText}<br>Ventana común: ${Math.round(terrainWidthM)} m × ${Math.round(terrainHeightM)} m = ${windowAreaKm2.toFixed(2)} km²<br>Centro UTM: ${escapeHtml(centerUtm)}<br>Recorrido: ${participant} / ${routeId}</div><div class="note">${member?escapeHtml(member.displayName)+"<br>@"+escapeHtml(member.username):"El deporte de orientación es respetuoso con el medio natural, cuida la naturaleza."}</div></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>
 <script>
 const points=${json}; const commonBounds=${boundsJson}; const pdfLayerKey=${JSON.stringify(pdfLayerKey)}; window.militopoPlanExportBounds=commonBounds; window.militopoPlanExportLayer=pdfLayerKey;
