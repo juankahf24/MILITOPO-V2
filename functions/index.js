@@ -3640,3 +3640,7 @@ exports.privateSupport = onCall({ enforceAppCheck: false },
 const { createRaceChat } = require("./race-chat");
 exports.raceChat = onCall({ enforceAppCheck: false },
   createRaceChat({db, auth, requireVerified, cleanEventId, HttpsError, FieldValue}));
+
+const {createClassicFinish}=require("./classic-finish");
+exports.orientationClassicFinish=onCall({enforceAppCheck:false},
+  createClassicFinish({db,FieldValue,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
