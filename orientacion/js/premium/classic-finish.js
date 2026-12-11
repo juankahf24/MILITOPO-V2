@@ -1,0 +1,103 @@
+const labels={pending:"Sin revisar",ok:"Correcta",missing:"Sin perforar",wrong:"Incorrecta"};
+const escape=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function status(row){
+  if(row.start==null)return "Sin salir";
+  if(row.finish==null)return "En carrera";
+  if(row.marks.length!==row.points.length||row.marks.includes("pending"))return "Pendiente de revisión";
+  return row.marks.every(mark=>mark==="ok")?"Válida":"Tarjeta incompleta";
+}
+function duration(row){
+  const seconds=row.finish-row.start;
+  return Math.floor(seconds/3600)+":"+String(Math.floor(seconds/60)%60).padStart(2,"0")+":"+String(seconds%60).padStart(2,"0");
+}
+function localValue(seconds){
+  if(seconds==null)return "";
+  const d=new Date(seconds*1000);
+  return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,19);
+}
+function ranking(rows){
+  const groups=new Map();
+  for(const row of rows.filter(r=>status(r)==="Válida")){
+    if(!groups.has(row.route))groups.set(row.route,[]);
+    groups.get(row.route).push(row);
+  }
+  if(!groups.size)return "<p>La clasificación aparecerá cuando haya una tarjeta válida con salida y llegada.</p>";
+  return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([route,group])=>{
+    group.sort((a,b)=>(a.finish-a.start)-(b.finish-b.start)||a.slot.localeCompare(b.slot));
+    let rank=0,last=null;
+    return '<section><h3>Recorrido '+escape(route)+'</h3>'+group.map((row,i)=>{
+      const time=row.finish-row.start;if(last!==time){rank=i+1;last=time;}
+      return '<div class="mcf-row"><b>'+rank+'º · '+escape(row.displayName)+'</b><span>'+escape(row.slot)+' · '+duration(row)+'</span></div>';
+    }).join("")+'</section>';
+  }).join("");
+}
+function markDrawing(pin){
+  if(!Array.isArray(pin?.holes))return "";
+  return '<svg viewBox="-8 -8 16 16" aria-label="Patrón de '+escape(pin.id)+'" role="img">'+pin.holes.filter(h=>Number.isFinite(h.x)&&Number.isFinite(h.y)).map(h=>'<circle cx="'+h.x+'" cy="'+h.y+'" r=".65"/>').join("")+'</svg>';
+}
+export function openClassicFinish({eventId,call,isCurrent}){
+  if(document.querySelector(".mcf-dialog"))return;
+  const dialog=document.createElement("dialog");dialog.className="mcf-dialog";dialog.setAttribute("aria-labelledby","mcf-title");
+  dialog.innerHTML='<header><div><small>CONTROL DE META</small><h2 id="mcf-title">Tarjetas clásicas</h2></div><button type="button" data-close aria-label="Cerrar">×</button></header><main></main><p data-status role="status"></p>';
+  const main=dialog.querySelector("main"),note=dialog.querySelector("[data-status]"),opener=document.activeElement;
+  let rows=[],pins=new Map(),mode="cards",editing=null,busy=false,dirty=false;
+  const current=()=>dialog.open&&isCurrent();
+  function valid(){if(current())return true;dialog.close();return false;}
+  function close(){if(!main.inert&&(!dirty||window.confirm("¿Salir sin guardar los cambios de esta tarjeta?")))dialog.close();}
+  dialog.addEventListener("cancel",e=>{e.preventDefault();close();});
+  dialog.querySelector("[data-close]").onclick=close;
+  dialog.addEventListener("close",()=>{dialog.remove();if(opener?.isConnected)opener.focus();},{once:true});
+  document.body.append(dialog);dialog.showModal();
+  function list(){
+    editing=null;dirty=false;
+    main.innerHTML='<nav><button data-tab="cards" aria-pressed="'+(mode==="cards")+'">Participantes</button><button data-tab="rank" aria-pressed="'+(mode==="rank")+'">Clasificación</button></nav>'+
+      (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+escape(r.displayName)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
+      '<button data-refresh>Actualizar lista</button>';
+  }
+  async function load(){
+    if(!valid())return;
+    busy=true;main.innerHTML="";note.textContent="Cargando tarjetas…";
+    try{
+      const data=await call("orientationClassicFinish",{eventId,action:"list"});
+      if(!valid())return;
+      rows=data.rows.sort((a,b)=>a.slot.localeCompare(b.slot,"es",{numeric:true}));pins=new Map(data.pins.map(a=>[a.control,a.pin]));
+      dialog.querySelector("h2").textContent=data.name;note.textContent="";list();
+    }catch(error){if(current()){note.textContent=error.message||"No se pudo cargar la carrera.";main.innerHTML='<button data-refresh>Reintentar</button>';}}
+    finally{busy=false;}
+  }
+  function card(row){
+    editing=row;dirty=false;note.textContent="";
+    const timeField=(key,label)=>'<label>'+label+'<span class="mcf-time"><input type="datetime-local" step="1" data-time="'+key+'" value="'+localValue(row[key])+'"><button type="button" data-now="'+key+'">Ahora</button></span></label>';
+    main.innerHTML='<button data-back>Volver a participantes</button><h3>'+escape(row.displayName)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><form>'+
+      timeField("start","Salida")+timeField("finish","Llegada")+'<fieldset><legend>Corrección por orden de recorrido</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
+      row.points.map((id,i)=>'<label class="mcf-mark"><span>'+String(i+1)+' · '+escape(id)+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Casilla '+(i+1)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
+      '</fieldset><button type="submit" class="mcf-save">Guardar tarjeta</button></form>';
+    const form=main.querySelector("form");
+    const toggle=()=>form.querySelector("fieldset").disabled=!form.querySelector('[data-time="finish"]').value;
+    toggle();form.oninput=()=>{dirty=true;toggle();};
+    form.onsubmit=async e=>{
+      e.preventDefault();if(busy||!valid())return;
+      const read=k=>{const value=form.querySelector('[data-time="'+k+'"]').value;if(value&&row[k]!=null&&value===localValue(row[k]))return row[k];return value?Math.floor(new Date(value).getTime()/1000):null;};
+      const start=read("start"),finish=read("finish"),marks=[...form.querySelectorAll("[data-mark]")].map(s=>s.value);
+      if(finish!==null&&(start===null||finish<start)){note.textContent="Comprueba la salida y la llegada.";return;}
+      busy=true;main.inert=true;note.textContent="Guardando…";
+      try{
+        const result=await call("orientationClassicFinish",{action:"save",eventId,uid:row.uid,version:row.version,start,finish,marks});
+        if(!valid())return;
+        Object.assign(row,{start,finish,marks,version:result.version});list();note.textContent="Tarjeta guardada.";
+      }catch(error){if(current())note.textContent=(error.message||"No se pudo guardar.")+(String(error.code||"").endsWith("aborted")?" Vuelve a participantes y pulsa Actualizar lista.":"");}
+      finally{busy=false;main.inert=false;}
+    };
+  }
+  main.addEventListener("click",e=>{
+    const button=e.target.closest("button");if(!button||busy||!valid())return;
+    const d=button.dataset;
+    if("refresh" in d){load();return;}
+    if("tab" in d){mode=d.tab;note.textContent="";list();return;}
+    if("row" in d){card(rows[Number(d.row)]);return;}
+    if("back" in d&&(!dirty||window.confirm("¿Volver sin guardar los cambios?"))){note.textContent="";list();return;}
+    if("now" in d&&editing){const input=main.querySelector('[data-time="'+d.now+'"]');input.value=localValue(Math.floor(Date.now()/1000));input.dispatchEvent(new Event("input",{bubbles:true}));}
+  });
+  load();
+  return dialog;
+}

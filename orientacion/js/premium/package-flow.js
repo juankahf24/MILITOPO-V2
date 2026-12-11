@@ -138,10 +138,19 @@ function refreshControls(){
  });
 }
 
-async function watchEvent(){const id=currentId();if(id===eventId){refreshControls();watchReview();return}unsub?.();unsub=null;eventId=id;header=null;stopReview();refreshControls();if(!id)return;
+async function watchEvent(){const id=currentId();if(id===eventId){refreshControls();watchReview();return}finishDialog?.close();unsub?.();unsub=null;eventId=id;header=null;stopReview();refreshControls();if(!id)return;
  try{const {firestore}=await globalThis.MILITOPO_V2.firebase();if(id!==eventId)return;unsub=onSnapshot(doc(firestore,'events',id),snap=>{if(id!==eventId)return;header=snap.exists()?snap.data():null;if(header)setRaceInfoContext({...header,eventId:id},true);refreshControls();globalThis.dispatchEvent(new Event("militopo:registration-state"));},()=>{header=null;refreshControls();});}catch(_){header=null;}
 }
-globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
+const isClassic=id=>Boolean(id&&id===currentId()&&eventId===id&&header?.punchMethod==="classic");
+let finishDialog=null;
+async function openFinish(id){
+ const uid=globalThis.MILITOPO_V2_AUTH?.uid;
+ const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
+ if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.11");
+ if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
+}
+globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
 installStyle();setInterval(watchEvent,1200);watchEvent();
 
-globalThis.addEventListener("militopo:v2-auth-ready",()=>{unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});
+globalThis.addEventListener("militopo:v2-auth-ready",()=>{finishDialog?.close();unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});
