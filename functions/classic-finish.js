@@ -1,13 +1,15 @@
 "use strict";
 const {confirmedClassicMembers, confirmedClassicMember} = require("./confirmed-classic");
 
+const {reviewClassic,officialResult}=require("./classic-results");
+
 function createClassicFinish({db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent}) {
   const fail=(code,message)=>{throw new HttpsError(code,message);};
   function context(snapshot,actor) {
     if(!snapshot.exists)fail("not-found","Carrera desconocida.");
     const header=snapshot.data();
     assertManagerForEvent(actor,header);
-    if(header.punchMethod!=="classic"||header.registrationClosed!==true||header.status!=="published"){
+    if(header.punchMethod!=="classic"||header.registrationClosed!==true||!(header.status==="published" || (header.status==="finished" && header.classicResultsVersion===1))){
       fail("failed-precondition","Abre una carrera clásica publicada y cierra sus inscripciones.");
     }
     return header;
@@ -26,13 +28,33 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
     const actor=requireVerified(request),data=request.data||{},ref=db.collection("events").doc(cleanEventId(data.eventId));
     return db.runTransaction(async tx=>{
       const header=context(await tx.get(ref),actor),members=ref.collection("members"),cards=ref.collection("classicCards");
-      if(data.action==="list"){
+      if(header.status==="finished"){
+        if(data.action==="finalize")return {official:true};
+        fail("failed-precondition","La carrera ya tiene resultados oficiales. Consúltalos en Resultados.");
+      }
+      if(["list","previewFinal","finalize"].includes(data.action)){
         const [registered,results]=await Promise.all([confirmedClassicMembers(db,tx,ref),tx.get(cards)]);
         const byMember=new Map(results.docs.map(d=>[d.id,d.data()]));
         const rows=registered.map(d=>{
           const stored=byMember.get(d.uid)||empty();
-          return {...participant(d),start:stored.start,finish:stored.finish,marks:stored.marks,version:stored.version};
+          const runner=participant(d);
+          if(stored.version && (stored.route!==runner.route || JSON.stringify(stored.points)!==JSON.stringify(runner.points))){
+            fail("failed-precondition","La tarjeta guardada no coincide con el recorrido de "+runner.slot+".");
+          }
+          return {...runner,start:stored.start,finish:stored.finish,marks:stored.marks,version:stored.version};
         });
+        if(data.action!=="list"){
+          const review=reviewClassic(rows,fail);
+          if(data.action==="previewFinal")return review;
+          if(data.token!==review.token)fail("aborted","Las tarjetas han cambiado. Revisa el resumen de nuevo.");
+          if(review.counts.withdrawn && data.confirmWithdrawals!==true)fail("failed-precondition","Confirma los abandonos sin llegada.");
+          const at=FieldValue.serverTimestamp();
+          for(const row of rows)tx.create(ref.collection("results").doc(row.uid),officialResult(ref.id,header,row,at));
+          tx.update(ref,{status:"finished",finishedAt:at,updatedAt:at,resultsConsolidatedAt:at,
+            classicResultsVersion:1,classicClosedBy:actor.uid,resultCount:rows.length,resultFinishedCount:review.counts.valid,
+            resultIncompleteCount:review.counts.invalid+review.counts.withdrawn,resultNotStartedCount:review.counts.absent});
+          return {official:true};
+        }
         return {name:header.eventName||ref.id,rows,pins:header.classicPunchAssignments||[]};
       }
       if(data.action!=="save"||typeof data.uid!=="string"||!data.uid||data.uid.length>128||data.uid.includes("/")||['.','..'].includes(data.uid))fail("invalid-argument","Tarjeta desconocida.");
