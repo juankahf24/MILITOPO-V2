@@ -542,3 +542,13 @@ html:root.mp-welcome-canvas {
   from { opacity: 0; transform: translateY(.35em); }
   to { opacity: 1; transform: translateY(0); }
 }
+
+/* Campos táctiles de acceso y Orientación. Mantiene el zoom manual. */
+@layer militopoTouchFields {
+  @media (any-pointer: coarse), (pointer: coarse) {
+    :where(body:not(:has(#topoVisualHud)), #militopoV2AuthOverlay, #m2RunnerDashboard)
+    :is(input:not([type=hidden],[type=radio],[type=checkbox],[type=range],[type=file],[type=color],[type=submit],[type=button],[type=reset],[type=image]), select, textarea, [contenteditable]:not([contenteditable=false])) {
+      font-size: max(16px, 1rem) !important;
+    }
+  }
+}
