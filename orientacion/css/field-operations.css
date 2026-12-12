@@ -32,15 +32,17 @@ dialog.fo::backdrop,dialog.fo-sheet::backdrop{background:#040b08cf}
 .fo .fo-status{padding:7px 14px}
 .fo-status button{font-size:12px;min-height:34px}
 .fo-overview{padding:0 14px 12px;border-bottom:1px solid #edca7d52}
-.fo nav,.fo-ends{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;background:none}
+.fo nav{position:static;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0;padding:0;background:none}
 .fo button[aria-pressed=true],.fo button.gold{background:linear-gradient(130deg,#f7da94,#e9ac45);border-color:#ffeab3;color:#171a10}
 .fo-count{margin:12px 0 5px}
 .fo-count b{color:var(--green)}
 .fo progress{display:block;width:100%;height:8px;accent-color:var(--green);border:0;border-radius:8px;overflow:hidden;margin-bottom:6px}
 .fo progress::-webkit-progress-bar{background:#394231}
 .fo progress::-webkit-progress-value{background:var(--green)}
-.fo .fo-ends{margin-top:9px}
-.fo-ends button{color:var(--tone);font-size:12px;padding:6px 3px;min-height:36px}
+.fo .fo-coords{display:grid;gap:3px;margin:12px 0;padding:10px 12px;border:1px solid #ad935d69;border-radius:12px;background:#101b12}
+.fo-coords dt{font-size:11px;font-weight:750;color:var(--gold);text-transform:uppercase;letter-spacing:.07em}
+.fo-coords dt:not(:first-child){margin-top:5px}
+.fo-coords dd{margin:0;font:650 clamp(13px,3.8vw,16px)/1.4 system-ui;font-variant-numeric:tabular-nums;color:var(--ink)}
 .fo p{margin:8px 0;font:inherit;color:inherit;overflow-wrap:anywhere}
 .fo-overview p{font-size:13px}
 .fo-overview .gold{width:100%}
