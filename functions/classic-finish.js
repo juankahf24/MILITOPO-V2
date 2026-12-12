@@ -17,7 +17,7 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
   function participant(member,header) {
     const courseFormat=header.courseFormat||"linear";
     const points=member.points.filter(id=>!["START","FINISH"].includes(id));
-    if(courseFormat==="free"){
+    if(["score","free"].includes(courseFormat)){
       const assigned=new Set((header.classicPunchAssignments||[]).map(item=>item.control));
       if(!points.length||points.length!==new Set(points).size||points.some(id=>!assigned.has(id))){
         fail("failed-precondition","Revisa las balizas y pinzas de "+member.routeId+".");
@@ -25,7 +25,7 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
       points.sort();
     }
     return {uid:member.uid, username:member.username, displayName:member.displayName, slot:member.participantId,
-      route:member.routeId, courseFormat,points};
+      route:member.routeId, courseFormat,points,scoreRules:courseFormat==="score"?require("./score").routeRules(header.scoreRules,points):null};
   }
   function empty() {return {version:0,start:null,finish:null,marks:[]};}
   function time(value) {

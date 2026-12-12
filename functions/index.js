@@ -1,4 +1,5 @@
 "use strict";
+const {scoreIssue,routeRules,calculateScore,rankScore}=require("./score");
 
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { onCall, HttpsError } = require("firebase-functions/v2/https");
@@ -86,7 +87,7 @@ function publicationStructureVersion(value) {
 
 function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
   const errors = [];
-  if(header?.courseFormat==="free" && !["mobile","classic"].includes(header.punchMethod))errors.push("Elige un método de fichaje válido.");
+  if(["free","score"].includes(header?.courseFormat) && !["mobile","classic"].includes(header.punchMethod))errors.push("Elige un método de fichaje válido.");
   const pointCount = Number(header?.checkpointSyncedCount);
   const routeCount = Number(header?.courseSyncedCount);
   const points = new Map();
@@ -135,6 +136,10 @@ function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
     if (Number.isSafeInteger(perRoute) && perRoute > 0 && ids.length !== perRoute + 2) {
       errors.push(`Cantidad de controles incorrecta en recorrido ${id}.`);
     }
+  }
+  if(header?.courseFormat==="score"){
+    const problem=scoreIssue(header.scoreRules,[...points.keys()]);
+    if(problem)errors.push(problem);
   }
   return errors;
 }
@@ -1400,8 +1405,8 @@ async function buildRunnerControlPlan(eventRef, member, eventId, eventData = nul
     });
   });
   const finishCp = checkpointMap.get("FINISH") || {};
-  const courseFormat=eventData?.courseFormat==="free"?"free":"linear";
-  if(courseFormat==="free" && (!expectedIds.length || new Set(expectedIds).size!==expectedIds.length ||
+  const courseFormat=["free","score"].includes(eventData?.courseFormat)?eventData.courseFormat:"linear";
+  if(courseFormat!=="linear" && (!expectedIds.length || new Set(expectedIds).size!==expectedIds.length ||
     !checkpointMap.has("FINISH") || expectedIds.some(id=>!checkpointMap.has(id)))){
     throw new HttpsError("failed-precondition","Revisa las balizas asignadas antes de iniciar.");
   }
@@ -1409,7 +1414,7 @@ async function buildRunnerControlPlan(eventRef, member, eventId, eventData = nul
     eventId,
     routeId: String(member?.routeId || member?.courseId || "").slice(0, 80) || null,
     participantId: String(member?.participantId || member?.webParticipantId || "").slice(0, 80) || null,
-    courseFormat, expectedCount: expectedIds.length,
+    courseFormat, scoreRules:courseFormat==="score"?routeRules(eventData.scoreRules,expectedIds):null, expectedCount: expectedIds.length,
     ...(eventData?.planMask ? {
       planMask: eventData.planMask,
       mapLayer: eventData.mapSelection?.layer || "mapant",
@@ -1540,7 +1545,7 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
   if (!finishedAtMs && finalStatus === "incomplete" && cutoffAt) finishedAtMs = Math.max(0, Number(cutoffAt || 0)) || null;
   const durationMs = startedAtMs && finishedAtMs ? Math.max(0, finishedAtMs - startedAtMs) : null;
   const routePoints = Array.isArray(member.routePoints) ? member.routePoints.map(x => String(x || "").slice(0, 80)).filter(Boolean).slice(0, 120) : [];
-  const free=eventData.courseFormat==="free";
+  const free=["free","score"].includes(eventData.courseFormat);
   // En orden libre el diario confirmado determina los parciales. Un track cercano
   // a una baliza pendiente no equivale a un fichaje.
   const visited=free?normalizeLiveControlPasses(controlProgressSnap.val()?.passes).map(p=>p.checkpointId):[];
@@ -1558,12 +1563,12 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
   // +15 min por cada control que haya quedado pendiente. Los descartados
   // no se cuentan de nuevo como pendientes.
   const liveCompletedForPenalty = Math.min(Math.max(0, Number(controlAnalysis.expectedCount || 0)), Math.max(0, Number(controlProgress.completedCount || 0)));
-  const pendingControlCount = finalStatus === "not_started" ? 0 : (controlProgressSnap.exists() && controlProgress.finalizationCreatedFromMissing !== true
+  const pendingControlCount = eventData.courseFormat==="score" || finalStatus === "not_started" ? 0 : (controlProgressSnap.exists() && controlProgress.finalizationCreatedFromMissing !== true
     ? Math.max(0, Math.max(0, Number(controlAnalysis.expectedCount || 0)) - liveCompletedForPenalty)
     : Math.max(0, Number(controlAnalysis.missingCount || 0)));
   const penalizedControlCount = discardedControlCount + pendingControlCount;
   const penaltyMs = penalizedControlCount * CONTROL_DISCARD_PENALTY_MS;
-  const officialDurationMs = durationMs == null ? null : durationMs + penaltyMs;
+  const officialDurationMs = durationMs == null || (eventData.courseFormat==="score"&&finalStatus!=="finished") ? null : durationMs + penaltyMs;
   const first = points[0] || null;
   const last = points[points.length - 1] || null;
 
@@ -1586,14 +1591,14 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
     routeNegativeM: normalizeRouteMetric(member.routeNegativeM ?? row.routeNegativeM),
     routeDifficulty: String(member.routeDifficulty || row.routeDifficulty || "").slice(0, 40) || null,
     routeControlCount: Math.max(0, Number(member.routeControlCount ?? row.routeControlCount ?? 0)),
-    courseFormat:eventData.courseFormat||"linear",routePoints:actualRoute,
+    courseFormat:eventData.courseFormat||"linear",routePoints:actualRoute,score:eventData.courseFormat==="score"?calculateScore(eventData.scoreRules,routePoints,visited,durationMs):null,
     controlAnalysisVersion: controlAnalysis.version,
     controlDetectionMethod: controlAnalysis.method,
     controlExpectedCount: controlAnalysis.expectedCount,
     controlDetectedCount: controlAnalysis.detectedCount,
     controlMissingCount: controlAnalysis.missingCount,
     controlCompletionPct: controlAnalysis.completionPct,
-    controlValidation: controlAnalysis.validation,
+    controlValidation: eventData.courseFormat==="score"&&finalStatus==="finished"?"complete":controlAnalysis.validation,
     controlPasses: controlAnalysis.passes,
     controlGpsLiveCount: Math.max(0, Number(controlAnalysis.sourceCounts?.gps || 0)),
     controlQrCount: Math.max(0, Number(controlAnalysis.sourceCounts?.qr || 0)),
@@ -2092,7 +2097,7 @@ exports.runnerStartRace = onCall({ enforceAppCheck: false }, async request => {
       eventId, runId: ctx.runId, uid: ctx.uid,
       routeId: controlPlan.routeId, participantId: controlPlan.participantId,
       expectedCount: controlPlan.expectedCount, completedCount: 0,
-      nextControlId: controlPlan.courseFormat==="free"?null:controlPlan.controls[0]?.checkpointId || "FINISH",
+      nextControlId: ["free","score"].includes(controlPlan.courseFormat)?null:controlPlan.controls[0]?.checkpointId || "FINISH",
       lastControlId: null, lastControlAt: null,
       finishValidated: false, finishPass: null, arrivalAt: null,
       passes: {}, createdAt: now, updatedAt: now
@@ -2155,7 +2160,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
   if (!["racing", "started"].includes(current)) throw new HttpsError("failed-precondition", "Debes estar EN CARRERA para validar balizas.");
 
   const plan = loadedPlan || await buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData);
-  const free = plan.courseFormat==="free";
+  const free = ["free","score"].includes(plan.courseFormat);
   const batch = Array.isArray(rawPasses) ? rawPasses.slice(0, 200).map(row => ({ ...(row || {}) })).sort((a,b) => Number(a?.order || 9999) - Number(b?.order || 9999)) : [];
   const now = Date.now();
   const startedAt = Math.max(0, Number(ctx.participant.startedAt || 0));
@@ -2197,7 +2202,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       const checkpointId = canonicalControlId(raw?.checkpointId);
       if (!checkpointId || checkpointId === "START") { transactionError = "Control no válido."; return; }
       const attemptId = String(raw?.attemptId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100) || randomUUID().replace(/-/g, "");
-      if (free && source==="discard") {transactionError="Todas las balizas son obligatorias en orden libre.";return;}
+      if (free && source==="discard") {transactionError=plan.courseFormat==="score"?"En Score puedes omitir balizas sin descartarlas.":"Todas las balizas son obligatorias en orden libre.";return;}
       if (seenAttempts.has(attemptId)) {
         const saved = [...Object.values(passes), finishPass].filter(Boolean)
           .find(row => String(row.attemptId || "") === attemptId);
@@ -2213,7 +2218,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       let expected = null;
       if (isFinish) {
         if (finishValidated) { seenAttempts.add(attemptId); continue; }
-        if (completedCount < plan.expectedCount) {
+        if (plan.courseFormat!=="score" && completedCount < plan.expectedCount) {
           transactionError = free?"Faltan balizas obligatorias antes de la llegada.": `La siguiente validación es ${plan.controls[completedCount]?.checkpointId || "LLEGADA"}.`;
           return;
         }
@@ -2229,6 +2234,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
           seenAttempts.add(attemptId);
           continue;
         }
+        if(plan.courseFormat==="score"&&finishValidated){transactionError="La llegada ya está registrada.";return;}
         if (!free && routeIndex < completedCount) {
           const stored = passes[`c${String(routeIndex + 1).padStart(3, "0")}`];
           if (canonicalControlId(stored?.checkpointId) === checkpointId) { seenAttempts.add(attemptId); continue; }
@@ -2244,6 +2250,9 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
 
       let passedAtMs = Math.max(0, Number(raw?.passedAtMs || now));
       if (!passedAtMs || passedAtMs > now + 60000 || (startedAt && passedAtMs < startedAt - 60000)) passedAtMs = now;
+      if(plan.courseFormat==="score" && (passedAtMs<startedAt || (isFinish&&Object.values(passes).some(p=>p.passedAtMs>passedAtMs)))){
+        transactionError="Hora de fichaje incompatible con la salida o la llegada.";return;
+      }
       let distanceM = null;
       let allowedRadiusM = null;
       let gpsAccuracyM = null;
@@ -2318,7 +2327,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       routeId: plan.routeId, participantId: plan.participantId,
       expectedCount: plan.expectedCount,
       completedCount,
-      nextControlId: finishValidated ? null : (completedCount < plan.expectedCount ? (plan.courseFormat==="free"?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+      nextControlId: finishValidated ? null : (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
       lastControlId,
       lastControlAt,
       finishValidated,
@@ -2342,11 +2351,12 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
   const controlPenaltyMs = discardedControlCount * CONTROL_DISCARD_PENALTY_MS;
   const commonUpdate = {
     courseFormat:plan.courseFormat,controlExpectedCount: plan.expectedCount,
+    ...(plan.courseFormat==="score"?{score:calculateScore(plan.scoreRules,plan.controls.map(c=>c.checkpointId),progressPasses.map(p=>p.checkpointId),progress.arrivalAt?progress.arrivalAt-startedAt:null)}:{}),
     controlCompletedCount: completedCount,
     discardedControlCount,
     discardedControls: discardedControlIds,
     controlPenaltyMs,
-    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (plan.courseFormat==="free"?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
     lastControlId: progress.lastControlId || null,
     lastControlAt: progress.lastControlAt || null,
     updatedAt: now,
@@ -2416,7 +2426,7 @@ exports.runnerRegisterControlPass = onCall({ enforceAppCheck: false }, async req
   if (!checkpointId || checkpointId === "START") throw new HttpsError("invalid-argument", "Control no válido.");
 
   const plan = await buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData);
-  if(plan.courseFormat==="free"){
+  if(["free","score"].includes(plan.courseFormat)){
     const response=await syncRunnerControlPassBatchInternal(identity,eventId,[request.data],ctx,undefined,plan);
     const saved=checkpointId==="FINISH"?response.progress.finishPass:Object.values(response.progress.passes||{}).find(p=>p.checkpointId===checkpointId);
     return {...response,checkpointId,order:saved.order,pass:saved};
@@ -2596,7 +2606,7 @@ exports.runnerRegisterControlPass = onCall({ enforceAppCheck: false }, async req
   const commonUpdate = {
     courseFormat:plan.courseFormat,controlExpectedCount: plan.expectedCount,
     controlCompletedCount: completedCount,
-    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (plan.courseFormat==="free"?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
     lastControlId: progress.lastControlId || checkpointId,
     lastControlAt: progress.lastControlAt || passedAtMs,
     lastControlSource: accepted?.source || source,
@@ -2874,7 +2884,7 @@ exports.getRunnerLiveEvents = onCall({ enforceAppCheck: false }, async request =
         description: String((data.description) || "").trim().slice(0, 500),
         raceDesign: raceDesignCounts(data),
         punchMethod: data.punchMethod || "mobile",
-        courseFormat:data.courseFormat||"linear",
+        courseFormat:data.courseFormat||"linear",scoreRules:data.courseFormat==="score"&&memberData.routePoints?.length?routeRules(data.scoreRules,memberData.routePoints):null,
         ownerUid,
         status,
         liveRunId: String(activeRun.runId || data.liveRunId || ""),
@@ -2943,7 +2953,7 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           eventName: String(row.eventName || eventData.eventName || "Carrera de orientación").slice(0, 140),
           description: String((eventData.description ?? row.description) || "").trim().slice(0, 500),
           raceDesign: raceDesignCounts(eventData),
-          courseFormat:row.courseFormat||"linear",...(row.punchMethod==="classic"?{classicOutcome:row.classicOutcome,routeId:row.routeId,controlExpectedCount:row.controlExpectedCount,controlDetectedCount:row.controlDetectedCount}:{}),
+          courseFormat:row.courseFormat||"linear",score:row.score||null,...(row.punchMethod==="classic"?{classicOutcome:row.classicOutcome,routeId:row.routeId,controlExpectedCount:row.controlExpectedCount,controlDetectedCount:row.controlDetectedCount}:{}),
           eventStatus: String(eventData.status || "").toLowerCase(),
           ownerUid: String(row.ownerUid || eventData.ownerUid || "").slice(0, 160),
           runId: String(row.runId || "").slice(0, 180),
@@ -3047,7 +3057,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     if(result.punchMethod==="classic"){
       const points=Array.isArray(result.routePoints)?result.routePoints:[];
       return {ok:true,event:{eventId,eventName:result.eventName,description:eventData.description||"",status:eventData.status},
-        result:{courseFormat:result.courseFormat||"linear",classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
+        result:{courseFormat:result.courseFormat||"linear",score:result.score||null,classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
           durationMs:result.durationMs,officialDurationMs:result.officialDurationMs,startedAtMs:result.startedAtMs,finishedAtMs:result.finishedAtMs,
           controlExpectedCount:points.length,controlDetectedCount:result.controlDetectedCount},
         controlPasses:points.map((checkpointId,i)=>({checkpointId,order:i+1,mark:result.classicMarks?.[i]||"pending"})),track:[]};
@@ -3178,7 +3188,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         ? member.routePoints
         : (Array.isArray(selectedCourse?.points) ? selectedCourse.points : []);
     const recomputedTrackAnalysis = analyzeControlPasses(track, effectiveRoutePoints, checkpoints, startedAtMs, finishedAtMs);
-    const hasStoredLiveValidation = result.courseFormat==="free" || String(result.controlDetectionMethod || "").includes("live_gps_qr");
+    const hasStoredLiveValidation = ["free","score"].includes(result.courseFormat) || String(result.controlDetectionMethod || "").includes("live_gps_qr");
     const controlAnalysis = hasStoredLiveValidation && Array.isArray(result.controlPasses)
       ? {
           ...recomputedTrackAnalysis,
@@ -3209,7 +3219,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     const avgSpeedKmh = hours > 0 ? Math.round(((distanceM / 1000) / hours) * 100) / 100 : null;
     const paceMinKm = durationMs && distanceM > 0 ? Math.round(((durationMs / 60000) / (distanceM / 1000)) * 100) / 100 : null;
 
-    const itineraryAnalysis = result.courseFormat==="free"?{version:1,available:false,reason:"Orden libre · no hay un itinerario de referencia."}:["finished", "archived"].includes(String(eventData.status || "").toLowerCase())
+    const itineraryAnalysis = ["free","score"].includes(result.courseFormat)?{version:1,available:false,reason:"Orden libre · no hay un itinerario de referencia."}:["finished", "archived"].includes(String(eventData.status || "").toLowerCase())
       ? (selectedCourse && (!explicitCourseId || explicitCourseId === selectedCourse.courseId)
         ? analyzeItinerary({
             itinerary: eventData.premiumItineraries?.[selectedCourse.courseId],
@@ -3235,7 +3245,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         participantCount: Math.max(0, Number(eventData.participantCount || 0))
       },
       result: {
-        courseFormat:result.courseFormat||"linear", runnerUid: uid,
+        courseFormat:result.courseFormat||"linear",score:result.score||null, runnerUid: uid,
         runId: String(result.runId || "").slice(0, 180),
         status: ["finished", "incomplete", "not_started"].includes(String(result.status || "")) ? String(result.status) : "not_started",
         startedAtMs: startedAtMs || null,
@@ -3248,10 +3258,10 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         penalizedControlCount: Math.max(0, Number(result.penalizedControlCount ?? ((Number(result.pendingControlCount ?? result.controlMissingCount ?? controlAnalysis.missingCount)||0)+(Number(result.discardedControlCount)||0)))),
         discardedControls: Array.isArray(result.discardedControls) ? result.discardedControls.slice(0,120) : [],
         trackDistanceM: distanceM,
-        reducedDistanceKm:result.courseFormat==="free"?null:reducedDistanceKm,
+        reducedDistanceKm:["free","score"].includes(result.courseFormat)?null:reducedDistanceKm,
         courseId: selectedCourse?.courseId || explicitCourseId || null,
-        courseDifficulty: result.courseFormat==="free"?null:String(selectedCourse?.metrics?.difficulty || "").slice(0, 40) || null,
-        coursePositiveM: result.courseFormat==="free"?null:Number.isFinite(Number(selectedCourse?.metrics?.positiveM)) ? Number(selectedCourse.metrics.positiveM) : null,
+        courseDifficulty: ["free","score"].includes(result.courseFormat)?null:String(selectedCourse?.metrics?.difficulty || "").slice(0, 40) || null,
+        coursePositiveM: ["free","score"].includes(result.courseFormat)?null:Number.isFinite(Number(selectedCourse?.metrics?.positiveM)) ? Number(selectedCourse.metrics.positiveM) : null,
         courseMatch: courseMatch || null,
         trackPointCount: Math.max(0, Number(result.trackPointCount || track.length)),
         trackChunkCount: Math.max(0, Number(result.trackChunkCount || chunks.length)),
@@ -3306,6 +3316,7 @@ function h5RunnerLabel(row = {}) {
   return String(row.participantId || "Corredor");
 }
 function h5Duration(row = {}) {
+  if(row.score && row.status!=="finished")return null;
   if(row.classicOutcome && row.classicOutcome!=="valid")return null;
   // F2.22: un resultado sin cronometraje no equivale a 00:00:00.
   if (row.officialDurationMs != null && String(row.officialDurationMs).trim() !== "") {
@@ -3318,6 +3329,7 @@ function h5Duration(row = {}) {
   return Number.isFinite(real) && real >= 0 && Number.isFinite(penalty) && penalty >= 0 ? real + penalty : null;
 }
 function h5RankRows(rows) {
+  if(rows.some(r=>r.courseFormat==="score"))return rankScore(rows);
   const statusOrder = { finished: 0, incomplete: 1, not_started: 2 };
   const sorted = [...rows].sort((a, b) => {
     const sa = statusOrder[h5ResultStatus(a.status)] ?? 9;
@@ -3359,7 +3371,7 @@ function h5RankRows(rows) {
   });
 }
 function h5PublicRow(row = {}) {
-  return {
+  return {score:row.score||null,
     runnerUid: String(row.runnerUid || row.uid || "").slice(0, 180),
     participantId: String(row.participantId || "").slice(0, 80) || null,
     routeId: String(row.routeId || "").slice(0, 80) || null,
@@ -3404,10 +3416,10 @@ async function buildEventClassification(eventRef, eventData) {
     const metrics = row.metrics && typeof row.metrics === "object" ? row.metrics : {};
     courseById.set(routeId, {
       routeId,
-      routeDistanceKm: eventData.courseFormat==="free"?null:normalizeRouteMetric(metrics.distanceKm),
-      routePositiveM: eventData.courseFormat==="free"?null:normalizeRouteMetric(metrics.positiveM),
-      routeNegativeM: eventData.courseFormat==="free"?null:normalizeRouteMetric(metrics.negativeM),
-      routeDifficulty: eventData.courseFormat==="free"?null:String(metrics.difficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.distanceKm),
+      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.positiveM),
+      routeNegativeM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.negativeM),
+      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(metrics.difficulty || "").slice(0, 40) || null,
       routeControlCount: routeControlCount(row.points)
     });
   });
@@ -3441,7 +3453,7 @@ async function buildEventClassification(eventRef, eventData) {
       displayName: String(result.displayName || member.displayName || profile.displayName || "").slice(0, 120) || null,
       username: String(result.username || member.username || profile.usernameKey || profile.username || "").replace(/^@/, "").slice(0, 40) || null,
       photoURL: String(profile.photoURL || result.photoURL || member.photoURL || "").slice(0, 1800) || null,
-      courseFormat:eventData.courseFormat||"linear",classicOutcome: result.classicOutcome || null,
+      courseFormat:eventData.courseFormat||"linear",score:result.score||null,classicOutcome: result.classicOutcome || null,
       status: hasResult ? h5ResultStatus(result.status) : "not_started",
       durationMs: hasResult && result.durationMs != null ? Math.max(0, Number(result.durationMs || 0)) : null,
       officialDurationMs: hasResult ? h5Duration(result) : null,
@@ -3453,10 +3465,10 @@ async function buildEventClassification(eventRef, eventData) {
       startedAtMs: hasResult ? (Math.max(0, Number(result.startedAtMs || 0)) || null) : null,
       finishedAtMs: hasResult ? (Math.max(0, Number(result.finishedAtMs || 0)) || null) : null,
       trackDistanceM: hasResult ? Math.max(0, Number(result.trackDistanceM || 0)) : 0,
-      routeDistanceKm: eventData.courseFormat==="free"?null:normalizeRouteMetric(result.routeDistanceKm ?? member.routeDistanceKm ?? course.routeDistanceKm),
-      routePositiveM: eventData.courseFormat==="free"?null:normalizeRouteMetric(result.routePositiveM ?? member.routePositiveM ?? course.routePositiveM),
-      routeNegativeM: eventData.courseFormat==="free"?null:normalizeRouteMetric(result.routeNegativeM ?? member.routeNegativeM ?? course.routeNegativeM),
-      routeDifficulty: eventData.courseFormat==="free"?null:String(result.routeDifficulty || member.routeDifficulty || course.routeDifficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeDistanceKm ?? member.routeDistanceKm ?? course.routeDistanceKm),
+      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routePositiveM ?? member.routePositiveM ?? course.routePositiveM),
+      routeNegativeM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeNegativeM ?? member.routeNegativeM ?? course.routeNegativeM),
+      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(result.routeDifficulty || member.routeDifficulty || course.routeDifficulty || "").slice(0, 40) || null,
       routeControlCount: Math.max(0, Number(result.routeControlCount ?? member.routeControlCount ?? course.routeControlCount ?? 0)),
       controlExpectedCount: Math.max(0, Number(result.controlExpectedCount || 0)),
       controlDetectedCount: Math.max(0, Number(result.controlDetectedCount || 0)),
@@ -3477,13 +3489,13 @@ async function buildEventClassification(eventRef, eventData) {
       routeId,
       participantCount: ranked.length,
       finishedCount: ranked.filter(row => row.status === "finished").length,
-      routeDistanceKm: eventData.courseFormat==="free"?null:normalizeRouteMetric(course.routeDistanceKm ?? ranked[0]?.routeDistanceKm),
-      routePositiveM: eventData.courseFormat==="free"?null:normalizeRouteMetric(course.routePositiveM ?? ranked[0]?.routePositiveM),
-      routeDifficulty: eventData.courseFormat==="free"?null:String(course.routeDifficulty || ranked[0]?.routeDifficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routeDistanceKm ?? ranked[0]?.routeDistanceKm),
+      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routePositiveM ?? ranked[0]?.routePositiveM),
+      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(course.routeDifficulty || ranked[0]?.routeDifficulty || "").slice(0, 40) || null,
       routeControlCount: Math.max(0, Number(course.routeControlCount ?? ranked[0]?.routeControlCount ?? 0))
     });
   }
-  if((eventData.punchMethod==="classic"||eventData.courseFormat==="free") && routeIds.length>1){
+  if((eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) && routeIds.length>1){
     return {general:routeIds.flatMap(id=>byRoute[id].map(row=>({...row,rank:null,gapToLeaderMs:null}))),byRoute,routes:routeSummary};
   }
   return { general, byRoute, routes: routeSummary };
@@ -3539,13 +3551,13 @@ exports.getEventClassification = onCall({ enforceAppCheck: false, timeoutSeconds
         generalRank: myGeneral.rank == null ? null : (Number.isFinite(Number(myGeneral.rank)) ? Number(myGeneral.rank) : null),
         generalCount: built.general.length,
         generalFinishedCount: built.general.filter(row => row.status === "finished").length,
-        generalRankedCount: built.general.filter(row => (eventData.punchMethod==="classic"||eventData.courseFormat==="free") ? row.rank!=null : row.status !== "not_started").length,
+        generalRankedCount: built.general.filter(row => (eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) ? row.rank!=null : row.status !== "not_started").length,
         generalGapMs: myGeneral.gapToLeaderMs == null ? null : (Number.isFinite(Number(myGeneral.gapToLeaderMs)) ? Number(myGeneral.gapToLeaderMs) : null),
         routeId: myGeneral.routeId || null,
         routeRank: myRoute?.rank == null ? null : (Number.isFinite(Number(myRoute.rank)) ? Number(myRoute.rank) : null),
         routeCount: myRouteRows.length,
         routeFinishedCount: myRouteRows.filter(row => row.status === "finished").length,
-        routeRankedCount: myRouteRows.filter(row => (eventData.punchMethod==="classic"||eventData.courseFormat==="free") ? row.rank!=null : row.status !== "not_started").length,
+        routeRankedCount: myRouteRows.filter(row => (eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) ? row.rank!=null : row.status !== "not_started").length,
         routeGapMs: myRoute?.gapToLeaderMs == null ? null : (Number.isFinite(Number(myRoute.gapToLeaderMs)) ? Number(myRoute.gapToLeaderMs) : null)
       } : null
     };
@@ -3688,10 +3700,10 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
       requireClassicIdentities(confirmed,report);
       const courseFormat=header.courseFormat||"linear";
       const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat}));
-      return {ok:true,eventId,punchMethod:"classic",courseFormat,rosterVersion:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+      return {ok:true,eventId,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
     }
     const members=await tx.get(ref.collection("members"));
-    return {ok:true,eventId,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
+    return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
   });
 });
 
