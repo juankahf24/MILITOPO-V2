@@ -1161,7 +1161,7 @@ function renderPointsTable(){
    El cargador limita el zoom de origen, reutiliza imágenes y recupera fallos. */
 function createMapantWmtsLayer(options={}){
     const maxZoom=Number(options.maxZoom||22);
-    const layer=globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,
+    const layer=globalThis.MILITOPO_MAPANT.create(L,{maxNativeZoom:18,detectRetina:false,
         layers:'spain_mapant',
         styles:'',
         format:'image/png',
@@ -9709,7 +9709,7 @@ function createPdfSelectedLayer(key){
     if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:17,maxZoom:25});
     if(key==='pnoa')return L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg',{maxNativeZoom:19,maxZoom:25});
     if(key==='custom')return L.layerGroup();
-    return globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,layers:'spain_mapant',styles:'',format:'image/png',transparent:false,version:'1.1.1',attribution:'© MapAnt / Trailmap',minZoom:0,maxZoom:22,tileSize:256,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:6});
+    return globalThis.MILITOPO_MAPANT.create(L,{maxNativeZoom:18,detectRetina:false,layers:'spain_mapant',styles:'',format:'image/png',transparent:false,version:'1.1.1',attribution:'© MapAnt / Trailmap',minZoom:0,maxZoom:22,tileSize:256,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:6});
 }
 try{if(map)createPdfSelectedLayer(pdfLayerKey).addTo(map)}catch(error){console.warn("Fondo previo no disponible",error)}
 const bounds=[[commonBounds.south,commonBounds.west],[commonBounds.north,commonBounds.east]];
