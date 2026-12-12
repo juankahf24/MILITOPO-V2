@@ -561,8 +561,9 @@ function routeSlotPayload(slot) {
   };
 }
 
-async function loadRouteCatalog(eventRef, eventData = {}) {
-  const coursesSnap = await eventRef.collection("courses").get();
+async function loadRouteCatalog(eventRef, eventData = {}, tx = null) {
+  const routes = eventRef.collection("courses");
+  const coursesSnap = await (tx ? tx.get(routes) : routes.get());
   const courses = [];
   coursesSnap.forEach(docSnap => {
     const row = docSnap.data() || {};
@@ -742,6 +743,40 @@ async function appendInvitationAudit(action, actorUid, extra) {
   }
 }
 
+// Direct invitations and shared links reserve the same slots under the same lock.
+async function assignInvitedRunner({tx, eventRef, memberRef, stateRef, assignmentSnap,
+  catalog, member, memberSnap, uid, profile, tokenEmail, invite, invitationId}) {
+  const stateData = assignmentSnap.exists ? (assignmentSnap.data() || {}) : {};
+  const assignments = stateData.assignments && typeof stateData.assignments === "object" ? { ...stateData.assignments } : {};
+  const reserved = await existingParticipantReservations(eventRef, uid, tx);
+  const summary = resolveMemberRouteAssignment(catalog, member, assignments, reserved, uid);
+
+  assignments[summary.participantId] = { uid, routeId: summary.routeId };
+  const memberPayload = {
+    uid,
+    email: tokenEmail || String(profile.email || "").slice(0, 180) || null,
+    username: String(profile.usernameKey || profile.username || invite.targetUsername || "").replace(/^@/, "").slice(0, 40) || null,
+    displayName: String(profile.displayName || invite.targetDisplayName || "").slice(0, 120) || null,
+    role: "runner",
+    status: "active",
+    invitationId,
+    ...summary,
+    routeAssignedAt: member.routeAssignedAt || FieldValue.serverTimestamp(),
+    routeAssignmentSource: member.routeAssignmentSource || "automatic",
+    updatedAt: FieldValue.serverTimestamp()
+  };
+  if (!memberSnap.exists) memberPayload.joinedAt = FieldValue.serverTimestamp();
+  tx.set(memberRef, memberPayload, { merge: true });
+  tx.set(stateRef, { schemaVersion: 1, assignments, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+  return summary;
+}
+
+const {createRaceLink} = require("./race-link");
+exports.orientationRaceLink = onCall({ enforceAppCheck: false }, createRaceLink({
+  db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent,
+  loadRouteCatalog, assignInvitedRunner, appendInvitationAudit
+}));
+
 exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
   const uid = String(identity.uid || "").trim();
@@ -793,28 +828,8 @@ exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request =>
       }
       return memberRouteSummary(member);
     }
-    const stateData = assignmentSnap.exists ? (assignmentSnap.data() || {}) : {};
-    const assignments = stateData.assignments && typeof stateData.assignments === "object" ? { ...stateData.assignments } : {};
-    const reserved = await existingParticipantReservations(eventRef, uid, tx);
-    const summary = resolveMemberRouteAssignment(catalog, member, assignments, reserved, uid);
-
-    assignments[summary.participantId] = { uid, routeId: summary.routeId };
-    const memberPayload = {
-      uid,
-      email: tokenEmail || String(profile.email || "").slice(0, 180) || null,
-      username: String(profile.usernameKey || profile.username || invite.targetUsername || "").replace(/^@/, "").slice(0, 40) || null,
-      displayName: String(profile.displayName || invite.targetDisplayName || "").slice(0, 120) || null,
-      role: "runner",
-      status: "active",
-      invitationId,
-      ...summary,
-      routeAssignedAt: member.routeAssignedAt || FieldValue.serverTimestamp(),
-      routeAssignmentSource: member.routeAssignmentSource || "automatic",
-      updatedAt: FieldValue.serverTimestamp()
-    };
-    if (!memberSnap.exists) memberPayload.joinedAt = FieldValue.serverTimestamp();
-    tx.set(memberRef, memberPayload, { merge: true });
-    tx.set(stateRef, { schemaVersion: 1, assignments, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    const summary = await assignInvitedRunner({tx, eventRef, memberRef, stateRef, assignmentSnap,
+      catalog, member, memberSnap, uid, profile, tokenEmail, invite, invitationId});
     if (inviteStatus === "pending" || !uidMatches) {
       const inviteUpdate = { status: "accepted", targetUid: uid, acceptedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp() };
       tx.set(inviteRef, inviteUpdate, { merge: true });
