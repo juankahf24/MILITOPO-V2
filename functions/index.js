@@ -3718,3 +3718,7 @@ exports.raceChat = onCall({ enforceAppCheck: false },
 const {createClassicFinish}=require("./classic-finish");
 exports.orientationClassicFinish=onCall({enforceAppCheck:false},
   createClassicFinish({db,FieldValue,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
+
+const {createFieldOperations}=require("./field-operations");
+exports.orientationFieldOperations=onCall({enforceAppCheck:false},
+  createFieldOperations({db,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
