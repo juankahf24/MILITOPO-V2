@@ -86,6 +86,13 @@ function fmtDuration(ms) {
 function updateClockCell(cell, value) {
   if (cell && cell.textContent !== value) cell.textContent = value;
 }
+function liveScore(gross,raw){
+  const rules=state.scoreRules;
+  if(!rules)return "";
+  const remaining=rules.minutes*60000-raw;
+  const deduction=Math.ceil(Math.max(0,-remaining)/60000)*rules.penalty;
+  return Math.max(0,gross-deduction)+" pts · "+(remaining<0?"Retraso ":"Quedan ")+fmtDuration(Math.abs(remaining));
+}
 function refreshOfficialClocks() {
   document.querySelectorAll("#m2F2CBody tr[data-started-at]").forEach(tr => {
     const start = Number(tr.dataset.startedAt || 0);
@@ -96,6 +103,8 @@ function refreshOfficialClocks() {
     const rawEl = tr.querySelector("[data-role='real-time']");
     const officialEl = tr.querySelector("[data-role='official-time']");
     const syncEl = tr.querySelector("[data-role='last-sync']");
+    const scoreEl=tr.querySelector("[data-score-gross]");
+    if(scoreEl)scoreEl.textContent=liveScore(Number(scoreEl.dataset.scoreGross),raw);
     if (rawEl) rawEl.dataset.sortValue = String(raw);
     if (officialEl) officialEl.dataset.sortValue = String(raw + penalty);
     if (rawEl) updateClockCell(rawEl, fmtDuration(raw));
@@ -446,7 +455,7 @@ function render() {
     return `<tr data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
       <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
       <td><span class="m2-f2c-state ${cls}">${esc(label)}</span></td>
-      <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
+      <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${state.courseFormat==="score"?`<small style="display:block" data-score-gross="${Number(row.score?.gross||0)}">${esc(liveScore(Number(row.score?.gross||0),rawDuration||0))}</small>`:(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
       <td><strong>${pendingControls}</strong></td>
       <td><strong>${discardedControls}</strong></td>
       <td class="m2-f2c-time" data-role="official-time" data-sort-value="${esc(finalOfficial ?? "")}">${finalOfficial == null ? "—" : fmtDuration(finalOfficial)}</td>
@@ -476,7 +485,7 @@ async function resolveOwner(eventId) {
   const ownerUid = String(data.ownerUid || "").trim();
   if (!ownerUid) throw new Error("EVENT_OWNER_MISSING");
   if (roleOf() !== "super_admin" && ownerUid !== String(state.auth?.uid || "")) throw new Error("EVENT_NOT_OWNED");
-  state.courseFormat=data.courseFormat||"linear";
+  state.courseFormat=data.courseFormat||"linear";state.scoreRules=data.scoreRules||null;
   state.eventStatus = String(data.status || "draft").toLowerCase();
   return ownerUid;
 }
