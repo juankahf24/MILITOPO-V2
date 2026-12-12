@@ -9,6 +9,8 @@
   const workerUrl = new URL(swPath, location.href).href;
   const guardCache = "militopo-v2-update-guard";
   const guardPaths = ["__militopo_active_race_lock__", "orientacion/participante/__militopo_active_race_lock__"];
+  const orientation=/\/orientacion\/(?:participante\/)?sw\.js$/.test(workerUrl);
+  let manual=false,checking=false,manualTimeout;
   let registration = null, requested = false, notice = null, versionLabels = [];
   let versionTimer, activationTimer;
   const versionName = buildId => /^\d+\.\d+\.\d+$/.test(buildId) ? `v${buildId}` : buildId;
@@ -42,6 +44,17 @@
         font:"500 10px system-ui,sans-serif", border:"1px solid rgba(190,204,180,.24)",
         borderRadius:"7px", padding:"4px 8px", pointerEvents:"none"
       });
+      if(orientation){
+        label.tabIndex=0;
+        label.style.pointerEvents="auto";
+        label.style.cursor="pointer";
+        label.title="Comprobar actualización";
+        label.setAttribute("aria-description","Pulsa para buscar actualizaciones");
+        label.addEventListener("click",checkManually);
+        label.addEventListener("keydown",event=>{
+          if(event.key==="Enter"||event.key===" "){event.preventDefault();checkManually();}
+        });
+      }
       // Inmediatamente después del encabezado; participa en el scroll de
       // Organizador, Corredor y Topografía, sin tapar sus botones o mapas.
       const header = Array.from(host.children).find(child => child.tagName === "HEADER" || child.classList.contains("header"));
@@ -94,7 +107,7 @@
     if (event.source === navigator.serviceWorker.controller) {
       clearTimeout(versionTimer);
       showVersion(buildId === pageRelease
-        ? `${pageName} · activa`
+        ? `${pageName} · activa${orientation?" ↻":""}`
         : `${pageName} · caché ${versionName(buildId)} · recarga pendiente`);
     } else if (event.source === registration?.waiting && notice && !requested) {
       notice.firstElementChild.textContent = `Disponible MILITOPO ${versionName(buildId)}`;
@@ -124,6 +137,7 @@
     return node.getClientRects().length>0;
   }
   function accountScreenReady() {
+    if(manual&&orientation)return true;
     if(!globalThis.MILITOPO_V2_AUTH?.uid)return false;
     if(visible(document.getElementById("militopoV2AuthOverlay"))||visible(document.getElementById("militopoOrientationModes")))return false;
     if(document.documentElement.classList.contains("mp-cross-hold")||globalThis.MILITOPO_TRANSITION?.active?.())return false;
@@ -133,7 +147,40 @@
     const organizer=document.getElementById("militopoPremiumHome");
     return Boolean(organizer?.classList.contains("is-open")&&visible(organizer.querySelector("header")));
   }
-  function clearNotice() { notice?.remove(); notice = null; }
+  function clearNotice() { manual=false;notice?.remove(); notice = null; }
+  async function checkManually(){
+    if(checking||requested)return;
+    checking=true;
+    clearTimeout(manualTimeout);
+    try{
+      if(!navigator.onLine){showVersion("Sin conexión · reintentar");return;}
+      if(await hasActiveRace()){showVersion("Actualización aplazada · carrera activa");return;}
+      showVersion("Buscando actualización…");
+      if(!registration)watch(await navigator.serviceWorker.register(swPath,{updateViaCache:"none"}));
+      if(!registration.waiting&&!registration.installing)await registration.update();
+      const worker=registration.installing;
+      if(worker){
+        showVersion("Descargando…");
+        await new Promise((resolve,reject)=>{
+          const timer=setTimeout(()=>done(false),45000);
+          function done(ok){clearTimeout(timer);worker.removeEventListener("statechange",changed);ok?resolve():reject();}
+          function changed(){
+            if(worker.state==="redundant")done(false);
+            else if(worker.state!=="installing")done(true);
+          }
+          worker.addEventListener("statechange",changed);changed();
+        });
+      }
+      if(registration.waiting){
+        dismissedWorker=null;manual=true;
+        await showIfWaiting();
+        showVersion(notice?"Actualización disponible":"Actualización aplazada");
+      }else if(registration.active && registration.active!==navigator.serviceWorker.controller){
+        showVersion("Nueva versión activa · vuelve a abrir");
+      }else showVersion(pageName+" · sin novedades");
+    }catch(_){showVersion("No se pudo actualizar · reintentar");}
+    finally{checking=false;manualTimeout=setTimeout(requestActiveVersion,6500);if(!notice)manual=false;}
+  }
   function refreshNotice(){
     if(noticeFrame || (!notice && !hasWaitingUpdate()))return;
     noticeFrame=requestAnimationFrame(()=>{noticeFrame=0;if(!accountScreenReady())clearNotice();else void showIfWaiting();});
@@ -196,7 +243,13 @@
       watchAccountIfUpdating();
       installing?.addEventListener("statechange", () => {
         watchAccountIfUpdating();
-        if (installing.state === "installed") showIfWaiting();
+        if (installing.state === "installed") {
+          void showIfWaiting();
+          setTimeout(refreshNotice,500);
+        }
+        if(orientation && installing.state==="redundant" && !registration.waiting && !requested){
+          hasActiveRace().then(active=>showVersion(active?"Actualización aplazada · carrera activa":pageName+" · reintentar ↻"));
+        }
       });
     }
     reg.addEventListener("updatefound", watchInstalling);
@@ -233,6 +286,18 @@
       await reg.update().catch(()=>{});
       await showIfWaiting();
     } catch (_) { /* La app sigue funcionando con su versión existente. */ }
+  }
+  if(orientation){
+    // Una transición puede terminar sin modificar el DOM observado.
+    setInterval(()=>{
+      if(document.visibilityState!=="visible"||!navigator.onLine||requested||checking||!registration)return;
+      if(registration.waiting){refreshNotice();return;}
+      if(!registration.installing&&Date.now()-lastForegroundCheck>=300000){
+        lastForegroundCheck=Date.now();
+        hasActiveRace().then(active=>{if(!active)registration.update().catch(()=>{});});
+      }
+    },15000);
+    lastForegroundCheck=Date.now();
   }
   void registerUpdater();
   requestActiveVersion();
