@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.15";
+const BUILD_ID="2.1.16";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -33,7 +33,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "../js/v2/ui/pwa-update.js?v=2.1.6",
+  "../js/v2/ui/pwa-update.js?v=2.1.16",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
   "./css/r1-shell.css?v=2.1.0",
@@ -43,14 +43,14 @@ const CORE_ASSETS=[
   "./css/premium-home.css?v=2.0.78",
   "./css/orientation-modes.css?v=2.0.78",
   "./css/premium-builder.css?v=2.1.10",
-  "./js/app.js?v=2.1.15",
-  "./js/premium/package-flow.js?v=2.1.15",
+  "./js/app.js?v=2.1.16",
+  "./js/premium/package-flow.js?v=2.1.16",
   "./js/ui/r1-shell.js?v=2.1.0",
   "./js/ui/r8-super-admin.js?v=2.1.8",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
-  "./js/premium/premium-builder.js?v=2.1.15",
+  "./js/premium/premium-builder.js?v=2.1.16",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.15",
   "./css/classic-finish.css?v=2.1.11",
@@ -68,8 +68,8 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.15",
-  "./js/pdf/pdf-professional.js?v=2.1.15",
+  "./js/core/app-main.js?v=2.1.16",
+  "./js/pdf/pdf-professional.js?v=2.1.16",
   "./js/results/results-v16.js?v=militopo-r5b-utm-atak-20261019",
   "./js/results/results-classification-fix.js?v=2.0.26",
   "./js/config/plan-assets.js?v=v77-reset-seguro-wakelock-20260919",
@@ -98,9 +98,9 @@ const CORE_ASSETS=[
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/ui/observe-visible.js?v=2.0.86",
-  "../js/v2/live/organizer-monitor.js?v=2.1.0",
+  "../js/v2/live/organizer-monitor.js?v=2.1.16",
   "../js/v2/live/organizer-live-map.js?v=2.1.4",
-  "../js/v2/data/event-results.js?v=2.1.14"
+  "../js/v2/data/event-results.js?v=2.1.16"
 ];
 
 const FIREBASE_SDK_ASSETS=[
@@ -142,6 +142,34 @@ function isAppCode(url,req){
   return /\.(?:js|css|html?)$/i.test(url.pathname)||url.pathname.endsWith("/orientacion/")||url.pathname.endsWith("/MILITOPO-V2/");
 }
 
+// Descargas limitadas con reintento para no saturar conexiones móviles.
+// Una instalación incompleta nunca sustituye a la caché activa.
+async function installShell(cache,paths){
+  const pending=[...new Set(paths)];
+  async function download(){
+    while(pending.length){
+      const path=pending.shift();
+      for(let attempt=0;;attempt++){
+        try{
+          const url=new URL(path,self.registration.scope);
+          const response=await fetch(url.href,{cache:"no-store"});
+          if(!response.ok||response.status===206)throw Error(path);
+          if(path==="./"||path==="./index.html"||path==="./runner.html"){
+            if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
+          }
+          if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
+          await cache.put(url.href,response);
+          break;
+        }catch(error){
+          if(attempt>=2)throw error;
+          await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({length:6},download));
+}
+
 self.addEventListener("install",event=>{
   /* La página actual no se recarga sola; el SW nuevo queda listo para la siguiente
      navegación, evitando tener que borrar manualmente la caché del navegador. */
@@ -150,7 +178,7 @@ self.addEventListener("install",event=>{
     if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
     const cache=await caches.open(MILITOPO_CACHE);
     const runtime=await caches.open(RUNTIME_CACHE);
-    await cache.addAll(CORE_ASSETS.map(u=>new Request(u,{cache:"reload"})));
+    await installShell(cache,CORE_ASSETS);
     /* I2: Firebase y librerías remotas se precachean en el mismo runtime cache
        que consulta el fetch handler. */
     await Promise.allSettled(REMOTE_ASSETS.map(u=>cacheRemote(runtime,u)));
