@@ -38,6 +38,7 @@ async function download(){
   if(id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
   if(!result.punchMethod && header?.punchMethod==="classic")throw new Error("Actualiza la función getOrientationPackageRoster antes de descargar las tarjetas.");
   if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
+  if(header?.courseFormat==="free"&&result.courseFormat!=="free")throw new Error("Actualiza getOrientationPackageRoster antes de imprimir el orden libre.");
   publishedDesign=result;
   roster=result.participants||[];if(!roster.length)throw new Error('No hay participantes confirmados.');
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;
