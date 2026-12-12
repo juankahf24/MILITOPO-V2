@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.20";
+const BUILD_ID="2.1.21";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -92,7 +92,7 @@ const CORE_ASSETS=[
   "../js/v2/auth/end-session.js",
   "../js/v2/auth/auth-ui.js?v=2.0.78",
   "../js/v2/auth/organizer-guard.js?v=v2-r5a1-runner-routing-20261005",
-  "../js/v2/data/invitations.js?v=2.0.78",
+  "../js/v2/data/invitations.js?v=2.1.21",
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=v2-f246-recuperacion-20261103",
