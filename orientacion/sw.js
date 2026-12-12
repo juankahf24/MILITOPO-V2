@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.13";
+const BUILD_ID="2.1.14";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -44,7 +44,7 @@ const CORE_ASSETS=[
   "./css/orientation-modes.css?v=2.0.78",
   "./css/premium-builder.css?v=2.1.10",
   "./js/app.js?v=2.1.13",
-  "./js/premium/package-flow.js?v=2.1.13",
+  "./js/premium/package-flow.js?v=2.1.14",
   "./js/ui/r1-shell.js?v=2.1.0",
   "./js/ui/r8-super-admin.js?v=2.1.8",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
@@ -52,7 +52,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/premium-builder.js?v=2.1.11",
   "./js/premium/punch-workshop.js?v=2.1.10",
-  "./js/premium/classic-finish.js?v=2.1.13",
+  "./js/premium/classic-finish.js?v=2.1.14",
   "./css/classic-finish.css?v=2.1.11",
   "./js/premium/classic-cards.js?v=2.1.13",
   "./js/premium/punch-catalog.js?v=2.1.10",
@@ -60,7 +60,7 @@ const CORE_ASSETS=[
   "./css/private-support.css?v=2.1.9",
   "./js/core/race-facts.js?v=2.0.107",
   "./css/race-facts.css?v=2.0.107",
-  "./js/premium/premium-home.js?v=2.1.11",
+  "./js/premium/premium-home.js?v=2.1.14",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
   "./js/premium/experience-picker.js?v=2.0.82",
   "./js/premium/orientation-modes.js?v=2.0.82",
@@ -85,7 +85,7 @@ const CORE_ASSETS=[
   "../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
   "../js/v2/auth/roles.js",
   "../js/v2/auth/auth-ui.css?v=2.0.78",
-  "../js/v2/data/classification-export.js?v=2.0.39",
+  "../js/v2/data/classification-export.js?v=2.1.14",
   "../js/v2/auth/end-session.js",
   "../js/v2/auth/auth-ui.js?v=2.0.78",
   "../js/v2/auth/organizer-guard.js?v=v2-r5a1-runner-routing-20261005",
@@ -100,7 +100,7 @@ const CORE_ASSETS=[
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.0",
   "../js/v2/live/organizer-live-map.js?v=2.1.4",
-  "../js/v2/data/event-results.js?v=2.0.95"
+  "../js/v2/data/event-results.js?v=2.1.14"
 ];
 
 const FIREBASE_SDK_ASSETS=[
