@@ -1,4 +1,4 @@
-import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.0.39";
+import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.14";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
    Fuente exclusiva: Firestore events/{eventId}/results. No depende del Live RTDB. */
 import "../bootstrap.js";
@@ -19,6 +19,7 @@ const STATUS_ES = {
   finished: "FINALIZADO",
   archived: "FINALIZADO"
 };
+const PAPER_ES={valid:"Tarjeta válida",invalid:"Tarjeta incorrecta",withdrawn:"Abandono",absent:"No salió"};
 const RESULT_ES = {
   finished: "FINALIZADO",
   incomplete: "ABANDONO",
@@ -207,6 +208,7 @@ function penaltyMs(row = {}) {
   return storedPenalty(row) ?? 0;
 }
 function officialDurationMs(row = {}) {
+  if(row.classicOutcome && row.classicOutcome!=="valid")return null;
   for (const value of [row.officialDurationMs, row.adjustedDurationMs, row.officialTimeMs]) {
     const number = nonnegativeMetric(value);
     if (number !== null) return number;
@@ -295,6 +297,7 @@ function renderClassification() {
   tabs.innerHTML = `<button class="m2-h5-tab ${state.classView === "general" ? "active" : ""}" type="button" data-h5-view="general">GENERAL</button>` + routes.map(route => `<button class="m2-h5-tab ${state.classView === route.routeId ? "active" : ""}" type="button" data-h5-view="${esc(route.routeId)}">${esc(route.routeId)} · ${esc(route.participantCount)} corredores</button>`).join("");
 
   if (state.classError) note.textContent = `⚠️ ${state.classError}`;
+  else if(data?.general?.some(r=>r.classicOutcome)) note.textContent="Pinzas clásicas · El puesto corresponde a las tarjetas válidas de cada recorrido. Los empates comparten puesto.";
   else if (state.classView === "general") note.textContent = "GENERAL asigna puesto cuando existe tiempo oficial verificable: FINALIZADOS primero e ABANDONOS después. Dentro de cada estado se ordena por TIEMPO OFICIAL. NO SALIÓ queda sin puesto.";
   else {
     const route = routes.find(row => row.routeId === state.classView) || {};
@@ -308,7 +311,7 @@ function renderClassification() {
   if (!rows.length) { body.innerHTML = `<tr><td colspan="10" class="m2-h2-empty">${state.classError ? "No se pudo cargar la clasificación." : "Todavía no hay participantes clasificables."}</td></tr>`; return; }
   body.innerHTML = rows.map(row => {
     const status = ["finished","incomplete","not_started"].includes(String(row.status)) ? String(row.status) : "not_started";
-    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong></td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc(RESULT_ES[status])}</span></td></tr>`;
+    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong></td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td></tr>`;
   }).join("");
   window.MILITOPO_TABLE_SORT?.bind(body);
 }
@@ -327,16 +330,23 @@ function renderExportControls(){
 function classificationExportRows(rows){
   return rows.map(row=>{
     const status=["finished","incomplete","not_started"].includes(row.status)?row.status:"not_started";
-    return [row.rank??"—",runnerName(row),row.participantId||"—",row.routeId||"—",row.routeDistanceKm==null?"—":`${Number(row.routeDistanceKm).toFixed(2)} km`,status==="not_started"||storedPenalty(row)===null?"—":`+${formatDuration(penaltyMs(row))}`,status==="not_started"?"—":`${countOrDash(row.discardedControlCount)} / ${countOrDash(row.pendingControlCount)}`,formatDuration(officialDurationMs(row)),formatGap(row.gapToLeaderMs),RESULT_ES[status]];
+    return [row.rank??"—",runnerName(row),row.participantId||"—",row.routeId||"—",row.routeDistanceKm==null?"—":`${Number(row.routeDistanceKm).toFixed(2)} km`,status==="not_started"||storedPenalty(row)===null?"—":`+${formatDuration(penaltyMs(row))}`,status==="not_started"?"—":`${countOrDash(row.discardedControlCount)} / ${countOrDash(row.pendingControlCount)}`,formatDuration(officialDurationMs(row)),formatGap(row.gapToLeaderMs),(PAPER_ES[row.classicOutcome]||RESULT_ES[status])];
   });
 }
 async function downloadClassification(format){
   if(!exportReady())return;
   const eventId=currentEventId(),view=state.classView,data=state.classification,uid=state.auth.uid;
   let exportError="";
-  const rows=classificationExportRows(classRows());state.exportBusy=true;renderExportControls();
+  const selected=classRows();
+  const classic=selected.every(row=>row.classicOutcome);
+  const headers=classic?["Puesto rec.","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
+  const ranks=new Map(Object.values(data.byRoute||{}).flat().map(row=>[row.runnerUid,row.rank]));
+  const rows=classic?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+    row.routeId,row.participantId,row.controlDetectedCount,row.controlExpectedCount,formatDuration(row.durationMs),
+    formatDuration(row.officialDurationMs),PAPER_ES[row.classicOutcome]]):classificationExportRows(selected);
+  state.exportBusy=true;renderExportControls();
   try{
-    const blob=format==="xlsx"?await classificationExcel(rows):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?"general":"del recorrido "+view);
+    const blob=format==="xlsx"?await classificationExcel(rows,headers):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?"general":"del recorrido "+view,headers);
     if(eventId!==currentEventId()||uid!==state.auth?.uid||!canManage()||!["finished","archived"].includes(state.eventStatus))return;
     saveBlob(blob,exportFilename(eventId,view,format));
   }catch(error){exportError=String(error?.message||"No se pudo descargar la clasificación.");}
@@ -420,6 +430,8 @@ function render() {
   setText("m2H2Total", rows.length);
   setText("m2H2Finished", counts.finished);
   setText("m2H2Incomplete", counts.incomplete);
+  const incompleteLabel=document.getElementById("m2H2Incomplete")?.nextElementSibling;
+  if(incompleteLabel)incompleteLabel.textContent=rows.some(row=>row.classicOutcome)?"INCOMPLETAS":"ABANDONOS";
   setText("m2H2NotStarted", counts.notStarted);
 
   if (!body) return;
@@ -434,7 +446,7 @@ function render() {
     const route = String(row.routeId || row.routeCode || row.recorrido || "—");
     return `<tr>
       <td><strong>${esc(runnerName(row))}</strong></td>
-      <td><span class="m2-h2-state ${esc(status)}">${esc(RESULT_ES[status])}</span></td>
+      <td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td>
       <td>${esc(route)}</td>
       <td class="m2-h2-num" data-sort-value="${esc(row.startedAtMs || "")}">${esc(formatDateTime(row.startedAtMs))}</td>
       <td class="m2-h2-num" data-sort-value="${esc(row.finishedAtMs || "")}">${esc(formatDateTime(row.finishedAtMs))}</td>
