@@ -1,5 +1,5 @@
 /* MILITOPO V2 · Fase E2 · invitaciones por @usuario, correo y lotes.
-   Spark-safe: Firestore + Auth, sin Functions ni servicios de pago. */
+   La invitación por enlace se confirma en el servidor. */
 import "../bootstrap.js";
 import {
   collection,
@@ -119,6 +119,16 @@ function injectStyle() {
   const style = document.createElement("style");
   style.id = "m2InviteStyle";
   style.textContent = `
+    #m2RaceLink{box-sizing:border-box;min-width:0;width:100%;margin:12px 0 18px;padding:14px;border:1px solid #977e46;border-radius:16px;background:linear-gradient(125deg,#2c3422,#101f16);color:#f5f1e6}
+    #m2RaceLink[hidden],#m2RaceLink [hidden]{display:none!important}
+    #m2RaceLink strong{display:flex;align-items:center;gap:8px;font-size:17px;color:#f3d787}
+    #m2RaceLink p{margin:8px 0 12px;font-size:14px;line-height:1.45;color:#ebe9de}
+    #m2RaceLink input{box-sizing:border-box;width:100%;min-width:0;font:16px system-ui;margin:0 0 10px;padding:10px;text-transform:none!important}
+    #m2RaceLink div{display:flex;flex-wrap:wrap;gap:8px}
+    #m2RaceLink button{flex:1 1 115px;min-height:44px;min-width:0;padding:9px 5px!important;border-radius:12px;font-size:13px!important;font-weight:800;white-space:normal!important}
+    #m2RaceLink button::after{display:none!important}
+    #m2RaceLink button:is([data-link-action="getOrCreate"],[data-link-action="copy"]){background:linear-gradient(120deg,#f3d787,#d8b45f)!important;color:#161c10!important}
+    #m2RaceLink button[data-link-action="disable"]{flex-basis:100%;color:#ffb8a7!important;background:transparent!important;border:1px solid #ac6555!important}
     .m2-invites{margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.035)}
     .m2-invites-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
     .m2-invites-title{font-weight:900;letter-spacing:.04em}.m2-invites-chip{font-size:.75rem;font-weight:900;border:1px solid rgba(245,204,121,.32);border-radius:999px;padding:5px 9px}
@@ -148,6 +158,90 @@ function injectStyle() {
   `;
   document.head.appendChild(style);
 }
+// The shared link belongs to a publication, not to an individual invitation.
+function mountRaceLink(panel) {
+  const box = panel.querySelector("#m2RaceLink");
+  const field = box.querySelector("input"), note = box.querySelector("p");
+  const buttons = [...box.querySelectorAll("button")];
+  const hint = "Cualquier persona con el enlace y una cuenta verificada podrá aceptar mientras haya plazas y las inscripciones estén abiertas.";
+  let key = "", secret = "", busy = false;
+  function refresh() {
+    const event = state.event;
+    const valid = canManage() && event?.eventId === currentEventId() && event?.status === "published" && !event.registrationClosed;
+    const next = valid ? state.auth.uid + ":" + event.eventId : "";
+    if (next !== key) {
+      key = next;
+      secret = field.value = "";
+      note.textContent = hint;
+      busy = false;
+    }
+    box.hidden = !valid;
+    field.hidden = !secret;
+    for (const button of buttons) {
+      const action = button.dataset.linkAction;
+      button.hidden = action === "getOrCreate" ? !!secret : !secret || (action === "share" && !navigator.share);
+      button.disabled = busy || !navigator.onLine;
+    }
+  }
+  box.addEventListener("click", async event => {
+    const button = event.target.closest("[data-link-action]");
+    if (!button || busy) return;
+    refresh();
+    if (!key || button.disabled || button.hidden) return;
+    const action = button.dataset.linkAction;
+    const before = key, eventId = state.event.eventId;
+    const current = () => before === key && currentEventId() === eventId && canManage() && key === state.auth.uid + ":" + eventId;
+    busy = true;
+    refresh();
+    try {
+      if (action === "copy") {
+        try {
+          await navigator.clipboard.writeText(field.value);
+          if (current()) note.textContent = "Enlace copiado. Ya puedes pegarlo en la otra aplicación.";
+        } catch {
+          if (current()) { field.focus(); field.select(); note.textContent = "Selecciona el enlace completo y pulsa Copiar."; }
+        }
+        return;
+      }
+      if (action === "share") {
+        await navigator.share({title:state.event.eventName || "MILITOPO",url:field.value});
+        return;
+      }
+      if (action === "disable") {
+        const warning = "El enlace dejará de funcionar para todos. Las plazas ya confirmadas se conservarán.";
+        const confirmed = globalThis.MILITOPO_CONFIRM
+          ? await globalThis.MILITOPO_CONFIRM(warning,{title:"DESACTIVAR ENLACE",confirmText:"DESACTIVAR"})
+          : confirm(warning);
+        if (!confirmed || !current()) return;
+      }
+      note.textContent = "Comprobando la carrera…";
+      const svc = await services();
+      if (!current() || svc.auth.currentUser?.uid !== state.auth.uid) return;
+      const {data} = await svc.callable("orientationRaceLink", {eventId,action,secret});
+      if (!current()) return;
+      if (action === "disable" && data.disabled) {
+        field.value = secret = "";
+        note.textContent = "Enlace desactivado. Puedes generar otro cuando quieras.";
+      } else {
+        if (!/^[a-f0-9]{64}$/.test(data.secret)) throw new Error("No se pudo obtener el enlace.");
+        secret = data.secret;
+        const url = new URL("../../../orientacion/participante/acceso.html",import.meta.url);
+        url.hash = "invitacion=" + eventId + "." + secret;
+        field.value = url.href;
+        note.textContent = hint;
+      }
+    } catch (error) {
+      if (current() && error.name !== "AbortError") {
+        if (["functions/not-found","functions/failed-precondition","functions/permission-denied"].includes(error.code)) field.value = secret = "";
+        note.textContent = error.message || "No se pudo preparar el enlace. Comprueba tu conexión.";
+      }
+    } finally {
+      if (key === before) { busy = false; refresh(); }
+    }
+  });
+  return refresh;
+}
+
 function ensurePanel() {
   if (state.panel?.isConnected) return state.panel;
   const step = document.getElementById("step1");
@@ -158,6 +252,17 @@ function ensurePanel() {
   panel.className = "m2-invites";
   panel.innerHTML = `
     <div class="m2-invites-head"><div class="m2-invites-title">👥 PARTICIPANTES · INVITACIONES</div><div id="m2InviteChip" class="m2-invites-chip">SIN EVENTO</div></div>
+    <section id="m2RaceLink" hidden aria-labelledby="m2RaceLinkTitle">
+      <strong id="m2RaceLinkTitle"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14l4-4M7 11l-2 2a4 4 0 0 0 6 6l3-3M17 13l2-2a4 4 0 0 0-6-6l-3 3"/></svg>Invitar por enlace</strong>
+      <p role="status"></p>
+      <input type="text" readonly hidden aria-label="Enlace de la carrera">
+      <div>
+        <button type="button" data-link-action="getOrCreate">Obtener enlace</button>
+        <button type="button" hidden data-link-action="copy">Copiar enlace</button>
+        <button type="button" hidden data-link-action="share">Compartir</button>
+        <button type="button" hidden data-link-action="disable">Desactivar enlace</button>
+      </div>
+    </section>
     <div class="m2-invites-form">
       <label>@usuario o correo
         <input id="m2InviteTarget" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@corredor o participante@correo.com">
@@ -197,6 +302,7 @@ function ensurePanel() {
     if (nav) nav.insertAdjacentElement("beforebegin", panel); else step.appendChild(panel);
   }
   state.panel = panel;
+  state.refreshRaceLink = mountRaceLink(panel);
   state.list = panel.querySelector("#m2InviteList");
   state.status = panel.querySelector("#m2InviteStatus");
   state.target = panel.querySelector("#m2InviteTarget");
@@ -227,6 +333,7 @@ function ensurePanel() {
 }
 function paint(message = "") {
   ensurePanel(); if (!state.panel) return;
+  state.refreshRaceLink();
   const chip = state.panel.querySelector("#m2InviteChip");
   if (!canManage()) {
     chip.textContent = "SIN PERMISOS"; state.status.textContent = "Se necesita una cuenta de organizador o súper administrador verificada.";
@@ -584,6 +691,7 @@ function init() {
   globalThis.addEventListener("militopo:v2-auth-ready", event => { stopRealtimeInvitations(); const previousUid = state.auth?.uid; state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null; state.loadedEventId = ""; if (previousUid !== state.auth?.uid || !canManage()) { state.event = null; state.rows = []; state.filter = "all"; renderList([]); } state.directoryCache.clear(); state.selectedUsers.clear(); renderSelectedUsers(); scheduleLoad(150, true); });
   globalThis.addEventListener("militopo:v2-orientation-header", () => scheduleLoad(250, false));
   globalThis.addEventListener("militopo:v2-cloud-event-applied", event => { if (event?.detail?.ok) scheduleLoad(180, true); });
+  globalThis.addEventListener("militopo:registration-state", () => { if (state.panel && !state.panel.hidden) scheduleLoad(150, true); });
   globalThis.addEventListener("militopo:v2-event-status-changed", () => scheduleLoad(180, true));
   globalThis.addEventListener("online", () => scheduleLoad(100, true));
   globalThis.addEventListener("offline", () => { stopRealtimeInvitations(); paint("📴 Sin conexión: no se pueden crear invitaciones ahora."); });
