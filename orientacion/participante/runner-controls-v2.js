@@ -50,18 +50,25 @@
   function controlList(){return Array.isArray(state.plan?.controls)?state.plan.controls:[];}
   function expectedCount(){return Math.max(0,Number(state.plan?.expectedCount||controlList().length||0));}
   function finishTarget(){const f=state.plan?.finish;if(f&&typeof f==="object")return {...f,kind:"finish",checkpointId:"FINISH"};return null;}
-  function freeOrder(){return state.plan?.courseFormat==="free";}
+  let gpsFinish=false;
+  function scoreMode(){return state.plan?.courseFormat==="score";}
+  function freeOrder(){return scoreMode()||state.plan?.courseFormat==="free";}
+  function toggleScoreFinish(){
+    if(!scoreMode()||state.finishValidated)return;
+    gpsFinish=!gpsFinish;
+    emit("target");
+  }
   function pendingControls(){
     const done=new Set(state.passes.map(p=>canonical(p.checkpointId)));
     return controlList().filter(p=>!done.has(canonical(p.checkpointId)));
   }
   function freeIssue(id){
     if(state.finishValidated)return "La llegada ya está registrada.";
-    if(id==="FINISH")return pendingControls().length?"Completa todas las balizas antes de llegar a meta.":finishTarget()?"":"Falta la llegada.";
+    if(id==="FINISH")return !scoreMode()&&pendingControls().length?"Completa todas las balizas antes de llegar a meta.":finishTarget()?"":"Falta la llegada.";
     if(!controlList().some(p=>canonical(p.checkpointId)===id))return "Esta baliza no pertenece a tu recorrido.";
     return pendingControls().some(p=>canonical(p.checkpointId)===id)?"":"Baliza ya registrada.";
   }
-  function nextTarget(){if(freeOrder()&&state.completedCount<expectedCount()&&!state.finishValidated)return {kind:"free"};if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
+  function nextTarget(){if(scoreMode()&&gpsFinish&&!state.finishValidated)return finishTarget();if(freeOrder()&&state.completedCount<expectedCount()&&!state.finishValidated)return {kind:"free"};if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
   function makeAttemptId(){try{return crypto.randomUUID().replace(/-/g,"");}catch(_){return `a_${Date.now()}_${Math.random().toString(36).slice(2,10)}`;}}
   function contextKey(ctx=state.context){if(!ctx?.uid||!ctx?.eventId||!ctx?.runId)return "";return `militopo_v2_controls_${ctx.uid}_${ctx.eventId}_${ctx.runId}`;}
   function courseStats(){
@@ -235,6 +242,7 @@
   }
 
   async function configure({context,plan,progress,status}={}){
+    if(contextKey(context)!==contextKey())gpsFinish=false;
     state.epoch+=1;state.runConflict=false;closeScanner({silent:true});clearRetry();
     state.context=context?{...context}:null;
     state.plan=plan&&typeof plan==="object"?JSON.parse(JSON.stringify(plan)):null;
@@ -483,7 +491,7 @@
         if(!scannerIsCurrent(sc))return false;
         if(!ready)return scannerError(sc,"No se pudo cargar el lector QR. Vuelve a intentarlo.");
       }
-      if(sc.statusEl)sc.statusEl.textContent=freeOrder()?"Escanea una baliza pendiente o la llegada al completar el recorrido.":"Cámara activa. Apunta al QR de la siguiente baliza.";
+      if(sc.statusEl)sc.statusEl.textContent=scoreMode()?"Escanea una baliza o el QR de llegada para terminar.":freeOrder()?"Escanea una baliza pendiente o la llegada al completar el recorrido.":"Cámara activa. Apunta al QR de la siguiente baliza.";
       emit("qr_scanning");
       void scanLoop(sc);
       return true;
@@ -661,7 +669,7 @@
       if(!state.flushing)flush().catch(()=>{});
     });
   }
-  function snapshot(){const stats=courseStats();return {configured:Boolean(state.context&&state.plan),runConflict:state.runConflict,raceStatus:state.raceStatus,completedCount:state.completedCount,serverCompletedCount:state.serverCompletedCount,expectedCount:stats.expected,discardedControlCount:stats.discarded,pendingControlCount:stats.pendingControls,penaltyAccumulatedMs:stats.penaltyAccumulatedMs,penaltyPreviewMs:stats.penaltyPreviewMs,progressPasses:progressPasses(),nextControl:nextTarget()?{...nextTarget()}:null,finishValidated:state.finishValidated,serverFinishValidated:state.serverFinishValidated,finishPass:state.finishPass?{...state.finishPass}:null,pending:state.queue.length,journalCount:state.journal.length,syncing:state.flushing,lastSyncError:state.lastSyncError,syncFailureCount:state.syncFailureCount,lastFix:state.lastFix?{...state.lastFix}:null};}
+  function snapshot(){const stats=courseStats();return {gpsFinish,configured:Boolean(state.context&&state.plan),runConflict:state.runConflict,raceStatus:state.raceStatus,completedCount:state.completedCount,serverCompletedCount:state.serverCompletedCount,expectedCount:stats.expected,discardedControlCount:stats.discarded,pendingControlCount:stats.pendingControls,penaltyAccumulatedMs:stats.penaltyAccumulatedMs,penaltyPreviewMs:stats.penaltyPreviewMs,progressPasses:progressPasses(),nextControl:nextTarget()?{...nextTarget()}:null,finishValidated:state.finishValidated,serverFinishValidated:state.serverFinishValidated,finishPass:state.finishPass?{...state.finishPass}:null,pending:state.queue.length,journalCount:state.journal.length,syncing:state.flushing,lastSyncError:state.lastSyncError,syncFailureCount:state.syncFailureCount,lastFix:state.lastFix?{...state.lastFix}:null};}
   function pendingPasses(){return syncPayload().map(item=>({...item}));}
   function stop(){closeScanner({silent:true});clearRetry();persist();state.raceStatus="finished";emit("stopped");}
 
@@ -673,5 +681,5 @@
   });
   window.addEventListener("pagehide",()=>{pauseScanner();persist();});
 
-  globalThis.MILITOPO_RUNNER_CONTROLS_V2=Object.freeze({configure,setRaceStatus,flush,flushAndWait,refreshFromServer,openScanner,scanImageFile,closeScanner,submitQr,discardNextControl,snapshot,pendingPasses,stop,version:VERSION});
+  globalThis.MILITOPO_RUNNER_CONTROLS_V2=Object.freeze({configure,toggleScoreFinish,setRaceStatus,flush,flushAndWait,refreshFromServer,openScanner,scanImageFile,closeScanner,submitQr,discardNextControl,snapshot,pendingPasses,stop,version:VERSION});
 })();

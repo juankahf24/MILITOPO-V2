@@ -76,9 +76,9 @@
       if (!active()) {if (base.url) URL.revokeObjectURL(base.url);return;}
       ownedUrl = base.url;
       base.layer.addTo(map);
-      if (plan.courseFormat!=="free" && coords.length>1) L.polyline(coords,{color:"#941079",weight:2,interactive:false}).addTo(map);
+      if (!["score","free"].includes(plan.courseFormat) && coords.length>1) L.polyline(coords,{color:"#941079",weight:2,interactive:false}).addTo(map);
       for (const point of points) {
-        const label=document.createElement("span");label.textContent=point.checkpointId;
+        const label=document.createElement("span");label.textContent=point.checkpointId+(plan.scoreRules?.points?.[point.checkpointId]?" · "+Number(plan.scoreRules.points[point.checkpointId]):"");
         L.circleMarker([point.lat,point.lng],{radius:6,color:"#941079",weight:2,fill:false})
           .bindTooltip(label,{permanent:true,direction:"right"}).addTo(map);
       }

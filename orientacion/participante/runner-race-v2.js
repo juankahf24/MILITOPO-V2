@@ -242,6 +242,19 @@
       #m2RaceV2 .m2race-control-actions{display:grid!important;grid-template-columns:1fr!important;gap:4px!important;margin-top:3px!important}
       #m2RaceV2 .m2race-control-actions .m2race-qr-btn{min-height:34px!important;height:34px!important;border-radius:10px!important;font-size:.54rem!important}
       #m2RaceV2 .m2race-control-actions .m2race-discard-btn{min-height:27px!important;height:27px!important;border-radius:9px!important;font-size:.47rem!important;background:rgba(160,65,42,.075)!important}
+      #m2RaceV2 .m2-score-active .m2race-next,#m2RaceV2 .m2-score-active .m2race-validation-strip{display:none!important}
+      #m2RaceV2 .m2-score-active #m2score{font-size:clamp(.85rem,3.8vw,1.15rem);text-align:center;line-height:1.3}
+      #m2RaceV2 .m2-score-armed .m2race-control-actions{grid-template-columns:1fr 1fr!important}
+      #m2RaceV2 #m2scoreFinish{font:800 .68rem system-ui;min-height:36px;border:1px solid #d8b45f;border-radius:10px;background:#14251a;color:#f3d787}
+      #m2RaceV2 .m2-score-active{overflow-y:auto!important;grid-auto-flow:row;align-content:space-evenly}
+      #m2RaceV2 .m2-score-active .m2race-control-actions{align-items:center}
+      #m2RaceV2 .m2-score-active #m2scoreFinish{min-height:34px;height:34px}
+      @media(max-height:660px){
+        #m2RaceV2 #m2raceControlCard.m2-score-active{padding:3px 6px!important;gap:2px!important;grid-template-rows:auto auto!important}
+        #m2RaceV2 .m2-score-active #m2score{padding:0!important;font-size:clamp(.72rem,3.55vw,.9rem);line-height:1.15}
+        #m2RaceV2 .m2-score-active .m2race-control-actions{margin-top:0!important}
+      }
+      #m2RaceV2 #m2scoreFinish[hidden],#m2RaceV2 #m2score[hidden]{display:none!important}
       /* Resultado final: una sola pantalla fija, todos los datos visibles. */
       #m2RaceV2 .m2race-summary{align-items:stretch!important;justify-content:center!important;padding:calc(env(safe-area-inset-top) + 7px) 7px calc(env(safe-area-inset-bottom) + 7px)!important;overflow:hidden!important}
       #m2RaceV2 .m2race-summary-sheet{
@@ -309,7 +322,10 @@
       <main class="m2race-dashboard">
         <div class="m2race-hero-line"><div class="m2race-identity"><b id="m2raceState">PREPARADO</b><b id="m2raceRouteId">—</b><span id="m2raceEvent">Conectando…</span></div></div>
         <section class="m2race-performance"><div class="m2race-clock-wrap"><div id="m2raceTimer" class="m2race-time">00:00</div><div class="m2race-time-label">TIEMPO OFICIAL</div><div class="m2race-clock-sub"><span>REAL <b id="m2raceRealMini">00:00</b></span><span>PEN. <b id="m2racePenaltyMini">+00:00</b></span></div></div><div class="m2race-progress"><div class="m2race-progress-head"><span>PROGRESO DEL RECORRIDO</span><strong id="m2raceProgressLabel">0 DE 0</strong></div><div class="m2race-progress-track"><div id="m2raceProgressFill" class="m2race-progress-fill"></div></div><div id="m2raceProgressSequence" class="m2race-progress-sequence" aria-label="Orden de balizas"></div></div></section>
-        <section id="m2raceControlCard" class="m2race-control-card"><div class="m2race-control-head"><div class="m2race-control-kicker">SIGUIENTE BALIZA</div><div id="m2raceControlProgress" class="m2race-control-progress">0 DE 0</div></div><div id="m2raceNextControl" class="m2race-next">SALIDA</div><div class="m2race-validation-strip"><span class="m2race-validation-chip is-gps"><i></i>GPS AUTOMÁTICO</span><span class="m2race-validation-chip is-qr">QR DE RESPALDO</span></div><div id="m2raceControlStatus" class="m2race-control-status">Activa el GPS para habilitar la salida.</div><div id="m2racePenaltyPreview" class="m2race-penalty-preview"><div><span>DESCARTADAS</span><strong id="m2raceDiscardedControls">0</strong></div><div><span>PENALIZACIÓN</span><strong id="m2racePenaltyTime">+00:00</strong></div><div><span>OFICIAL</span><strong id="m2raceOfficialPreview">00:00</strong></div></div><div class="m2race-control-actions"><button id="m2raceQrOpen" class="m2race-qr-btn" type="button" hidden>ESCANEAR QR</button><button id="m2raceDiscard" class="m2race-discard-btn" type="button" hidden><span>DESCARTAR · 5s</span></button></div><div id="m2raceDiscardConfirm" class="m2race-discard-confirm" hidden><strong id="m2raceDiscardTitle">¿Descartar esta baliza?</strong><br>Es irreversible y añade <b>+15:00</b> al TIEMPO OFICIAL.<div class="m2race-discard-actions"><button id="m2raceDiscardCancel" class="m2race-discard-cancel" type="button">CANCELAR</button><button id="m2raceDiscardOk" class="m2race-discard-ok" type="button">SÍ · DESCARTAR</button></div></div><div id="m2raceQrPanel" class="m2race-qr-panel" hidden><video id="m2raceQrVideo" class="m2race-qr-video" playsinline muted></video><canvas id="m2raceQrCanvas" hidden></canvas><div id="m2raceQrStatus" class="m2race-qr-status">Preparando cámara…</div><label class="m2race-qr-fallback" for="m2raceQrPhoto">USAR CÁMARA NATIVA<input id="m2raceQrPhoto" type="file" accept="image/*" capture="environment" hidden></label><button id="m2raceQrClose" class="m2race-qr-close" type="button">CERRAR CÁMARA</button></div></section>
+        <section id="m2raceControlCard" class="m2race-control-card">
+        <div id="m2score" hidden style="padding:6px 0;color:#f3d787;font-weight:800">
+          <div id="m2scoreStatus"></div>
+        </div><div class="m2race-control-head"><div class="m2race-control-kicker">SIGUIENTE BALIZA</div><div id="m2raceControlProgress" class="m2race-control-progress">0 DE 0</div></div><div id="m2raceNextControl" class="m2race-next">SALIDA</div><div class="m2race-validation-strip"><span class="m2race-validation-chip is-gps"><i></i>GPS AUTOMÁTICO</span><span class="m2race-validation-chip is-qr">QR DE RESPALDO</span></div><div id="m2raceControlStatus" class="m2race-control-status">Activa el GPS para habilitar la salida.</div><div id="m2racePenaltyPreview" class="m2race-penalty-preview"><div><span>DESCARTADAS</span><strong id="m2raceDiscardedControls">0</strong></div><div><span>PENALIZACIÓN</span><strong id="m2racePenaltyTime">+00:00</strong></div><div><span>OFICIAL</span><strong id="m2raceOfficialPreview">00:00</strong></div></div><div class="m2race-control-actions"><button id="m2raceQrOpen" class="m2race-qr-btn" type="button" hidden>ESCANEAR QR</button><button id="m2scoreFinish" type="button" hidden></button><button id="m2raceDiscard" class="m2race-discard-btn" type="button" hidden><span>DESCARTAR · 5s</span></button></div><div id="m2raceDiscardConfirm" class="m2race-discard-confirm" hidden><strong id="m2raceDiscardTitle">¿Descartar esta baliza?</strong><br>Es irreversible y añade <b>+15:00</b> al TIEMPO OFICIAL.<div class="m2race-discard-actions"><button id="m2raceDiscardCancel" class="m2race-discard-cancel" type="button">CANCELAR</button><button id="m2raceDiscardOk" class="m2race-discard-ok" type="button">SÍ · DESCARTAR</button></div></div><div id="m2raceQrPanel" class="m2race-qr-panel" hidden><video id="m2raceQrVideo" class="m2race-qr-video" playsinline muted></video><canvas id="m2raceQrCanvas" hidden></canvas><div id="m2raceQrStatus" class="m2race-qr-status">Preparando cámara…</div><label class="m2race-qr-fallback" for="m2raceQrPhoto">USAR CÁMARA NATIVA<input id="m2raceQrPhoto" type="file" accept="image/*" capture="environment" hidden></label><button id="m2raceQrClose" class="m2race-qr-close" type="button">CERRAR CÁMARA</button></div></section>
       </main>
       <footer class="m2race-bottom">
         <section class="m2race-gpsbar"><div class="m2race-gps-icon">◎</div><div><div class="m2race-gps-title">GPS OBLIGATORIO</div><div id="m2raceGpsText" class="m2race-gps-text">Actívalo antes de iniciar el recorrido.</div></div><span id="m2raceGpsPill" class="m2race-gps-pill">SIN ACTIVAR</span><button id="m2raceGpsActivate" class="m2race-gps-btn" type="button">ACTIVAR GPS</button></section>
@@ -375,8 +391,28 @@
     const rawMs=start?Math.max(0,(finish||Date.now())-start):0;
     return {expected,completed,discarded,pending,penaltyMs,rawMs,officialMs:rawMs+penaltyMs};
   }
+  function showScore(elapsed){
+    const rules=state.controlPlan?.scoreRules,box=el("m2score");
+    if(!box)return;
+    box.hidden=!rules||state.controlPlan.courseFormat!=="score";
+    const card=el("m2raceControlCard"),btn=el("m2scoreFinish");
+    card.classList.toggle("m2-score-active",!box.hidden);
+    if(box.hidden){btn.hidden=true;card.classList.remove("m2-score-armed");return;}
+    const api=controlsApi(),snap=api?.snapshot?.()||{};
+    const visited=new Set((snap.progressPasses||[]).map(p=>p.checkpointId));
+    const gross=Array.from(visited).reduce((n,id)=>n+(Number(rules.points[id])||0),0);
+    const left=rules.minutes*60000-elapsed;
+    const deduction=Math.ceil(Math.max(0,-left)/60000)*rules.penalty;
+    el("m2scoreStatus").textContent=`${Math.max(0,gross-deduction)}/${rules.maximum} pts · ${left<0?"Retraso "+fmtClock(-left)+" · −"+deduction+" pts":"Quedan "+fmtClock(left)}`;
+    btn.hidden=!["started","racing"].includes(state.participant?.status)||snap.finishValidated||snap.completedCount>=snap.expectedCount;
+    card.classList.toggle("m2-score-armed",!btn.hidden);
+    const label=snap.gpsFinish?"Volver a balizas":"Activar meta GPS";
+    if(btn.textContent!==label)btn.textContent=label;
+    if(!btn.onclick)btn.onclick=()=>controlsApi()?.toggleScoreFinish?.();
+  }
   function updatePenaltyPreview(detail={}){
     const v=penaltyPreviewValues(detail),st=String(state.participant?.status||"").toLowerCase(),active=["racing","started"].includes(st)||st==="finished";
+    showScore(v.rawMs);
     const timer=el("m2raceTimer"),realMini=el("m2raceRealMini"),penMini=el("m2racePenaltyMini");
     if(timer)timer.textContent=fmtClock(v.officialMs);if(realMini)realMini.textContent=fmtClock(v.rawMs);if(penMini)penMini.textContent=`+${fmtClock(v.penaltyMs)}`;
     const box=el("m2racePenaltyPreview");if(box)box.hidden=!active;
@@ -413,7 +449,7 @@
     el("m2sumRouteRank").textContent=my.routeRank?`${my.routeRank}º de ${Math.max(1,Number(my.routeRankedCount||my.routeCount||0))}`:"—";
     if(list){
       const rows=classificationLiveRows(data);
-      list.innerHTML=rows.length?rows.map(row=>{const me=String(row.runnerUid||"")===String(state.auth?.uid||""),rank=row.rank==null?"—":`${row.rank}º`,name=classificationRunnerName(row),time=row.officialDurationMs==null?"—":fmtClock(Math.max(0,Number(row.officialDurationMs||0)));return `<div class="m2race-summary-live-row${me?" is-me":""}"><b>${esc(rank)}</b><span>${esc(name)}${me?" · TÚ":""}</span><em>${esc(time)}</em></div>`;}).join(""):'<div class="m2race-summary-live-row"><b>—</b><span>Aún no hay puestos disponibles</span><em>—</em></div>';
+      list.innerHTML=rows.length?rows.map(row=>{const me=String(row.runnerUid||"")===String(state.auth?.uid||""),rank=row.rank==null?"—":`${row.rank}º`,name=classificationRunnerName(row)+(row.score?" · "+row.score.net+" pts":""),time=row.officialDurationMs==null?"—":fmtClock(Math.max(0,Number(row.officialDurationMs||0)));return `<div class="m2race-summary-live-row${me?" is-me":""}"><b>${esc(rank)}</b><span>${esc(name)}${me?" · TÚ":""}</span><em>${esc(time)}</em></div>`;}).join(""):'<div class="m2race-summary-live-row"><b>—</b><span>Aún no hay puestos disponibles</span><em>—</em></div>';
     }
   }
   function stopClassificationUpdates(){state.classificationEpoch+=1;if(state.classificationTimer){clearTimeout(state.classificationTimer);state.classificationTimer=null;}state.classificationBusy=false;}
@@ -456,7 +492,7 @@
     el("m2sumPending").textContent=String(pendingFallback);
     el("m2sumDiscarded").textContent=String(discardedFallback);
     el("m2sumTime").textContent=rawFallback==null?"—":fmtClock(rawFallback+penaltyFallback);
-    el("m2sumReduced").textContent=state.controlPlan?.courseFormat==="free"?"—":fmtKm(basic.routeDistanceKm);
+    el("m2sumReduced").textContent=["score","free"].includes(state.controlPlan?.courseFormat)?"—":fmtKm(basic.routeDistanceKm);
     el("m2sumControls").textContent=`${Math.max(0,Number(cs.serverCompletedCount??cs.completedCount??0))} / ${Math.max(0,Number(cs.expectedCount||basic.routeControlCount||0))}`;
     el("m2sumArrival").textContent=fmtTime(basic.finishedAt||state.localArrivalAt);
     ["m2sumTrack","m2sumSpeed","m2sumPace","m2sumPoints","m2sumGeneralRank","m2sumRouteRank"].forEach(id=>el(id).textContent="—");
@@ -473,7 +509,7 @@
       const svc=await services();if(!current())return;
       const [detailRes,classRes]=await Promise.allSettled([svc.callable("getRunnerResultDetail",{eventId:token.context.eventId}),svc.callable("getEventClassification",{eventId:token.context.eventId})]);
       if(!current())return;
-      if(detailRes.status==="fulfilled"&&detailRes.value?.data?.result?.runId===token.context.runId){const r=detailRes.value?.data?.result||{};const raw=r.durationMs==null?null:Math.max(0,Number(r.durationMs||0)),pen=Math.max(0,Number(r.penaltyMs||0)),official=r.officialDurationMs==null?(raw==null?null:raw+pen):Math.max(0,Number(r.officialDurationMs||0));el("m2sumTime").textContent=official==null?el("m2sumTime").textContent:fmtClock(official);el("m2sumRealTime").textContent=raw==null?el("m2sumRealTime").textContent:fmtClock(raw);el("m2sumPenalty").textContent=pen?`+${fmtClock(pen)}`:"—";el("m2sumPending").textContent=String(Math.max(0,Number(r.pendingControlCount??r.controlMissingCount??0)));el("m2sumDiscarded").textContent=String(Math.max(0,Number(r.discardedControlCount||0)));el("m2sumTrack").textContent=fmtTrackKm(r.trackDistanceM);el("m2sumReduced").textContent=r.reducedDistanceKm==null?el("m2sumReduced").textContent:fmtKm(r.reducedDistanceKm);el("m2sumControls").textContent=`${Math.max(0,Number(r.controlDetectedCount||0))} / ${Math.max(0,Number(r.controlExpectedCount||0))}`;el("m2sumSpeed").textContent=r.avgSpeedKmh==null?"—":`${Number(r.avgSpeedKmh).toFixed(2)} km/h`;el("m2sumPace").textContent=fmtPace(r.paceMinKm);el("m2sumPoints").textContent=String(Math.max(0,Number(r.trackPointCount||0)));el("m2sumArrival").textContent=fmtTime(r.finishedAtMs||basic.finishedAt||state.localArrivalAt);}
+      if(detailRes.status==="fulfilled"&&detailRes.value?.data?.result?.runId===token.context.runId){const r=detailRes.value?.data?.result||{};const raw=r.durationMs==null?null:Math.max(0,Number(r.durationMs||0)),pen=Math.max(0,Number(r.penaltyMs||0)),official=r.officialDurationMs==null?(raw==null?null:raw+pen):Math.max(0,Number(r.officialDurationMs||0));el("m2sumTime").textContent=r.score?String(r.score.net)+" pts":official==null?el("m2sumTime").textContent:fmtClock(official);el("m2sumRealTime").textContent=raw==null?el("m2sumRealTime").textContent:fmtClock(raw);el("m2sumPenalty").textContent=r.score?"−"+r.score.deduction+" pts":pen?`+${fmtClock(pen)}`:"—";el("m2sumPending").textContent=String(Math.max(0,Number(r.pendingControlCount??r.controlMissingCount??0)));el("m2sumDiscarded").textContent=String(Math.max(0,Number(r.discardedControlCount||0)));el("m2sumTrack").textContent=fmtTrackKm(r.trackDistanceM);el("m2sumReduced").textContent=r.reducedDistanceKm==null?el("m2sumReduced").textContent:fmtKm(r.reducedDistanceKm);el("m2sumControls").textContent=`${Math.max(0,Number(r.controlDetectedCount||0))} / ${Math.max(0,Number(r.controlExpectedCount||0))}`;el("m2sumSpeed").textContent=r.avgSpeedKmh==null?"—":`${Number(r.avgSpeedKmh).toFixed(2)} km/h`;el("m2sumPace").textContent=fmtPace(r.paceMinKm);el("m2sumPoints").textContent=String(Math.max(0,Number(r.trackPointCount||0)));el("m2sumArrival").textContent=fmtTime(r.finishedAtMs||basic.finishedAt||state.localArrivalAt);}
       if(classRes.status==="fulfilled")paintFinishClassification(classRes.value?.data||{});
     }catch(_){}
     if(!current())return;
@@ -541,7 +577,7 @@
     const started=["racing","started","finished"].includes(active);
     const snap=controlsApi()?.snapshot?.()||{};
     const passes=Array.isArray(detail?.progressPasses)?detail.progressPasses:(Array.isArray(snap.progressPasses)?snap.progressPasses:[]);
-    const free=state.controlPlan?.courseFormat==="free";
+    const free=["score","free"].includes(state.controlPlan?.courseFormat);
     if(free)controls.sort();
     const passByOrder=new Map();
     const passById=new Map();
@@ -557,7 +593,7 @@
       const discarded=Boolean(row&&(row.discarded||String(row.source||"").toLowerCase()==="discard"));
       const cls=free?(row?"done":""):discarded?"discarded":index<completed?"done":(!finished&&index===completed?"current":"");
       const label=discarded?`${id} descartada`:cls==="done"?`${id} completada`:cls==="current"?`${id} siguiente`:`${id} pendiente`;
-      nodes.push(`<span class="m2race-progress-node ${cls}" data-progress-node="${esc(id)}" aria-label="${esc(label)}">${esc(id)}</span>`);
+      nodes.push(`<span class="m2race-progress-node ${cls}" data-progress-node="${esc(id)}" aria-label="${esc(label)}">${esc(id)}${state.controlPlan?.scoreRules?" · "+Number(state.controlPlan.scoreRules.points[id]):""}</span>`);
     });
     const finishCurrent=started&&!finished&&completed>=controls.length&&!finishValidated;
     nodes.push(`<span class="m2race-progress-node finish ${finishValidated?"done":finishCurrent?"current":""}" data-progress-node="finish" aria-label="${finishValidated?"Llegada completada":finishCurrent?"Llegada siguiente":"Llegada pendiente"}">L</span>`);
@@ -585,7 +621,7 @@
     if(!next){nextEl.textContent=finishValidated?"LLEGADA ✓":"LLEGADA";nextEl.classList.add("complete");qrBtn.hidden=true;if(discardBtn)discardBtn.hidden=true;if(discardConfirm)discardConfirm.hidden=true;statusEl.className="m2race-control-status "+(finishValidated?"ok":"warn");statusEl.textContent=finishValidated?"🏁 Llegada registrada · cerrando carrera…":"Valida LLEGADA por GPS o QR.";if(kicker)kicker.textContent="🏁 LLEGADA";return;}
     const isFinish=String(next.checkpointId||"").toUpperCase()==="FINISH"||String(next.kind||"")==="finish";
     const free=next.kind==="free";
-    if(kicker)kicker.textContent=free?"TODAS OBLIGATORIAS":isFinish?"LLEGADA":"SIGUIENTE BALIZA";nextEl.classList.toggle("complete",isFinish);nextEl.textContent=free?"ORDEN LIBRE":isFinish?"LLEGADA":String(next.checkpointId||"—");
+    if(kicker)kicker.textContent=free&&state.controlPlan?.scoreRules?"SCORE · BALIZAS OPCIONALES":free?"TODAS OBLIGATORIAS":isFinish?"LLEGADA":"SIGUIENTE BALIZA";nextEl.classList.toggle("complete",isFinish);nextEl.textContent=free&&state.controlPlan?.scoreRules?"SCORE":free?"ORDEN LIBRE":isFinish?"LLEGADA":String(next.checkpointId||"—");
     qrBtn.hidden=false;if(discardBtn){discardBtn.hidden=isFinish||free;discardBtn.querySelector("span").textContent="DESCARTAR · 5s";}if(isFinish&&discardConfirm)discardConfirm.hidden=true;qrBtn.textContent=isFinish?"QR LLEGADA":"ESCANEAR QR";
     if(status==="discarded"){const pass=detail.pass||{};statusEl.className="m2race-control-status warn";statusEl.textContent=`${pass.checkpointId||"Baliza"} descartada · +15:00 al TIEMPO OFICIAL.`;}
     else if(status==="passed"||status==="qr_passed"){const pass=detail.pass||{};statusEl.className="m2race-control-status ok";statusEl.textContent=`✓ ${pass.checkpointId||"Baliza"} validada por ${String(pass.source||"").toUpperCase()==="QR"?"QR":"GPS"}.`;
@@ -627,12 +663,12 @@
     pill.textContent=label;pill.className="m2race-state"+(st==="racing"||st==="started"?" racing":st==="finished"?" finished":"");
     el("m2raceStartAt").textContent=fmtTime(row.startedAt);el("m2raceFinishAt").textContent=fmtTime(row.finishedAt||state.localArrivalAt);
     el("m2raceRouteId").textContent=row.participantId&&row.routeId?`${row.participantId} · ${row.routeId}`:(row.routeId||"—");
-    const unordered=state.controlPlan?.courseFormat==="free";
+    const unordered=["score","free"].includes(state.controlPlan?.courseFormat);
     el("m2raceRouteDistance").textContent=unordered?"—":fmtKm(row.routeDistanceKm);el("m2raceRouteControls").textContent=Number.isFinite(Number(row.routeControlCount))?String(Number(row.routeControlCount)):"—";el("m2raceRouteClimb").textContent=unordered||row.routePositiveM==null?"—":`${Number(row.routePositiveM)} m`;el("m2raceRouteDifficulty").textContent=unordered?"Libre":String(row.routeDifficulty||"—");el("m2raceRouteSequence").textContent=unordered?"Orden libre · "+state.controlPlan.controls.map(p=>p.checkpointId).sort().join(" · "):routeSequence(row.routePoints)||"Recorrido asignado. Secuencia no disponible.";
     const start=el("m2raceStart"),finish=el("m2raceFinish");const pendingResult=st==="finished"&&!state.finishConfirmed;
     start.hidden=!["ready","not_started"].includes(st);finish.hidden=!["racing","started"].includes(st)&&!pendingResult;
     finish.textContent=pendingResult?"REINTENTAR RESULTADO":state.localArrivalAt?"REINTENTAR SINCRONIZACIÓN":"TERMINAR CARRERA";finish.disabled=Boolean(state.autoFinishing||state.finishWait);syncStartGate();
-    const hasFinishTarget=Boolean(state.controlPlan?.finish);el("m2raceActionNote").textContent=pendingResult?"Participación finalizada, pero el resultado oficial aún no está confirmado. Puedes reintentarlo sin borrar el track.":state.localArrivalAt?"Llegada guardada. Puedes reintentar la sincronización.":hasFinishTarget?"LLEGADA finaliza automáticamente por GPS/QR.":"Puedes terminar manualmente cuando lo necesites.";
+    const hasFinishTarget=Boolean(state.controlPlan?.finish);el("m2raceActionNote").textContent=pendingResult?"Participación finalizada, pero el resultado oficial aún no está confirmado. Puedes reintentarlo sin borrar el track.":state.localArrivalAt?"Llegada guardada. Puedes reintentar la sincronización.":state.controlPlan?.scoreRules?"Valida la meta por QR o activa la llegada GPS. Terminar sin fichar supone abandono.":hasFinishTarget?"LLEGADA finaliza automáticamente por GPS/QR.":"Puedes terminar manualmente cuando lo necesites.";
     const resultText=el("m2raceResultText");if(resultText)resultText.textContent=row.manualFinishIncomplete?"Carrera terminada manualmente como ABANDONO.":"Llegada y resultado sincronizados con el organizador.";
     el("m2raceResult").hidden=st!=="finished"||!state.finishConfirmed;if(st==="finished")el("m2raceConfirm").classList.remove("open");updateTimer();controlsApi()?.setRaceStatus?.(st);updateControlUi("status");
     try{window.dispatchEvent(new CustomEvent("militopo:v2-race-participant",{detail:{event:state.event?{...state.event}:null,auth:state.auth?{...state.auth}:null,runId:state.runId,participant:{...row},controlPlan:state.controlPlan?JSON.parse(JSON.stringify(state.controlPlan)):null,localArrivalAt:Number(state.localArrivalAt||0),status:st}}));}catch(_){}emitLocalSnapshot();
