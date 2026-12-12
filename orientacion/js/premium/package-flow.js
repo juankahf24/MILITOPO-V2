@@ -37,7 +37,7 @@ async function download(){
   const result=await call('getOrientationPackageRoster',{eventId:id});
   if(id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
   if(!result.punchMethod && header?.punchMethod==="classic")throw new Error("Actualiza la función getOrientationPackageRoster antes de descargar las tarjetas.");
-  if(result.punchMethod==="classic"&&result.rosterVersion!==2)throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
+  if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
   publishedDesign=result;
   roster=result.participants||[];if(!roster.length)throw new Error('No hay participantes confirmados.');
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;
@@ -156,7 +156,7 @@ async function openFinish(id){
  const uid=globalThis.MILITOPO_V2_AUTH?.uid;
  const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
  if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
- const {openClassicFinish}=await import("./classic-finish.js?v=2.1.14");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.15");
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
 globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});

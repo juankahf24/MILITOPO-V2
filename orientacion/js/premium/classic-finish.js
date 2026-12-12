@@ -98,8 +98,8 @@ export function openClassicFinish({eventId,call,isCurrent}){
     editing=row;dirty=false;note.textContent="";
     const timeField=(key,label)=>'<label>'+label+'<span class="mcf-time"><input type="datetime-local" step="1" data-time="'+key+'" value="'+localValue(row[key])+'"><button type="button" data-now="'+key+'">Ahora</button></span></label>';
     main.innerHTML='<button data-back>Volver a participantes</button><h3>'+identity(row)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><form>'+
-      timeField("start","Salida")+timeField("finish","Llegada")+'<fieldset><legend>Corrección por orden de recorrido</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
-      row.points.map((id,i)=>'<label class="mcf-mark"><span>'+String(i+1)+' · '+escape(id)+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Casilla '+(i+1)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
+      timeField("start","Salida")+timeField("finish","Llegada")+'<fieldset><legend>'+(row.courseFormat==="free"?"Orden libre · revisa por código":"Corrección por orden de recorrido")+'</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
+      row.points.map((id,i)=>'<label class="mcf-mark"><span>'+(row.courseFormat==="free"?"":String(i+1)+' · ')+escape(id)+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Baliza '+escape(id)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
       '</fieldset><button type="submit" class="mcf-save">Guardar tarjeta</button></form>';
     const form=main.querySelector("form");
     const toggle=()=>form.querySelector("fieldset").disabled=!form.querySelector('[data-time="finish"]').value;
