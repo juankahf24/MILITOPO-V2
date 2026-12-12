@@ -208,6 +208,7 @@ function penaltyMs(row = {}) {
   return storedPenalty(row) ?? 0;
 }
 function officialDurationMs(row = {}) {
+  if(row.score&&row.status!=="finished")return null;
   if(row.classicOutcome && row.classicOutcome!=="valid")return null;
   for (const value of [row.officialDurationMs, row.adjustedDurationMs, row.officialTimeMs]) {
     const number = nonnegativeMetric(value);
@@ -297,6 +298,7 @@ function renderClassification() {
   tabs.innerHTML = `<button class="m2-h5-tab ${state.classView === "general" ? "active" : ""}" type="button" data-h5-view="general">GENERAL</button>` + routes.map(route => `<button class="m2-h5-tab ${state.classView === route.routeId ? "active" : ""}" type="button" data-h5-view="${esc(route.routeId)}">${esc(route.routeId)} · ${esc(route.participantCount)} corredores</button>`).join("");
 
   if (state.classError) note.textContent = `⚠️ ${state.classError}`;
+  else if(data?.event?.courseFormat==="score")note.textContent="Score · Puestos por recorrido según los puntos netos. Solo clasifican quienes registran la llegada.";
   else if(data?.event?.courseFormat==="free") note.textContent="Orden libre · Puestos por recorrido. Solo clasifican quienes completan todas sus balizas y la llegada.";
   else if(data?.general?.some(r=>r.classicOutcome)) note.textContent="Pinzas clásicas · El puesto corresponde a las tarjetas válidas de cada recorrido. Los empates comparten puesto.";
   else if (state.classView === "general") note.textContent = "GENERAL asigna puesto cuando existe tiempo oficial verificable: FINALIZADOS primero e ABANDONOS después. Dentro de cada estado se ordena por TIEMPO OFICIAL. NO SALIÓ queda sin puesto.";
@@ -312,7 +314,7 @@ function renderClassification() {
   if (!rows.length) { body.innerHTML = `<tr><td colspan="10" class="m2-h2-empty">${state.classError ? "No se pudo cargar la clasificación." : "Todavía no hay participantes clasificables."}</td></tr>`; return; }
   body.innerHTML = rows.map(row => {
     const status = ["finished","incomplete","not_started"].includes(String(row.status)) ? String(row.status) : "not_started";
-    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong></td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td></tr>`;
+    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong>${row.score?`<small style="display:block">${Number(row.score.gross)} − ${Number(row.score.deduction)} = ${Number(row.score.net)} pts</small>`:""}</td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td></tr>`;
   }).join("");
   window.MILITOPO_TABLE_SORT?.bind(body);
 }
@@ -340,9 +342,12 @@ async function downloadClassification(format){
   let exportError="";
   const selected=classRows();
   const classic=selected.every(row=>row.classicOutcome);
-  const headers=classic?["Puesto rec.","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
+  const score=data.event?.courseFormat==="score";
+  const headers=score?["Puesto rec.","Nombre","Usuario","Recorrido","Aciertos","Brutos","Descuento","Netos","Tiempo","Estado"]:classic?["Puesto rec.","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
   const ranks=new Map(Object.values(data.byRoute||{}).flat().map(row=>[row.runnerUid,row.rank]));
-  const rows=classic?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+  const rows=score?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+    row.routeId,row.score?.hits??"—",row.score?.gross??"—",row.score?.deduction??"—",row.score?.net??"—",formatDuration(row.durationMs),
+    row.status==="finished"?"Finalizado":row.status==="incomplete"?"Abandono":"Sin salida"]):classic?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.participantId,row.controlDetectedCount,row.controlExpectedCount,formatDuration(row.durationMs),
     formatDuration(row.officialDurationMs),PAPER_ES[row.classicOutcome]]):classificationExportRows(data.event?.courseFormat==="free"?selected.map(row=>({...row,rank:ranks.get(row.runnerUid)})):selected);
   state.exportBusy=true;renderExportControls();
@@ -390,6 +395,10 @@ function sortedRows() {
   return [...state.rows].sort((a,b) => {
     const rs = (rank[String(a.status)] ?? 9) - (rank[String(b.status)] ?? 9);
     if (rs) return rs;
+    if(a.score&&b.score){
+      const diff=b.score.net-a.score.net||(a.score.tie==="controls"?b.score.hits-a.score.hits:0);
+      if(diff)return diff;
+    }
     const ao = officialDurationMs(a), bo = officialDurationMs(b);
     if (Number.isFinite(ao) && Number.isFinite(bo) && ao !== bo) return ao - bo;
     if (Number.isFinite(ao) !== Number.isFinite(bo)) return Number.isFinite(ao) ? -1 : 1;
@@ -446,7 +455,7 @@ function render() {
     const official = officialDurationMs(row);
     const route = String(row.routeId || row.routeCode || row.recorrido || "—");
     return `<tr>
-      <td><strong>${esc(runnerName(row))}</strong></td>
+      <td><strong>${esc(runnerName(row))}</strong>${row.score?`<small style="display:block">${Number(row.score.gross)} − ${Number(row.score.deduction)} = ${Number(row.score.net)} pts</small>`:""}</td>
       <td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td>
       <td>${esc(route)}</td>
       <td class="m2-h2-num" data-sort-value="${esc(row.startedAtMs || "")}">${esc(formatDateTime(row.startedAtMs))}</td>
