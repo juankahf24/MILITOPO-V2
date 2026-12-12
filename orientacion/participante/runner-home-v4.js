@@ -458,16 +458,18 @@ function activeRaceDetails(ev){
   const distance=Number(ev.routeDistanceKm),positive=Number(ev.routePositiveM),controls=Math.max(0,Number(ev.routeControlCount||0));
   return [
     routeMetric(ev,"PLAZA",ev.participantId||"—"),routeMetric(ev,"RECORRIDO",ev.routeId||"—"),
-    routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2)} km`:""),
-    routeMetric(ev,"DESNIVEL +",Number.isFinite(positive)&&positive>=0?`${Math.round(positive)} m`:""),
-    routeMetric(ev,"CONTROLES",controls?String(controls):""),routeMetric(ev,"DIFICULTAD",ev.routeDifficulty||"")
+    ev.courseFormat==="free"?routeMetric(ev,"MODALIDAD","Orden libre"):routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2)} km`:""),
+    ev.courseFormat==="free"?"":routeMetric(ev,"DESNIVEL +",Number.isFinite(positive)&&positive>=0?`${Math.round(positive)} m`:""),
+    routeMetric(ev,"CONTROLES",controls?String(controls):""),ev.courseFormat==="free"?"":routeMetric(ev,"DIFICULTAD",ev.routeDifficulty||"")
   ].join("");
 }
 function openRaceDetail(ev){
   if(!ev||!els.raceModal)return;text(els.raceTitle,ev.eventName||"Carrera");paintRaceDescription(els.raceDescription,ev);
   const state=String(ev.status||"").toLowerCase(),live=state==="live";
-  const points=Array.isArray(ev.routePoints)?ev.routePoints.filter(Boolean):[];
-  els.raceBody.innerHTML=`<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${points.length?`<div class="route-sequence"><small>SECUENCIA DE CONTROLES</small><div>${points.map(p=>`<span>${esc(p)}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
+  const free=ev.courseFormat==="free";
+  const points=Array.isArray(ev.routePoints)?ev.routePoints.filter(id=>id&&(!free||(id!=="START"&&id!=="FINISH"))):[];
+  if(free)points.sort();
+  els.raceBody.innerHTML=`<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${points.length?`<div class="route-sequence"><small>${free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
   els.raceModal.classList.add("is-open");els.raceModal.setAttribute("aria-hidden","false");
   els.raceBody.querySelector("[data-modal-enter]")?.addEventListener("click",()=>enterRace(ev.eventId));
 }
@@ -481,7 +483,7 @@ function renderActiveEvents(events){
     const assignment=[ev.participantId,ev.routeId].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
     const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2)} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
     const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}">VER DETALLES</button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}">ENTRAR</button>`:""}</div>`;
-    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}<span class="event-date">${ev.punchMethod==="classic"?"Pinzas clásicas · Tarjeta de papel":state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
+    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}<span class="event-date">${ev.punchMethod==="classic"?(ev.courseFormat==="free"?"Orden libre · Pinzas clásicas":"Pinzas clásicas · Tarjeta de papel"):state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
   }).join("");
   list.querySelectorAll("[data-enter-event]").forEach(btn=>btn.addEventListener("click",()=>enterRace(btn.dataset.enterEvent)));
   list.querySelectorAll("[data-active-detail]").forEach(btn=>btn.addEventListener("click",()=>{const ev=events.find(row=>String(row.eventId)===String(btn.dataset.activeDetail));if(ev)openRaceDetail(ev);}));
@@ -678,7 +680,7 @@ function historyCard(row){
     metrics=metric("CARRERA",statusES(row.eventStatus)||"FINALIZADA");
   }
   if(row.classicOutcome){
-    secondary='<div class="result-side"><small>PINZAS</small><strong>'+esc(paperState(row.classicOutcome))+'</strong></div>';
+    secondary='<div class="result-side"><small>'+(row.courseFormat==="free"?"ORDEN LIBRE":"PINZAS")+'</small><strong>'+esc(paperState(row.classicOutcome))+'</strong></div>';
     metrics=metric("RECORRIDO",row.routeId)+metric("PERFORACIONES CORRECTAS",row.controlDetectedCount+" / "+row.controlExpectedCount);
   }
   const hasTrack=Math.max(0,Number(row.trackPointCount||0))>1;
@@ -803,8 +805,8 @@ async function openResultDetail(eventId,eventName){
         const marks={ok:"Correcta",missing:"Sin perforar",wrong:"Incorrecta",pending:"Sin revisar"};
         const boxes=[["RECORRIDO",routeId],["PLAZA",r.participantId],["PUESTO EN RECORRIDO",routeRank],
           ["TIEMPO REGISTRADO",r.durationMs==null?"—":formatDuration(r.durationMs)],["PERFORACIONES CORRECTAS",r.controlDetectedCount+" / "+r.controlExpectedCount]];
-        els.resultBody.innerHTML='<div class="detail-status"><strong>'+esc(paperState(r.classicOutcome))+'</strong></div><div class="detail-grid">'+boxes.map(([a,b])=>metric(a,b)).join("")+'</div>'+
-          (d.controlPasses||[]).map(pass=>'<p>'+esc(pass.order)+' · '+esc(pass.checkpointId)+' · '+esc(marks[pass.mark]||"Sin revisar")+'</p>').join("")+renderHistoricalClassification(classRes,routeId);
+        els.resultBody.innerHTML='<div class="detail-status"><strong>'+(r.courseFormat==="free"?"Orden libre · ":"")+esc(paperState(r.classicOutcome))+'</strong></div><div class="detail-grid">'+boxes.map(([a,b])=>metric(a,b)).join("")+'</div>'+
+          (d.controlPasses||[]).map(pass=>'<p>'+(r.courseFormat==="free"?"":esc(pass.order)+' · ')+esc(pass.checkpointId)+' · '+esc(marks[pass.mark]||"Sin revisar")+'</p>').join("")+renderHistoricalClassification(classRes,routeId);
         bindHistoricalClassification(els.resultBody,classRes);return;
       }
       if(state==="not_started"){
