@@ -59,6 +59,13 @@ let explicitLogoutInProgress = false;
 let logoutInFlight = null;
 let enterAppInFlightUid = "";
 const RUNNER_HOME_URL = new URL("../../../orientacion/participante/", import.meta.url).href;
+// Only the dedicated participant login can carry a shared invitation.
+// Keep it in the URL fragment while signing up and verifying the email.
+function invitationFragment() {
+  return location.pathname.endsWith("/orientacion/participante/acceso.html") &&
+    location.hash.startsWith("#invitacion=") ? location.hash : "";
+}
+
 async function routeRunnerToParticipant(welcomeName = null) {
   clearPostLoginSelector();
   try {
@@ -785,6 +792,15 @@ async function enterAppCore(user) {
     interactiveLoginEmail = "";
   }
   const transition = globalThis.MILITOPO_TRANSITION;
+  const invitation = invitationFragment();
+  if (invitation && user.emailVerified && state.services.auth.currentUser?.uid === user.uid) {
+    clearPostLoginSelector();
+    const target = RUNNER_HOME_URL + invitation;
+    if (interactive && transition?.welcomeLogin) await transition.welcomeLogin(welcomeName, target);
+    else if (transition) await transition.navigate(target, {replace:true});
+    else location.replace(target);
+    return;
+  }
   if (state.role === "runner") {
     if (await routeRunnerToParticipant(welcomeName)) return;
   } else {
@@ -1213,7 +1229,12 @@ async function init() {
   restoreAccountBadgeVisual();
   state.trustedDeviceAtBoot = trustedDeviceEnabled();
   if (el("m2AuthRemember")) el("m2AuthRemember").checked = keepSessionEnabled();
-  setMode("login");
+  if (invitationFragment()) {
+    document.querySelector(".m2-auth-eyebrow").textContent = "INVITACIÓN A UNA CARRERA";
+    document.querySelector(".m2-auth-brand-copy p").textContent = "Crea tu cuenta o inicia sesión para ver la invitación.";
+    document.querySelector(".m2-auth-brand-note span").textContent = "Si verificas tu correo, vuelve a esta pantalla.";
+    setMode(hasCachedAuthSnapshot() ? "login" : "register");
+  } else setMode("login");
   try {
     state.services = await globalThis.MILITOPO_V2.firebase();
   } catch (error) {
@@ -1241,7 +1262,8 @@ async function init() {
     } finally { setBusy(false); }
   });
 
-  el("m2AuthVerifiedBtn")?.addEventListener("click", async () => {
+  async function checkVerification() {
+    if (state.busy) return;
     const user = state.services?.auth?.currentUser || state.currentUser;
     if (!user) {
       setVerifyMessage("La sesión de verificación ya no está activa. Pulsa USAR OTRA CUENTA e inicia sesión.", "error");
@@ -1251,7 +1273,8 @@ async function init() {
     setVerifyMessage("Comprobando la verificación con Firebase…");
     try {
       await reload(user);
-      const current = state.services.auth.currentUser || user;
+      const current = state.services.auth.currentUser;
+      if (!current || current.uid !== user.uid) return;
       if (!current.emailVerified) {
         setVerifyMessage("Todavía no consta como verificado. Primero abre el enlace que Firebase ha enviado a tu correo y, después, vuelve aquí y pulsa este botón.", "error");
       } else {
@@ -1264,7 +1287,17 @@ async function init() {
       console.error("[MILITOPO V2 Auth] verify check", error);
       setVerifyMessage(friendlyError(error), "error");
     } finally { setBusy(false); }
-  });
+  }
+
+  el("m2AuthVerifiedBtn")?.addEventListener("click", checkVerification);
+  if (invitationFragment()) {
+    // When the user returns from Mail, check once. Keep the manual control
+    // for browsers which do not dispatch a visibility change.
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && navigator.onLine && !el("m2AuthVerifyView")?.hidden &&
+          state.services.auth.currentUser && invitationFragment()) void checkVerification();
+    });
+  }
 
   el("m2AuthResendBtn")?.addEventListener("click", async () => {
     if (!state.currentUser) return;
