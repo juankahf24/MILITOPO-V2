@@ -1,6 +1,7 @@
 /* MILITOPO V2 · Fase E2 · invitaciones por @usuario, correo y lotes.
    La invitación por enlace se confirma en el servidor. */
 import "../bootstrap.js";
+import {raceStartMs} from "../race/race-info-ui.js?v=2.0.78";
 import {
   collection,
   doc,
@@ -93,10 +94,30 @@ function invitationUrl(id) {
   root.searchParams.set("invite", String(id));
   return root.href;
 }
+function raceInvitation(event, url) {
+  const clean = value => String(value || "").replace(/[\r\n*]+/g," ").trim();
+  const lines = ["🧭 *MILITOPO · Orientación deportiva*", "",
+    "¡Hola! Te invitamos a participar en nuestra próxima carrera de orientación.", "",
+    "🏆 *" + (clean(event.eventName) || "Carrera de orientación") + "*"];
+  const ms = raceStartMs(event.scheduledStartAt);
+  if (Number.isFinite(ms)) {
+    try {
+      const options = {timeZone:event.timeZone || "Europe/Madrid"};
+      lines.push("📅 " + new Intl.DateTimeFormat("es-ES",{...options,dateStyle:"long"}).format(ms),
+        "🕘 Inicio previsto · " + new Intl.DateTimeFormat("es-ES",{...options,timeStyle:"short"}).format(ms) + " h");
+    } catch { /* No mostrar un horario en otra zona. */ }
+  }
+  const place = clean(event.meetingPoint?.name);
+  if (place && !/^Punto (seleccionado en el mapa|de encuentro)$/i.test(place)) lines.push("📍 " + place);
+  lines.push("🗺️ " + (event.courseFormat==="score"?"Score":event.courseFormat==="free"?"Orden libre":"Recorrido lineal"),
+    event.punchMethod==="classic"?"🎟️ Fichaje con pinzas clásicas":"📱 Fichaje por GPS o QR", "",
+    "Pon a prueba tu orientación y encuentra las balizas de tu recorrido.", "",
+    "Para confirmar tu participación, inicia sesión o crea tu cuenta en MILITOPO y acepta la invitación.", "",
+    "👉 *Accede a la carrera*", url, "", "¡Nos vemos en la salida!");
+  return lines.join("\n");
+}
 function shareMessage(row) {
-  const eventName = String(row.eventName || state.event?.eventName || "una carrera de orientación").trim();
-  const who = row.targetUsername ? `@${row.targetUsername}` : row.targetEmail || "participante";
-  return `Hola ${who}. Te han invitado a participar en ${eventName} con MILITOPO.\n\nAbre este enlace para iniciar sesión y unirte a la carrera:\n${invitationUrl(row.id)}`;
+  return raceInvitation({...state.event,eventName:row.eventName || state.event?.eventName},invitationUrl(row.id));
 }
 
 function eventStatusLabelEs(value) {
@@ -204,7 +225,7 @@ function mountRaceLink(panel) {
         return;
       }
       if (action === "share") {
-        await navigator.share({title:state.event.eventName || "MILITOPO",url:field.value});
+        await navigator.share({title:state.event.eventName || "MILITOPO",text:raceInvitation(state.event,field.value)});
         return;
       }
       if (action === "disable") {
@@ -671,8 +692,8 @@ async function copyLink(id) {
 function shareWhatsApp(id) { const row = rowById(id); if (!row) return; window.open(`https://wa.me/?text=${encodeURIComponent(shareMessage(row))}`, "_blank", "noopener,noreferrer"); }
 function shareEmail(id) { const row = rowById(id); if (!row?.targetEmail) return; const subject = `Invitación MILITOPO · ${row.eventName || "Carrera"}`; window.location.href = `mailto:${encodeURIComponent(row.targetEmail)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(shareMessage(row))}`; }
 async function shareNative(id) {
-  const row = rowById(id); if (!row) return; const url = invitationUrl(id), text = shareMessage(row);
-  if (navigator.share) { try { await navigator.share({ title:`Invitación MILITOPO · ${row.eventName || "Carrera"}`, text, url }); return; } catch (error) { if (error?.name === "AbortError") return; } }
+  const row = rowById(id); if (!row) return; const text = shareMessage(row);
+  if (navigator.share) { try { await navigator.share({ title:`Invitación MILITOPO · ${row.eventName || "Carrera"}`, text }); return; } catch (error) { if (error?.name === "AbortError") return; } }
   await copyLink(id);
 }
 function onListClick(event) {
