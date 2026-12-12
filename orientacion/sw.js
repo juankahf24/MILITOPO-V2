@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.17";
+const BUILD_ID="2.1.18";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -18,7 +18,7 @@ const CORE_ASSETS=[
   "../assets/tactical-gold/terrain-orienteer.webp",
   "../assets/tactical-gold/race-ridgeline.webp",
   "../assets/tactical-gold/field-contours.webp",
-  "../css/premium-transition.css?v=2.0.81",
+  "../css/premium-transition.css?v=2.1.18",
   "../js/v2/ui/premium-transition.js?v=2.0.83",
   "../js/v2/ui/power-menu.js?v=2.0.42",
   "../assets/transition/militopo-portrait.webp",
@@ -42,15 +42,15 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.0.78",
   "./css/orientation-modes.css?v=2.0.78",
-  "./css/premium-builder.css?v=2.1.10",
-  "./js/app.js?v=2.1.17",
+  "./css/premium-builder.css?v=2.1.18",
+  "./js/app.js?v=2.1.18",
   "./js/premium/package-flow.js?v=2.1.17",
   "./js/ui/r1-shell.js?v=2.1.0",
   "./js/ui/r8-super-admin.js?v=2.1.8",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
-  "./js/premium/premium-builder.js?v=2.1.17",
+  "./js/premium/premium-builder.js?v=2.1.18",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.17",
   "./css/classic-finish.css?v=2.1.11",
@@ -68,7 +68,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.17",
+  "./js/core/app-main.js?v=2.1.18",
   "./js/pdf/pdf-professional.js?v=2.1.17",
   "./js/results/results-v16.js?v=militopo-r5b-utm-atak-20261019",
   "./js/results/results-classification-fix.js?v=2.0.26",
@@ -99,7 +99,7 @@ const CORE_ASSETS=[
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.17",
-  "../js/v2/live/organizer-live-map.js?v=2.1.4",
+  "../js/v2/live/organizer-live-map.js?v=2.1.18",
   "../js/v2/data/event-results.js?v=2.1.17"
 ];
 
