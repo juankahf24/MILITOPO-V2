@@ -39,8 +39,8 @@
 
     if(typeof participantPlanHtml==="function"){
         const __participantPlanHtmlBase=participantPlanHtml;
-        participantPlanHtml=function(route){
-            let html=__participantPlanHtmlBase(route);
+        participantPlanHtml=function(route,member){
+            let html=__participantPlanHtmlBase(route,member);
             html=injectBeforeStyleClose(html,planCss);
             html=html.replace('<div class="footer"><div class="tech">FICHA TÉCNICA:<br>','<div class="footer"><div class="tech"><b>RESUMEN TÉCNICO DEL RECORRIDO</b><br>');
             html=html.replace('El deporte de orientación es respetuoso con el medio natural, cuida la naturaleza.','El deporte de orientación es respetuoso con el medio natural.<br><small>Cuida la naturaleza · respeta zonas privadas · comprueba escala física antes de imprimir en serie.</small>');
