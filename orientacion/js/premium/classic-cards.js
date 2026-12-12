@@ -5,7 +5,7 @@ const perSheet=20, cellWidth=28, cellHeight=19;
 function cardControls(member){
   const codes=member.points.filter(id=>id!=="START"&&id!=="FINISH");
   if(new Set(codes).size!==codes.length)throw new Error("Baliza repetida en "+member.routeId);
-  return member.courseFormat==="free"?codes.sort():codes;
+  return ["score","free"].includes(member.courseFormat)?codes.sort():codes;
 }
 function printCard(doc, title, member, points, pins, answerKey, page, pages, sample){
   const left=18, top=61;
@@ -25,12 +25,14 @@ function printCard(doc, title, member, points, pins, answerKey, page, pages, sam
     doc.setFontSize(9);
   }
   doc.text(member.participantId+" / "+member.routeId,left+2,top+22);
-  if(member.courseFormat==="free")doc.text("ORDEN LIBRE · Marca todas las casillas por código.",left,53);
-  doc.text((member.courseFormat==="free"?"ORDEN LIBRE   |   ":"Arriba   |   Hoja ")+page+" de "+pages,left+2,top+28);
+  const score=member.courseFormat==="score"?member.scoreRules:null;
+  if(score)doc.text("SCORE · "+score.minutes+" min · -"+score.penalty+" pts/min iniciado · Solo cuentan los aciertos.",left,53);
+  else if(member.courseFormat==="free")doc.text("ORDEN LIBRE · Marca todas las casillas por código.",left,53);
+  doc.text((score?"SCORE   |   ":member.courseFormat==="free"?"ORDEN LIBRE   |   ":"Arriba   |   Hoja ")+page+" de "+pages,left+2,top+28);
   points.forEach((id,index)=>{
     const x=left+(index%2)*cellWidth,y=top+31+Math.floor(index/2)*cellHeight;
     doc.rect(x,y,cellWidth,cellHeight);
-    doc.text(member.courseFormat==="free"?id:String((page-1)*perSheet+index+1)+"  "+id,x+1.5,y+4);
+    doc.text(score?id+"   "+Number(score.points[id])+" pts":member.courseFormat==="free"?id:String((page-1)*perSheet+index+1)+"  "+id,x+1.5,y+4);
     if(answerKey)drawMark(doc,pins[id],x+cellWidth/2,y+cellHeight*.61);
   });
 }
