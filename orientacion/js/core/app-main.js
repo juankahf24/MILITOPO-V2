@@ -9180,7 +9180,9 @@ function markCurrentIofPending(){
 
 function iofPreviewCells(id){
     ensureIofDescriptions();
-    const d=state.iofDescriptions[id]||{};
+    return fieldIofCells(id,state.iofDescriptions[id]||{});
+}
+function fieldIofCells(id,d){
     const code=id==="START"?"▶":id==="FINISH"?"◎":escapeHtml(id);
     const cSymbol=iofSymbol("c",d.c);
     const dSymbol=iofSymbol("d",d.d);
@@ -12065,6 +12067,11 @@ window.MILITOPO_R2_BRIDGE={
         }catch(error){for(const [id,p] of Object.entries(previous))state.points[id]=p;saveState();return {ok:false,error:String(error?.message||error)};}
     },
     editIofDimension,
+    fieldIof(id,description){
+        const d=description||state.iofDescriptions?.[id]||{};
+        const labels=[iofText("c",d.c),iofText("d",d.d),iofEText(d),iofText("f",effectiveIofFValue(d)),iofText("g",d.g),iofText("h",d.h)];
+        return {cells:fieldIofCells(id,d),text:labels.filter(Boolean).join(" · ")};
+    },
     getIofModel(id){return militopoPremiumIofModel(id);},
     getIofSummary(){return militopoPremiumIofSummary();},
     updateIof(id,field,value){return militopoPremiumUpdateIof(id,field,value);},
