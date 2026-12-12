@@ -446,7 +446,7 @@ function render() {
     return `<tr data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
       <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
       <td><span class="m2-f2c-state ${cls}">${esc(label)}</span></td>
-      <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong></td>
+      <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
       <td><strong>${pendingControls}</strong></td>
       <td><strong>${discardedControls}</strong></td>
       <td class="m2-f2c-time" data-role="official-time" data-sort-value="${esc(finalOfficial ?? "")}">${finalOfficial == null ? "—" : fmtDuration(finalOfficial)}</td>
@@ -476,6 +476,7 @@ async function resolveOwner(eventId) {
   const ownerUid = String(data.ownerUid || "").trim();
   if (!ownerUid) throw new Error("EVENT_OWNER_MISSING");
   if (roleOf() !== "super_admin" && ownerUid !== String(state.auth?.uid || "")) throw new Error("EVENT_NOT_OWNED");
+  state.courseFormat=data.courseFormat||"linear";
   state.eventStatus = String(data.status || "draft").toLowerCase();
   return ownerUid;
 }
