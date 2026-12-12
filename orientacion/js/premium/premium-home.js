@@ -131,8 +131,8 @@ async function loadProfile(force=false){
 }
 const R5_OPERATIONS=[
   {kind:"publish",number:"01",label:"Preparar y publicar",short:"Preflight y publicación",icon:"flag",description:"Revisa el diseño y publica la carrera cuando todos los requisitos estén completos."},
-  {kind:"participants",number:"02",label:"Invitar participantes",short:"Invitaciones y asignaciones",icon:"users",description:"Envía invitaciones y asigna corredores a sus recorridos sin salir del Centro."},
-  {kind:"field",number:"03",label:"Montaje y recogida",icon:"route",description:"Localiza el material y registra las colocaciones, incidencias y recogidas."},
+  {kind:"field",number:"02",label:"Montaje y recogida",icon:"route",description:"Localiza el material y registra las colocaciones, incidencias y recogidas."},
+  {kind:"participants",number:"03",label:"Invitar participantes",short:"Invitaciones y asignaciones",icon:"users",description:"Envía invitaciones y asigna corredores a sus recorridos sin salir del Centro."},
   {kind:"live",number:"04",label:"Seguimiento LIVE",short:"Operación en tiempo real",icon:"radio",description:"Controla la carrera durante su desarrollo con el seguimiento oficial de MILITOPO."},
   {kind:"results",number:"05",label:"Resultados",short:"Clasificaciones y cierre",icon:"chart",description:"Consulta los resultados oficiales de la carrera y la clasificación de los participantes."},
   {kind:"package",number:"06",label:"Paquete del organizador",short:"Descarga de material",icon:"download",description:"Obtén el ZIP de la carrera con planos, QR, IOF y documentación existente."}
@@ -143,7 +143,9 @@ function operationAllowed(kind,ctx=current()){
   if(kind==="publish"&&isEditable(s)&&!navigator.onLine)return {ok:false,reason:"Sin conexión. Recupera Internet para revisar y publicar. Puedes seguir consultando el diseño guardado."};
   if(kind==="publish")return isEditable(s)?{ok:true,action:"open-publish",label:"ABRIR PREFLIGHT Y PUBLICACIÓN"}:{ok:false,reason:"Esta carrera ya está publicada o cerrada. No necesita volver a publicarse."};
   if(kind==="participants")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-participants",label:"ABRIR INVITACIONES Y PARTICIPANTES"}:{ok:false,reason:"Las invitaciones se habilitan cuando la carrera está PUBLICADA."};
-  if(kind==="field")return {ok:true,action:"open-field"};
+  if(kind==="field")return ["published","live","finished"].includes(s)
+    ?{ok:true,action:"open-field"}
+    :{ok:false,reason:"Publica la carrera para activar la ayuda de montaje y recogida de balizas."};
   if(kind==="live")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-live",label:"ABRIR CENTRO LIVE"}:{ok:false,reason:"El seguimiento LIVE solo se habilita tras publicar la carrera."};
   if(kind==="results")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-results",label:"VER RESULTADOS"}:{ok:false,reason:"Los resultados estarán disponibles cuando la carrera se publique y comience a recibir actividad."};
   if(kind==="analysis")return s==="finished"?{ok:true,action:"launch-analysis",label:"COMPARAR PARTICIPANTES"}:{ok:false,reason:"Finaliza la carrera antes de abrir el análisis comparativo. Los tracks GPS y los tiempos deben estar consolidados."};
@@ -158,7 +160,7 @@ function managementCard(row,ctx){
   }
   const gate=operationAllowed(row.kind,ctx),busy=row.kind==="package"&&state.packageBusy,disabled=!gate.ok||busy;
   const reason=busy?"Preparando el archivo. Espera a que termine.":gate.ok?row.description:gate.reason;
-  return `<article class="mpp-manage-card" data-management-kind="${row.kind}"><div class="mpp-manage-card-title">${icon(row.icon)}<h2>${esc(row.label)}</h2></div><p id="mpp-reason-${row.kind}">${esc(reason)}</p><button type="button" data-mpp-action="${gate.action||"unavailable"}" aria-describedby="mpp-reason-${row.kind}" aria-disabled="${disabled}" ${disabled?"disabled":""}>${icon(disabled?"lock":"arrow")}<span>${busy?"Generando ZIP…":!gate.ok?"No disponible":row.kind==="publish"?"Revisar y publicar":row.kind==="package"?"Descargar ZIP":"Abrir"}</span></button></article>`;
+  return `<article class="mpp-manage-card" data-management-kind="${row.kind}"><div class="mpp-manage-card-title">${icon(row.icon)}<h2>${esc(row.label)}</h2></div><p id="mpp-reason-${row.kind}">${esc(reason)}</p><button type="button" data-mpp-action="${gate.action||"unavailable"}" aria-describedby="mpp-reason-${row.kind}" aria-disabled="${disabled}" ${disabled?"disabled":""}>${icon(disabled?"lock":"arrow")}<span>${busy?"Generando ZIP…":!gate.ok?(row.kind==="field"?"Bloqueado":"No disponible"):row.kind==="publish"?"Revisar y publicar":row.kind==="package"?"Descargar ZIP":"Abrir"}</span></button></article>`;
 }
 function operationsHtml(){
   const ctx=current(),s=status(ctx.status),editable=Boolean(ctx.eventId&&isEditable(s));
@@ -287,9 +289,10 @@ async function run(action){
   }
   if(action==="open-field"){
     const ctx=current(),uid=state.auth.uid,id=ctx.eventId;
-    const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id;
+    const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id&&operationAllowed("field").ok;
+    if(!valid())return false;
     try{
-      const {openField}=await import("./field-operations.js?v=2.1.19");
+      const {openField}=await import("./field-operations.js?v=2.1.20");
       if(valid())await openField({uid,id,name:ctx.eventName,phase:status(ctx.status),valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir el montaje.");}
     return true;

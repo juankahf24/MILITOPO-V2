@@ -1023,6 +1023,17 @@ function publicationIsCurrent(token){
     Boolean(token.eventId&&token.uid&&auth?.emailVerified&&canManage())&&String(auth?.uid||"")===token.uid&&
     String(state.eventId||"")===token.eventId&&String(bridge()?.shell?.current?.().eventId||"")===token.eventId;
 }
+async function offerFieldHelp(token){
+  const valid=()=>publicationIsCurrent(token)&&lifecycleStatus()==="published";
+  if(!valid())return;
+  const open=await globalThis.MILITOPO_CONFIRM(
+    "La carrera ya está publicada y puedes invitar a los participantes.\n\nImportante: en Gestionar carrera tienes una ayuda para montar y recoger las balizas. Puedes consultar el mapa, marcar las colocadas y registrar incidencias. ¿Quieres abrirla ahora?",
+    {title:"CARRERA PUBLICADA",confirmText:"ABRIR MONTAJE Y RECOGIDA",cancelText:"AHORA NO",danger:false}
+  );
+  if(!open||!valid())return;
+  const {openField}=await import("./field-operations.js?v=2.1.20");
+  if(valid())await openField({uid:token.uid,id:token.eventId,name:token.draft.name,phase:"published",valid});
+}
 async function publishRace(){
   if(state.publishing)return;
   if(!preflightReady()){notify("Completa el Preflight antes de publicar.");return}
@@ -1035,7 +1046,7 @@ async function publishRace(){
   // Lock before confirmation; all later work stays bound to this race/account/view.
   state.publicationError=null;
   state.publishing=true;refreshPublicationAvailability();
-  let publicationNotice=null;
+  let publicationNotice=null,confirmedPublication=false;
   const ensureCurrent=()=>{
     if(!current())throw new Error("La carrera, la sesión o la vista ha cambiado. Revisa el estado antes de volver a publicar.");
     if(!navigator.onLine)throw new Error("Sin conexión. Recupera Internet y comprueba el estado antes de reintentar.");
@@ -1084,7 +1095,7 @@ async function publishRace(){
     }
     if(status!=="published")throw new Error(`No se completó la publicación · estado ${lifecycleLabel(status)}`);
     renderKeepScroll();
-    showCenterNotice("CARRERA PUBLICADA", "Firebase ha confirmado la publicación. Invitaciones habilitadas.", {icon:"militopo"});
+    confirmedPublication=true;
   }catch(error){
     console.error("[MILITOPO Premium Builder] publicar",error);
     if(current()){
@@ -1097,6 +1108,13 @@ async function publishRace(){
     state.publishing=false;
     // Do not rebuild another race's form or move its scroll position.
     refreshPublicationAvailability();
+  }
+  // Un problema al cargar la ayuda no cambia el resultado de la publicación.
+  if(confirmedPublication){
+    try{await offerFieldHelp(token);}
+    catch(error){
+      if(current())showCenterNotice("CARRERA PUBLICADA","Abre Montaje y recogida desde Gestionar carrera.",{autoClose:6000,icon:"militopo"});
+    }
   }
 }
 // Guardar incluso la edición intermedia del recorrido/itinerario, sin inventar
@@ -1388,10 +1406,7 @@ function resumeCurrent(){return open({resumeCurrent:true})}
 function close(){if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
 premium.register("event-builder",Object.freeze({open,resumeCurrent,close,getExportMapLayer,createIgnPreview,
-  fieldDraft(id){
-    if(state.eventId===id && state.draftOwnerUid===currentDraftOwner() && state.draft)return state.draft;
-    return readDraft(EVENT_DRAFT_PREFIX+id);
-  },isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
+  isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
 globalThis.addEventListener("militopo:v2-auth-ready",e=>{state.publicationEpoch++;state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(!canManage()||currentDraftOwner()!==state.draftOwnerUid)close()});
 globalThis.addEventListener("militopo:v2-orientation-import",e=>{const d=e.detail||{};state.importState={message:d.message||d.stage||"Procesando plano…",state:d.state||"progress"};updateImportStatus();if(d.state==="success"){const c=d.map||activeCustomMap();state.draft.mapLayer="custom";state.draft.customMapId=c?.id||"";state.draft.customMapName=c?.name||d.fileName||"Plano propio";state.draft.customMapFormat=c?.format||"";if(c?.bounds&&globalThis.L){const b=L.latLngBounds(c.bounds),m=b.getCenter();setWorkCenter(m.lat,m.lng,14,true)}saveDraft();if(state.opened&&state.step===2)setTimeout(render,40)}});
 globalThis.addEventListener("militopo:v2-orientation-custom-map",e=>{if(!state.opened||state.step!==2)return;const c=e.detail?.map;if(!c)return;state.draft.customMapId=c.id||"";state.draft.customMapName=c.name||"";state.draft.customMapFormat=c.format||"";saveDraft()});
