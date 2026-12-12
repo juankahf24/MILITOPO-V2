@@ -193,7 +193,7 @@ function ensurePanel() {
 }
 
 function createMapantLayer(L) {
-  return globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,
+  return globalThis.MILITOPO_MAPANT.create(L,{maxNativeZoom:18,detectRetina:false,
     layers:"spain_mapant", styles:"", format:"image/png", transparent:false, version:"1.1.1",
     attribution:"© MapAnt / Trailmap", minZoom:0, maxZoom:22, tileSize:256, crossOrigin:true,
     updateWhenIdle:true, updateWhenZooming:false, keepBuffer:6
