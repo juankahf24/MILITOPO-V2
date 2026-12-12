@@ -1387,7 +1387,11 @@ function open(opts={}){if(!canManage())return false;state.publicationEpoch++;sta
 function resumeCurrent(){return open({resumeCurrent:true})}
 function close(){if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
-premium.register("event-builder",Object.freeze({open,resumeCurrent,close,getExportMapLayer,isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
+premium.register("event-builder",Object.freeze({open,resumeCurrent,close,getExportMapLayer,createIgnPreview,
+  fieldDraft(id){
+    if(state.eventId===id && state.draftOwnerUid===currentDraftOwner() && state.draft)return state.draft;
+    return readDraft(EVENT_DRAFT_PREFIX+id);
+  },isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
 globalThis.addEventListener("militopo:v2-auth-ready",e=>{state.publicationEpoch++;state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(!canManage()||currentDraftOwner()!==state.draftOwnerUid)close()});
 globalThis.addEventListener("militopo:v2-orientation-import",e=>{const d=e.detail||{};state.importState={message:d.message||d.stage||"Procesando plano…",state:d.state||"progress"};updateImportStatus();if(d.state==="success"){const c=d.map||activeCustomMap();state.draft.mapLayer="custom";state.draft.customMapId=c?.id||"";state.draft.customMapName=c?.name||d.fileName||"Plano propio";state.draft.customMapFormat=c?.format||"";if(c?.bounds&&globalThis.L){const b=L.latLngBounds(c.bounds),m=b.getCenter();setWorkCenter(m.lat,m.lng,14,true)}saveDraft();if(state.opened&&state.step===2)setTimeout(render,40)}});
 globalThis.addEventListener("militopo:v2-orientation-custom-map",e=>{if(!state.opened||state.step!==2)return;const c=e.detail?.map;if(!c)return;state.draft.customMapId=c.id||"";state.draft.customMapName=c.name||"";state.draft.customMapFormat=c.format||"";saveDraft()});

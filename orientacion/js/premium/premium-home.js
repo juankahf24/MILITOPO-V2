@@ -132,9 +132,10 @@ async function loadProfile(force=false){
 const R5_OPERATIONS=[
   {kind:"publish",number:"01",label:"Preparar y publicar",short:"Preflight y publicación",icon:"flag",description:"Revisa el diseño y publica la carrera cuando todos los requisitos estén completos."},
   {kind:"participants",number:"02",label:"Invitar participantes",short:"Invitaciones y asignaciones",icon:"users",description:"Envía invitaciones y asigna corredores a sus recorridos sin salir del Centro."},
-  {kind:"live",number:"03",label:"Seguimiento LIVE",short:"Operación en tiempo real",icon:"radio",description:"Controla la carrera durante su desarrollo con el seguimiento oficial de MILITOPO."},
-  {kind:"results",number:"04",label:"Resultados",short:"Clasificaciones y cierre",icon:"chart",description:"Consulta los resultados oficiales de la carrera y la clasificación de los participantes."},
-  {kind:"package",number:"05",label:"Paquete del organizador",short:"Descarga de material",icon:"download",description:"Obtén el ZIP de la carrera con planos, QR, IOF y documentación existente."}
+  {kind:"field",number:"03",label:"Montaje y recogida",icon:"route",description:"Localiza el material y registra las colocaciones, incidencias y recogidas."},
+  {kind:"live",number:"04",label:"Seguimiento LIVE",short:"Operación en tiempo real",icon:"radio",description:"Controla la carrera durante su desarrollo con el seguimiento oficial de MILITOPO."},
+  {kind:"results",number:"05",label:"Resultados",short:"Clasificaciones y cierre",icon:"chart",description:"Consulta los resultados oficiales de la carrera y la clasificación de los participantes."},
+  {kind:"package",number:"06",label:"Paquete del organizador",short:"Descarga de material",icon:"download",description:"Obtén el ZIP de la carrera con planos, QR, IOF y documentación existente."}
 ];
 function operationAllowed(kind,ctx=current()){
   const s=status(ctx.status);
@@ -142,6 +143,7 @@ function operationAllowed(kind,ctx=current()){
   if(kind==="publish"&&isEditable(s)&&!navigator.onLine)return {ok:false,reason:"Sin conexión. Recupera Internet para revisar y publicar. Puedes seguir consultando el diseño guardado."};
   if(kind==="publish")return isEditable(s)?{ok:true,action:"open-publish",label:"ABRIR PREFLIGHT Y PUBLICACIÓN"}:{ok:false,reason:"Esta carrera ya está publicada o cerrada. No necesita volver a publicarse."};
   if(kind==="participants")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-participants",label:"ABRIR INVITACIONES Y PARTICIPANTES"}:{ok:false,reason:"Las invitaciones se habilitan cuando la carrera está PUBLICADA."};
+  if(kind==="field")return {ok:true,action:"open-field"};
   if(kind==="live")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-live",label:"ABRIR CENTRO LIVE"}:{ok:false,reason:"El seguimiento LIVE solo se habilita tras publicar la carrera."};
   if(kind==="results")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-results",label:"VER RESULTADOS"}:{ok:false,reason:"Los resultados estarán disponibles cuando la carrera se publique y comience a recibir actividad."};
   if(kind==="analysis")return s==="finished"?{ok:true,action:"launch-analysis",label:"COMPARAR PARTICIPANTES"}:{ok:false,reason:"Finaliza la carrera antes de abrir el análisis comparativo. Los tracks GPS y los tiempos deben estar consolidados."};
@@ -283,6 +285,15 @@ async function run(action){
     const gate=operationAllowed("publish");if(!gate.ok){message(gate.reason);return false}
     return openBuilder(false,8);
   }
+  if(action==="open-field"){
+    const ctx=current(),uid=state.auth.uid,id=ctx.eventId;
+    const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id;
+    try{
+      const {openField}=await import("./field-operations.js?v=2.1.19");
+      if(valid())await openField({uid,id,name:ctx.eventName,phase:status(ctx.status),valid});
+    }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir el montaje.");}
+    return true;
+  }
   if(action==="classic-finish"){
     try{await globalThis.MILITOPO_PACKAGE.openFinish(current().eventId);}catch(error){message(error.message||"No se pudo abrir el control de meta.");}
     return true;
@@ -341,3 +352,16 @@ addEventListener("militopo:v2-cloud-event-applied",e=>{const id=String(e.detail?
 addEventListener("offline",refresh);
 addEventListener("online",()=>{if(state.notice.startsWith("Sin conexión"))message("");refresh();if(state.opened)fetchRows(true)});
 if(globalThis.MILITOPO_V2_AUTH)state.auth=globalThis.MILITOPO_V2_AUTH;
+
+// Reintentar la cola también al volver al Centro sin abrir el mapa.
+function resumeFieldQueue(){
+  if(!canManage()||!navigator.onLine)return;
+  const uid=state.auth.uid;
+  try{
+    if(Object.keys(localStorage).some(k=>k.startsWith("militopo:field:1:"+encodeURIComponent(uid)+":")))
+      import("./field-store.js?v=2.1.19").then(m=>m.resumePending(uid)).catch(()=>{});
+  }catch(_){ /* El diálogo avisará si el almacenamiento no está disponible. */ }
+}
+addEventListener("online",resumeFieldQueue);
+addEventListener("militopo:v2-auth-ready",resumeFieldQueue);
+resumeFieldQueue();
