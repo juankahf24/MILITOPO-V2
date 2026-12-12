@@ -1,9 +1,9 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.15";
+const BUILD_ID="2.1.16";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
-  "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.2",
+  "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.16",
   "../js/table-sort.js?v=2.0.95",
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
   "../../js/v2/maps/runner-marker.js?v=2.0.78",
@@ -27,19 +27,19 @@ const APP_SHELL=[
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.15",
+  "./runner-home-v4.js?v=2.1.16",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
   "../../js/v2/bootstrap.js?v=v2-f3a-runner-sessionfix-20260923",
   "../../js/v2/auth/roles.js",
 
-  "../../js/v2/ui/pwa-update.js?v=2.1.6",
+  "../../js/v2/ui/pwa-update.js?v=2.1.16",
   "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.7","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "./runner-history-v2.js?v=2.1.4","./runner-live-loader.js?v=2.1.2","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-history-v2.js?v=2.1.16","./runner-live-loader.js?v=2.1.16","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -60,9 +60,9 @@ const APP_SHELL=[
   "../../js/v2/live/runner-track-v2.js?v=2.0.92",
   "../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
   "../../js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928",
-  "./runner-controls-v2.js?v=2.0.91",
+  "./runner-controls-v2.js?v=2.1.16",
   "../../js/v2/live/start-authorization.js?v=2.0.78",
-  "./runner-race-v2.js?v=2.1.2"
+  "./runner-race-v2.js?v=2.1.16"
 ];
 /* P1.5: dependencias ESM exactas del corredor. La instalación solo termina
    si también está disponible este grafo del SDK; nunca cachear APIs ni datos.
@@ -101,11 +101,39 @@ function usableVersionedAsset(response,url){
 }
 // No instalar actualizaciones nuevas durante una carrera activa, incluso con
 // la PWA cerrada: runner-resilience-v2 guarda un lock en Cache Storage.
+// Descargas limitadas con reintento para no saturar conexiones móviles.
+// Una instalación incompleta nunca sustituye a la caché activa.
+async function installShell(cache,paths){
+  const pending=[...new Set(paths)];
+  async function download(){
+    while(pending.length){
+      const path=pending.shift();
+      for(let attempt=0;;attempt++){
+        try{
+          const url=new URL(path,self.registration.scope);
+          const response=await fetch(url.href,{cache:"no-store"});
+          if(!response.ok||response.status===206)throw Error(path);
+          if(path==="./"||path==="./index.html"||path==="./runner.html"){
+            if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
+          }
+          if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
+          await cache.put(url.href,response);
+          break;
+        }catch(error){
+          if(attempt>=2)throw error;
+          await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
+        }
+      }
+    }
+  }
+  await Promise.all(Array.from({length:6},download));
+}
+
 self.addEventListener("install",event=>{event.waitUntil((async()=>{
   if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
   const cache=await caches.open(CACHE_NAME);
   // Si falla un archivo local, conserva el SW anterior en vez de instalar una PWA parcial.
-  await Promise.all(APP_SHELL.map(url=>cache.add(new Request(url,{cache:"reload"}))));
+  await installShell(cache,APP_SHELL);
   // Pages puede responder 200 con un HTML vacío si la subida fue incompleta.
   // Comprueba las dos entradas del manifiesto antes de activar esta caché.
   for (const path of ["./","./index.html"]) {

@@ -456,7 +456,7 @@
     el("m2sumPending").textContent=String(pendingFallback);
     el("m2sumDiscarded").textContent=String(discardedFallback);
     el("m2sumTime").textContent=rawFallback==null?"—":fmtClock(rawFallback+penaltyFallback);
-    el("m2sumReduced").textContent=fmtKm(basic.routeDistanceKm);
+    el("m2sumReduced").textContent=state.controlPlan?.courseFormat==="free"?"—":fmtKm(basic.routeDistanceKm);
     el("m2sumControls").textContent=`${Math.max(0,Number(cs.serverCompletedCount??cs.completedCount??0))} / ${Math.max(0,Number(cs.expectedCount||basic.routeControlCount||0))}`;
     el("m2sumArrival").textContent=fmtTime(basic.finishedAt||state.localArrivalAt);
     ["m2sumTrack","m2sumSpeed","m2sumPace","m2sumPoints","m2sumGeneralRank","m2sumRouteRank"].forEach(id=>el(id).textContent="—");
@@ -541,6 +541,8 @@
     const started=["racing","started","finished"].includes(active);
     const snap=controlsApi()?.snapshot?.()||{};
     const passes=Array.isArray(detail?.progressPasses)?detail.progressPasses:(Array.isArray(snap.progressPasses)?snap.progressPasses:[]);
+    const free=state.controlPlan?.courseFormat==="free";
+    if(free)controls.sort();
     const passByOrder=new Map();
     const passById=new Map();
     for(const row of passes){
@@ -551,9 +553,9 @@
     }
     const nodes=[`<span class="m2race-progress-node start ${started?"done":"current"}" data-progress-node="start" aria-label="${started?"Salida completada":"Salida pendiente"}">S</span>`];
     controls.forEach((id,index)=>{
-      const row=passByOrder.get(index+1)||passById.get(String(id).toUpperCase())||null;
+      const row=(!free&&passByOrder.get(index+1))||passById.get(String(id).toUpperCase())||null;
       const discarded=Boolean(row&&(row.discarded||String(row.source||"").toLowerCase()==="discard"));
-      const cls=discarded?"discarded":index<completed?"done":(!finished&&index===completed?"current":"");
+      const cls=free?(row?"done":""):discarded?"discarded":index<completed?"done":(!finished&&index===completed?"current":"");
       const label=discarded?`${id} descartada`:cls==="done"?`${id} completada`:cls==="current"?`${id} siguiente`:`${id} pendiente`;
       nodes.push(`<span class="m2race-progress-node ${cls}" data-progress-node="${esc(id)}" aria-label="${esc(label)}">${esc(id)}</span>`);
     });
@@ -582,8 +584,9 @@
     const syncError=String(detail.message&&status==="sync_error"?detail.message:(snap.lastSyncError||""));
     if(!next){nextEl.textContent=finishValidated?"LLEGADA ✓":"LLEGADA";nextEl.classList.add("complete");qrBtn.hidden=true;if(discardBtn)discardBtn.hidden=true;if(discardConfirm)discardConfirm.hidden=true;statusEl.className="m2race-control-status "+(finishValidated?"ok":"warn");statusEl.textContent=finishValidated?"🏁 Llegada registrada · cerrando carrera…":"Valida LLEGADA por GPS o QR.";if(kicker)kicker.textContent="🏁 LLEGADA";return;}
     const isFinish=String(next.checkpointId||"").toUpperCase()==="FINISH"||String(next.kind||"")==="finish";
-    if(kicker)kicker.textContent=isFinish?"LLEGADA":"SIGUIENTE BALIZA";nextEl.classList.toggle("complete",isFinish);nextEl.textContent=isFinish?"LLEGADA":String(next.checkpointId||"—");
-    qrBtn.hidden=false;if(discardBtn){discardBtn.hidden=isFinish;discardBtn.querySelector("span").textContent="DESCARTAR · 5s";}if(isFinish&&discardConfirm)discardConfirm.hidden=true;qrBtn.textContent=isFinish?"QR LLEGADA":"ESCANEAR QR";
+    const free=next.kind==="free";
+    if(kicker)kicker.textContent=free?"TODAS OBLIGATORIAS":isFinish?"LLEGADA":"SIGUIENTE BALIZA";nextEl.classList.toggle("complete",isFinish);nextEl.textContent=free?"ORDEN LIBRE":isFinish?"LLEGADA":String(next.checkpointId||"—");
+    qrBtn.hidden=false;if(discardBtn){discardBtn.hidden=isFinish||free;discardBtn.querySelector("span").textContent="DESCARTAR · 5s";}if(isFinish&&discardConfirm)discardConfirm.hidden=true;qrBtn.textContent=isFinish?"QR LLEGADA":"ESCANEAR QR";
     if(status==="discarded"){const pass=detail.pass||{};statusEl.className="m2race-control-status warn";statusEl.textContent=`${pass.checkpointId||"Baliza"} descartada · +15:00 al TIEMPO OFICIAL.`;}
     else if(status==="passed"||status==="qr_passed"){const pass=detail.pass||{};statusEl.className="m2race-control-status ok";statusEl.textContent=`✓ ${pass.checkpointId||"Baliza"} validada por ${String(pass.source||"").toUpperCase()==="QR"?"QR":"GPS"}.`;
     }else if(status==="arrival_local"||status==="arrival_qr"||status==="arrival_synced"){statusEl.className="m2race-control-status ok";statusEl.textContent="🏁 LLEGADA registrada · sincronizando resultado…";
@@ -624,7 +627,8 @@
     pill.textContent=label;pill.className="m2race-state"+(st==="racing"||st==="started"?" racing":st==="finished"?" finished":"");
     el("m2raceStartAt").textContent=fmtTime(row.startedAt);el("m2raceFinishAt").textContent=fmtTime(row.finishedAt||state.localArrivalAt);
     el("m2raceRouteId").textContent=row.participantId&&row.routeId?`${row.participantId} · ${row.routeId}`:(row.routeId||"—");
-    el("m2raceRouteDistance").textContent=fmtKm(row.routeDistanceKm);el("m2raceRouteControls").textContent=Number.isFinite(Number(row.routeControlCount))?String(Number(row.routeControlCount)):"—";el("m2raceRouteClimb").textContent=row.routePositiveM==null?"—":`${Number(row.routePositiveM)} m`;el("m2raceRouteDifficulty").textContent=String(row.routeDifficulty||"—");el("m2raceRouteSequence").textContent=routeSequence(row.routePoints)||"Recorrido asignado. Secuencia no disponible.";
+    const unordered=state.controlPlan?.courseFormat==="free";
+    el("m2raceRouteDistance").textContent=unordered?"—":fmtKm(row.routeDistanceKm);el("m2raceRouteControls").textContent=Number.isFinite(Number(row.routeControlCount))?String(Number(row.routeControlCount)):"—";el("m2raceRouteClimb").textContent=unordered||row.routePositiveM==null?"—":`${Number(row.routePositiveM)} m`;el("m2raceRouteDifficulty").textContent=unordered?"Libre":String(row.routeDifficulty||"—");el("m2raceRouteSequence").textContent=unordered?"Orden libre · "+state.controlPlan.controls.map(p=>p.checkpointId).sort().join(" · "):routeSequence(row.routePoints)||"Recorrido asignado. Secuencia no disponible.";
     const start=el("m2raceStart"),finish=el("m2raceFinish");const pendingResult=st==="finished"&&!state.finishConfirmed;
     start.hidden=!["ready","not_started"].includes(st);finish.hidden=!["racing","started"].includes(st)&&!pendingResult;
     finish.textContent=pendingResult?"REINTENTAR RESULTADO":state.localArrivalAt?"REINTENTAR SINCRONIZACIÓN":"TERMINAR CARRERA";finish.disabled=Boolean(state.autoFinishing||state.finishWait);syncStartGate();

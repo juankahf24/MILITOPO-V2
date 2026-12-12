@@ -1,12 +1,12 @@
 /* MILITOPO Orientación · Control de balizas y llegada GPS/QR.
    Variante de Orientación del módulo Live compartido. Mantiene su API y el formato local v3.
-   - Balizas en orden por GPS estricto (<=10 m y precisión <=10 m) o QR.
+   - Balizas lineales o en orden libre por GPS estricto (<=10 m y precisión <=10 m) o QR.
    - LLEGADA es el último objetivo y se valida igual que una baliza.
    - Cola local robusta, reintentos y recuperación tras recarga. */
 (function(){
   "use strict";
 
-  const VERSION="v2.0.11-orientacion";
+  const VERSION="v2.1.16-orientacion";
   const JSQR_URL="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js";
   const PASS_COOLDOWN_MS=4500;
   const GPS_MAX_ACCURACY_M=10;
@@ -50,7 +50,18 @@
   function controlList(){return Array.isArray(state.plan?.controls)?state.plan.controls:[];}
   function expectedCount(){return Math.max(0,Number(state.plan?.expectedCount||controlList().length||0));}
   function finishTarget(){const f=state.plan?.finish;if(f&&typeof f==="object")return {...f,kind:"finish",checkpointId:"FINISH"};return null;}
-  function nextTarget(){if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
+  function freeOrder(){return state.plan?.courseFormat==="free";}
+  function pendingControls(){
+    const done=new Set(state.passes.map(p=>canonical(p.checkpointId)));
+    return controlList().filter(p=>!done.has(canonical(p.checkpointId)));
+  }
+  function freeIssue(id){
+    if(state.finishValidated)return "La llegada ya está registrada.";
+    if(id==="FINISH")return pendingControls().length?"Completa todas las balizas antes de llegar a meta.":finishTarget()?"":"Falta la llegada.";
+    if(!controlList().some(p=>canonical(p.checkpointId)===id))return "Esta baliza no pertenece a tu recorrido.";
+    return pendingControls().some(p=>canonical(p.checkpointId)===id)?"":"Baliza ya registrada.";
+  }
+  function nextTarget(){if(freeOrder()&&state.completedCount<expectedCount()&&!state.finishValidated)return {kind:"free"};if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
   function makeAttemptId(){try{return crypto.randomUUID().replace(/-/g,"");}catch(_){return `a_${Date.now()}_${Math.random().toString(36).slice(2,10)}`;}}
   function contextKey(ctx=state.context){if(!ctx?.uid||!ctx?.eventId||!ctx?.runId)return "";return `militopo_v2_controls_${ctx.uid}_${ctx.eventId}_${ctx.runId}`;}
   function courseStats(){
@@ -122,12 +133,24 @@
     if(server?.finishPass?.attemptId){state.serverAttemptIds.add(String(server.finishPass.attemptId));journalAdd(server.finishPass);}
 
     // Conservamos el historial local completo y superponemos la versión confirmada por servidor.
+    if(freeOrder()){
+      // Una reconexión puede traer un orden distinto. El código identifica la visita.
+      const byId=new Map();
+      const assigned=new Set(controlList().map(p=>canonical(p.checkpointId)));
+      for(const row of [...serverPasses.sort((a,b)=>a.order-b.order),...state.passes,...state.queue]){
+        const id=canonical(row.checkpointId);
+        if(assigned.has(id)&&!byId.has(id))byId.set(id,{...row,order:byId.size+1});
+      }
+      state.passes=[...byId.values()];
+      state.queue=[];
+    }else{
     const localByOrder=new Map((state.passes||[]).map(row=>[Number(row.order||0),{...row}]));
     for(const row of serverPasses)localByOrder.set(Number(row.order||0),{...row});
     state.passes=Array.from(localByOrder.values())
       .filter(row=>canonical(row.checkpointId)!=="FINISH")
       .sort((a,b)=>Number(a.order||0)-Number(b.order||0));
 
+    }
     state.serverFinishValidated=Boolean(server.finishValidated);
     if(state.serverFinishValidated){
       state.finishValidated=true;
@@ -316,8 +339,12 @@
     if(!current(token()))return {ok:false,message:"La sesión ya no corresponde a esta carrera."};
     if(!["racing","started"].includes(state.raceStatus))return {ok:false,message:"La carrera todavía no está iniciada."};
     const target=nextTarget();const id=canonical(checkpointId);
+    if(freeOrder()){
+      const message=freeIssue(id);
+      if(message)return {ok:false,message};
+    }
     if(!target)return {ok:false,message:"El recorrido y la llegada ya están validados."};
-    if(id!==canonical(target.checkpointId)&&!(id==="FINISH"&&source==="qr"&&finishTarget()))return {ok:false,message:`La siguiente validación es ${canonical(target.checkpointId)==="FINISH"?"LLEGADA":target.checkpointId}.`};
+    if(!freeOrder()&&id!==canonical(target.checkpointId))return {ok:false,message:`La siguiente validación es ${canonical(target.checkpointId)==="FINISH"?"LLEGADA":target.checkpointId}.`};
     const now=Math.max(0,Number(meta.passedAtMs||Date.now()));
     const previous=state.passes[state.passes.length-1]||null;
     const startedAt=Math.max(0,Number(meta.startedAt||0));
@@ -357,6 +384,7 @@
   }
 
   function discardNextControl(expectedCheckpointId=""){
+    if(freeOrder())return {ok:false,message:"Todas las balizas son obligatorias."};
     const target=nextTarget();
     if(!target)return {ok:false,message:"No hay ninguna baliza pendiente."};
     if(canonical(target.checkpointId)==="FINISH")return {ok:false,message:"La LLEGADA no se puede descartar."};
@@ -376,7 +404,16 @@
   function handleFix(fix){
     if(!fix)return;const lat=Number(fix.lat),lng=Number(fix.lng),accuracy=Math.max(0,Number(fix.accuracy||0));if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
     state.lastFix={lat,lng,accuracy,updatedAt:Number(fix.updatedAt||Date.now())};
-    const next=nextTarget();if(!next||!["racing","started"].includes(state.raceStatus)){emit("gps",{distanceM:null});return;}
+    let next=nextTarget();
+    if(next?.kind==="free"){
+      let best=Infinity;next=null;
+      for(const point of pendingControls()){
+        if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng))continue;
+        const distance=haversine({lat,lng},point);
+        if(distance<best){best=distance;next=point;}
+      }
+    }
+    if(!next||!["racing","started"].includes(state.raceStatus)){emit("gps",{distanceM:null});return;}
     if(!Number.isFinite(Number(next.lat))||!Number.isFinite(Number(next.lng))){emit("gps",{distanceM:null,message:canonical(next.checkpointId)==="FINISH"?"La llegada no tiene coordenadas. Usa el QR de LLEGADA.":"Esta baliza no tiene coordenadas. Usa QR si es necesario."});return;}
     const distanceM=haversine({lat,lng},{lat:Number(next.lat),lng:Number(next.lng)});const accuracyOk=Number.isFinite(accuracy)&&accuracy>0&&accuracy<=GPS_MAX_ACCURACY_M;
     emit("gps",{distanceM:Math.round(distanceM),allowedRadiusM:GPS_CAPTURE_RADIUS_M,accuracyM:Math.round(accuracy*10)/10,accuracyOk,maxAccuracyM:GPS_MAX_ACCURACY_M,captureRadiusM:GPS_CAPTURE_RADIUS_M,targetKind:next.kind});
@@ -384,7 +421,13 @@
     if(accuracyOk&&distanceM<=GPS_CAPTURE_RADIUS_M)registerLocal(next.checkpointId,"gps",{passedAtMs:state.lastFix.updatedAt,distanceM,allowedRadiusM:GPS_CAPTURE_RADIUS_M,accuracy,lat,lng});
   }
 
-  function parseQr(raw){const value=String(raw||"").trim().toUpperCase(),parts=value.split("|");if(parts.length<4||parts[0]!=="ORI"||parts[1]!=="CONTROL")return {ok:false,message:"QR no válido de MILITOPO."};if(String(parts[2])!==String(state.context?.eventId||"").toUpperCase())return {ok:false,message:"Este QR pertenece a otra carrera."};const id=canonical(parts[3]);const next=nextTarget();if(!next)return {ok:false,message:"El recorrido y la llegada ya están validados."};if(id!==canonical(next.checkpointId)&&!(id==="FINISH"&&finishTarget()))return {ok:false,message:`QR de ${id==="FINISH"?"LLEGADA":id}. La siguiente validación es ${canonical(next.checkpointId)==="FINISH"?"LLEGADA":next.checkpointId}.`};return {ok:true,id,raw:value};}
+  function parseQr(raw){const value=String(raw||"").trim().toUpperCase(),parts=value.split("|");if(parts.length!==4||parts[0]!=="ORI"||parts[1]!=="CONTROL")return {ok:false,message:"QR no válido de MILITOPO."};if(String(parts[2])!==String(state.context?.eventId||"").toUpperCase())return {ok:false,message:"Este QR pertenece a otra carrera."};const id=canonical(parts[3]);
+    if(parts[3]!==id)return {ok:false,message:"Código de control no válido."};
+    if(freeOrder()){
+      const message=freeIssue(id);
+      return message?{ok:false,message}:{ok:true,id,raw:value};
+    }
+    const next=nextTarget();if(!next)return {ok:false,message:"El recorrido y la llegada ya están validados."};if(id!==canonical(next.checkpointId))return {ok:false,message:`QR de ${id==="FINISH"?"LLEGADA":id}. La siguiente validación es ${canonical(next.checkpointId)==="FINISH"?"LLEGADA":next.checkpointId}.`};return {ok:true,id,raw:value};}
   function submitQr(raw){const parsed=parseQr(raw);if(!parsed.ok){emit("qr_error",{message:parsed.message,qrRaw:String(raw||"")});return parsed;}const res=registerLocal(parsed.id,"qr",{passedAtMs:Date.now(),qrRaw:parsed.raw});if(res.ok)closeScanner();return res;}
 
   function stopMedia(stream){
@@ -440,7 +483,7 @@
         if(!scannerIsCurrent(sc))return false;
         if(!ready)return scannerError(sc,"No se pudo cargar el lector QR. Vuelve a intentarlo.");
       }
-      if(sc.statusEl)sc.statusEl.textContent="Cámara activa. Apunta al QR de la siguiente baliza.";
+      if(sc.statusEl)sc.statusEl.textContent=freeOrder()?"Escanea una baliza pendiente o la llegada al completar el recorrido.":"Cámara activa. Apunta al QR de la siguiente baliza.";
       emit("qr_scanning");
       void scanLoop(sc);
       return true;
