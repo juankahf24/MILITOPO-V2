@@ -1020,6 +1020,39 @@ async function prepareRunnerRecovery(user){
   return true;
 }
 
+let showingRaceLink = false;
+async function receiveRaceLink(user,app) {
+  const fragment = location.hash;
+  if (!fragment.startsWith("#invitacion=") || document.getElementById("rhRaceLink") || showingRaceLink || !isRunnerAccount(user.uid)) return;
+  if (canResumeSavedRace() || document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']")) {
+    setStatus("Tienes una carrera en curso. Abre de nuevo la invitación cuando termines.");
+    return;
+  }
+  showingRaceLink = true;
+  try {
+    const {showRaceLink} = await import("./race-link.js?v=2.1.21");
+    if (!isRunnerAccount(user.uid) || location.hash !== fragment) return;
+    const call = httpsCallable(getFunctions(app, REGION),"orientationRaceLink");
+    await showRaceLink({fragment,user,call,current:()=>isRunnerAccount(user.uid),
+      async openRace(eventId,valid) {
+        // A refresh already in flight may have started before acceptance.
+        if (activeRefreshRequest) await activeRefreshRequest.promise;
+        if (!valid()) return false;
+        if (!activeRows.some(row => row.eventId === eventId)) await refreshActiveEvents(app);
+        if (!valid()) return false;
+        const race = activeRows.find(row => row.eventId === eventId);
+        setMainTab("races");
+        setRaceTab("active");
+        if (!race) return false;
+        openRaceDetail(race);
+        return true;
+      }
+    });
+  } catch {
+    if (isRunnerAccount(user.uid)) setStatus("No se pudo cargar la invitación. Recarga la página con conexión.","err");
+  } finally { showingRaceLink = false; }
+}
+
 function boot(){
   if(accountClosing)return Promise.resolve(false);
   if(accountRefreshPromise)return accountRefreshPromise;
@@ -1038,7 +1071,9 @@ function boot(){
       }
       if (!user) {
         if (navigator.onLine) {
-          location.replace(new URL("./acceso.html","./ramas.html", import.meta.url).href);
+          const access = new URL("./acceso.html", import.meta.url);
+          if (location.hash.startsWith("#invitacion=")) access.hash = location.hash;
+          location.replace(access.href);
           return false;
         }
         throw new Error("Conecta el dispositivo para iniciar sesión.");
@@ -1079,7 +1114,9 @@ function boot(){
       accountRecoveryPending=!profileLoaded||!eventsLoaded||navigator.onLine===false||generation!==accountRecoveryGeneration;
       if(!accountRecoveryPending){accountRecoveryAttempts=0;if(accountRecoveryTimer){clearTimeout(accountRecoveryTimer);accountRecoveryTimer=0;}if(els.retry)els.retry.style.display="none";}
       else if(eventsLoaded&&navigator.onLine!==false){setStatus("El perfil sigue pendiente de actualizar. Puedes volver a intentarlo.");if(els.retry)els.retry.style.display="block";}
-      globalThis.MILITOPO_RUNNER_ENTRY_READY=!accountRecoveryPending;return !accountRecoveryPending;
+      globalThis.MILITOPO_RUNNER_ENTRY_READY=!accountRecoveryPending;
+      if (navigator.onLine !== false) void receiveRaceLink(user,app);
+      return !accountRecoveryPending;
     }catch(error){
       accountRecoveryPending=true;
       if(!accountClosing){console.error("[MILITOPO runner boot]",error);if(!profile){text(els.name,"No se pudo cargar tu cuenta");text(els.meta,"La sesión o Firebase no respondieron correctamente.");}setStatus(String(error?.message||error),"err");if(els.retry)els.retry.style.display="block";}
