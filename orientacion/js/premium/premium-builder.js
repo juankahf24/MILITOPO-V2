@@ -88,13 +88,14 @@ function scoreConfig(){
   rules.points??={};
   return rules;
 }
+function validScorePoint(value){return Number.isInteger(value)&&value>=1&&value<=9999;}
 function scoreProblem(step){
   if(!scoreMode())return "";
   const {minutes,penalty,tie,points}=scoreConfig();
   if(step===3 && (!Number.isInteger(minutes)||minutes<1||minutes>1440||!Number.isInteger(penalty)||penalty<0||penalty>9999||!["time","controls"].includes(tie)))return "Indica entre 1 y 1440 minutos y de 0 a 9999 puntos de penalización. Usa números enteros.";
   if(step===5){
-    const bad=(snapshot()?.controls||[]).find(({id})=>!Number.isInteger(points[id])||points[id]<1||points[id]>9999);
-    if(bad)return "Asigna de 1 a 9999 puntos enteros a "+bad.id+".";
+    const bad=(snapshot()?.controls||[]).find(({id})=>!validScorePoint(points[id]));
+    if(bad)return "Abre Puntos de las balizas y guarda de 1 a 9999 puntos por baliza. Revisa "+bad.id+".";
   }
   return "";
 }
@@ -107,13 +108,70 @@ function scoreSchedule(){
     <label class="mpb-field"><span>PUNTOS POR MINUTO DE RETRASO</span><input type="number" inputmode="numeric" min="0" max="9999" data-score="penalty" value="${esc(penalty)}"></label></div>
     <label class="mpb-field"><span>DESEMPATE</span><select data-score="tie"><option value="time">Menor tiempo</option><option value="controls" ${tie==="controls"?"selected":""}>Más aciertos y luego menor tiempo</option></select></label></div>`;
 }
-function scoreValues(){
-  const {points}=scoreConfig();
-  const inputs=(snapshot()?.controls||[]).map(({id})=>{
-    if(!Object.hasOwn(points,id))points[id]=10;
-    return `<label class="mpb-field"><span>${esc(id)} · PUNTOS</span><input type="number" inputmode="numeric" min="1" max="9999" data-score-point="${esc(id)}" value="${esc(points[id])}"></label>`;
-  });
-  return `<details class="mpb-card mpb-form-card" open><summary>Puntos de las balizas · Score</summary><p>Cada acierto suma una vez. Puedes dejar balizas sin visitar.</p><div class="mpb-form mpb-form-two">${inputs.join("")}</div></details>`;
+function assignmentIds(){return (snapshot()?.controls||[]).map(p=>p.id);}
+function assignmentButtons(){
+  const ids=assignmentIds(),draft=state.draft;
+  const ready=ids.length>0&&ids.length===Number(draft.controlCount);
+  function button(action,label,done){
+    const status=done?"Guardado":"Pendiente";
+    return `<button type="button" class="mpb-btn mpb-btn-soft mpb-assignment" ${action} aria-haspopup="dialog">
+      <span>${label}</span><b class="mpb-check ${done?"is-saved":""}"><i aria-hidden="true">${done?"✓":"○"}</i>${status}</b>
+    </button>`;
+  }
+  const scores=scoreMode()?button("data-score-workshop","Puntos de las balizas · Score",ready&&ids.every(id=>validScorePoint(draft.scoreRules?.points?.[id]))):"";
+  const pins=draft.punchMethod==="classic"?button("data-punch-workshop","Asignar pinzas a las balizas",ready&&!punchIssue(ids,draft.classicPunches)):"";
+  return scores+pins;
+}
+function saveAssignment(draft,key,value){
+  if(!state.opened||state.step!==5||draft!==state.draft||state.draftOwnerUid!==currentDraftOwner()||!canManage()||!printEditable())return false;
+  const previous=draft[key];
+  draft[key]=value;
+  state.freshPristine=false;
+  if(!saveDraft()){draft[key]=previous;return false;}
+  state.blockerMessage="";
+  const block=$("[data-assignments]",state.root);
+  if(block)block.innerHTML=assignmentButtons();
+  footer();
+  return true;
+}
+function openScoreWorkshop(){
+  if(!scoreMode()||document.querySelector("dialog.mpb-score-dialog"))return;
+  const draft=state.draft,ids=assignmentIds(),editable=printEditable();
+  if(!ids.length){notify("Crea primero las balizas del recorrido.");return;}
+  const dialog=document.createElement("dialog");
+  dialog.className="mp-punch mpb-score-dialog";
+  dialog.setAttribute("aria-labelledby","mpbScoreTitle");
+  dialog.innerHTML=`<header><h2 id="mpbScoreTitle">Puntos de las balizas</h2><button type="button" data-close aria-label="Cerrar sin guardar">×</button></header>
+    <p>Asigna entre 1 y 9999 puntos a cada baliza. Solo suman las que visite el corredor en su recorrido.</p>
+    <form novalidate><div data-controls></div><p role="status"></p>
+    <button data-save type="submit" ${editable?"":"hidden"}>Guardar puntos en el borrador</button></form>`;
+  const inputs=new Map(),list=dialog.querySelector("[data-controls]"),status=dialog.querySelector("[role=status]");
+  for(const id of ids){
+    const label=document.createElement("label"),input=document.createElement("input");
+    input.type="number";input.inputMode="numeric";input.min="1";input.max="9999";input.required=true;
+    input.dataset.scorePoint=id;input.value=draft.scoreRules?.points?.[id]??10;input.readOnly=!editable;
+    inputs.set(id,input);label.append("Baliza "+id,input);list.append(label);
+  }
+  dialog.querySelector("[data-close]").onclick=()=>dialog.close();
+  dialog.querySelector("form").onsubmit=e=>{
+    e.preventDefault();
+    if(!editable||!scoreMode())return;
+    if(assignmentIds().join("|")!==ids.join("|")){status.textContent="Las balizas han cambiado. Vuelve a abrir la asignación.";return;}
+    const points={};
+    for(const [id,input] of inputs){
+      if(!validScorePoint(input.valueAsNumber)){
+        status.textContent=id+" necesita un número entero de 1 a 9999.";
+        input.focus();return;
+      }
+      points[id]=input.valueAsNumber;
+    }
+    if(!saveAssignment(draft,"scoreRules",{...scoreConfig(),points})){
+      status.textContent="No se pudo guardar. Conserva esta ventana abierta e inténtalo de nuevo.";return;
+    }
+    dialog.close();
+  };
+  dialog.addEventListener("close",()=>dialog.remove(),{once:true});
+  document.body.append(dialog);dialog.showModal();
 }
 function scoreMax(ids){return ids.reduce((n,id)=>n+Number(scoreConfig().points[id]||0),0)}
 const punchLabels = {mobile:"Móvil · GPS o QR",classic:"Clásico · pinzas y tarjeta"};
@@ -446,29 +504,48 @@ function controlsPlacementMessage(){
   const list=controlOrder(),missing=list.filter(p=>!pointPlaced(p));
   return missing.length?`Falta colocar ${missing.slice(0,6).map(pointLabel).join(", ")}${missing.length>6?"…":""} (${list.length-missing.length}/${list.length}).`:"";
 }
-function controlStripHtml(list){
-  const iofMode=state.controlsPhase==="iof";
-  return `<div class="mpb-control-strip" aria-label="Selección de puntos">${list.map(p=>{
-    const complete=iofMode?Boolean(r2()?.getIofModel?.(p.id)?.complete):pointPlaced(p);
-    const status=iofMode?(complete?"IOF completa":"IOF pendiente"):(complete?"Colocado":"Sin colocar");
-    return `<button type="button" class="${p.id===state.selectedControlId?"is-selected":""} ${complete?"is-placed":""}" data-mpb-point="${esc(p.id)}" aria-label="${esc(pointLabel(p))} · ${status}"><span>${complete?"✓":iofMode?"○":pointIcon(p)}</span><small>${esc(p.id==="START"?"SAL":p.id==="FINISH"?"META":p.id)}</small></button>`;
+function controlStripHtml(list,iof){
+  const pending=new Set(iof.pending||[]);
+  const known=iof.total===list.length&&iof.complete+pending.size===iof.total;
+  const badge=(label,done)=>`<span class="mpb-check ${done?"is-saved":""}" aria-hidden="true"><i>${done?"✓":"○"}</i>${label}</span>`;
+  return `<div class="mpb-control-strip" aria-label="Colocación y descripción IOF">${list.map(p=>{
+    const placed=pointPlaced(p),complete=known?!pending.has(p.id):Boolean(r2()?.getIofModel?.(p.id)?.complete);
+    const selected=p.id===state.selectedControlId;
+    const label=[pointLabel(p),placed?"Colocado":"Sin colocar",complete?"IOF completa":"IOF pendiente"].join(" · ");
+    return `<button type="button" class="${selected?"is-selected":""}" data-mpb-point="${esc(p.id)}" aria-pressed="${selected}" aria-label="${esc(label)}">
+      <small>${esc(p.id==="START"?"SAL":p.id==="FINISH"?"META":p.id)}</small>
+      ${badge("Pos.",placed)}${badge("IOF",complete)}
+    </button>`;
   }).join("")}</div>`;
 }
 function controlsPanelHtml(s=snapshot()){
   const list=controlOrder(s),placed=list.filter(pointPlaced).length,total=list.length,controls=s?.controls||[],selected=list.find(p=>p.id===state.selectedControlId)||list[0],iof=iofSummary(),positionMode=state.controlsPhase!=="iof";
-  const summary=`<div class="mpb-controls-summary"><article class="${pointPlaced(list[0])?"is-ok":""}"><small>SALIDA</small><strong>${pointPlaced(list[0])?"LISTA":"PENDIENTE"}</strong></article><article class="${controls.every(pointPlaced)?"is-ok":""}"><small>BALIZAS</small><strong>${controls.filter(pointPlaced).length}/${controls.length}</strong></article><article class="${pointPlaced(list.at(-1))?"is-ok":""}"><small>LLEGADA</small><strong>${pointPlaced(list.at(-1))?"LISTA":"PENDIENTE"}</strong></article><article class="${iof.allComplete?"is-ok":""}"><small>IOF</small><strong>${iof.complete}/${iof.total}</strong></article></div>`;
-  if(!positionMode)return `${summary}${controlStripHtml(list)}<div class="mpb-selected-control"><div><small>DESCRIPCIÓN SELECCIONADA</small><strong>${esc(pointLabel(selected))}</strong><span>Edita y guarda las columnas C–H. La geometría queda conservada.</span></div><b>IOF</b></div>${iofEditorHtml(selected)}<button type="button" class="mpb-btn mpb-btn-ghost mpb-back-to-place" data-mpb-controls-phase="placement">← VOLVER A COLOCAR PUNTOS</button>`;
+  const summary=`<div class="mpb-controls-summary"><article class="${pointPlaced(list.find(p=>p.id==="START"))?"is-ok":""}"><small>SALIDA</small><strong>${pointPlaced(list.find(p=>p.id==="START"))?"LISTA":"PENDIENTE"}</strong></article><article class="${controls.every(pointPlaced)?"is-ok":""}"><small>BALIZAS</small><strong>${controls.filter(pointPlaced).length}/${controls.length}</strong></article><article class="${pointPlaced(list.find(p=>p.id==="FINISH"))?"is-ok":""}"><small>LLEGADA</small><strong>${pointPlaced(list.find(p=>p.id==="FINISH"))?"LISTA":"PENDIENTE"}</strong></article><article class="${iof.allComplete?"is-ok":""}"><small>IOF</small><strong>${iof.complete}/${iof.total}</strong></article></div>`;
+  if(!positionMode)return `${summary}${controlStripHtml(list,iof)}<div class="mpb-selected-control"><div><small>DESCRIPCIÓN SELECCIONADA</small><strong>${esc(pointLabel(selected))}</strong><span>Edita y guarda las columnas C–H. La geometría queda conservada.</span></div><b>IOF</b></div>${iofEditorHtml(selected)}<button type="button" class="mpb-btn mpb-btn-ghost mpb-back-to-place" data-mpb-controls-phase="placement">← VOLVER A COLOCAR PUNTOS</button>`;
   const methods=[{id:"map",icon:"map-pin",name:"SOBRE EL MAPA",detail:"Toca para situar cada punto"},{id:"manual",icon:"crosshair",name:"COORDENADAS",detail:"UTM o latitud / longitud"},{id:"atak",icon:"atak",name:"IMPORTAR ATAK",detail:"Archivo GPX de waypoints"}];
   const methodCards=`<div class="mpb-placement-methods">${methods.map(m=>`<button type="button" class="mpb-placement-method ${state.controlMethod===m.id?"is-active":""}" data-mpb-control-method="${m.id}" aria-pressed="${state.controlMethod===m.id}">${m.id==="atak"?'<img src="../assets/atak.png" alt="Logo ATAK" loading="lazy">':`<span class="mpb-method-symbol">${m.id==="map"?"⌖":"UTM"}</span>`}<strong>${m.name}</strong><small>${m.detail}</small></button>`).join("")}</div>`;
   const selectedUtm=String(selected?.utm||""),lat=pointPlaced(selected)?Number(selected.lat).toFixed(6):"",lon=pointPlaced(selected)?Number(selected.lon).toFixed(6):"";
   const coordinateCard=`<div class="mpb-coordinates-card"><div class="mpb-section-label"><span>${esc(pointLabel(selected))}</span><small>WGS84</small></div><div class="mpb-coordinate-switch"><button type="button" data-mpb-coord-format="utm" class="${state.coordFormat!=="latlon"?"is-current":""}">UTM</button><button type="button" data-mpb-coord-format="latlon" class="${state.coordFormat==="latlon"?"is-current":""}">LATITUD / LONGITUD</button></div>${state.coordFormat==="latlon"?`<div class="mpb-coordinate-fields"><label>LATITUD<input id="mpbPointLat" type="text" inputmode="decimal" autocomplete="off" placeholder="40.416800" value="${esc(lat)}"></label><label>LONGITUD<input id="mpbPointLon" type="text" inputmode="decimal" autocomplete="off" placeholder="-3.703800" value="${esc(lon)}"></label></div>`:`<label class="mpb-coordinate-utm">COORDENADA UTM<input id="mpbPointUtm" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="30T 463941 4106198" value="${esc(selectedUtm)}"></label>`}<p>Selecciona SALIDA, una baliza o LLEGADA; introduce sus coordenadas y guarda. Las dos formas quedan sincronizadas en MILITOPO.</p><button class="mpb-btn mpb-btn-primary" type="button" data-mpb-save-coordinates>GUARDAR PUNTO Y SIGUIENTE →</button></div>`;
   const preview=state.atakPreview;
   const atakCard=`<div class="mpb-atak-panel"><div class="mpb-atak-brand"><img src="../assets/atak.png" alt="ATAK"><div><strong>IMPORTACIÓN ATAK · GPX</strong><small>Recupera START, FINISH y B01–B${String(controls.length).padStart(2,"0")}</small></div></div><button type="button" class="mpb-btn mpb-btn-soft" data-mpb-choose-atak>SELECCIONAR ARCHIVO GPX</button><input id="mpbAtakFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden><small>El archivo se analiza antes de aplicar ningún cambio.</small>${preview?`<div class="mpb-atak-summary"><strong>${esc(state.atakFileName||"Archivo GPX")}</strong><b>${preview.matches.length} coincidencia${preview.matches.length===1?"":"s"}</b>${preview.error?`<p class="is-error">${esc(preview.error)}</p>`:""}<div class="mpb-atak-points">${preview.matches.map(p=>`<span>✓ ${esc(p.id)}</span>`).join("")}</div>${preview.skipped.length?`<p>${preview.skipped.length} punto(s) omitidos: ${esc(preview.skipped.slice(0,5).map(x=>`${x.id} (${x.reason})`).join(" · "))}</p>`:""}</div><button type="button" class="mpb-btn mpb-btn-primary" data-mpb-apply-atak ${preview.matches.length?"":"disabled"}>REVISADO · IMPORTAR ${preview.matches.length} PUNTOS</button>`:""}</div>`;
-  return `${summary}<div class="mpb-control-toolbar"><div><span>BALIZAS TOTALES</span><strong>${controls.length}</strong></div><small>Definidas en el paso 3</small></div><p class="mpb-placement-label">¿CÓMO QUIERES COLOCAR LOS PUNTOS?</p>${methodCards}<div class="mpb-selected-control"><div><small>PUNTO ACTIVO</small><strong>${esc(pointLabel(selected))}</strong><span>${pointPlaced(selected)?"Colocado. Puedes corregir su posición o pasar a otro.":"Aún no colocado."}</span></div><b>${pointPlaced(selected)?"✓":"+"}</b></div>${controlStripHtml(list)}${state.controlMethod==="manual"?coordinateCard:state.controlMethod==="atak"?atakCard:`<p class="mpb-controls-hint">Toca el mapa para colocar <strong>${esc(pointLabel(selected))}</strong>. Después elige el siguiente punto; puedes alternar a coordenadas o ATAK cuando quieras.</p>`}<div class="mpb-control-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-fit-controls>VER TODOS</button><button type="button" class="mpb-btn mpb-btn-danger" data-mpb-clear-point ${pointPlaced(selected)?"":"disabled"}>BORRAR PUNTO</button></div><div class="mpb-controls-progress"><i style="width:${total?Math.round(placed/total*100):0}%"></i></div><p class="mpb-controls-hint ${placed===total?"is-done":""}">${placed===total?"Todos los puntos colocados. Pulsa CONTINUAR A IOF para editar sus descripciones.":controlsPlacementMessage()}</p>`;
+  return `${summary}<div class="mpb-control-toolbar"><div><span>BALIZAS TOTALES</span><strong>${controls.length}</strong></div><small>Definidas en el paso 3</small></div><p class="mpb-placement-label">¿CÓMO QUIERES COLOCAR LOS PUNTOS?</p>${methodCards}<div class="mpb-selected-control"><div><small>PUNTO ACTIVO</small><strong>${esc(pointLabel(selected))}</strong><span>${pointPlaced(selected)?"Colocado. Puedes corregir su posición o pasar a otro.":"Aún no colocado."}</span></div><b>${pointPlaced(selected)?"✓":"+"}</b></div>${controlStripHtml(list,iof)}${state.controlMethod==="manual"?coordinateCard:state.controlMethod==="atak"?atakCard:`<p class="mpb-controls-hint">Toca el mapa para colocar <strong>${esc(pointLabel(selected))}</strong>. Después elige el siguiente punto; puedes alternar a coordenadas o ATAK cuando quieras.</p>`}<div class="mpb-control-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-fit-controls>VER TODOS</button><button type="button" class="mpb-btn mpb-btn-danger" data-mpb-clear-point ${pointPlaced(selected)?"":"disabled"}>BORRAR PUNTO</button></div><div class="mpb-controls-progress"><i style="width:${total?Math.round(placed/total*100):0}%"></i></div><p class="mpb-controls-hint ${placed===total?"is-done":""}">${placed===total?"Todos los puntos colocados. Pulsa CONTINUAR A IOF para editar sus descripciones.":controlsPlacementMessage()}</p>`;
 }
 function changeControlsPhase(phase){
-  if(!["placement","iof"].includes(phase))return;
-  preservePendingEditor();state.controlsPhase=phase;state.blockerMessage="";render();
+  if(!["placement","iof"].includes(phase)||phase===state.controlsPhase)return;
+  const body=$("[data-mpb-body]",state.root),layout=$(".mpb-controls-layout",body);
+  const y=body.scrollTop,x=$(".mpb-control-strip",layout)?.scrollLeft||0;
+  destroyMaps();
+  state.controlsPhase=phase;state.blockerMessage="";
+  for(const btn of body.querySelectorAll(".mpb-control-substeps [data-mpb-controls-phase]")){
+    const active=btn.dataset.mpbControlsPhase===phase;
+    btn.classList.toggle("is-active",active);
+    btn.setAttribute("aria-pressed",String(active));
+  }
+  layout.outerHTML=controlLayoutHtml();
+  footer();
+  body.scrollTop=y;
+  $(".mpb-control-strip",body).scrollLeft=x;
+  if(phase==="placement")initControlsMap();
 }
 function getExportMapLayer(eventId){
   return String(eventId||"")&&String(state.eventId||"")===String(eventId)&&["mapant","ign","pnoa","custom"].includes(state.draft?.mapLayer)?state.draft.mapLayer:null;
@@ -479,11 +556,17 @@ function controlMapHint(){
   return state.controlMethod==="map"?`TOCA EL PLANO PARA COLOCAR ${label}`:`PUNTO ACTIVO: ${label}`;
 }
 function updateControlMapHint(){const el=$("[data-mpb-control-map-hint]",state.root);if(el)el.textContent=controlMapHint();}
-function renderControls(){const positionMode=state.controlsPhase!=="iof";return `<section class="mpb-step mpb-step-controls">${stepHead(6,positionMode?"Coloca los puntos de la carrera":"Completa las descripciones IOF",positionMode?"Primero configura SALIDA, balizas y LLEGADA mediante mapa, coordenadas o ATAK. Después editarás las descripciones IOF.":"Con todos los puntos colocados, completa las columnas IOF. Puedes volver a la colocación sin perder ningún dato.","DISEÑO TÉCNICO")}
-  ${scoreMode()?scoreValues():""}
-  ${state.draft.punchMethod==="classic"?'<div class="mpb-punch-block"><button type="button" class="mpb-btn mpb-btn-soft" data-punch-workshop>Asignar pinzas a las balizas</button></div>':""}
-  <div class="mpb-control-substeps"><button type="button" class="${positionMode?"is-active":"is-done"}" data-mpb-controls-phase="placement" aria-pressed="${positionMode}">01 · COLOCACIÓN</button><button type="button" class="${positionMode?"":"is-active"}" data-mpb-controls-phase="iof" aria-pressed="${!positionMode}">02 · DESCRIPCIONES IOF</button></div>
-  <div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div><div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div></section>`}
+function renderControls(){
+  const positionMode=state.controlsPhase!=="iof",actions=assignmentButtons();
+  return `<section class="mpb-step mpb-step-controls">${stepHead(6,"Controles y descripciones IOF","Coloca la salida, las balizas y la meta. Después completa sus descripciones IOF.","DISEÑO TÉCNICO")}
+  ${actions?`<div class="mpb-punch-block" data-assignments>${actions}</div>`:""}
+  <div class="mpb-control-substeps"><button type="button" class="${positionMode?"is-active":""}" data-mpb-controls-phase="placement" aria-pressed="${positionMode}">01 · COLOCACIÓN</button><button type="button" class="${positionMode?"":"is-active"}" data-mpb-controls-phase="iof" aria-pressed="${!positionMode}">02 · DESCRIPCIONES IOF</button></div>
+  ${controlLayoutHtml()}</section>`;
+}
+function controlLayoutHtml(){
+  const positionMode=state.controlsPhase!=="iof";
+  return `<div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div><div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div>`;
+}
 
 function existingRouteCount(){return Number(snapshot()?.routeCount)||0}
 // F2.28: el render no debe sobrescribir la edición de un recorrido guardado.
@@ -609,7 +692,7 @@ function syncInputs(){
 function validateStep(step=state.step){
   syncInputs();
 
-  if(scoreMode()&&scoreProblem(step))return scoreProblem(step);
+  if(scoreMode()&&(step===3||step===5)){const issue=scoreProblem(step);if(issue)return issue;}
   if(step===1&&state.draft.name.trim().length<3)return "Pon un nombre de al menos 3 caracteres.";
   if(step===2){if(printEditable() && (state.printAdjust || !state.draft.pdfPlanCenterManual))return "Guarda el encuadre del PDF en este paso.";if(!["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer))return "Selecciona el plano de la carrera.";if(state.draft.mapLayer==="custom"&&!activeCustomMap())return "Carga o selecciona un plano propio antes de continuar.";if(!state.draft.mapAreaConfirmed||!validWorkCenter())return "Fija la zona de trabajo tocando el mapa o usando tu ubicación."}
   if(step===3){const a=new Date(state.draft.startAt),b=new Date(state.draft.endAt);if(Number.isNaN(a.getTime())||Number.isNaN(b.getTime()))return "Indica el inicio y el final previsto.";if(b<=a)return "El final previsto debe ser posterior al inicio."}
@@ -636,7 +719,7 @@ function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase==
 async function jump(n){preservePendingEditor();syncInputs();n=Number(n);if(!Number.isInteger(n)||n<0||n>=steps.length)return;if(n>state.step){for(let i=state.step;i<n;i++){const err=validateStep(i);if(err){state.blockerMessage=err;footer();notify(err);requestAnimationFrame(()=>{$(".mpb-flow-blocker",state.root)?.scrollIntoView?.({behavior:"smooth",block:"center"})});return}}if(n>=5&&!state.eventId&&!(await ensureEventForControls()))return}state.blockerMessage="";if(n===5&&state.step!==5)state.controlsPhase="placement";state.step=n;if(state.step===6){ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);render()}
 
 /* Cartografía estable reutilizada por PLANO, CONTROLES y RECORRIDOS. */
-function createMapantPreview(options={}){return globalThis.MILITOPO_MAPANT.create(L,{maxZoom:25,maxNativeZoom:18,detectRetina:false,layers:"spain_mapant",styles:"",format:"image/png",transparent:false,version:"1.1.1",attribution:"© MapAnt / Trailmap",minZoom:0,maxZoom:22,tileSize:256,crossOrigin:true,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:6,...options})}
+function createMapantPreview(options={}){return globalThis.MILITOPO_MAPANT.create(L,{maxNativeZoom:18,detectRetina:false,layers:"spain_mapant",styles:"",format:"image/png",transparent:false,version:"1.1.1",attribution:"© MapAnt / Trailmap",minZoom:0,maxZoom:22,tileSize:256,crossOrigin:true,updateWhenIdle:true,updateWhenZooming:false,keepBuffer:6,...options})}
 function createIgnPreview(kind){const aerial=kind==="pnoa",maxZoom=25,nativeMax=aerial?19:17,minSourceZoom=5,template=aerial?"https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg":"https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg",attribution=aerial?"© PNOA Máxima Actualidad · IGN":"© Instituto Geográfico Nacional";const Persistent=L.GridLayer.extend({initialize(opts={}){L.GridLayer.prototype.initialize.call(this,opts);this._cache=new Map()},_url(z,x,y){const n=2**z,wx=((x%n)+n)%n,ty=n-1-y;return template.replace("{z}",z).replace("{x}",wx).replace("{-y}",ty)},_load(url){if(this._cache.has(url))return this._cache.get(url);const p=new Promise((resolve,reject)=>{const i=new Image();i.decoding="async";i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("tile"));i.src=url});this._cache.set(url,p);if(this._cache.size>96){const k=this._cache.keys().next().value;if(k)this._cache.delete(k)}p.catch(()=>{if(this._cache.get(url)===p)this._cache.delete(url)});return p},createTile(coords,done){const size=this.getTileSize(),c=document.createElement("canvas");c.width=size.x;c.height=size.y;const ctx=c.getContext("2d",{alpha:false});ctx.fillStyle=aerial?"#c9c9c1":"#e9e5d8";ctx.fillRect(0,0,size.x,size.y);const requested=coords.z;const draw=async source=>{const z=Math.max(minSourceZoom,Math.min(source,nativeMax,requested)),scale=2**(requested-z),px=Math.floor(coords.x/scale),py=Math.floor(coords.y/scale),n=2**z;if(py<0||py>=n){done(null,c);return}try{const img=await this._load(this._url(z,px,py)),ox=((coords.x%scale)+scale)%scale,oy=((coords.y%scale)+scale)%scale,sw=img.naturalWidth/scale,sh=img.naturalHeight/scale;ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality="high"}catch(_){ }ctx.drawImage(img,ox*sw,oy*sh,sw,sh,0,0,size.x,size.y);done(null,c)}catch(_){if(z>minSourceZoom){draw(z-1);return}done(null,c)}};draw(Math.min(requested,nativeMax));return c}});return new Persistent({attribution,maxNativeZoom:nativeMax,minZoom:0,maxZoom,tileSize:256,keepBuffer:aerial?8:6,updateWhenIdle:false,updateWhenZooming:true})}
 function previewLayer(mapantOptions){if(state.draft.mapLayer==="mapant")return createMapantPreview(mapantOptions);if(state.draft.mapLayer==="ign")return createIgnPreview("ign");if(state.draft.mapLayer==="pnoa")return createIgnPreview("pnoa");const custom=activeCustomMap();if(state.draft.mapLayer==="custom"&&custom?.url&&custom?.bounds)return L.imageOverlay(custom.url,custom.bounds,{opacity:1,interactive:false});return createMapantPreview(mapantOptions)}
 function setWorkCenter(lat,lon,zoom,confirmed=true){const a=Number(lat),o=Number(lon);if(!Number.isFinite(a)||!Number.isFinite(o))return;state.draft.mapCenterLat=a.toFixed(6);state.draft.mapCenterLon=o.toFixed(6);state.draft.mapZoom=Math.max(4,Math.min(25,Number(zoom)||13));state.draft.mapAreaConfirmed=Boolean(confirmed);saveDraft()}
@@ -744,7 +827,23 @@ async function applyAtakImport(){
   const first=controlOrder().find(p=>!pointPlaced(p));state.selectedControlId=first?.id||"START";
   renderKeepScroll();showCenterNotice("PUNTOS ATAK IMPORTADOS",`${result.imported} puntos actualizados. Comprueba su posición antes de continuar a IOF.`,{icon:"militopo"});
 }
-function refreshControlsUi(){updateControlMapHint();const panel=$("[data-mpb-controls-panel]",state.root);if(panel)panel.innerHTML=controlsPanelHtml();renderControlMarkers();state.blockerMessage="";footer()}
+function refreshControlsUi(){
+  updateControlMapHint();
+  const panel=$("[data-mpb-controls-panel]",state.root);
+  if(panel){
+    const x=$(".mpb-control-strip",panel)?.scrollLeft||0;
+    panel.innerHTML=controlsPanelHtml();
+    const strip=$(".mpb-control-strip",panel),active=strip?.querySelector(".is-selected");
+    if(strip){
+      strip.scrollLeft=x;
+      if(active){
+        const a=active.getBoundingClientRect(),b=strip.getBoundingClientRect();
+        strip.scrollLeft+=Math.min(0,a.left-b.left)+Math.max(0,a.right-b.right);
+      }
+    }
+  }
+  renderControlMarkers();state.blockerMessage="";footer();
+}
 function placeSelectedControl(lat,lon){const api=r2();if(!api?.placePoint){notify("El editor de controles todavía se está iniciando.");return}const id=state.selectedControlId||"START";if(api.placePoint(id,lat,lon)!==true){notify("No se pudo colocar ese punto.");return}if(id==="START"||id==="FINISH")api.setIofComplete?.(id,true);state.selectedControlId=nextWorkflowPoint(id);notify(`${pointLabel({id})} colocada`);refreshControlsUi()}
 function clearSelectedControl(){const api=r2();if(!api?.clearPoint)return;const id=state.selectedControlId;if(!id)return;if(api.clearPoint(id)!==true)return;api.setIofComplete?.(id,false);refreshControlsUi();notify(`${pointLabel({id})} eliminada`)}
 function saveIofAndNext(id){const api=r2();if(!api?.setIofComplete)return;const model=api.getIofModel?.(id);if(model?.complete){state.selectedControlId=nextWorkflowPoint(id);refreshControlsUi();return}const result=api.setIofComplete(id,true);if(!result?.ok){notify(result?.error||"No se pudo completar la descripción IOF.");return}state.selectedControlId=nextWorkflowPoint(id);refreshControlsUi();notify(`${pointLabel({id})} · IOF guardada`)}
@@ -1120,12 +1219,11 @@ async function finishBase(){for(let i=0;i<8;i++){const err=validateStep(i);if(er
 async function onInput(event){
   const target=event?.target;
   if(target)state.freshPristine=false;
-  if(target?.dataset?.score || target?.dataset?.scorePoint){
+  if(target?.dataset?.score){
     if(!printEditable())return;
-    const cfg=scoreConfig(),{score,scorePoint}=target.dataset;
+    const cfg=scoreConfig(),{score}=target.dataset;
     const n=target.value===""?"":Number(target.value);
-    if(scorePoint && Object.hasOwn(cfg.points,scorePoint))cfg.points[scorePoint]=n;
-    else if(score==="tie")cfg.tie=target.value;
+    if(score==="tie")cfg.tie=target.value;
     else if(["minutes","penalty"].includes(score))cfg[score]=n;
     state.blockerMessage=scoreProblem(state.step);saveDraft();footer();return;
   }
@@ -1143,9 +1241,12 @@ async function onInput(event){
     if(!Number.isInteger(count)||count<1||count>80){target.value=old;notify("Introduce entre 1 y 80 balizas.");return;}
     if(state.eventId && count!==old){
       const removed=(snapshot()?.controls||[]).filter(p=>Number(p.id.slice(1))>count);
-      if(removed.some(p=>pointPlaced(p)||p.desc||state.draft.classicPunches?.[p.id]) && !window.confirm("Se quitarán las últimas "+removed.length+" balizas de este diseño. ¿Continuar?")){target.value=old;return;}
+      if(removed.some(p=>pointPlaced(p)||p.desc||state.draft.classicPunches?.[p.id]||state.draft.scoreRules?.points?.[p.id]) && !window.confirm("Se quitarán las últimas "+removed.length+" balizas de este diseño. ¿Continuar?")){target.value=old;return;}
       if(!r2()?.configureControls?.(count)){target.value=old;return;}
-      for(const p of removed)if(state.draft.classicPunches)delete state.draft.classicPunches[p.id];
+      for(const p of removed){
+        delete state.draft.classicPunches?.[p.id];
+        delete state.draft.scoreRules?.points?.[p.id];
+      }
     }
     state.draft.controlCount=count;state.draft.controlsPerRoute=Math.min(count,state.draft.controlsPerRoute);saveDraft();return;
   }
@@ -1189,6 +1290,7 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(t.matches("[data-score-workshop]")){openScoreWorkshop();return;}
   if(t.matches("[data-punch-workshop]")){
     const draft=state.draft;
     const valid=()=>state.opened && state.step===5 && state.draft===draft && canManage() && state.draftOwnerUid===currentDraftOwner();
@@ -1199,10 +1301,7 @@ async function onClick(e){
       if(!controls.length){notify("Crea primero las balizas de este diseño.");return;}
       openPunchWorkshop({controls,assigned:draft.classicPunches,editable:printEditable(),save:pins=>{
         if(!valid() || !printEditable())return false;
-        const previous=draft.classicPunches;
-        draft.classicPunches=pins;state.freshPristine=false;
-        if(saveDraft()){state.blockerMessage="";footer();return true;}
-        draft.classicPunches=previous;return false;
+        return saveAssignment(draft,"classicPunches",pins);
       }});
     }catch(error){notify("No se pudo abrir el catálogo de pinzas.");console.warn(error);}
     return;
