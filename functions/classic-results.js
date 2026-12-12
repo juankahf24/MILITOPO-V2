@@ -28,7 +28,7 @@ function officialResult(eventId,header,row,at){
   const duration=row.finish==null?null:(row.finish-row.start)*1000;
   return {eventId,eventName:header.eventName||eventId,ownerUid:header.ownerUid,runnerUid:row.uid,
     displayName:row.displayName,username:row.username,participantId:row.slot,routeId:row.route,
-    routePoints:row.points,routeControlCount:row.points.length,punchMethod:"classic",classicOutcome:outcome,
+    courseFormat:row.courseFormat||"linear",routePoints:row.points,routeControlCount:row.points.length,punchMethod:"classic",classicOutcome:outcome,
     classicMarks:row.marks,classicCardVersion:row.version,status,
     startedAtMs:row.start==null?null:row.start*1000,finishedAtMs:row.finish==null?null:row.finish*1000,
     durationMs:duration,officialDurationMs:outcome==="valid"?duration:null,penaltyMs:0,penalizedControlCount:0,

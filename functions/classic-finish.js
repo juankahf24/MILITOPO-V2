@@ -14,9 +14,18 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
     }
     return header;
   }
-  function participant(member) {
+  function participant(member,header) {
+    const courseFormat=header.courseFormat||"linear";
+    const points=member.points.filter(id=>!["START","FINISH"].includes(id));
+    if(courseFormat==="free"){
+      const assigned=new Set((header.classicPunchAssignments||[]).map(item=>item.control));
+      if(!points.length||points.length!==new Set(points).size||points.some(id=>!assigned.has(id))){
+        fail("failed-precondition","Revisa las balizas y pinzas de "+member.routeId+".");
+      }
+      points.sort();
+    }
     return {uid:member.uid, username:member.username, displayName:member.displayName, slot:member.participantId,
-      route:member.routeId, points:member.points.filter(id=>!["START","FINISH"].includes(id))};
+      route:member.routeId, courseFormat,points};
   }
   function empty() {return {version:0,start:null,finish:null,marks:[]};}
   function time(value) {
@@ -37,7 +46,7 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
         const byMember=new Map(results.docs.map(d=>[d.id,d.data()]));
         const rows=registered.map(d=>{
           const stored=byMember.get(d.uid)||empty();
-          const runner=participant(d);
+          const runner=participant(d,header);
           if(stored.version && (stored.route!==runner.route || JSON.stringify(stored.points)!==JSON.stringify(runner.points))){
             fail("failed-precondition","La tarjeta guardada no coincide con el recorrido de "+runner.slot+".");
           }
@@ -62,7 +71,7 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
       const [m,stored]=await Promise.all([tx.get(members.doc(data.uid)),tx.get(card)]);
       const confirmed=await confirmedClassicMember(db,tx,ref,m);
       if(!confirmed)fail("failed-precondition","El corredor no figura entre los confirmados.");
-      const runner=participant(confirmed),previous=stored.exists?stored.data():empty();
+      const runner=participant(confirmed,header),previous=stored.exists?stored.data():empty();
       const start=time(data.start),finish=time(data.finish);
       if(finish!==null&&(start===null||finish<start))fail("invalid-argument","La llegada requiere una salida anterior o igual.");
       if(!runner.slot||!runner.route||!runner.points.length||!Array.isArray(data.marks)||data.marks.length!==runner.points.length||

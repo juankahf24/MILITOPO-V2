@@ -86,6 +86,7 @@ function publicationStructureVersion(value) {
 
 function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
   const errors = [];
+  if(header?.courseFormat==="free" && header.punchMethod!=="classic")errors.push("El orden libre requiere una tarjeta de pinzas.");
   const pointCount = Number(header?.checkpointSyncedCount);
   const routeCount = Number(header?.courseSyncedCount);
   const points = new Map();
@@ -1026,6 +1027,7 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
   const eventData = eventSnap.data() || {};
   assertManagerForEvent(identity, eventData);
 
+  if(eventData.courseFormat==="free")throw new HttpsError("failed-precondition","Orden libre con pinzas. Usa Control de meta.");
   if(eventData.punchMethod==="classic")throw new HttpsError("failed-precondition","Esta carrera se ficha con tarjeta. Descarga el material y registra la salida y la llegada en papel.");
   const ownerUid = String(eventData.ownerUid || "").trim();
   if (!ownerUid) throw new HttpsError("failed-precondition", "El evento no tiene organizador.");
@@ -2851,6 +2853,7 @@ exports.getRunnerLiveEvents = onCall({ enforceAppCheck: false }, async request =
         description: String((data.description) || "").trim().slice(0, 500),
         raceDesign: raceDesignCounts(data),
         punchMethod: data.punchMethod || "mobile",
+        courseFormat:data.courseFormat||"linear",
         ownerUid,
         status,
         liveRunId: String(activeRun.runId || data.liveRunId || ""),
@@ -2919,7 +2922,7 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           eventName: String(row.eventName || eventData.eventName || "Carrera de orientación").slice(0, 140),
           description: String((eventData.description ?? row.description) || "").trim().slice(0, 500),
           raceDesign: raceDesignCounts(eventData),
-          ...(row.punchMethod==="classic"?{classicOutcome:row.classicOutcome,routeId:row.routeId,controlExpectedCount:row.controlExpectedCount,controlDetectedCount:row.controlDetectedCount}:{}),
+          ...(row.punchMethod==="classic"?{courseFormat:row.courseFormat||"linear",classicOutcome:row.classicOutcome,routeId:row.routeId,controlExpectedCount:row.controlExpectedCount,controlDetectedCount:row.controlDetectedCount}:{}),
           eventStatus: String(eventData.status || "").toLowerCase(),
           ownerUid: String(row.ownerUid || eventData.ownerUid || "").slice(0, 160),
           runId: String(row.runId || "").slice(0, 180),
@@ -3023,7 +3026,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     if(result.punchMethod==="classic"){
       const points=Array.isArray(result.routePoints)?result.routePoints:[];
       return {ok:true,event:{eventId,eventName:result.eventName,description:eventData.description||"",status:eventData.status},
-        result:{classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
+        result:{courseFormat:result.courseFormat||"linear",classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
           durationMs:result.durationMs,officialDurationMs:result.officialDurationMs,startedAtMs:result.startedAtMs,finishedAtMs:result.finishedAtMs,
           controlExpectedCount:points.length,controlDetectedCount:result.controlDetectedCount},
         controlPasses:points.map((checkpointId,i)=>({checkpointId,order:i+1,mark:result.classicMarks?.[i]||"pending"})),track:[]};
@@ -3662,8 +3665,9 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
     if (header.punchMethod === "classic") {
       const confirmed = await confirmedClassicMembers(db,tx,ref);
       requireClassicIdentities(confirmed,report);
-      const participants = confirmed.map(({uid,...material}) => material);
-      return {ok:true,eventId,punchMethod:"classic",rosterVersion:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+      const courseFormat=header.courseFormat||"linear";
+      const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat}));
+      return {ok:true,eventId,punchMethod:"classic",courseFormat,rosterVersion:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
     }
     const members=await tx.get(ref.collection("members"));
     return {ok:true,eventId,punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
