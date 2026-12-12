@@ -297,6 +297,7 @@ function renderClassification() {
   tabs.innerHTML = `<button class="m2-h5-tab ${state.classView === "general" ? "active" : ""}" type="button" data-h5-view="general">GENERAL</button>` + routes.map(route => `<button class="m2-h5-tab ${state.classView === route.routeId ? "active" : ""}" type="button" data-h5-view="${esc(route.routeId)}">${esc(route.routeId)} · ${esc(route.participantCount)} corredores</button>`).join("");
 
   if (state.classError) note.textContent = `⚠️ ${state.classError}`;
+  else if(data?.event?.courseFormat==="free") note.textContent="Orden libre · Puestos por recorrido. Solo clasifican quienes completan todas sus balizas y la llegada.";
   else if(data?.general?.some(r=>r.classicOutcome)) note.textContent="Pinzas clásicas · El puesto corresponde a las tarjetas válidas de cada recorrido. Los empates comparten puesto.";
   else if (state.classView === "general") note.textContent = "GENERAL asigna puesto cuando existe tiempo oficial verificable: FINALIZADOS primero e ABANDONOS después. Dentro de cada estado se ordena por TIEMPO OFICIAL. NO SALIÓ queda sin puesto.";
   else {
@@ -343,7 +344,7 @@ async function downloadClassification(format){
   const ranks=new Map(Object.values(data.byRoute||{}).flat().map(row=>[row.runnerUid,row.rank]));
   const rows=classic?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.participantId,row.controlDetectedCount,row.controlExpectedCount,formatDuration(row.durationMs),
-    formatDuration(row.officialDurationMs),PAPER_ES[row.classicOutcome]]):classificationExportRows(selected);
+    formatDuration(row.officialDurationMs),PAPER_ES[row.classicOutcome]]):classificationExportRows(data.event?.courseFormat==="free"?selected.map(row=>({...row,rank:ranks.get(row.runnerUid)})):selected);
   state.exportBusy=true;renderExportControls();
   try{
     const blob=format==="xlsx"?await classificationExcel(rows,headers):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?"general":"del recorrido "+view,headers);
