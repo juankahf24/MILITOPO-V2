@@ -7343,7 +7343,7 @@ async function participantPlanPdfBlob(route,member,appendCard){
     document.body.appendChild(frame);
 
     try{
-        const html=participantPlanHtml(route,appendCard ? member : null);
+        const html=participantPlanHtml(route,appendCard ? member : null,member?.courseFormat);
         frame.srcdoc=html;
         await new Promise((resolve,reject)=>{
             const t=setTimeout(()=>resolve(),6000);
@@ -8174,7 +8174,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         const design=globalThis.MILITOPO_PACKAGE.publishedDesign();
         const paper=design?.punchMethod==="classic";
         let appendCard;
-        const membersBySlot=new Map(roster.map(m=>[m.participantId,m]));
+        const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat}]));
         if(paper){
             const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.15");
             appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,roster,design.classicPunchAssignments);
@@ -9602,10 +9602,10 @@ function allControlsPlanHtml(){
 }
 
 
-function participantPlanHtml(route,member=null){
+function participantPlanHtml(route,member=null,format=member?.courseFormat){
     const routeIndex=(state.routes||[]).findIndex(r=>r.routeId===route.routeId&&r.participantId===route.participantId);
     const metric=(state.metrics||[])[routeIndex]||{};
-    const freeOrder=member?.courseFormat==="free"&&!route.organizerPlan;
+    const freeOrder=format==="free"&&!route.organizerPlan;
     const ids=route.points||[];
     const planIds=freeOrder?["START",...ids.filter(id=>id!=="START"&&id!=="FINISH").sort(),"FINISH"]:ids;
     const routePoints=planIds.map(id=>state.points[id]).filter(Boolean);
