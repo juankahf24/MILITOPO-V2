@@ -144,6 +144,7 @@ function refreshControls(){
   if(header?.registrationClosed===true){panel.querySelectorAll('#m2InviteCreate,#m2InviteSelectedCreate,#m2InviteBulkCreate').forEach(b=>b.disabled=true);const status=panel.querySelector('#m2InviteStatus');if(status)status.textContent='Inscripciones cerradas. Las invitaciones pendientes ya no podrán aceptarse.';}
  }
  document.querySelectorAll('[data-mpp-action="download-package"]').forEach(button=>{
+  if(button.closest('.mp-step'))return;
   const enabled=ready()&&!running;button.disabled=!enabled;button.setAttribute('aria-disabled',String(!enabled));button.textContent=enabled?'DESCARGAR ZIP':'🔒 ZIP BLOQUEADO';
   const note=button.closest('[data-management-kind="package"]')?.querySelector('#mpp-reason-package');if(note)note.textContent=reason();
  });

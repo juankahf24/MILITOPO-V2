@@ -46,8 +46,9 @@ function actionEmblem(kind){
 }
 function currentCard(){const ctx=current(),id=String(ctx.eventId||"").trim(),s=status(ctx.status),name=id?ctx.eventName||"Carrera sin nombre":"Todavía no hay carrera activa";const p=primary({eventId:id,status:s});
   return `<article class="mpp-r3-current"><div class="mpp-r3-current-top"><small>CARRERA ACTUAL</small><span class="mpp-r3-status" data-status="${esc(s)}">${id?statusLabel(s):"SIN CARRERA"}</span></div><h2>${esc(name)}</h2><div class="mpp-r3-sub">${id?esc(id):"Tu próxima carrera empieza con un asistente guiado."}</div>${id?raceInfoHtml({eventId:id,status:s},"dark"):""}
-    <div class="mpp-r3-current-bottom"><p>${!id?"Diseña una carrera desde cero. MILITOPO guarda lo que avances.":isEditable(s)?"Diseño en curso · Revisa cada paso antes de publicar.":s==="published"?(p.action==="classic-finish"?"Registra salidas, llegadas y revisa las tarjetas.":p.action==="launch-live"?"Participantes cerrados · Descarga el ZIP y abre LIVE para iniciar la carrera.":"Carrera publicada · Gestiona las invitaciones y participantes."):s==="live"?"Carrera en directo · Prioriza el seguimiento.":"Carrera completada · Consulta resultados e histórico."}</p>
-    ${id && !isEditable(s)?`<button type="button" class="mp-group-entry" data-mpp-action="race-chat" data-race-chat="${esc(id)}"><span class="mp-group-art" aria-hidden="true"></span>Chat de la carrera</button>`:""}<button type="button" class="mpp-r3-main-action ${p.action==="launch-live"?"is-start-ready":""}" data-mpp-action="${p.action}">${p.action==="builder"?actionEmblem("builder"):icon(p.icon)}<span>${p.label}</span>${icon("arrow")}</button>${s==="published"&&p.action!=="launch-live"&&!globalThis.MILITOPO_PACKAGE?.isClassic?.(id)?`<button type="button" class="mpp-r3-live-entry" data-mpp-action="launch-live">${icon("radio")} IR A LIVE PARA INICIAR ${icon("arrow")}</button>`:""}<button type="button" class="mpp-r5-open-flow" data-mpp-action="operations">${actionEmblem("manage")} GESTIONAR CARRERA ${icon("arrow")}</button></div></article>`;
+    <div class="mpp-r3-current-bottom"><p>${!id?"Diseña una carrera desde cero. MILITOPO guarda lo que avances.":isEditable(s)?"Diseño en curso · Revisa cada paso antes de publicar.":s==="published"?(p.action==="classic-finish"?"Registra salidas, llegadas y revisa las tarjetas.":p.action==="launch-live"?"Inscripciones cerradas · En Gestionar carrera puedes preparar los turnos y descargar el ZIP.":"Carrera publicada · Gestiona las invitaciones y participantes."):s==="live"?"Carrera en directo · Prioriza el seguimiento.":"Carrera completada · Consulta resultados e histórico."}</p>
+    <button type="button" class="mpp-r5-open-flow" data-mpp-action="operations">${actionEmblem("manage")}<span>Gestionar carrera</span>${icon("arrow")}</button>
+    ${id && !isEditable(s)?`<button type="button" class="mp-group-entry" data-mpp-action="race-chat" data-race-chat="${esc(id)}"><span class="mp-group-art" aria-hidden="true"></span>Chat de la carrera</button>`:""}<button type="button" class="mpp-r3-main-action ${p.action==="launch-live"?"is-start-ready":""}" data-mpp-action="${p.action}">${p.action==="builder"?actionEmblem("builder"):icon(p.icon)}<span>${p.label}</span>${icon("arrow")}</button>${s==="published"&&p.action!=="launch-live"&&!globalThis.MILITOPO_PACKAGE?.isClassic?.(id)?`<button type="button" class="mpp-r3-live-entry" data-mpp-action="launch-live">${icon("radio")} IR A LIVE PARA INICIAR ${icon("arrow")}</button>`:""}</div></article>`;
 }
 function homeHtml(){const n=state.rows.length;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>
   <section class="mpp-r3-section"><div class="mpp-r3-section-head"><div><small>VISIÓN GENERAL</small><h2>Mis carreras en cifras</h2></div><button type="button" data-mpp-action="races">VER TODAS ${icon("arrow")}</button></div>${statCards()}</section>
@@ -130,43 +131,81 @@ async function loadProfile(force=false){
   if(state.opened&&state.screen==="profile")render(true);
 }
 const R5_OPERATIONS=[
-  {kind:"publish",number:"01",label:"Preparar y publicar",short:"Preflight y publicación",icon:"flag",description:"Revisa el diseño y publica la carrera cuando todos los requisitos estén completos."},
-  {kind:"field",number:"02",label:"Montaje y recogida",icon:"route",description:"Localiza el material y registra las colocaciones, incidencias y recogidas."},
-  {kind:"participants",number:"03",label:"Invitar participantes",short:"Invitaciones y asignaciones",icon:"users",description:"Envía invitaciones y asigna corredores a sus recorridos sin salir del Centro."},
-  {kind:"live",number:"04",label:"Seguimiento LIVE",short:"Operación en tiempo real",icon:"radio",description:"Controla la carrera durante su desarrollo con el seguimiento oficial de MILITOPO."},
-  {kind:"results",number:"05",label:"Resultados",short:"Clasificaciones y cierre",icon:"chart",description:"Consulta los resultados oficiales de la carrera y la clasificación de los participantes."},
-  {kind:"package",number:"06",label:"Paquete del organizador",short:"Descarga de material",icon:"download",description:"Obtén el ZIP de la carrera con planos, QR, IOF y documentación existente."}
+  {kind:"publish",label:"Preparar y publicar",description:"Revisa el diseño y completa la comprobación final."},
+  {kind:"field",label:"Montaje y recogida",description:"Localiza los puntos y registra el material y las incidencias."},
+  {kind:"participants",label:"Invitar participantes",description:"Comparte la invitación, revisa las plazas y cierra las inscripciones."},
+  {kind:"starts",label:"Turnos de salida",description:"Organiza los horarios y comprueba la asistencia."},
+  {kind:"package",label:"Paquete del organizador",description:"Descarga los planos y la documentación de la carrera."},
+  {kind:"live",label:"Seguimiento LIVE",description:"Autoriza las salidas y sigue a los corredores en el mapa."},
+  {kind:"results",label:"Resultados",description:"Consulta los tiempos y la clasificación por recorrido."},
+  {kind:"analysis",label:"Análisis",description:"Compara hasta cinco corredores y reproduce sus trazados GPS."}
 ];
+const stepArt={
+ publish:["#ffae79",'<path d="M7 27V5" stroke="#fff1cd"/><path d="M8 5h19l-5 7 5 7H8z" fill="#ff985b"/><path d="M8 5h11L8 16z" fill="#fff3ce"/>'],
+ field:["#f5cb6c",'<path fill="#f3dc98" d="M3 9l8-4 10 4 8-4v18l-8 4-10-4-8 4z"/><path d="M11 5v18l10 4V9z" fill="#acbd81"/><path d="M7 19l7-7 6 6 5-6" fill="none" stroke="#495e48"/><circle cx="25" cy="12" r="3" fill="#d64f37"/>'],
+ participants:["#82dfc4",'<circle cx="21" cy="11" r="5" fill="#f3d9a1"/><path d="M14 25a7 8 0 0 1 15 0z" fill="#5aaf9f"/><circle cx="11" cy="10" r="6" fill="#ffd29d"/><path d="M2 27a9 9 0 0 1 18 0z" fill="#89edd3"/>'],
+ starts:["#91c8ff",'<circle cx="16" cy="17" r="12" fill="#78b8f5"/><circle cx="16" cy="17" r="9" fill="#e1f3ff"/><path stroke="#183954" fill="none" d="M16 11v6l5 3"/><path stroke="#f8d883" d="M12 2h8"/>'],
+ package:["#efc36c",'<path d="M3 6h11l3 4h12v17H3z" fill="#d28a3d"/><path d="M6 9h19v12H6z" fill="#fff5da"/><path d="M2 13h28l-3 14H5z" fill="#f7cf71"/><path d="M16 15v8m-3-3 3 3 3-3" stroke="#69421a" fill="none"/>'],
+ live:["#ff9086",'<g fill="none" stroke="#ff9d8b"><path d="M10 10q-6 6 0 12m12-12q6 6 0 12M6 6q-10 10 0 20M26 6q10 10 0 20"/></g><circle cx="16" cy="16" r="5" fill="#ff665b"/>'],
+ "classic-finish":["#a8dcc1",'<rect x="5" y="5" width="22" height="24" rx="4" fill="#b5e5cf"/><rect x="10" y="2" width="12" height="6" rx="2" fill="#efb967"/><path d="m10 17 4 4 8-9" stroke="#1b5b40" fill="none"/>'],
+ results:["#f9d977",'<path d="M9 8H3q0 11 11 10m9-10h6q0 11-11 10M16 18v8M10 27h12" stroke="#e0a347" fill="none"/><path d="M8 5h16q0 15-8 15T8 5" fill="#f7d56d"/><path stroke="#fff5d4" d="M12 8l1 5"/>'],
+ analysis:["#cbb7ff",'<path d="M5 26V9m0 17h23" stroke="#c1baf4" fill="none"/><path d="m9 20 5-7 5 4 8-12" stroke="#ad9dff" fill="none"/><circle cx="26" cy="6" r="3" fill="#ffd084"/>']
+};
+function stepIcon(kind){
+  const art=kind==="lock"?'<path d="M9 15V11a7 7 0 0 1 14 0v4" stroke="#ffe8ac" stroke-width="3" fill="none"/><rect x="5" y="13" width="22" height="16" rx="4" fill="#f2b549"/><path d="M16 19v4" stroke="#643812" stroke-width="3"/>':stepArt[kind][1];
+  return `<svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${art}</svg>`;
+}
 function operationAllowed(kind,ctx=current()){
   const s=status(ctx.status);
   if(!ctx.eventId)return {ok:false,reason:"Selecciona una carrera de Mis carreras antes de continuar."};
   if(kind==="publish"&&isEditable(s)&&!navigator.onLine)return {ok:false,reason:"Sin conexión. Recupera Internet para revisar y publicar. Puedes seguir consultando el diseño guardado."};
   if(kind==="publish")return isEditable(s)?{ok:true,action:"open-publish",label:"ABRIR PREFLIGHT Y PUBLICACIÓN"}:{ok:false,reason:"Esta carrera ya está publicada o cerrada. No necesita volver a publicarse."};
-  if(kind==="participants")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-participants",label:"ABRIR INVITACIONES Y PARTICIPANTES"}:{ok:false,reason:"Las invitaciones se habilitan cuando la carrera está PUBLICADA."};
+  if(kind==="participants")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-participants",label:"ABRIR INVITACIONES Y PARTICIPANTES"}:{ok:false,reason:"Publica la carrera para enviar invitaciones."};
+  if(kind==="starts"){
+    if (!["published","live","finished"].includes(s)) return {ok:false,reason:"Publica la carrera y cierra las inscripciones para organizar los turnos."};
+    if (s==="published" && !globalThis.MILITOPO_PACKAGE?.ready()) return {ok:false,reason:"En Invitar participantes, cierra las inscripciones para preparar los turnos."};
+    if (!navigator.onLine) return {ok:false,reason:"Conéctate para consultar la parrilla actualizada."};
+    return {ok:true,action:"open-start-grid"};
+  }
   if(kind==="field")return ["published","live","finished"].includes(s)
     ?{ok:true,action:"open-field"}
     :{ok:false,reason:"Publica la carrera para activar la ayuda de montaje y recogida de balizas."};
   if(kind==="live")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-live",label:"ABRIR CENTRO LIVE"}:{ok:false,reason:"El seguimiento LIVE solo se habilita tras publicar la carrera."};
   if(kind==="results")return ["published","live","finished"].includes(s)?{ok:true,action:"launch-results",label:"VER RESULTADOS"}:{ok:false,reason:"Los resultados estarán disponibles cuando la carrera se publique y comience a recibir actividad."};
   if(kind==="analysis")return s==="finished"?{ok:true,action:"launch-analysis",label:"COMPARAR PARTICIPANTES"}:{ok:false,reason:"Finaliza la carrera antes de abrir el análisis comparativo. Los tracks GPS y los tiempos deben estar consolidados."};
-  if(kind==="classic-finish")return {ok:Boolean(globalThis.MILITOPO_PACKAGE?.ready()),action:"classic-finish",reason:"Publica la carrera y cierra las inscripciones para abrir el control de meta."};
+  if(kind==="classic-finish")return {ok:Boolean(globalThis.MILITOPO_PACKAGE?.ready()),action:"classic-finish",reason:s==="finished"?"Control cerrado. Consulta los resultados oficiales.":"Publica la carrera y cierra las inscripciones para abrir el control de meta."};
   if(kind==="package")return {ok:Boolean(globalThis.MILITOPO_PACKAGE?.ready()),action:"download-package",label:"DESCARGAR ZIP DEL ORGANIZADOR",reason:globalThis.MILITOPO_PACKAGE?.reason()||"Publica la carrera y cierra participantes para habilitar el ZIP."};
   return {ok:false,reason:"Operación no disponible"};
 }
-function managementCard(row,ctx){
-  if(row.kind==="package"){
-    const enabled=globalThis.MILITOPO_PACKAGE?.ready(),reason=globalThis.MILITOPO_PACKAGE?.reason()||"Publica la carrera y cierra participantes para habilitar el ZIP.";
-    return `<article class="mpp-manage-card mpp-package-card" data-management-kind="package"><small>PAQUETE DEL ORGANIZADOR</small><h2>ZIP COMPLETO DE LA CARRERA</h2><p>Planos PDF, QR, descripciones IOF, GPX y datos de los participantes confirmados con sus recorridos.</p><p id="mpp-reason-package" role="status">${esc(reason)}</p><button type="button" data-mpp-action="download-package" aria-describedby="mpp-reason-package" ${enabled?"":"disabled"}>${enabled?"DESCARGAR ZIP":"🔒 ZIP BLOQUEADO"}</button></article>`;
-  }
-  const gate=operationAllowed(row.kind,ctx),busy=row.kind==="package"&&state.packageBusy,disabled=!gate.ok||busy;
-  const reason=busy?"Preparando el archivo. Espera a que termine.":gate.ok?row.description:gate.reason;
-  return `<article class="mpp-manage-card" data-management-kind="${row.kind}"><div class="mpp-manage-card-title">${icon(row.icon)}<h2>${esc(row.label)}</h2></div><p id="mpp-reason-${row.kind}">${esc(reason)}</p><button type="button" data-mpp-action="${gate.action||"unavailable"}" aria-describedby="mpp-reason-${row.kind}" aria-disabled="${disabled}" ${disabled?"disabled":""}>${icon(disabled?"lock":"arrow")}<span>${busy?"Generando ZIP…":!gate.ok?(row.kind==="field"?"Bloqueado":"No disponible"):row.kind==="publish"?"Revisar y publicar":row.kind==="package"?"Descargar ZIP":"Abrir"}</span></button></article>`;
+function managementCard(row,ctx,index){
+  const kind=row.kind, gate=operationAllowed(kind,ctx);
+  const done=kind==="publish" && ctx.eventId && !isEditable(status(ctx.status));
+  const locked=!gate.ok && !done;
+  const phase=status(ctx.status), closed=phase==="live"||phase==="finished"||globalThis.MILITOPO_PACKAGE?.ready();
+  const title=kind==="participants" && closed ? "Participantes" : row.label;
+  let note=gate.ok?row.description:gate.reason;
+  if(done)note="Diseño cerrado. La carrera ya está publicada.";
+  if(gate.ok && kind==="participants" && closed)note="Inscripciones cerradas. Consulta los corredores y sus recorridos.";
+  if(gate.ok && kind==="starts" && phase!=="published")note="Consulta la parrilla guardada. La edición está cerrada.";
+  if(gate.ok && kind==="live" && phase==="finished")note="Carrera finalizada. Consulta el seguimiento registrado.";
+  const action={
+    publish:"Revisar y publicar", field:"Abrir mapa y lista", participants:closed?"Ver participantes":"Gestionar invitaciones",
+    starts:"Ver turnos", package:"Descargar ZIP", live:"Abrir LIVE", "classic-finish":"Abrir control de meta",
+    results:"Ver resultados",analysis:"Comparar corredores"
+  }[kind];
+  const first=kind==="publish" && ctx.eventId && isEditable(status(ctx.status));
+  return `<article class="mp-step" data-management-kind="${kind}" style="--step:${stepArt[kind][0]}">
+    <div class="mp-step-head"><span class="mp-step-num">${String(index+1).padStart(2,"0")}</span><span class="mp-step-art">${stepIcon(kind)}</span><h2>${title}</h2></div>
+    <p id="mpp-reason-${kind}">${esc(note)}</p>
+    <div class="mp-step-actions">${first?'<button type="button" class="mp-step-edit" data-mpp-action="builder">Editar diseño</button>':""}
+    <button type="button" aria-label="${esc(done?"Publicada":locked?title+" · Bloqueado":action)}" aria-describedby="mpp-reason-${kind}" data-mpp-action="${gate.action||"unavailable"}" aria-disabled="${!gate.ok}" ${gate.ok?"":"disabled"} class="${done?"mp-step-ok":""}">
+      ${done?"✓ Publicada":locked?stepIcon("lock")+" Bloqueado":action+icon("arrow")}</button></div></article>`;
 }
 function operationsHtml(){
-  const ctx=current(),s=status(ctx.status),editable=Boolean(ctx.eventId&&isEditable(s));
-  const classic=globalThis.MILITOPO_PACKAGE?.isClassic?.(ctx.eventId);
-  const rows=classic?[...R5_OPERATIONS.filter(row=>row.kind!=="live" && (row.kind!=="results" || s==="finished")),{kind:"classic-finish",label:"Control de meta",icon:"flag",description:"Registra horas de salida y llegada, corrige las tarjetas y consulta la clasificación por recorrido."}]:[...R5_OPERATIONS,{kind:"analysis",label:"Análisis",icon:"chart",description:"Compara hasta 5 corredores, reproduce sus tracks GPS y revisa los tiempos por tramo."}];
-  return `<section class="mpp-management"><nav class="mpp-manage-nav" aria-label="Navegación de gestión"><button type="button" data-mpp-action="home">${icon("back")} Centro de carreras</button></nav><header class="mpp-manage-header"><div class="mpp-manage-title"><small>GESTIONAR CARRERA</small><h1>${esc(ctx.eventId?ctx.eventName||"Carrera":"Selecciona una carrera")}</h1>${ctx.eventId?`<p class="mpp-manage-identity"><strong>ID DE CARRERA</strong><code>${esc(ctx.eventId)}</code></p>`:""}</div><span class="mpp-r3-status" data-status="${esc(s)}">${ctx.eventId?statusLabel(s):"SIN CARRERA"}</span></header><p class="mpp-manage-connection" data-online="${navigator.onLine}" role="status" aria-live="polite">${navigator.onLine?"Conexión de red disponible. Cada herramienta comprobará el acceso a sus datos.":"Sin conexión. La publicación está bloqueada. Los datos no guardados en este dispositivo pueden no estar disponibles."}</p><div class="mpp-manage-design"><div><strong class="mpp-design-heading">${icon("route")} Diseño de la carrera</strong><p>${editable?"Mapa, balizas, recorridos y reglas.":ctx.eventId?"El diseño está cerrado para proteger la carrera.":"Abre una carrera desde Mis carreras para ver sus herramientas."}</p></div><button type="button" data-mpp-action="builder" ${editable?"":"disabled"} aria-disabled="${!editable}">${icon(editable?"route":"lock")} ${editable?"Continuar diseño":"Diseño cerrado"}</button></div><div class="mpp-manage-grid">${rows.map(row=>managementCard(row,ctx)).join("")}</div></section>`;
+  const ctx=current(), s=status(ctx.status), classic=globalThis.MILITOPO_PACKAGE?.isClassic?.(ctx.eventId);
+  const rows=R5_OPERATIONS.filter(row=>!classic || (row.kind!=="analysis" && (row.kind!=="results" || s==="finished")))
+    .map(row=>classic && row.kind==="live"?{kind:"classic-finish",label:"Control de meta",description:"Registra horas de salida y llegada y revisa las tarjetas."}:row);
+  return `<section class="mpp-management"><nav class="mpp-manage-nav" aria-label="Navegación de gestión"><button type="button" data-mpp-action="home">${icon("back")} Centro de carreras</button></nav><header class="mpp-manage-header"><div class="mpp-manage-title"><small>GESTIONAR CARRERA</small><h1>${esc(ctx.eventId?ctx.eventName||"Carrera":"Selecciona una carrera")}</h1>${ctx.eventId?`<p class="mpp-manage-identity"><strong>ID DE CARRERA</strong><code>${esc(ctx.eventId)}</code></p>`:""}</div><span class="mpp-r3-status" data-status="${esc(s)}">${ctx.eventId?statusLabel(s):"SIN CARRERA"}</span></header><p class="mpp-manage-connection" data-online="${navigator.onLine}" role="status" aria-live="polite">${navigator.onLine?"Con conexión · Elige una herramienta.":"Sin conexión. La publicación está bloqueada. Los datos no guardados en este dispositivo pueden no estar disponibles."}</p><div class="mpp-manage-grid">${rows.map((row,i)=>managementCard(row,ctx,i)).join("")}</div></section>`;
 }
 // Keep legacy entry points without restoring the old numbered wizard.
 function operationHtml(){return operationsHtml()}
@@ -286,6 +325,16 @@ async function run(action){
   if(action==="open-publish"){
     const gate=operationAllowed("publish");if(!gate.ok){message(gate.reason);return false}
     return openBuilder(false,8);
+  }
+  if(action==="open-start-grid"){
+    const ctx=current(),uid=state.auth.uid,id=ctx.eventId;
+    const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id;
+    if(!valid()||!operationAllowed("starts").ok)return false;
+    try{
+      const {openStartGrid}=await import("./start-grid.js?v=2.1.22");
+      if(valid())await openStartGrid({id,uid,name:ctx.eventName,valid});
+    }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir la parrilla.");}
+    return true;
   }
   if(action==="open-field"){
     const ctx=current(),uid=state.auth.uid,id=ctx.eventId;
