@@ -3737,3 +3737,8 @@ exports.orientationClassicFinish=onCall({enforceAppCheck:false},
 const {createFieldOperations}=require("./field-operations");
 exports.orientationFieldOperations=onCall({enforceAppCheck:false},
   createFieldOperations({db,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
+
+const {createStartGrid} = require("./start-grid");
+exports.orientationStartGrid = onCall({enforceAppCheck:false}, createStartGrid({
+  db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent
+}));
