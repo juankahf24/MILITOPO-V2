@@ -17,6 +17,6 @@
     base = current.split("/").slice(0, -1).join("/") + "/";
   }
   for (var i = 0; i < files.length; i++) {
-    document.write('<script src="' + base + files[i].replace(/^js\//, "") + '?v=' + (files[i].startsWith("js/config/iof-") ? "2.0.103" : files[i] === "js/core/app-main.js" ? "2.1.15" : files[i] === "js/results/results-classification-fix.js" ? "2.0.26" : files[i] === "js/pdf/pdf-professional.js" ? "2.1.15" : VERSION) + '"><\/script>');
+    document.write('<script src="' + base + files[i].replace(/^js\//, "") + '?v=' + (files[i].startsWith("js/config/iof-") ? "2.0.103" : files[i] === "js/core/app-main.js" ? "2.1.16" : files[i] === "js/results/results-classification-fix.js" ? "2.0.26" : files[i] === "js/pdf/pdf-professional.js" ? "2.1.16" : VERSION) + '"><\/script>');
   }
 })();
