@@ -55,7 +55,7 @@ export function openClassicFinish({eventId,call,isCurrent}){
     editing=null;dirty=false;
     main.innerHTML='<nav><button data-tab="cards" aria-pressed="'+(mode==="cards")+'">Participantes</button><button data-tab="rank" aria-pressed="'+(mode==="rank")+'">Clasificación</button></nav>'+
       (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+identity(r)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
-      '<button data-refresh>Actualizar lista</button>';
+      '<button data-refresh>Actualizar lista</button><button class="mcf-save" data-review-final>Revisar cierre oficial</button>';
   }
   async function load(){
     if(!valid())return;
@@ -66,6 +66,32 @@ export function openClassicFinish({eventId,call,isCurrent}){
       rows=data.rows.sort((a,b)=>a.slot.localeCompare(b.slot,"es",{numeric:true}));pins=new Map(data.pins.map(a=>[a.control,a.pin]));
       dialog.querySelector("h2").textContent=data.name;note.textContent="";list();
     }catch(error){if(current()){note.textContent=error.message||"No se pudo cargar la carrera.";main.innerHTML='<button data-refresh>Reintentar</button>';}}
+    finally{busy=false;}
+  }
+  async function reviewFinal(){
+    busy=true;note.textContent="Revisando tarjetas…";
+    try{
+      const data=await call("orientationClassicFinish",{eventId,action:"previewFinal"});
+      if(!valid())return;
+      const c=data.counts;
+      main.innerHTML='<button data-back>Volver a participantes</button><h3>Cierre oficial</h3><p>'+c.valid+' válidas · '+c.invalid+' incorrectas · '+c.absent+' sin salida · '+c.withdrawn+' abandonos.</p>'+
+        data.exceptions.map(r=>'<p>'+escape(r.slot)+' · '+escape(r.name)+' · '+(r.outcome==="absent"?'Sin salida':'Salida sin llegada')+'</p>').join("")+
+        (c.withdrawn?'<label><input type="checkbox" data-withdraw> Confirmo que los corredores con salida y sin llegada han abandonado.</label>':'')+
+        '<p>Al confirmar, se cierran las tarjetas y cada corredor podrá consultar su resultado.</p><button class="mcf-save" data-official>Publicar resultados oficiales</button>';
+      note.textContent="";
+      const publish=main.querySelector("[data-official]"),check=main.querySelector("[data-withdraw]");
+      if(check){publish.disabled=true;check.onchange=()=>publish.disabled=!check.checked;}
+      publish.onclick=async()=>{
+        if(busy||!valid())return;
+        busy=true;main.inert=true;
+        try{
+          await call("orientationClassicFinish",{eventId,action:"finalize",token:data.token,confirmWithdrawals:Boolean(check?.checked)});
+          if(!dialog.open)return;
+          main.innerHTML='<h3>Resultados oficiales publicados</h3><p>En Gestionar carrera → Resultados puedes consultar la clasificación y descargar el Excel o el PDF.</p>';note.textContent="";
+        }catch(e){if(dialog.open){list();note.textContent=e.message||"Revisa el estado de la carrera antes de reintentar.";}}
+        finally{main.inert=false;busy=false;}
+      };
+    }catch(e){if(current())note.textContent=e.message||"No se pudo revisar el cierre.";}
     finally{busy=false;}
   }
   function card(row){
@@ -95,6 +121,7 @@ export function openClassicFinish({eventId,call,isCurrent}){
   main.addEventListener("click",e=>{
     const button=e.target.closest("button");if(!button||busy||!valid())return;
     const d=button.dataset;
+    if("reviewFinal" in d){reviewFinal();return;}
     if("refresh" in d){load();return;}
     if("tab" in d){mode=d.tab;note.textContent="";list();return;}
     if("row" in d){card(rows[Number(d.row)]);return;}

@@ -156,7 +156,7 @@ async function openFinish(id){
  const uid=globalThis.MILITOPO_V2_AUTH?.uid;
  const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
  if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
- const {openClassicFinish}=await import("./classic-finish.js?v=2.1.13");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.14");
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
 globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
