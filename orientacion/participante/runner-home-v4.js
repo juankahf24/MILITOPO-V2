@@ -6,7 +6,7 @@ import {bindPowerMenu} from "../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/race-info-ui.js?v=2.0.78";
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.0.38";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
-import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.17";
+import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.23";
 import "./runner-history-v2.js?v=2.1.17";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {
@@ -469,7 +469,8 @@ function openRaceDetail(ev){
   const free=["free","score"].includes(ev.courseFormat);
   const points=Array.isArray(ev.routePoints)?ev.routePoints.filter(id=>id&&(!free||(id!=="START"&&id!=="FINISH"))):[];
   if(free)points.sort();
-  els.raceBody.innerHTML=`<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${points.length?`<div class="route-sequence"><small>${ev.scoreRules?`SCORE · −${Number(ev.scoreRules.penalty)} pts/min iniciado · Desempate por ${ev.scoreRules.tie==="controls"?"aciertos y tiempo":"tiempo"}`:free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}${ev.scoreRules?" · "+Number(ev.scoreRules.points[p])+" pts":""}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
+  els.raceBody.innerHTML=`${slotLine(ev.eventId)}<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${points.length?`<div class="route-sequence"><small>${ev.scoreRules?`SCORE · −${Number(ev.scoreRules.penalty)} pts/min iniciado · Desempate por ${ev.scoreRules.tie==="controls"?"aciertos y tiempo":"tiempo"}`:free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}${ev.scoreRules?" · "+Number(ev.scoreRules.points[p])+" pts":""}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
+  refreshOwnSlots();
   els.raceModal.classList.add("is-open");els.raceModal.setAttribute("aria-hidden","false");
   els.raceBody.querySelector("[data-modal-enter]")?.addEventListener("click",()=>enterRace(ev.eventId));
 }
@@ -483,14 +484,73 @@ function renderActiveEvents(events){
     const assignment=[ev.participantId,ev.routeId].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
     const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2)} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
     const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}">VER DETALLES</button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}">ENTRAR</button>`:""}</div>`;
-    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}<span class="event-date">${ev.courseFormat==="score"?(ev.punchMethod==="classic"?"Score · Pinzas":"Score · GPS o QR"):ev.punchMethod==="classic"?(ev.courseFormat==="free"?"Orden libre · Pinzas clásicas":"Pinzas clásicas · Tarjeta de papel"):ev.courseFormat==="free"?"Orden libre · GPS o QR":state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
+    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}<span class="event-date">${ev.courseFormat==="score"?(ev.punchMethod==="classic"?"Score · Pinzas":"Score · GPS o QR"):ev.punchMethod==="classic"?(ev.courseFormat==="free"?"Orden libre · Pinzas clásicas":"Pinzas clásicas · Tarjeta de papel"):ev.courseFormat==="free"?"Orden libre · GPS o QR":state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
   }).join("");
+  refreshOwnSlots();
   list.querySelectorAll("[data-enter-event]").forEach(btn=>btn.addEventListener("click",()=>enterRace(btn.dataset.enterEvent)));
   list.querySelectorAll("[data-active-detail]").forEach(btn=>btn.addEventListener("click",()=>{const ev=events.find(row=>String(row.eventId)===String(btn.dataset.activeDetail));if(ev)openRaceDetail(ev);}));
 }
 
+// Cada corredor ve exclusivamente su hora. En LIVE se usa su participación en RTDB.
+const ownSlots=new Map();
+let homeTick=0;
+function slotLine(id){
+  return `<div hidden data-own-slot="${esc(id)}" style="padding:10px 12px;margin:9px 0;border-radius:12px;background:#1f382b;color:#ffdb88;font:700 14px/1.45 system-ui;font-variant-numeric:tabular-nums"></div>`;
+}
+function refreshOwnSlots(){
+  clearTimeout(homeTick);homeTick=0;
+  let ticking=false;
+  for(const node of document.querySelectorAll("[data-own-slot]")){
+    const slot=ownSlots.get(node.dataset.ownSlot);
+    node.hidden=!slot;
+    if(!slot){node.textContent="";continue}
+    const label=globalThis.MilitopoStartClock.describe(slot,true);
+    if(node.textContent!==label)node.textContent=label;
+    if(slot.at>globalThis.MilitopoStartClock.now())ticking=true;
+  }
+  if(ticking&&!document.hidden)homeTick=setTimeout(refreshOwnSlots,1000);
+}
+document.addEventListener("visibilitychange",refreshOwnSlots);
+function followSlot(eventId,uid){
+  let key="",off,epoch=0;
+  const set=slot=>{
+    if(slot)ownSlots.set(eventId,slot);else ownSlots.delete(eventId);
+    refreshOwnSlots();
+  };
+  function stop(){
+    epoch++;off?.();off=null;key="";set(null);
+  }
+  async function update(data){
+    const live=data.status==="live"&&data.liveRunId;
+    const next=data.punchMethod==="classic"||!data.registrationClosed?"":live?"live:"+live:
+      data.status==="published"?"grid:"+(data.startGridVersion||0):"";
+    if(key===next)return;
+    stop();if(!next)return;
+    key=next;const id=epoch,active=()=>id===epoch&&isRunnerAccount(uid);
+    try{
+      const svc=await globalThis.MILITOPO_V2.firebase();
+      if(!active())return;
+      globalThis.MilitopoStartClock.sync(svc);
+      if(live){
+        const api=svc.databaseApi;
+        const ref=api.ref("v2/live/"+data.ownerUid+"/"+eventId+"/runs/"+live+"/participants/"+uid);
+        off=api.onValue(ref,snap=>{
+          if(!active())return;
+          const row=snap.val();
+          set(row?.active!==false&&["not_started","ready"].includes(row?.status)?row.startSlot:null);
+        },()=>{if(active())stop()});
+      }else{
+        const result=await svc.callable("orientationStartGrid",{eventId,action:"mine"});
+        if(active())set(result.data.slot);
+      }
+    }catch{if(active())stop()}
+  }
+  return {update,stop};
+}
+
 function stopActiveEventRealtime(){
   clearRaceInfo();
+  ownSlots.clear();clearTimeout(homeTick);
   for(const [,unsub] of activeEventUnsubs){try{unsub?.();}catch(_){}}activeEventUnsubs.clear();
   if(activeRefreshTimer){clearTimeout(activeRefreshTimer);activeRefreshTimer=0;}
 }
@@ -504,9 +564,11 @@ function bindActiveEventRealtime(app){
   for(const [eventId,unsub] of [...activeEventUnsubs.entries()]){if(wanted.has(eventId))continue;try{unsub?.();}catch(_){}activeEventUnsubs.delete(eventId);}
   for(const ev of activeRows){
     const eventId=String(ev.eventId||"");if(!eventId||activeEventUnsubs.has(eventId))continue;
+    const slot=followSlot(eventId,uid);
     const unsub=onSnapshot(doc(db,"events",eventId),snap=>{
       if(!isRunnerAccount(uid)||!snap.exists())return;
       const data=snap.data()||{},nextStatus=String(data.status||"").toLowerCase();
+      slot.update(data);
       setRaceInfoContext({...data,eventId},true);
       const idx=activeRows.findIndex(row=>String(row.eventId)===eventId);if(idx<0)return;
       const prevStatus=String(activeRows[idx].status||"").toLowerCase(),changed=prevStatus!==nextStatus;
@@ -519,7 +581,7 @@ function bindActiveEventRealtime(app){
         activeRows=activeRows.filter(row=>String(row.eventId)!==eventId);renderActiveEvents(activeRows);renderDashboard();scheduleActiveRefresh(app,250);
       }
     },error=>console.warn("[MILITOPO runner event realtime]",eventId,error));
-    activeEventUnsubs.set(eventId,unsub);
+    activeEventUnsubs.set(eventId,()=>{slot.stop();unsub()});
   }
 }
 function isRunnerAccount(uid){
@@ -769,8 +831,8 @@ function renderDashboard(){
   const total=historyRows.length,finished=historyRows.filter(r=>String(r.status||"").toLowerCase()==="finished").length,totalKm=historyRows.reduce((sum,r)=>sum+Math.max(0,Number(r.trackDistanceM||0)),0)/1000;
   text(els.dashActive,activeRows.length);text(els.dashFinished,finished);text(els.dashTotal,total);text(els.dashKm,totalKm>0?totalKm.toFixed(totalKm>=100?0:1):"0");
   const live=activeRows.find(r=>String(r.status||"").toLowerCase()==="live"&&String(r.liveRunId||"").trim()),published=activeRows.find(r=>String(r.status||"").toLowerCase()==="published"),invite=inviteRows[0],latest=historyRows[0];
-  if(live){els.hero.innerHTML=`<div><div class="hero-kicker">CARRERA EN DIRECTO</div><h2 class="hero-title">${esc(live.eventName||"Carrera")}</h2>${raceDescriptionHtml(live)}${raceChatButton(live)}<div class="hero-sub">${esc([live.participantId,live.routeId].filter(Boolean).join(" · ")||"Tu carrera está lista")}</div>${raceInfoHtml(live)}</div><div class="hero-footer"><span class="hero-badge live">● EN DIRECTO</span><button class="hero-btn" type="button" data-hero-enter="${esc(live.eventId)}">ENTRAR</button></div>`;els.hero.querySelector("[data-hero-enter]")?.addEventListener("click",()=>enterRace(live.eventId));return;}
-  if(published){els.hero.innerHTML=`<div><div class="hero-kicker">PRÓXIMA CARRERA</div><h2 class="hero-title">${esc(published.eventName||"Carrera")}</h2>${raceDescriptionHtml(published)}${raceChatButton(published)}<div class="hero-sub">${esc([published.participantId,published.routeId].filter(Boolean).join(" · ")||"Tu plaza está confirmada")}. ${published.punchMethod==="classic"?"Recoge tu tarjeta en la salida.":"Esperando el inicio de la organización."}</div>${raceInfoHtml(published)}</div><div class="hero-footer"><span class="hero-badge published">PUBLICADA</span><button class="hero-btn" type="button" data-hero-races>VER CARRERAS</button></div>`;els.hero.querySelector("[data-hero-races]")?.addEventListener("click",()=>{setMainTab("races");setRaceTab("active");});return;}
+  if(live){els.hero.innerHTML=`<div><div class="hero-kicker">CARRERA EN DIRECTO</div><h2 class="hero-title">${esc(live.eventName||"Carrera")}</h2>${raceDescriptionHtml(live)}${slotLine(live.eventId)}${raceChatButton(live)}<div class="hero-sub">${esc([live.participantId,live.routeId].filter(Boolean).join(" · ")||"Tu carrera está lista")}</div>${raceInfoHtml(live)}</div><div class="hero-footer"><span class="hero-badge live">● EN DIRECTO</span><button class="hero-btn" type="button" data-hero-enter="${esc(live.eventId)}">ENTRAR</button></div>`;refreshOwnSlots();els.hero.querySelector("[data-hero-enter]")?.addEventListener("click",()=>enterRace(live.eventId));return;}
+  if(published){els.hero.innerHTML=`<div><div class="hero-kicker">PRÓXIMA CARRERA</div><h2 class="hero-title">${esc(published.eventName||"Carrera")}</h2>${raceDescriptionHtml(published)}${slotLine(published.eventId)}${raceChatButton(published)}<div class="hero-sub">${esc([published.participantId,published.routeId].filter(Boolean).join(" · ")||"Tu plaza está confirmada")}. ${published.punchMethod==="classic"?"Recoge tu tarjeta en la salida.":"Esperando el inicio de la organización."}</div>${raceInfoHtml(published)}</div><div class="hero-footer"><span class="hero-badge published">PUBLICADA</span><button class="hero-btn" type="button" data-hero-races>VER CARRERAS</button></div>`;refreshOwnSlots();els.hero.querySelector("[data-hero-races]")?.addEventListener("click",()=>{setMainTab("races");setRaceTab("active");});return;}
   if(invite){els.hero.innerHTML=`<div><div class="hero-kicker">NUEVA INVITACIÓN</div><h2 class="hero-title">${esc(invite.eventName||"Carrera")}</h2><div class="hero-sub">Tienes una invitación pendiente. Al aceptarla MILITOPO te asignará una plaza y un recorrido.</div></div><div class="hero-footer"><span class="hero-badge published">INVITACIÓN</span><button class="hero-btn" type="button" data-hero-invite>REVISAR</button></div>`;els.hero.querySelector("[data-hero-invite]")?.addEventListener("click",()=>{setMainTab("races");setRaceTab("invites");});return;}
   if(latest){const state=String(latest.status||"").toLowerCase(),official=latest.officialDurationMs==null?"":formatDuration(latest.officialDurationMs);els.hero.innerHTML=`<div><div class="hero-kicker">ÚLTIMO RESULTADO</div><h2 class="hero-title">${esc(latest.eventName||"Carrera")}</h2>${raceDescriptionHtml(latest)}<div class="hero-sub">${esc(paperState(latest.classicOutcome)||statusES(state))}${official?` · Tiempo oficial ${esc(official)}`:""}${Number(latest.trackDistanceM||0)>0?` · ${esc(formatKm(latest.trackDistanceM))}`:""}</div></div><div class="hero-footer"><span class="hero-badge">${esc(formatDate(latest.finishedAtMs||latest.startedAtMs||latest.consolidatedAtMs)||"HISTÓRICO")}</span><button class="hero-btn" type="button" data-hero-result>VER RESULTADO</button></div>`;els.hero.querySelector("[data-hero-result]")?.addEventListener("click",()=>openResultDetail(latest.eventId,latest.eventName||"Carrera"));return;}
   els.hero.innerHTML='<div><div class="hero-kicker">MILITOPO</div><h2 class="hero-title">Tu próxima carrera aparecerá aquí</h2><div class="hero-sub">Cuando aceptes una invitación publicada, tendrás acceso desde esta pantalla.</div></div><div class="hero-footer"><span class="hero-badge">SIN CARRERAS</span></div>';
