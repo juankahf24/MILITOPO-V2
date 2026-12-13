@@ -299,7 +299,7 @@ function buildUi() {
             </div>
             <div id="m2AuthUsernameField" class="m2-auth-field" hidden>
               <label for="m2AuthUsername">Usuario único</label>
-              <input id="m2AuthUsername" name="handle" disabled autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" placeholder="@juankahf23">
+              <input id="m2AuthUsername" name="handle" disabled autocomplete="username" maxlength="24" autocapitalize="none" spellcheck="false" placeholder="Ej. @tuusuario">
               <small>3–24 caracteres: letras, números, punto, guion o guion bajo.</small>
             </div>
             <div class="m2-auth-field">
