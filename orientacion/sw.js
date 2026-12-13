@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.25";
+const BUILD_ID="2.1.26";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -27,7 +27,7 @@ const CORE_ASSETS=[
   "../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../js/v2/race/race-info-ui.js?v=2.0.78",
   "../assets/tactical-gold/google-maps.png",
-  "../js/v2/profile/personal-profile-ui.js?v=2.0.38",
+  "../js/v2/profile/personal-profile-ui.js?v=2.1.26",
   "../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009",
   "../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-lines-20261009",
 
@@ -40,8 +40,8 @@ const CORE_ASSETS=[
   "./css/r2-map-workspace.css?v=r2g-pwa-sharp-real-elevation-20261003",
   "./css/r9o-final-polish.css?v=r9o-final-20261011",
   "./css/premium-base.css?v=premium-p0a-20261011",
-  "./css/premium-home.css?v=2.1.23",
-  "./css/orientation-modes.css?v=2.0.78",
+  "./css/premium-home.css?v=2.1.26",
+  "./css/orientation-modes.css?v=2.1.26",
   "./css/premium-builder.css?v=2.1.18",
   "./js/results/race-report.js?v=2.1.25",
   "./js/app.js?v=2.1.25",
@@ -61,7 +61,7 @@ const CORE_ASSETS=[
   "./css/private-support.css?v=2.1.9",
   "./js/core/race-facts.js?v=2.0.107",
   "./css/race-facts.css?v=2.0.107",
-  "./js/premium/premium-home.js?v=2.1.25",
+  "./js/premium/premium-home.js?v=2.1.26",
   "./js/premium/start-grid.js?v=2.1.23",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
   "./js/premium/experience-picker.js?v=2.0.82",
