@@ -7486,7 +7486,7 @@ ${waypoints}
 }
 
 
-async function allControlsPlanPdfBlob(){
+async function allControlsPlanPdfBlob(field=null){
     await ensurePlanAssets();
     const jsPDF=await ensureJsPdf();
     const html2canvas=await ensureHtml2Canvas();
@@ -7503,7 +7503,7 @@ async function allControlsPlanPdfBlob(){
     document.body.appendChild(frame);
 
     try{
-        const html=allControlsPlanHtml();
+        const html=allControlsPlanHtml(field?.center);
         frame.srcdoc=html;
         await new Promise(resolve=>{
             const t=setTimeout(()=>resolve(),6000);
@@ -7534,13 +7534,15 @@ async function allControlsPlanPdfBlob(){
         recolorIofAreaBlackToPinkOnCanvas(canvas,frame);
 
         const img=canvas.toDataURL("image/jpeg",0.96);
-        const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+        const pdf=field?.pdf || new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
+        if(field?.pdf)pdf.addPage("a4","landscape");
         const pageW=297, pageH=210;
         pdf.setFillColor(255,255,255);
         pdf.rect(0,0,pageW,pageH,"F");
         // The HTML already includes physical margins. Do not shrink the A4 sheet again.
         pdf.addImage(img,"JPEG",0,0,pageW,pageH,undefined,"FAST");
 
+        if(field)return pdf;
         // Impresión a doble cara:
         // Página 1 = plano con encabezado, mapa, tabla IOF lateral y ficha técnica.
         // Página 2 y siguientes = tabla IOF vertical con las balizas que no caben en el lateral.
@@ -7560,6 +7562,89 @@ async function allControlsPlanPdfBlob(){
 
 
 
+
+// Planos de campo sin máscara. Mantener el marco guardado y añadir hojas de detalle
+// para los puntos que quedarían recortados al imprimir a la misma escala.
+async function fieldPlanPdf(eventId,valid){
+    const ids=allControlsPlanPointIds();
+    const points=ids.map(id=>state.points[id]);
+    const current=()=>String(state.eventId)===eventId && valid();
+    if(!current() || !ids.includes("START") || !ids.includes("FINISH") || ids.length<3 ||
+       Object.values(state.points).some(p=>p?.type==="BALIZA"&&!ids.includes(p.id)))
+        throw Error("Vuelve a cargar la carrera completa antes de descargar el plano.");
+    const sheets=[], index=new Map(), scale=normalizePrintSettings(state).planScale;
+    let pending=points;
+    while(pending.length){
+        const center=sheets.length?{lat:pending[0].lat,lon:pending[0].lon}:null;
+        const frame=calculatePlanPrintGeometry(center?{...state,pdfPlanCenterManual:center}:state,pending);
+        sheets.push(center);
+        const outside=new Set(frame.outside);
+        for(const p of pending)if(!outside.has(p))index.set(p.id,sheets.length);
+        if(center && frame.outside.length===pending.length)throw Error("No se pudo encuadrar el punto "+pending[0].id);
+        pending=frame.outside;
+    }
+    const rows=allControlsPlanIofRows(ids).map(row=>{
+        const {lat,lon}=state.points[row.id],utm=latLonToUtm(lat,lon);
+        if(!utm)throw Error("No se pudo calcular UTM para "+row.code+". Comprueba la conexión y vuelve a cargar la carrera.");
+        return {...row,utm:utm.split(/\s+/),page:index.get(row.id),lat:lat.toFixed(6),lon:lon.toFixed(6)};
+    });
+    let pdf;
+    for(const center of sheets){
+        if(!current())throw Error("La carrera o la sesión ha cambiado.");
+        pdf=await allControlsPlanPdfBlob({center,pdf});
+        pdf.setFontSize(7).setTextColor(33,54,38);
+        pdf.text("MONTAJE  "+pdf.getNumberOfPages()+" / "+sheets.length,285,207,{align:"right"});
+    }
+    await appendFieldIndex(pdf,rows,scale);
+    if(!current())throw Error("La carrera o la sesión ha cambiado.");
+    return pdf.output("blob");
+}
+
+async function appendFieldIndex(pdf,rows,scale){
+    const raster=await ensureHtml2Canvas(), frame=document.createElement("iframe");
+    frame.style.cssText="position:fixed;left:-20000px;top:0;width:500px;height:930px;border:0";
+    frame.setAttribute("aria-hidden","true");document.body.appendChild(frame);
+    const perPage=19, total=Math.ceil(rows.length/perPage);
+    try{
+        const doc=frame.contentDocument;
+        doc.head.innerHTML='<style>*{box-sizing:border-box}body{margin:0}section{display:grid;grid-template-columns:repeat(6,48px);width:288px;color:#121c16;background:white}div{display:grid;place-items:center;height:48px;font:700 14px Arial;overflow:hidden}svg{display:block;width:40px;height:40px;overflow:visible}svg :is(path,line,polyline,rect,circle,ellipse,polygon){fill:none;stroke:currentColor;stroke-width:7;stroke-linecap:round;stroke-linejoin:round}svg [fill]:not([fill="none"]):not([fill="transparent"]),svg .fill,svg.filled :is(rect,circle,polygon),svg text,svg tspan{fill:currentColor}svg text,svg tspan{stroke:none}</style>';
+        for(let page=0;page<total;page++){
+            const data=rows.slice(page*perPage,(page+1)*perPage);
+            doc.body.innerHTML="<section>"+data.map(r=>["c","d","e","f","g","h"].map(k=>"<div>"+renderIofCellSymbol(r[k])+"</div>").join("")).join("")+"</section>";
+            for(const cell of doc.querySelectorAll("div"))if(!cell.querySelector("svg")){
+                for(let size=14;cell.scrollWidth>48 && size>6;)cell.style.fontSize=(--size)+"px";
+            }
+            const canvas=await raster(doc.querySelector("section"),{scale:2,logging:false,backgroundColor:"#ffffff"});
+            pdf.addPage("a4","landscape");
+            const x=[10,20,39,47,55,63,71,79,87,104,126,160,197,236,275,287];
+            const titles=["A","B","C","D","E","F","G","H","Hoja","Huso","Este (m)","Norte (m)","Latitud","Longitud","OK"];
+            const cell=(v,i,y)=>pdf.text(String(v),(x[i]+x[i+1])/2,y,{align:"center"});
+            pdf.setTextColor(22,50,36).setFont("helvetica","bold").setFontSize(14);
+            pdf.text("MILITOPO   /   Montaje y recogida",10,13);
+            pdf.setFontSize(10).text("Tabla IOF y coordenadas   "+(page+1)+" / "+total,287,13,{align:"right"});
+            pdf.setFont("helvetica","normal").text(String(state.eventName||state.eventId).slice(0,70),10,21);
+            pdf.text("WGS84   /   UTM y grados decimales   /   1:"+scale,287,21,{align:"right"});
+            pdf.setFillColor(29,60,44).rect(10,27,277,9,"F");
+            pdf.setFont("helvetica","bold").setFontSize(9).setTextColor(255,255,255);
+            titles.forEach((v,i)=>cell(v,i,33));
+            pdf.addImage(canvas.toDataURL("image/png"),"PNG",39,36,48,8*data.length);
+            pdf.setTextColor(24,46,34).setDrawColor(157,171,153).setLineWidth(.18);
+            data.forEach((r,j)=>{
+                const y=36+j*8;
+                if(j%2===0)for(const [a,w] of [[10,29],[87,200]])pdf.setFillColor(239,244,235).rect(a,y,w,8,"F");
+                pdf.setFont("helvetica","bold");
+                cell(r.id==="START"?"S":r.id==="FINISH"?"M":r.order,0,y+5.25);
+                cell(r.code,1,y+5.25);
+                pdf.setFont("helvetica","normal");
+                [r.page,...r.utm,r.lat,r.lon].forEach((v,i)=>cell(v,i+8,y+5.25));
+                pdf.rect(279,y+2,4,4);
+                pdf.line(10,y+8,287,y+8);
+            });
+            for(const a of x)pdf.line(a,36,a,36+8*data.length);
+            pdf.setFontSize(9).text("Hoja indica en qué plano localizar el punto. Marca OK al comprobarlo. Imprime en A4 al 100 %, sin ajustar a página.",10,198);
+        }
+    }finally{frame.remove()}
+}
 
 async function buildPrintScaleCalibrationPdfBlob(){
     const jsPDF=await ensureJsPdf();
@@ -9576,11 +9661,11 @@ async function appendAllControlsIofOverflowPdfPages(pdf){
     }
 }
 
-function allControlsPlanHtml(){
+function allControlsPlanHtml(fieldCenter=null){
     const pointIds=allControlsPlanPointIds();
     if(!pointIds.length)throw new Error("No hay puntos con coordenadas para crear el plano general.");
 
-    const fakeRoute={organizerPlan:true,participantId:"GENERAL",routeId:"TODAS_BALIZAS",points:pointIds};
+    const fakeRoute={organizerPlan:true,fieldCenter,participantId:"GENERAL",routeId:"TODAS_BALIZAS",points:pointIds};
     let html=participantPlanHtml(fakeRoute);
 
     const hideFrom=ALL_CONTROLS_PLAN_FIRST_PAGE_IOF_MAX+1;
@@ -9629,7 +9714,7 @@ function participantPlanHtml(route,member=null,format=member?.courseFormat,rules
     const pdfLayerKey=getSelectedPdfLayerKey();
     const pdfLayerMeta=getPdfBackgroundLayerMeta(pdfLayerKey);
     const contourText=printContourText(pdfLayerKey,state.customGeoTiffMeta?.id,state.planContourLegend);
-    const printGeometry=calculatePlanPrintGeometry(state,allEventPoints.length?allEventPoints:fallbackPoints);
+    const printGeometry=calculatePlanPrintGeometry(route.organizerPlan&&route.fieldCenter?{...state,pdfPlanCenterManual:route.fieldCenter}:state,allEventPoints.length?allEventPoints:fallbackPoints);
     const {mapPaperWidthMm,mapPaperHeightMm,terrainWidthM,terrainHeightM,center,bounds,printMarginMm}=printGeometry;
     const maskImage=state.planMask && !route.organizerPlan ? globalThis.MilitopoPlanMask.pdfImage(state.planMask,bounds) : "";
     const crestImg=window.MILITOPO_PLAN_ASSETS?.crest||"";
@@ -12030,6 +12115,7 @@ window.MILITOPO_R2_BRIDGE={
         const converted=utmToLatLon(parsed.normalized);
         return converted&&Number.isFinite(converted.lat)&&Number.isFinite(converted.lon)?{lat:converted.lat,lon:converted.lon,utm:parsed.normalized}:null;
     },
+    fieldPlanPdf,
     coordinatesToUtm(lat,lon){
         const a=Number(lat),o=Number(lon);
         if(!Number.isFinite(a)||a< -90||a>90||!Number.isFinite(o)||o< -180||o>180)return "";
