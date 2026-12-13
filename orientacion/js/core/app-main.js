@@ -7565,6 +7565,58 @@ async function allControlsPlanPdfBlob(field=null){
 
 // Planos de campo sin máscara. Mantener el marco guardado y añadir hojas de detalle
 // para los puntos que quedarían recortados al imprimir a la misma escala.
+// Se dibuja exclusivamente el fondo en un lienzo nuevo. Nunca se envían los puntos
+// ni el HTML de un plano privado al endpoint de descargas.
+async function invitationPlanPages(eventId,valid){
+    const check=()=>{
+        if(eventId!==String(state.eventId)||!valid())throw Error("Vuelve a cargar la carrera para compartir el plano.");
+    };
+    check();
+    const layer=getSelectedPdfLayerKey();
+    const {bounds:b,planScale}=calculatePlanPrintGeometry(state,Object.values(state.points||{}));
+    if(!normalizePrintSettings(state).pdfPlanCenterManual&&!Object.values(state.points||{}).some(p=>Number.isFinite(p?.lat)&&Number.isFinite(p?.lon)))
+      throw Error("Falta cargar el encuadre del plano.");
+    const mask=state.planMask?globalThis.MilitopoPlanMask.pdfImage(state.planMask,b):"";
+    const source=layer==="custom"?"Plano propio":({mapant:"MapAnt / Trailmap",ign:"IGN · MTN",pnoa:"PNOA · IGN"})[layer];
+    const image=async src=>{
+      const img=new Image();
+      img.src=src;await img.decode();
+      return img;
+    };
+    await ensurePlanAssets();check();
+    const background=layer==="custom"?await orientationGeoTiffDataUrlForBounds(b,2200,1580):
+        await imageUrlToDataUrlForPdf(pdfBackgroundImageUrlForExport(b,2200,1580,layer));
+    check();
+    const canvas=document.createElement("canvas");
+    function page(w,h){
+      canvas.width=w*8;canvas.height=h*8;
+      const ctx=canvas.getContext("2d",{alpha:false});
+      ctx.scale(8,8);ctx.fillStyle="#fff";ctx.fillRect(0,0,w,h);
+      return ctx;
+    }
+    const jpeg=()=>canvas.toDataURL("image/jpeg",.91).split(",")[1];
+    let ctx=page(297,210);
+    ctx.fillStyle="#14251a";ctx.fillRect(8,7,281,18);
+    ctx.fillStyle="#f3d787";ctx.font="bold 4px Arial";ctx.fillText("MILITOPO   /   ORIENTACIÓN",13,18);
+    ctx.fillStyle="#fff";ctx.textAlign="right";ctx.font="bold 5px Arial";
+    ctx.fillText(String(state.eventName||"Carrera de orientación"),284,18,187);
+    const map=[(297-b.paperWidthMm)/2,29,b.paperWidthMm,b.paperHeightMm];
+    ctx.drawImage(await image(background),...map);
+    if(mask)ctx.drawImage(await image(mask),...map);
+    ctx.fillStyle="#14251a";ctx.font="bold 3.6px Arial";ctx.textAlign="left";
+    ctx.fillText("Plano informativo   /   "+source,12,201);
+    ctx.textAlign="right";ctx.fillText("Norte arriba    /    1:"+planScale.toLocaleString("es-ES")+"    /    A4 al 100 %",286,201);
+    const width=500000/planScale;
+    ctx.fillRect((297-width)/2,198,width,.9);
+    ctx.textAlign="center";ctx.font="3px Arial";ctx.fillText("500 m",148.5,203);
+    const mapPage=jpeg();
+    ctx=page(210,297);
+    ctx.translate(205,7);ctx.rotate(Math.PI/2);
+    ctx.drawImage(await image(planPdfLegendLandscapeLeftDataUrl()),0,0,283,200);
+    check();
+    return [mapPage,jpeg()];
+}
+
 async function fieldPlanPdf(eventId,valid){
     const ids=allControlsPlanPointIds();
     const points=ids.map(id=>state.points[id]);
@@ -8261,7 +8313,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let appendCard;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.17");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.24");
             appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments);
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
@@ -8440,6 +8492,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             .replace(/[. ]+$/g,"")
             .slice(0,120)
             || `MILITOPO_V2_ORIENTACION_${state.eventId||"EVENTO"}`;
+        if(paper)globalThis.MILITOPO_PACKAGE.checkPrintedGrid(design);
         const filename=`${safeEventNameForZip}.zip`;
 
         if(typeof saveAs==="function"){
@@ -12115,7 +12168,7 @@ window.MILITOPO_R2_BRIDGE={
         const converted=utmToLatLon(parsed.normalized);
         return converted&&Number.isFinite(converted.lat)&&Number.isFinite(converted.lon)?{lat:converted.lat,lon:converted.lon,utm:parsed.normalized}:null;
     },
-    fieldPlanPdf,
+    fieldPlanPdf, invitationPlanPages,
     coordinatesToUtm(lat,lon){
         const a=Number(lat),o=Number(lon);
         if(!Number.isFinite(a)||a< -90||a>90||!Number.isFinite(o)||o< -180||o>180)return "";
