@@ -978,9 +978,10 @@ async function readLiveStartReadiness(identity, eventId, transaction = null) {
     if (!eventSnap.exists) throw new HttpsError("not-found", "La carrera no existe.");
     const header = eventSnap.data() || {};
     assertManagerForEvent(identity, header);
-    const [membersSnap, coursesSnap, pointsSnap, assignmentsSnap] = await Promise.all([
+    const [membersSnap, coursesSnap, pointsSnap, assignmentsSnap, gridSnap] = await Promise.all([
       tx.get(eventRef.collection("members")), tx.get(eventRef.collection("courses")),
-      tx.get(eventRef.collection("checkpoints")), tx.get(eventRef.collection("system").doc("routeAssignments"))
+      tx.get(eventRef.collection("checkpoints")), tx.get(eventRef.collection("system").doc("routeAssignments")),
+      tx.get(eventRef.collection("system").doc("startGrid"))
     ]);
     const issues = [];
     const add = (code, message) => issues.push({ code, message });
@@ -1017,6 +1018,12 @@ async function readLiveStartReadiness(identity, eventId, transaction = null) {
       if (owned.length > 1 || (owned.length === 1 && owned[0][0] !== participantId)) add("reservation", `${label}: hay reservas contradictorias para esta cuenta.`);
     }
     const docs = [eventSnap, ...membersSnap.docs, ...coursesSnap.docs, ...pointsSnap.docs, assignmentsSnap];
+    if(gridSnap.exists && header.punchMethod!=="classic"){
+      docs.push(gridSnap);
+      const roster=active.map(m=>({uid:m.documentUid,bib:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||"")}));
+      if(!header.registrationClosed || gridSnap.data().fingerprint!==gridFingerprint(header,roster))
+        add("grid","Los turnos no corresponden a los inscritos. Regenera la parrilla antes de iniciar.");
+    }
     const versions = docs.map(snap => [snap.ref.path, snap.exists ? publicationStructureVersion(snap.updateTime) : "missing"]).sort((a, b) => a[0].localeCompare(b[0]));
     const revision = createHash("sha256").update(JSON.stringify(versions)).digest("hex");
     return { ok: issues.length === 0, eventId, status: header.status, participantCount: active.length,
@@ -1072,6 +1079,8 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
   const live = await syncLiveAccessForEvent(identity, eventId, eventSnap, false);
   // Revalidar tras preparar los accesos, antes de crear la sesión.
   // No representa una transacción global entre Firestore y RTDB.
+  const savedGrid=(await eventRef.collection("system").doc("startGrid").get()).data();
+  const slots=new Map((savedGrid?.plan?.rows||[]).map(row=>[row.uid,slotFor(savedGrid.plan,row,eventData.timeZone)]));
   const freshReadiness = await readLiveStartReadiness(identity, eventId);
   requireLiveStartReady(freshReadiness, readiness.revision);
   const runId = newRunId();
@@ -1081,7 +1090,9 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
     if (!member.participantId || !member.routeId) {
       throw new HttpsError("failed-precondition", `El corredor ${member.displayName || member.username || member.uid} no tiene recorrido asignado.`);
     }
+    if(savedGrid && !slots.has(member.uid))throw new HttpsError("failed-precondition","Falta un turno. Revisa la parrilla.");
     participants[member.uid] = {
+      ...(slots.has(member.uid)?{startSlot:slots.get(member.uid)}:{}),
       uid: member.uid,
       username: member.username || null,
       displayName: member.displayName || null,
@@ -2048,10 +2059,24 @@ async function assertRunAcceptsNewTransitions(ctx) {
   }
 }
 
+const {slotFor,beforeWindow,updateGroup}=require("./live-slots");
 exports.liveStartAuthorization = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
   const { action, expectedRunId, participantUid } = request.data || {};
   const eventId = cleanEventId(request.data?.eventId);
+  if(["group","delay"].includes(action)){
+    if(typeof expectedRunId!=="string"||!expectedRunId)throw new HttpsError("invalid-argument","Sesión necesaria.");
+    const eventRef=db.collection("events").doc(eventId);
+    const header=(await eventRef.get()).data()||{};
+    assertManagerForEvent(identity,header);
+    if(header.status!=="live" || header.liveRunId!==expectedRunId || !header.ownerUid)
+      throw new HttpsError("failed-precondition","La sesión ya no está activa.");
+    const baseRef=rtdb.ref("v2/live/"+header.ownerUid+"/"+eventId);
+    const active=(await baseRef.child("activeRun").get()).val();
+    if(active?.runId!==expectedRunId||active.status!=="active")throw new HttpsError("failed-precondition","La salida está cerrada.");
+    return updateGroup({eventId,eventData:header,runId:expectedRunId,baseRef},request.data,identity,
+      {HttpsError,transactExistingParticipant,assertRunAcceptsNewTransitions});
+  }
   if (!["request", "approve"].includes(action) || typeof expectedRunId !== "string" || !expectedRunId.trim()) {
     throw new HttpsError("invalid-argument", "Indica la acción y la sesión en directo.");
   }
@@ -2062,8 +2087,11 @@ exports.liveStartAuthorization = onCall({ enforceAppCheck: false }, async reques
   const ctx = await resolveRunnerLiveContext(identity, eventId, expectedRunId, action === "approve" ? participantUid : null);
   await assertRunAcceptsNewTransitions(ctx);
   const now = Date.now();
+  let early=false;
   const tx = await transactExistingParticipant(ctx.participantRef, current => {
+    early=false;
     if (current.active === false || !["not_started", "ready"].includes(current.status || "not_started")) return;
+    if(action==="request" && beforeWindow(current,Date.now(),true)){early=true;return;}
     const existing = current.startAuthorization || {};
     if (existing.status === "approved" || (action === "request" && existing.status === "pending")) return current;
     const authorization = action === "request"
@@ -2071,6 +2099,7 @@ exports.liveStartAuthorization = onCall({ enforceAppCheck: false }, async reques
       : { ...existing, status: "approved", approvedAt: now, approvedBy: identity.uid };
     return { ...current, startAuthorization: authorization };
   });
+  if(early)throw new HttpsError("failed-precondition","Todavía no se ha abierto el plazo para pedir la salida.");
   if (!tx.committed) throw new HttpsError("failed-precondition", "La participación ya no está pendiente de salida.");
   return { eventId, runId: ctx.runId, status: tx.snapshot.val().startAuthorization.status };
 });
@@ -2094,6 +2123,7 @@ exports.runnerStartRace = onCall({ enforceAppCheck: false }, async request => {
     if (state === "finished") { refused = "Este recorrido ya está finalizado."; return; }
     if (["racing", "started"].includes(state)) { recovered = true; return current; }
     if (!["not_started", "ready"].includes(state)) { refused = "Estado de salida no válido."; return; }
+    if (beforeWindow(current,now)) { refused="Aún no es tu hora de salida. Comprueba el turno actualizado.";return; }
     if (current.active === false || current.startAuthorization?.status !== "approved") {
       refused = "El organizador todavía no ha autorizado tu salida.";
       return;
@@ -3738,7 +3768,7 @@ const {createFieldOperations}=require("./field-operations");
 exports.orientationFieldOperations=onCall({enforceAppCheck:false},
   createFieldOperations({db,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
 
-const {createStartGrid} = require("./start-grid");
+const {createStartGrid,gridFingerprint} = require("./start-grid");
 exports.orientationStartGrid = onCall({enforceAppCheck:false}, createStartGrid({
-  db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent
+  db, rtdb, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent
 }));
