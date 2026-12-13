@@ -11093,7 +11093,16 @@ function resultTrackPoint(point){
 }
 function resultTrackPoints(r){
     const raw=Array.isArray(r?.track)?r.track:Array.isArray(r?.gpsTrack)?r.gpsTrack:[];
-    return raw.map(resultTrackPoint).filter(Boolean);
+    const points=[];
+    let gap=false;
+    for(const value of raw){
+        const point=resultTrackPoint(value);
+        if(!point){gap=true;continue}
+        if(gap)point.breakBefore=true;
+        points.push(point);
+        gap=false;
+    }
+    return points;
 }
 function resultTrackStepM(a,b){
     a=resultTrackPoint(a);b=resultTrackPoint(b);if(!a||!b)return null;
@@ -12797,7 +12806,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     });
   }
   function formatAnalysisMs(ms){return ms==null?"--":formatDuration(ms)}
-  const analysisCloudDetailCache=new Map();
+  const analysisCloudDetailCache=new Map(),analysisTrackRequests=new Map();
   // Solo se memorizan los lotes de GPS descargados. Los importados pueden editarse.
   const cloudBatches=new WeakMap(),cloudTrackStats=new WeakMap();
   function preparedTrack(batch){
@@ -12858,9 +12867,18 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const key=`${eventId}:${runnerUid}`;
     if(!analysisCloudDetailCache.has(key)){
       const generation=reportGeneration;
-      const payload=await globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT({eventId,runnerUid});
-      if(generation!==reportGeneration)return null;
-      analysisCloudDetailCache.set(key,payload);
+      let request=analysisTrackRequests.get(key);
+      if(!request){
+        request=globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT({eventId,runnerUid});
+        analysisTrackRequests.set(key,request);
+      }
+      try{
+        const payload=await request;
+        if(generation!==reportGeneration)return null;
+        analysisCloudDetailCache.set(key,payload);
+      }finally{
+        if(analysisTrackRequests.get(key)===request)analysisTrackRequests.delete(key);
+      }
     }
     return analysisCloudResult({...row,...(analysisCloudDetailCache.get(key)?.result||{})},analysisCloudDetailCache.get(key));
   }
@@ -12873,12 +12891,14 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     reportOpen=false;
     reportGeneration++;
     activeReport="summary";
+    window.MilitopoGpsViewer.close();
     window.MilitopoRaceReport.release();
     analysisTrackSelected.clear();
     clearAnalysisTrackView();
     analysisTrackGroup?.clearLayers();
     analysisNormalizedTrackCache.clear();
     analysisCloudDetailCache.clear();
+    analysisTrackRequests.clear();
     smartAnalysisCache.clear();
     document.querySelectorAll('#step7 .a6').forEach(el=>el.remove());
     const list=document.getElementById('raceAnalysisTrackParticipants');
@@ -12887,9 +12907,10 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   addEventListener("militopo:v2-auth-signed-out",()=>{if(reportOpen)window.closeRaceAnalysis()});
   addEventListener("militopo:v2-organizer-results",event=>{
     if(!reportOpen||String(event.detail?.eventId)!==String(state.eventId))return;
+    reportGeneration++;
+    analysisCloudDetailCache.clear();
+    analysisTrackRequests.clear();
     if(activeReport==="tracks"){
-      reportGeneration++;
-      analysisCloudDetailCache.clear();
       analysisTrackSelected.clear();
       clearAnalysisTrackView();
       smartAnalysisCache.clear();
@@ -12916,6 +12937,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const panel=document.getElementById("analysisPanel"+name.charAt(0).toUpperCase()+name.slice(1));
     if(!panel)return;
     if(activeReport==="tracks"&&name!=="tracks")stopAnalysisPlayback(false);
+    window.MilitopoGpsViewer.close();
     window.MilitopoRaceReport.release();
     activeReport=name;
     for(const button of tabs){
@@ -12935,7 +12957,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
       renderLiveRaceLeader();
       return;
     }
-    const ctx={rows,config,design:state,official:globalThis.MILITOPO_REPORT_CLASSIFICATION?.(reportEvent),error:source?.error,iof:reportDescription};
+    const ctx={rows,config,play:playReportGps,design:state,official:globalThis.MILITOPO_REPORT_CLASSIFICATION?.(reportEvent),error:source?.error,iof:reportDescription};
     if(name==="segments"||name==="splits"){
       ensureRaceAnalysisState();
       const box=panel.querySelector(".a6-direction");
@@ -12993,16 +13015,49 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const cloud=cloudTrackStats.get(r?.track);
     if(cloud?.points&&cloud.start===r.startTime)return cloud.points;
     const raw=trackPoints(r),pid=String(r?._cloudRunnerUid||r?.runnerUid||r?.participantId||''),key=JSON.stringify([String(state.eventId||''),pid]);
-    const samples=raw.map(p=>({lat:p.lat,lng:p.lng,timestamp:trackTimeMs(p.timestamp??p.time??p.ts??p.recordedAt??p.at),accuracy:resultMetric(p.accuracy),heading:resultCoordinate(p.heading??p.course,360),speed:resultMetric(p.speed)}));
+    const samples=raw.map(p=>({lat:p.lat,lng:p.lng,breakBefore:!!p.breakBefore,timestamp:trackTimeMs(p.timestamp??p.time??p.ts??p.recordedAt??p.at),accuracy:resultMetric(p.accuracy),heading:resultCoordinate(p.heading??p.course,360),speed:resultMetric(p.speed)}));
     const start=toMs(r.startTime),signature=cloud?null:JSON.stringify([start,samples]);
     const cached=analysisNormalizedTrackCache.get(key);if(!cloud&&cached?.signature===signature)return cached.points;
-    const fallbackStart=start??samples.find(p=>p.timestamp!==null)?.timestamp??0;let previous=fallbackStart;
-    const normalized=samples.map((p,i)=>{let t=p.timestamp;const estimatedTime=t===null;if(estimatedTime)t=previous+(i?2000:0);if(t<previous)t=previous;previous=t;return {...p,timestamp:t,estimatedTime};});
+    const fallbackStart=start??samples.find(p=>p.timestamp!==null)?.timestamp??0;let previous=samples[0]?.timestamp??fallbackStart;
+    const normalized=[];
+    for(const p of samples){
+      const estimatedTime=p.timestamp===null||p.timestamp<previous;
+      const timestamp=p.timestamp===null?previous+(normalized.length?2000:0):Math.max(p.timestamp,previous);
+      const point={...p,timestamp,estimatedTime};
+      const last=normalized[normalized.length-1];
+      if(last)point.breakBefore=window.MilitopoGpsViewer.broken(last,point,haversineM(last,point));
+      normalized.push(point);
+      previous=timestamp;
+    }
     if(cloud){cloud.start=r.startTime;cloud.points=normalized;return normalized}
     analysisNormalizedTrackCache.set(key,{signature,points:normalized});
     if(analysisNormalizedTrackCache.size>40)analysisNormalizedTrackCache.delete(analysisNormalizedTrackCache.keys().next().value);
     return normalized;
   }
+  function playReportGps(entries){
+    if(!reportOpen||reportEvent!==String(state.eventId)||!entries.length)return;
+    const full=!entries[0].split;
+    if(full)stopAnalysisPlayback(false);
+    const results=analysisResults();
+    return window.MilitopoGpsViewer.open(entries,{
+      async points(person){
+        const row=results.find(r=>person.uid?String(r._cloudRunnerUid||r.runnerUid||r.id)===String(person.uid):String(r.participantId)===String(person.pid));
+        if(!row)return [];
+        const loaded=await hydrateAnalysisCloudTrack(row);
+        return loaded?normalizedTrack(loaded):[];
+      },
+      point:id=>playbackControlPoint(id==="Salida"?"START":id==="Meta"?"FINISH":id),
+      color:(person,i)=>full?runnerColor(person.pid):analysisTrackColors[i],
+      distance:haversineM,time:formatPlayback,tiles:analysisTrackLayer,
+      layer:full?analysisTrackBaseKey:"pnoa",custom:typeof orientationGeoTiffRuntime!=="undefined"&&!!orientationGeoTiffRuntime?.ready,
+      mode:full?analysisPlayback.mode:"relative",speed:analysisPlayback.speed,
+      offset:full?analysisPlayback.currentMs:0
+    });
+  }
+  window.expandAnalysisGps=function(){
+    if(!analysisPlayback.prepared.length){toast("Selecciona al menos un participante con GPS");return}
+    playReportGps(analysisPlayback.prepared.map(({r})=>({person:{name:participantLabel(r),pid:r.participantId,uid:r._cloudRunnerUid||r.runnerUid}})));
+  };
   function analysisTrackLayer(key){if(key==='ign')return L.tileLayer('https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg',{maxNativeZoom:17,maxZoom:25});if(key==='pnoa')return L.tileLayer('https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg',{maxNativeZoom:19,maxZoom:25});if(key==='custom'&&orientationGeoTiffRuntime?.ready)return L.imageOverlay(orientationGeoTiffRuntime.url,orientationGeoTiffRuntime.bounds,{opacity:1});return createMapantWmtsLayer({maxZoom:25,maxNativeZoom:19})}
   function ensureAnalysisTrackMap(){const el=document.getElementById('raceAnalysisTrackMap');if(!el||!window.L)return null;if(!analysisTrackMap){analysisTrackMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25}).setView([40.4168,-3.7038],7);analysisTrackGroup=L.layerGroup().addTo(analysisTrackMap);analysisTrackAnimationGroup=L.layerGroup().addTo(analysisTrackMap);analysisSmartInspectionGroup=L.layerGroup().addTo(analysisTrackMap);setAnalysisTrackLayer(analysisTrackBaseKey);setTimeout(()=>analysisTrackMap.invalidateSize(),80)}return analysisTrackMap}
   window.setAnalysisTrackLayer=function(key){if(key==='custom'&&!orientationGeoTiffRuntime?.ready){toast('Selecciona o carga primero un plano propio');return}analysisTrackBaseKey=key;const m=ensureAnalysisTrackMap();if(!m)return;if(analysisTrackBase)m.removeLayer(analysisTrackBase);analysisTrackBase=analysisTrackLayer(key);if(analysisTrackBase)analysisTrackBase.addTo(m);[analysisTrackGroup,analysisTrackAnimationGroup,analysisSmartInspectionGroup].forEach(g=>{if(g){m.removeLayer(g);g.addTo(m)}});document.querySelectorAll('[data-track-layer]').forEach(b=>b.classList.toggle('active',b.dataset.trackLayer===key));setTimeout(()=>{m.invalidateSize();if(key==='custom'&&orientationGeoTiffRuntime?.bounds){m.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[24,24],maxZoom:19,animate:true})}},80)};
@@ -13056,7 +13111,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     for(let i=center-1;i>=Math.max(0,center-10);i--){if(haversineM(points[i],origin)>=1.5)return bearingDeg(points[i],origin);}
     return center<last?bearingDeg(points[center],points[center+1]):bearingDeg(points[Math.max(0,center-1)],points[center]);
   }
-  function interpolateTrackPoint(points,target){if(!points.length)return null;if(target<=points[0].playMs)return {...points[0],bearing:stablePlaybackBearing(points,0),index:0,f:0};if(target>=points[points.length-1].playMs){const n=points.length;return {...points[n-1],bearing:stablePlaybackBearing(points,n-1),index:n-1,f:1};}let lo=0,hi=points.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(points[mid].playMs<=target)lo=mid;else hi=mid}const a=points[lo],b=points[hi],span=Math.max(1,b.playMs-a.playMs),f=Math.max(0,Math.min(1,(target-a.playMs)/span)),bearing=haversineM(a,b)>=.8?bearingDeg(a,b):stablePlaybackBearing(points,lo);return {lat:a.lat+(b.lat-a.lat)*f,lng:a.lng+(b.lng-a.lng)*f,bearing,index:lo,f}}
+  function interpolateTrackPoint(points,target){if(!points.length)return null;if(target<=points[0].playMs)return {...points[0],bearing:stablePlaybackBearing(points,0),index:0,f:0};if(target>=points[points.length-1].playMs){const n=points.length;return {...points[n-1],bearing:stablePlaybackBearing(points,n-1),index:n-1,f:1};}let lo=0,hi=points.length-1;while(lo+1<hi){const mid=(lo+hi)>>1;if(points[mid].playMs<=target)lo=mid;else hi=mid}const a=points[lo],b=points[hi];if(b.breakBefore&&target>a.playMs)return null;const span=Math.max(1,b.playMs-a.playMs),f=Math.max(0,Math.min(1,(target-a.playMs)/span)),bearing=haversineM(a,b)>=.8?bearingDeg(a,b):stablePlaybackBearing(points,lo);return {lat:a.lat+(b.lat-a.lat)*f,lng:a.lng+(b.lng-a.lng)*f,bearing,index:lo,f}}
   function playbackIcon(color,label,bearing){const angle=Number.isFinite(Number(bearing))?Number(bearing):0;return L.divIcon({className:'analysis-runner-icon-wrap',html:`<div class="analysis-runner-icon" style="--runner-color:${color}"><div class="analysis-runner-bearing" style="transform:rotate(${angle.toFixed(1)}deg)"><svg viewBox="0 0 44 44" aria-hidden="true"><path class="nav-shadow" d="M22 3 38 38 22 31 6 38Z" transform="translate(1 1.4)"/><path class="nav-body" d="M22 3 38 38 22 31 6 38Z"/><path class="nav-core" d="M22 10 28 28 22 25.2 16 28Z"/></svg></div><span class="analysis-runner-position-dot" aria-hidden="true"></span></div><div class="analysis-runner-name" style="--runner-color:${color};background:${color}">${escapeHtml(label)}</div>`,iconSize:[32,32],iconAnchor:[16,16]})}
   function analysisTrackCanLoad(r){return normalizedTrack(r).length>1||(r?._v2Cloud&&analysisResultStatus(r)!=='not_started'&&typeof globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT==='function')}
   function selectedTrackResults(){return analysisResults().filter(r=>analysisTrackSelected.has(String(r.participantId||''))&&normalizedTrack(r).length>1)}
@@ -13070,7 +13125,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     analysisPlayback.durationMs=Math.max(0,...analysisPlayback.prepared.map(x=>x.points[x.points.length-1].playMs));analysisPlayback.currentMs=Math.min(analysisPlayback.currentMs,analysisPlayback.durationMs);analysisPlayback.lastVisualFrame=0;analysisPlayback.lastUiFrame=0;initAnalysisPlaybackRenderers();updateAnalysisPlaybackUi();renderPlaybackEventTimeline();drawAnalysisPlaybackFrame(true);
   }
   function formatPlayback(ms){ms=Math.max(0,Math.round(ms/1000));const h=Math.floor(ms/3600),m=Math.floor((ms%3600)/60),s=ms%60;return h?`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`}
-  function updateAnalysisPlaybackUi(){const range=document.getElementById('analysisPlaybackRange'),cur=document.getElementById('analysisPlaybackCurrent'),tot=document.getElementById('analysisPlaybackTotal'),play=document.getElementById('analysisPlaybackPlay'),legend=document.getElementById('analysisPlaybackLegend');if(range)range.value=analysisPlayback.durationMs?Math.round(analysisPlayback.currentMs/analysisPlayback.durationMs*1000):0;if(cur)cur.textContent=formatPlayback(analysisPlayback.currentMs);if(tot)tot.textContent=formatPlayback(analysisPlayback.durationMs);if(play)play.textContent=analysisPlayback.playing?'⏸':'▶';if(legend)legend.innerHTML=analysisPlayback.prepared.map(x=>`<span><i style="background:${x.color}"></i>${escapeHtml(participantLabel(x.r))}</span>`).join('')}
+  function updateAnalysisPlaybackUi(){const range=document.getElementById('analysisPlaybackRange'),cur=document.getElementById('analysisPlaybackCurrent'),tot=document.getElementById('analysisPlaybackTotal'),play=document.getElementById('analysisPlaybackPlay'),legend=document.getElementById('analysisPlaybackLegend');if(range)range.value=analysisPlayback.durationMs?Math.round(analysisPlayback.currentMs/analysisPlayback.durationMs*1000):0;if(cur)cur.textContent=formatPlayback(analysisPlayback.currentMs);if(tot)tot.textContent=formatPlayback(analysisPlayback.durationMs);if(play)play.textContent=analysisPlayback.playing?'⏸':'▶';if(legend&&legend._prepared!==analysisPlayback.prepared){legend._prepared=analysisPlayback.prepared;legend.innerHTML=analysisPlayback.prepared.map(x=>`<span><i style="background:${x.color}"></i>${escapeHtml(participantLabel(x.r))}</span>`).join('')}}
   function playbackStatusFor(x,now){let last=null;const completed=new Set();for(const e of (x.events||[])){if(e.playMs>now)break;last=e;if(e.type==='control'&&(e.status==='correct'||e.status==='skipped'))completed.add(e.id)}const objective=(x.controls||[]).find(id=>!completed.has(id))||'LLEGADA';let stateLabel='Buscando '+objective,icon='🧭';const absoluteNow=x.base+now,activeIssue=(x.smartLegs||[]).find(l=>l.severity!=='ok'&&absoluteNow>=l.from.time&&absoluteNow<=l.to.time);if(activeIssue){stateLabel=activeIssue.reason+' · '+activeIssue.from.id+' → '+activeIssue.to.id;icon=activeIssue.severity==='high'?'🔴':'🟠'}if(last&&Math.abs(now-last.playMs)<3500){if(last.type==='start'){stateLabel='Salida registrada';icon='🚩'}else if(last.type==='finish'){stateLabel='Llegada registrada';icon='🏁'}else if(last.status==='correct'){stateLabel='Control '+last.id+' validado';icon='✅'}else if(last.status==='skipped'){stateLabel='Control '+last.id+' descartado';icon='⏭️'}else {stateLabel='Lectura '+last.id+' · '+(last.status||'incidencia');icon='⚠️'}}return {objective,last,stateLabel,icon,completed,activeIssue}}
   function objectiveIcon(color,id){return L.divIcon({className:'analysis-objective-wrap',html:`<div class="analysis-objective-pulse" style="--objective-color:${color}"></div><div class="analysis-objective-pulse secondary" style="--objective-color:${color}"></div><div class="analysis-objective-core" style="--objective-color:${color}"><span></span></div><div class="analysis-objective-label" style="--objective-color:${color};border-color:${color}">OBJETIVO · ${escapeHtml(id)}</div>`,iconSize:[54,54],iconAnchor:[27,27]})}
   function renderPlaybackPanels(statuses){const box=document.getElementById('analysisPlaybackParticipantStatus');if(box){box.classList.toggle('has-items',!!statuses.length);box.innerHTML=statuses.map(z=>`<div class="analysis-live-card" style="--runner-color:${z.x.color};border-color:${z.x.color}"><div class="analysis-live-card-head"><i style="background:${z.x.color}"></i><strong>${escapeHtml(participantLabel(z.x.r))}</strong><span>${escapeHtml(String(z.x.r.participantId||'--'))} · ${escapeHtml(String(z.x.r.routeId||z.x.r.routeCode||'--'))}</span></div><b>${z.st.icon} ${escapeHtml(z.st.stateLabel)}</b><small>🎯 Objetivo: <strong>${escapeHtml(z.st.objective)}</strong></small></div>`).join('')}const active=document.getElementById('analysisPlaybackActiveEvent');if(active){const recent=statuses.map(z=>({z,e:z.st.last})).filter(q=>q.e&&Math.abs(analysisPlayback.currentMs-q.e.playMs)<6500).sort((a,b)=>Math.abs(analysisPlayback.currentMs-a.e.playMs)-Math.abs(analysisPlayback.currentMs-b.e.playMs))[0];active.className='analysis-active-event analysis-active-event-top '+(recent?'show':'');active.innerHTML=recent?`<strong>${recent.z.st.icon} ${escapeHtml(participantLabel(recent.z.x.r))}</strong><span>${escapeHtml(recent.z.st.stateLabel)}</span><small>${escapeHtml(String(recent.z.x.r.routeId||recent.z.x.r.routeCode||''))}</small>`:''}}
@@ -13103,11 +13158,34 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const angle=Number.isFinite(Number(bearing))?Number(bearing):0;if(Math.abs(angle-Number(runtime.lastBearing||0))<.15)return;runtime.lastBearing=angle;
     const el=runtime.marker.getElement?.(),bearingEl=el?.querySelector?.('.analysis-runner-bearing');if(bearingEl)bearingEl.style.transform=`rotate(${angle.toFixed(1)}deg)`;
   }
+  function trackLines(points,last=points.length-1){
+    const lines=[];
+    for(let i=0;i<=last;i++){
+      const pt=points[i];
+      if(!i||pt.breakBefore)lines.push([]);
+      lines[lines.length-1].push([pt.lat,pt.lng]);
+    }
+    return lines;
+  }
   function syncPlaybackTrail(runtime,x,p){
     const idx=Math.max(0,Math.min(x.points.length-1,Math.floor(Number(p.index)||0)));
-    if(runtime.lastIndex<0||idx<runtime.lastIndex){const base=x.points.slice(0,idx+1).map(q=>[q.lat,q.lng]);runtime.trailShadow.setLatLngs(base);runtime.trail.setLatLngs(base)}
-    else if(idx>runtime.lastIndex){for(let i=Math.max(0,runtime.lastIndex+1);i<=idx;i++){const q=x.points[i];runtime.trailShadow.addLatLng([q.lat,q.lng]);runtime.trail.addLatLng([q.lat,q.lng])}}
-    else if(runtime.lastIndex<0){const q=x.points[0];runtime.trailShadow.setLatLngs([[q.lat,q.lng]]);runtime.trail.setLatLngs([[q.lat,q.lng]])}
+    if(runtime.lastIndex<0||idx<runtime.lastIndex){
+      const lines=trackLines(x.points,idx);
+      runtime.trailShadow.setLatLngs(lines);runtime.trail.setLatLngs(lines);
+    }else if(idx>runtime.lastIndex){
+      for(let i=runtime.lastIndex+1;i<=idx;i++){
+        const point=x.points[i];
+        if(point.breakBefore){
+          const lines=trackLines(x.points,idx);
+          runtime.trailShadow.setLatLngs(lines);runtime.trail.setLatLngs(lines);
+          break;
+        }
+        for(const trail of [runtime.trailShadow,runtime.trail]){
+          const lines=trail.getLatLngs();
+          trail.addLatLng([point.lat,point.lng],lines[lines.length-1]);
+        }
+      }
+    }
     runtime.lastIndex=idx;const anchor=x.points[idx];const seg=(anchor&&Math.abs(p.lat-anchor.lat)+Math.abs(p.lng-anchor.lng)>1e-12)?[[anchor.lat,anchor.lng],[p.lat,p.lng]]:[];runtime.segmentShadow.setLatLngs(seg);runtime.segment.setLatLngs(seg);
   }
   function syncPlaybackObjective(runtime,x,p,st){
@@ -13156,9 +13234,11 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const rs=selectedTrackResults(),controlIds=new Set();
     rs.forEach(r=>{const route=resultRoute(r),points=Array.isArray(r?.routePoints)&&r.routePoints.length?r.routePoints:(route?.points||[]);points.filter(id=>!["START","FINISH"].includes(String(id).toUpperCase())).forEach(id=>controlIds.add(String(id)));});
     controlIds.forEach(id=>{const pt=playbackControlPoint(id);if(pt)L.marker([pt.lat,pt.lng],{icon:analysisControlIcon(id),interactive:false,zIndexOffset:700}).addTo(analysisTrackGroup);});
-    let drawn=0;
+    let drawn=0,partial=0;
     rs.forEach((r,i)=>{
-      const pts=normalizedTrack(r);if(pts.length<2)return;const color=runnerColor(r.participantId),latlngs=pts.map(p=>[p.lat,p.lng]);
+      const pts=normalizedTrack(r);if(pts.length<2)return;
+      const color=runnerColor(r.participantId),latlngs=trackLines(pts);
+      if(latlngs.length>1)partial++;
       L.polyline(latlngs,{color:'#09110c',weight:7,opacity:.34,lineJoin:'round',lineCap:'round',interactive:false}).addTo(analysisTrackGroup);
       L.polyline(latlngs,{color,weight:3.5,opacity:.55,lineJoin:'round',lineCap:'round',interactive:false}).addTo(analysisTrackGroup);
       const routeForStatus=resultRoute(r),routeControlIds=(Array.isArray(r?.routePoints)&&r.routePoints.length?r.routePoints:(routeForStatus?.points||[])).map(id=>String(id||'').trim()).filter(id=>id&&!['START','FINISH'].includes(id.toUpperCase()));
@@ -13168,6 +13248,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
       drawn++;
     });
     if(status){status.className='status '+(drawn?'ok':'warn');status.textContent=drawn?`${drawn} track${drawn===1?'':'s'} cargado${drawn===1?'':'s'} en memoria · reproducción local 00:00 / hora real · sin consultas a Firestore durante Play.`:'Selecciona participantes con track GPS persistente.'}
+    if(status&&partial)status.textContent+=" · GPS parcial en "+partial+" de "+drawn+". Los cortes quedan sin trazar.";
     setTimeout(()=>m.invalidateSize(),40);
   }
   function analysisResultStatus(r){const st=String(r?.status||r?.resultStatus||'').toLowerCase();if(['finished','incomplete','not_started'].includes(st))return st;if(r?.completed)return 'finished';return r?.startTime?'incomplete':'not_started'}
@@ -13198,7 +13279,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   function smartMedian(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
   function smartPointAtTime(points,t){if(!points.length)return null;let best=0,bestD=Infinity;for(let i=0;i<points.length;i++){const d=Math.abs(points[i].timestamp-t);if(d<bestD){best=i;bestD=d}else if(points[i].timestamp>t&&d>bestD)break}return best}
   function smartResultEvents(r){
-    const route=resultRoute(r),routeControls=(route?.points||[]).filter(id=>id!=='START'&&id!=='FINISH'),scans=(r.scans||[]).filter(s=>{const st=String(s.st||s.status||'').toLowerCase();return st==='correct'||st==='skipped'}).map(s=>({id:String(s.id||s.controlId||s.expectedControlId||'').trim(),status:String(s.st||s.status||'').toLowerCase(),time:playbackEventTime(s.timestamp||s.time||s.ts)})).filter(e=>e.id&&Number.isFinite(e.time));
+    const route=resultRoute(r),routeControls=(r.routePoints?.length?r.routePoints:route?.points||[]).filter(id=>id!=='START'&&id!=='FINISH'),scans=(r.scans||[]).filter(s=>{const st=String(s.st||s.status||'').toLowerCase();return st==='correct'||st==='skipped'}).map(s=>({id:String(s.id||s.controlId||s.expectedControlId||'').trim(),status:String(s.st||s.status||'').toLowerCase(),time:playbackEventTime(s.timestamp||s.time||s.ts)})).filter(e=>e.id&&Number.isFinite(e.time));
     const byId=new Map();scans.forEach(e=>{if(!byId.has(e.id))byId.set(e.id,e)});
     const out=[];const st=playbackEventTime(r.startTime);if(Number.isFinite(st))out.push({id:'START',label:'Salida',status:'start',time:st,point:playbackControlPoint('START')});
     routeControls.forEach((id,idx)=>{const e=byId.get(String(id));if(e)out.push({...e,label:'Control '+(idx+1)+' · '+id,point:playbackControlPoint(id),ordinal:idx+1})});
@@ -13212,7 +13293,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const movingSpeeds=[];for(let i=1;i<pts.length;i++){const dt=(pts[i].timestamp-pts[i-1].timestamp)/1000,d=haversineM(pts[i-1],pts[i]);if(dt>0&&dt<20&&d>2){const v=d/dt;if(v>.4&&v<8)movingSpeeds.push(v)}}
     const baseSpeed=Math.max(.8,Math.min(4.5,smartMedian(movingSpeeds)||1.5));
     for(let i=1;i<events.length;i++){
-      const a=events[i-1],b=events[i];if(!a.point||!b.point||b.time<=a.time)continue;let ia=smartPointAtTime(pts,a.time),ib=smartPointAtTime(pts,b.time);if(ia===null||ib===null)continue;if(ib<ia)[ia,ib]=[ib,ia];const seg=pts.slice(ia,ib+1);if(seg.length<2)continue;
+      const a=events[i-1],b=events[i];if(!a.point||!b.point||b.time<=a.time)continue;let ia=smartPointAtTime(pts,a.time),ib=smartPointAtTime(pts,b.time);if(ia===null||ib===null)continue;if(ib<ia)[ia,ib]=[ib,ia];const seg=pts.slice(ia,ib+1);if(seg.length<2||seg.some((p,i)=>p.estimatedTime||(i&&p.breakBefore))||seg[0].timestamp>a.time+30000||seg[seg.length-1].timestamp<b.time-30000)continue;
       let actual=0,stopped=0;for(let k=1;k<seg.length;k++){const dt=Math.max(0,seg[k].timestamp-seg[k-1].timestamp),d=haversineM(seg[k-1],seg[k]);if(Number.isFinite(d)&&d<500)actual+=d;if(dt<=30000&&d<2.5)stopped+=dt}
       const direct=haversineM(a.point,b.point),extra=Math.max(0,actual-direct),ratio=direct>10?actual/direct:1,duration=b.time-a.time;const lostExtra=extra/baseSpeed*1000,lostStop=Math.max(0,stopped-30000),lost=lostExtra+lostStop;
       let severity='ok',reason='Trazado directo';if(b.status==='skipped'){severity='high';reason='Control descartado'}else if(extra>Math.max(120,direct*.7)||ratio>1.85||stopped>120000){severity='high';reason=stopped>120000?'Parada prolongada / búsqueda':'Desvío importante'}else if(extra>Math.max(50,direct*.3)||ratio>1.35||stopped>60000){severity='medium';reason=stopped>60000?'Búsqueda o parada':'Desvío moderado'}
