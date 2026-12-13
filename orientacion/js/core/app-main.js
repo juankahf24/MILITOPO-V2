@@ -12750,7 +12750,6 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   function pendingControlIds(r){const discarded=new Set(discardedControlIds(r));return [...new Set((Array.isArray(r.missingControls)?r.missingControls:[]).map(x=>String(x||'').trim()).filter(Boolean).filter(id=>!discarded.has(id)))]}
   function penalizedControlsCount(r){return discardedControlIds(r).length+pendingControlIds(r).length}
   function adjustedResultMs(r){return resultOfficialMs(r,discardPenaltyMs()/60000)}
-  function analysisPenaltyMs(r){return resultPenaltyMs(r,discardPenaltyMs()/60000)}
   function trackPoints(r){return resultTrackPoints(r)}
   function haversineM(a,b){return resultTrackStepM(a,b)??NaN}
   function trackDistanceM(r){return resultTrackDistanceM(r)}
@@ -12762,13 +12761,6 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const km=Number(metric?.distanceKm);
     if(Number.isFinite(km)&&km>0)return km*1000;
     try{const fallback=Number(routeDistanceKm(route));return Number.isFinite(fallback)&&fallback>0?fallback*1000:null}catch(_){return null}
-  }
-  function routeEfficiencyData(r){
-    const real=trackDistanceM(r),ideal=routeIdealDistanceM(r),points=trackPoints(r).length;
-    if(!Number.isFinite(real)||!Number.isFinite(ideal)||real<=0||ideal<=0||points<2)return null;
-    const percent=ideal/real*100;
-    if(!Number.isFinite(percent)||percent<=0)return null;
-    return {real,ideal,percent,points};
   }
   function participantLabel(r){const name=resultParticipantName(r)||r.participantId||'--';return String(name)}
   function resultSegmentTimes(r){
@@ -12805,8 +12797,25 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     });
   }
   function formatAnalysisMs(ms){return ms==null?"--":formatDuration(ms)}
-  function median(values){const a=values.filter(Number.isFinite).sort((x,y)=>x-y);if(!a.length)return null;const m=Math.floor(a.length/2);return a.length%2?a[m]:(a[m-1]+a[m])/2}
   const analysisCloudDetailCache=new Map();
+  // Solo se memorizan los lotes de GPS descargados. Los importados pueden editarse.
+  const cloudBatches=new WeakMap(),cloudTrackStats=new WeakMap();
+  function preparedTrack(batch){
+    if(!Array.isArray(batch))return [];
+    if(cloudBatches.has(batch))return cloudBatches.get(batch);
+    let count=0;
+    const track=batch.map(point=>{
+      const p=resultTrackPoint(point);
+      if(!p)return null;
+      count++;
+      const timestamp=trackTimeMs(point.at);
+      return {...p,timestamp,time:timestamp,at:timestamp,accuracy:resultMetric(point.accuracy),seq:resultMetric(point.seq)};
+    });
+    cloudBatches.set(batch,track);
+    cloudTrackStats.set(track,{count});
+    return track;
+  }
+  let reportGeneration=0,reportEvent="",activeReport="summary",reportOpen=false;
   function analysisCloudBridge(){const bridge=globalThis.MILITOPO_V2_ORGANIZER_RESULTS;return bridge&&String(bridge.eventId||"")===String(state.eventId||"")?bridge:null}
   function analysisCloudResult(row,detail=null){
     if(!row||typeof row!=="object")return null;
@@ -12824,15 +12833,16 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const cacheKey=`${String(state.eventId||"")}:${runnerUid}`;
     const loaded=detail||analysisCloudDetailCache.get(cacheKey)||null;
     // Conservar huecos: una muestra inválida no debe unir dos tramos separados.
-    const track=Array.isArray(loaded?.track)?loaded.track.map(point=>{const p=resultTrackPoint(point);if(!p)return null;const timestamp=trackTimeMs(point.at);return {...p,timestamp,time:timestamp,at:timestamp,accuracy:resultMetric(point.accuracy),seq:resultMetric(point.seq)};}):[];
+    const track=loaded?.track ? preparedTrack(loaded.track) : [];
     const username=String(row.username||"").replace(/^@/,"").trim(),display=String(row.displayName||"").trim();
     const participantName=display||(username?`@${username}`:participantId);
-    return {...row,_v2Cloud:true,_cloudRunnerUid:runnerUid,participantId,participantName,routeId:String(row.routeId||""),routePoints,startTime:startMs?new Date(startMs).toISOString():null,finishTime:finishMs?new Date(finishMs).toISOString():null,completed:String(row.status||"").toLowerCase()==="finished",scans,missingControls,track,gpsTrack:track,trackPointCount:Math.max(Number(row.trackPointCount||0),track.filter(Boolean).length),officialDurationMs:resultMetric(row.officialDurationMs),penaltyMs:resultMetric(row.penaltyMs),trackDistanceM:resultMetric(row.trackDistanceM)};
+    return {...row,_v2Cloud:true,_cloudRunnerUid:runnerUid,participantId,participantName,routeId:String(row.routeId||""),routePoints,startTime:startMs?new Date(startMs).toISOString():null,finishTime:finishMs?new Date(finishMs).toISOString():null,completed:String(row.status||"").toLowerCase()==="finished",scans,missingControls,track,gpsTrack:track,trackPointCount:Math.max(Number(row.trackPointCount||0),cloudTrackStats.get(track)?.count||0),officialDurationMs:resultMetric(row.officialDurationMs),penaltyMs:resultMetric(row.penaltyMs),trackDistanceM:resultMetric(row.trackDistanceM)};
   }
   function analysisResults(){
     const local=typeof activeImportedResults==="function"?activeImportedResults():(state.importedResults||[]);
     const cloud=(analysisCloudBridge()?.rows||[]).map(row=>analysisCloudResult(row)).filter(Boolean);
     if(!cloud.length)return local;
+    if(!local.length)return cloud;
     const merged=new Map();
     for(const row of local){const key=String(row?._cloudRunnerUid||row?.runnerUid||row?.participantId||"");if(key)merged.set(key,row);}
     for(const row of cloud){const candidates=[String(row._cloudRunnerUid||""),String(row.participantId||"")].filter(Boolean);let existingKey=candidates.find(key=>merged.has(key));if(!existingKey){for(const [key,value] of merged){if(String(value?.participantId||"")===String(row.participantId||"")){existingKey=key;break}}}
@@ -12846,41 +12856,104 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const runnerUid=String(row._cloudRunnerUid||row.runnerUid||"").trim(),eventId=String(state.eventId||analysisCloudBridge()?.eventId||"").trim();
     if(!runnerUid||!eventId||typeof globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT!=="function")return row;
     const key=`${eventId}:${runnerUid}`;
-    if(!analysisCloudDetailCache.has(key)){const payload=await globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT({eventId,runnerUid});analysisCloudDetailCache.set(key,payload);}
+    if(!analysisCloudDetailCache.has(key)){
+      const generation=reportGeneration;
+      const payload=await globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT({eventId,runnerUid});
+      if(generation!==reportGeneration)return null;
+      analysisCloudDetailCache.set(key,payload);
+    }
     return analysisCloudResult({...row,...(analysisCloudDetailCache.get(key)?.result||{})},analysisCloudDetailCache.get(key));
   }
-  addEventListener("militopo:v2-organizer-results",event=>{if(String(event?.detail?.eventId||"")!==String(state.eventId||""))return;if(Number(currentAppStep)===7){renderAnalysisTracks();renderAnalysisSummary();renderAnalysisSplits();}});
-
-  window.openRaceAnalysisTab=function(name){
-    document.querySelectorAll('.analysis-tab').forEach(b=>b.classList.toggle('active',b.dataset.analysisTab===name));
-    document.querySelectorAll('.analysis-panel').forEach(p=>p.classList.remove('active'));
-    const id='analysisPanel'+name.charAt(0).toUpperCase()+name.slice(1);document.getElementById(id)?.classList.add('active');
-  };
-
-  function renderAnalysisSummary(){
-    const rs=analysisResults();const rawTimes=rs.map(resultMs).filter(Number.isFinite);const completed=rs.filter(r=>r.completed).length;
-    const ranked=resultRankedRows(rs,discardPenaltyMs()/60000).filter(x=>x.rank!==null),valid=ranked.map(x=>x.row);
-    const winner=valid.find(r=>resultFinalStatus(r)==="finished")||null,slowest=[...valid].sort((a,b)=>adjustedResultMs(b)-adjustedResultMs(a))[0]||null;
-    const distances=rs.map(trackDistanceM).filter(Number.isFinite);
-    const efficiencyRanking=rs.map(r=>({r,data:routeEfficiencyData(r)})).filter(x=>x.data).sort((a,b)=>b.data.percent-a.data.percent);
-    const mostEfficient=efficiencyRanking[0]||null;
-    const cards=[
-      {label:'Participantes con resultado',primary:`${rs.length}/${Math.max(rs.length,(state.routes||[]).filter(r=>!r.discarded).length)}`},
-      {label:'Finalizados',primary:String(completed)},
-      {label:'🏆 Ganador',primary:winner?participantLabel(winner):'--',secondary:winner?formatAnalysisMs(adjustedResultMs(winner)):''},
-      {label:'Tiempo medio',primary:rawTimes.length?formatDuration(Math.round(rawTimes.reduce((a,b)=>a+b,0)/rawTimes.length)):'--'},
-      {label:'Distancia real media',primary:distances.length?`${(distances.reduce((a,b)=>a+b,0)/distances.length/1000).toFixed(2)} km`:'Sin tracks'},
-      {label:'🎯 Más eficiente',primary:mostEfficient?participantLabel(mostEfficient.r):'Sin tracks',secondary:mostEfficient?`${mostEfficient.data.percent.toFixed(1)} % de eficiencia`:'',detail:mostEfficient?`${(mostEfficient.data.ideal/1000).toFixed(2)} km ideal / ${(mostEfficient.data.real/1000).toFixed(2)} km real`:''},
-      {label:'Mayor tiempo',primary:slowest?participantLabel(slowest):'--',secondary:slowest?formatAnalysisMs(adjustedResultMs(slowest)):''},
-      {label:'Tramos configurados',primary:String(segmentDefinitions().length)}
-    ];
-    const box=document.getElementById('raceAnalysisSummaryCards');if(box)box.innerHTML=cards.map(card=>`<div class="analysis-metric-card"><small>${escapeHtml(String(card.label))}</small><strong>${escapeHtml(String(card.primary))}</strong>${card.secondary?`<span class="analysis-metric-secondary">${escapeHtml(String(card.secondary))}</span>`:''}${card.detail?`<span class="analysis-metric-detail">${escapeHtml(String(card.detail))}</span>`:''}</div>`).join('');
-    const table=document.getElementById('raceAnalysisRanking');if(table)table.innerHTML=valid.length?`<table class="results-table"><thead><tr><th>Puesto</th><th>Participante</th><th>Recorrido</th><th>Tiempo oficial</th><th>Penalización</th><th>Tiempo real</th><th>Distancia real</th></tr></thead><tbody>${valid.map((r,i)=>{const pen=analysisPenaltyMs(r),dist=trackDistanceM(r);return `<tr><td>${ranked[i].rank}</td><td>${escapeHtml(participantLabel(r))}</td><td>${escapeHtml(r.routeId||'--')}</td><td><b>${formatAnalysisMs(adjustedResultMs(r))}</b></td><td>${pen?'+'+formatDuration(pen):'—'}</td><td>${formatAnalysisMs(resultMs(r))}</td><td>${Number.isFinite(dist)?(dist/1000).toFixed(2)+' km':'--'}</td></tr>`}).join('')}</tbody></table>`:'<div class="status warn">Todavía no hay resultados para analizar.</div>';
+  function reportDescription(id){
+    const d=state.iofDescriptions?.[id]||{};
+    const words=['c','d','e','f','g','h'].filter(k=>d[k]).map(k=>iofText(k,d[k])).filter(w=>w&&w!=='—');
+    return [...new Set([d.text||state.points?.[id]?.desc,...words].filter(Boolean))].join(" · ");
   }
+  window.closeRaceAnalysis=function(){
+    reportOpen=false;
+    reportGeneration++;
+    activeReport="summary";
+    window.MilitopoRaceReport.release();
+    analysisTrackSelected.clear();
+    clearAnalysisTrackView();
+    analysisTrackGroup?.clearLayers();
+    analysisNormalizedTrackCache.clear();
+    analysisCloudDetailCache.clear();
+    smartAnalysisCache.clear();
+    document.querySelectorAll('#step7 .a6').forEach(el=>el.remove());
+    const list=document.getElementById('raceAnalysisTrackParticipants');
+    if(list)list.replaceChildren();
+  };
+  addEventListener("militopo:v2-auth-signed-out",()=>{if(reportOpen)window.closeRaceAnalysis()});
+  addEventListener("militopo:v2-organizer-results",event=>{
+    if(!reportOpen||String(event.detail?.eventId)!==String(state.eventId))return;
+    if(activeReport==="tracks"){
+      reportGeneration++;
+      analysisCloudDetailCache.clear();
+      analysisTrackSelected.clear();
+      clearAnalysisTrackView();
+      smartAnalysisCache.clear();
+    }
+    window.renderRaceAnalysis();
+  });
+  addEventListener("militopo:report-ranks",event=>{
+    if(reportOpen&&activeReport==="summary"&&String(event.detail?.eventId)===reportEvent)window.renderRaceAnalysis();
+  });
+  window.openRaceAnalysisTab=function(name){
+    if(reportEvent!==String(state.eventId)){
+      if(reportOpen)window.closeRaceAnalysis();
+      reportEvent=String(state.eventId);
+      name="summary";
+    }
+    reportOpen=true;
+    const source=analysisCloudBridge();
+    const config=globalThis.MILITOPO_PACKAGE?.reportConfig?.(reportEvent)||{};
+    const rows=source?.rows?.length||source?.error?(source.rows||[]):analysisResults().map(r=>({...r,status:resultFinalStatus(r),durationMs:resultMs(r),trackDistanceM:trackDistanceM(r)}));
+    const paper=config.paper||rows.some(r=>r.punchMethod==="classic"||r.classicOutcome);
+    const format=rows.find(r=>r.courseFormat)?.courseFormat||config.format||"linear";
+    const tabs=document.querySelectorAll('#step7 .analysis-tab');
+    if(paper&&["tracks","segments","splits"].includes(name))name="summary";
+    const panel=document.getElementById("analysisPanel"+name.charAt(0).toUpperCase()+name.slice(1));
+    if(!panel)return;
+    if(activeReport==="tracks"&&name!=="tracks")stopAnalysisPlayback(false);
+    window.MilitopoRaceReport.release();
+    activeReport=name;
+    for(const button of tabs){
+      const key=button.dataset.analysisTab;
+      button.hidden=!!paper&&["tracks","segments","splits"].includes(key);
+      button.classList.toggle("active",key===name);
+      button.setAttribute("aria-pressed",String(key===name));
+    }
+    document.querySelectorAll('#step7 .analysis-panel').forEach(p=>p.classList.toggle('active',p===panel));
+    if(name==="archive")return;
+    if(name==="tracks"){
+      ensureRaceAnalysisState();
+      panel.querySelector(".analysis-live-leader-panel").hidden=format!=="linear";
+      renderAnalysisTracks();
+      analysisTrackMap?.invalidateSize();
+      renderSmartNavigationAnalysis();
+      renderLiveRaceLeader();
+      return;
+    }
+    const ctx={rows,config,design:state,official:globalThis.MILITOPO_REPORT_CLASSIFICATION?.(reportEvent),error:source?.error,iof:reportDescription};
+    if(name==="segments"||name==="splits"){
+      ensureRaceAnalysisState();
+      const box=panel.querySelector(".a6-direction");
+      window.MilitopoRaceReport.draw(box,name,ctx);
+      const manual=panel.querySelector(".a6-manual");
+      manual.hidden=format!=="linear"||new Set(rows.map(r=>r.routeId)).size!==1;
+      if(!manual.hidden){
+        if(name==="segments")renderAnalysisSegments();
+        else renderAnalysisSplits();
+      }
+      return;
+    }
+    window.MilitopoRaceReport.draw(panel,name,ctx);
+  };
 
   function renderAnalysisSegments(){
     const rs=analysisResults();const defs=segmentDefinitions();const box=document.getElementById('raceAnalysisSegments');const status=document.getElementById('raceAnalysisSegmentsStatus');
-    if(!box)return;if(!rs.length){box.innerHTML='';if(status){status.className='status warn';status.textContent='Importa resultados para calcular los tramos.'}return}
+    if(!box)return;if(!rs.length){box.innerHTML='';if(status){status.className='status warn';status.textContent='Todavía no hay resultados para calcular los tramos.'}return}
     if(status){status.className='status ok';status.textContent=`${defs.length} tramos aplicados por posición a ${rs.length} participante(s).`}
     box.innerHTML=defs.map((d,di)=>{const rows=rs.map(r=>({r,seg:resultSegmentTimes(r)[di]})).sort((a,b)=>(a.seg?.ms??Infinity)-(b.seg?.ms??Infinity));const leader=rows.find(x=>Number.isFinite(x.seg?.ms))?.seg.ms??null;const rangeLabel=`${d.startControl===0?'Salida':'Control '+d.startControl} → ${d.isFinal?'Llegada':'Control '+d.endControl}`;return `<div class="analysis-segment-card"><h3>🧩 ${escapeHtml(d.name)} <small style="display:block;margin-top:4px;font-size:.78em;font-weight:700;opacity:.78">${escapeHtml(rangeLabel)}</small></h3><div class="table-wrap"><table class="results-table"><thead><tr><th>Puesto</th><th>Participante</th><th>Recorrido</th><th>Tiempo oficial</th><th>Penalización</th><th>Tiempo real</th><th>Diferencia</th><th>Estado</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${Number.isFinite(x.seg?.ms)?i+1:'--'}</td><td>${escapeHtml(resultParticipantName(x.r)||x.r.participantId||'--')}</td><td>${escapeHtml(x.r.routeId||'--')}</td><td><b>${formatAnalysisMs(x.seg?.ms)}</b></td><td>${x.seg?.penaltyMs?'+'+formatDuration(x.seg.penaltyMs):'—'}</td><td>${formatAnalysisMs(x.seg?.rawMs)}</td><td>${Number.isFinite(x.seg?.ms)&&leader!==null?(x.seg.ms===leader?'—':'+'+formatDuration(x.seg.ms-leader)):'--'}</td><td>${escapeHtml(x.seg?.status||'incompleto')}</td></tr>`).join('')}</tbody></table></div></div>`}).join('');
   }
@@ -12903,8 +12976,11 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     box.innerHTML=`<div class="status ok" style="margin-bottom:10px;">Los controles descartados y pendientes se penalizan y suman ${state.raceAnalysis.discardPenaltyMinutes??15} min al tramo correspondiente.</div><table class="results-table"><thead><tr><th><button type="button" class="analysis-sort-th" onclick="setAnalysisSplitSort(-1)">Participante</button></th>${headers.map((h,i)=>`<th><button type="button" class="analysis-sort-th" onclick="setAnalysisSplitSort(${i})">${escapeHtml(h)} <span>${arrow(i)}</span></button></th>`).join('')}</tr></thead><tbody>${prepared.map(({r,vals})=>`<tr><td>${escapeHtml(participantLabel(r))}</td>${headers.map((_,i)=>{const v=vals[i];if(!v||v.raw==null)return '<td>--</td>';return v.skipped?`<td class="analysis-split-skipped">⏭️ Descartado<br><small>+${formatDuration(discardPenaltyMs())}</small></td>`:v.pending?`<td class="analysis-split-skipped">⏳ Pendiente<br><small>+${formatDuration(discardPenaltyMs())}</small></td>`:`<td>${formatAnalysisMs(v.raw)}</td>`}).join('')}</tr>`).join('')}</tbody></table>`;
   }
 
-  const analysisTrackColors=['#e53935','#1565c0','#43a047','#8e24aa','#fb8c00'];
-  let analysisTrackMap=null,analysisTrackBase=null,analysisTrackBaseKey='mapant',analysisTrackGroup=null,analysisTrackAnimationGroup=null,analysisSmartInspectionGroup=null,analysisTrackSelected=new Set();
+  const analysisTrackColors=['#e53935','#1565c0','#43a047','#8e24aa','#fb8c00','#00b9d1','#ed3b9a','#66462f','#f3d323','#445065'];
+  function runnerColor(pid){
+    return analysisTrackSelected.get(String(pid))||'#777';
+  }
+  let analysisTrackMap=null,analysisTrackBase=null,analysisTrackBaseKey='mapant',analysisTrackGroup=null,analysisTrackAnimationGroup=null,analysisSmartInspectionGroup=null,analysisTrackSelected=new Map();
   let analysisSmartFocusedLeg=null;
   const analysisPlayback={mode:'relative',speed:1,currentMs:0,durationMs:0,playing:false,lastFrame:0,lastVisualFrame:0,lastUiFrame:0,raf:0,prepared:[],inspectionEndMs:null,renderers:new Map(),targetFrameMs:33,uiFrameMs:120};
   const analysisNormalizedTrackCache=new Map();
@@ -12914,12 +12990,15 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const n=typeof v==='string'?new Date(v).getTime():NaN;return Number.isFinite(n)&&n>0?n:null;
   }
   function normalizedTrack(r){
+    const cloud=cloudTrackStats.get(r?.track);
+    if(cloud?.points&&cloud.start===r.startTime)return cloud.points;
     const raw=trackPoints(r),pid=String(r?._cloudRunnerUid||r?.runnerUid||r?.participantId||''),key=JSON.stringify([String(state.eventId||''),pid]);
     const samples=raw.map(p=>({lat:p.lat,lng:p.lng,timestamp:trackTimeMs(p.timestamp??p.time??p.ts??p.recordedAt??p.at),accuracy:resultMetric(p.accuracy),heading:resultCoordinate(p.heading??p.course,360),speed:resultMetric(p.speed)}));
-    const start=toMs(r.startTime),signature=JSON.stringify([start,samples]);
-    const cached=analysisNormalizedTrackCache.get(key);if(cached?.signature===signature)return cached.points;
+    const start=toMs(r.startTime),signature=cloud?null:JSON.stringify([start,samples]);
+    const cached=analysisNormalizedTrackCache.get(key);if(!cloud&&cached?.signature===signature)return cached.points;
     const fallbackStart=start??samples.find(p=>p.timestamp!==null)?.timestamp??0;let previous=fallbackStart;
     const normalized=samples.map((p,i)=>{let t=p.timestamp;const estimatedTime=t===null;if(estimatedTime)t=previous+(i?2000:0);if(t<previous)t=previous;previous=t;return {...p,timestamp:t,estimatedTime};});
+    if(cloud){cloud.start=r.startTime;cloud.points=normalized;return normalized}
     analysisNormalizedTrackCache.set(key,{signature,points:normalized});
     if(analysisNormalizedTrackCache.size>40)analysisNormalizedTrackCache.delete(analysisNormalizedTrackCache.keys().next().value);
     return normalized;
@@ -12939,21 +13018,33 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   }
   window.toggleAnalysisTrack=async function(pid,checked){
     pid=String(pid||'');
+    const generation=reportGeneration;
     if(checked){
-      if(analysisTrackSelected.size>=5){const input=document.querySelector(`[data-analysis-track-id="${CSS.escape(pid)}"]`);if(input)input.checked=false;toast('Puedes comparar un máximo de 5 participantes');return}
-      analysisTrackSelected.add(pid);
+      if(!analysisTrackSelected.has(pid)&&analysisTrackSelected.size>=analysisTrackColors.length){const input=document.querySelector(`[data-analysis-track-id="${CSS.escape(pid)}"]`);if(input)input.checked=false;toast('Puedes comparar un máximo de 10 participantes');return}
+      if(!analysisTrackSelected.has(pid)){
+        const used=new Set(analysisTrackSelected.values());
+        analysisTrackSelected.set(pid,analysisTrackColors.find(color=>!used.has(color)));
+      }
       const row=analysisResults().find(item=>String(item.participantId||'')===pid);
       if(row&&normalizedTrack(row).length<2&&analysisTrackCanLoad(row)){
         const status=document.getElementById('raceAnalysisTrackMapStatus');if(status){status.className='status warn';status.textContent=`Cargando track persistente de ${participantLabel(row)} desde Firestore…`;}
-        try{await hydrateAnalysisCloudTrack(row);}catch(error){console.warn('MILITOPO V2 · track organizer',error);analysisTrackSelected.delete(pid);const input=document.querySelector(`[data-analysis-track-id="${CSS.escape(pid)}"]`);if(input)input.checked=false;toast('No se pudo cargar el track persistente de este corredor');}
+        try{
+          const loaded=await hydrateAnalysisCloudTrack(row);
+          if(generation!==reportGeneration||!analysisTrackSelected.has(pid))return;
+          if(!loaded||normalizedTrack(loaded).length<2)throw Error('Sin registro GPS');
+        }catch(error){if(generation!==reportGeneration||!analysisTrackSelected.has(pid))return;console.warn('MILITOPO V2 · track organizer',error);analysisTrackSelected.delete(pid);const input=document.querySelector(`[data-analysis-track-id="${CSS.escape(pid)}"]`);if(input)input.checked=false;toast('No se pudo cargar el track persistente de este corredor');}
       }
     }else analysisTrackSelected.delete(pid);
-    const selectionCount=document.getElementById('analysisTrackSelectionCount');if(selectionCount)selectionCount.textContent=analysisTrackSelected.size+' seleccionados';
+    if(activeReport!=='tracks')return;
     syncSmartAnalysisParticipantOptions();smartAnalysisCache.clear();clearSmartLegInspection(false);
     if(!analysisTrackSelected.size){clearAnalysisTrackView();renderAnalysisTracks();renderSmartNavigationAnalysis();renderLiveRaceLeader();return}
-    stopAnalysisPlayback(false);renderAnalysisTracks();prepareAnalysisPlayback();renderSmartNavigationAnalysis();renderLiveRaceLeader();if(checked)setTimeout(()=>fitAnalysisTrackParticipant(pid),160);
+    stopAnalysisPlayback(false);
+    renderAnalysisTracks();
+    renderSmartNavigationAnalysis();
+    renderLiveRaceLeader();
+    if(checked&&analysisTrackMap&&analysisTrackSelected.has(pid))window.fitAnalysisTracks();
   };
-  window.selectAllAnalysisTracks=function(flag){if(!flag)analysisTrackSelected.clear();stopAnalysisPlayback(true);renderAnalysisTracks()};
+  window.selectAllAnalysisTracks=function(flag){if(flag)return;analysisTrackSelected.clear();clearAnalysisTrackView();smartAnalysisCache.clear();renderAnalysisTracks();syncSmartAnalysisParticipantOptions()};
   window.fitAnalysisTracks=function(){const m=ensureAnalysisTrackMap();if(!m||!analysisTrackGroup)return;const layers=analysisTrackGroup.getLayers();const group=L.featureGroup(layers);if(layers.length){const b=group.getBounds();if(b.isValid())m.fitBounds(b.pad(.08),{maxZoom:18})}};
   function bearingDeg(a,b){const r=x=>x*Math.PI/180,d=x=>x*180/Math.PI,y=Math.sin(r(b.lng-a.lng))*Math.cos(r(b.lat)),x=Math.cos(r(a.lat))*Math.sin(r(b.lat))-Math.sin(r(a.lat))*Math.cos(r(b.lat))*Math.cos(r(b.lng-a.lng));return (d(Math.atan2(y,x))+360)%360}
   function stablePlaybackBearing(points,index){
@@ -12973,7 +13064,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   function playbackControlPoint(id){const p=resultTrackPoint((state.points||{})[id]);return p?{lat:p.lat,lng:p.lng}:null}
   function playbackEventsForResult(r,base){const route=resultRoute(r),routePoints=(Array.isArray(r?.routePoints)&&r.routePoints.length?r.routePoints:(route?.points||[])),controls=routePoints.filter(id=>id!=='START'&&id!=='FINISH'),events=[];const st=playbackEventTime(r.startTime);if(st!==null)events.push({type:'start',id:'SALIDA',timestamp:st,playMs:st-base,status:'start'});(r.scans||[]).forEach(scan=>{const status=String(scan.st||scan.status||'').toLowerCase(),id=String(scan.id||scan.controlId||scan.expectedControlId||'').trim(),t=playbackEventTime(scan.timestamp||scan.time||scan.ts);if(id&&t!==null)events.push({type:'control',id,status,timestamp:t,playMs:t-base,point:(resultTrackPoint(scan)||playbackControlPoint(id))})});const ft=playbackEventTime(r.finishTime);if(ft!==null)events.push({type:'finish',id:'LLEGADA',timestamp:ft,playMs:ft-base,status:'finish'});events.sort((a,b)=>a.playMs-b.playMs);return {events,controls}}
   function destroyAnalysisPlaybackRenderers(){analysisPlayback.renderers.forEach(runtime=>{try{runtime.objectiveMarker&&analysisTrackAnimationGroup?.removeLayer(runtime.objectiveMarker)}catch(_){} });analysisPlayback.renderers.clear();analysisTrackAnimationGroup?.clearLayers()}
-  function prepareAnalysisPlayback(){const rs=selectedTrackResults();const all=rs.map((r,i)=>({r,color:analysisTrackColors[i%analysisTrackColors.length],points:normalizedTrack(r)}));destroyAnalysisPlaybackRenderers();if(!all.length){analysisPlayback.prepared=[];analysisPlayback.durationMs=0;analysisPlayback.currentMs=0;updateAnalysisPlaybackUi();return}
+  function prepareAnalysisPlayback(){const rs=selectedTrackResults();const all=rs.map((r,i)=>({r,color:runnerColor(r.participantId),points:normalizedTrack(r)}));destroyAnalysisPlaybackRenderers();if(!all.length){analysisPlayback.prepared=[];analysisPlayback.durationMs=0;analysisPlayback.currentMs=0;updateAnalysisPlaybackUi();return}
     const globalStart=Math.min(...all.map(x=>x.points[0].timestamp));
     analysisPlayback.prepared=all.map(x=>{const base=analysisPlayback.mode==='relative'?x.points[0].timestamp:globalStart,meta=playbackEventsForResult(x.r,base),points=x.points.map(p=>({...p,playMs:p.timestamp-base})),smart=smartAnalyzeResult(x.r);return {...x,base,events:meta.events,controls:meta.controls,points,smartLegs:Array.isArray(smart?.legs)?smart.legs:[]}});
     analysisPlayback.durationMs=Math.max(0,...analysisPlayback.prepared.map(x=>x.points[x.points.length-1].playMs));analysisPlayback.currentMs=Math.min(analysisPlayback.currentMs,analysisPlayback.durationMs);analysisPlayback.lastVisualFrame=0;analysisPlayback.lastUiFrame=0;initAnalysisPlaybackRenderers();updateAnalysisPlaybackUi();renderPlaybackEventTimeline();drawAnalysisPlaybackFrame(true);
@@ -13067,33 +13158,39 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     controlIds.forEach(id=>{const pt=playbackControlPoint(id);if(pt)L.marker([pt.lat,pt.lng],{icon:analysisControlIcon(id),interactive:false,zIndexOffset:700}).addTo(analysisTrackGroup);});
     let drawn=0;
     rs.forEach((r,i)=>{
-      const pts=normalizedTrack(r);if(pts.length<2)return;const color=analysisTrackColors[i%analysisTrackColors.length],latlngs=pts.map(p=>[p.lat,p.lng]);
+      const pts=normalizedTrack(r);if(pts.length<2)return;const color=runnerColor(r.participantId),latlngs=pts.map(p=>[p.lat,p.lng]);
       L.polyline(latlngs,{color:'#09110c',weight:7,opacity:.34,lineJoin:'round',lineCap:'round',interactive:false}).addTo(analysisTrackGroup);
       L.polyline(latlngs,{color,weight:3.5,opacity:.55,lineJoin:'round',lineCap:'round',interactive:false}).addTo(analysisTrackGroup);
       const routeForStatus=resultRoute(r),routeControlIds=(Array.isArray(r?.routePoints)&&r.routePoints.length?r.routePoints:(routeForStatus?.points||[])).map(id=>String(id||'').trim()).filter(id=>id&&!['START','FINISH'].includes(id.toUpperCase()));
       const scanStatusById=new Map();(r.scans||[]).forEach(scan=>{const id=String(scan.id||scan.controlId||scan.expectedControlId||'').trim();if(!id)return;const st=String(scan.st||scan.status||'').toLowerCase();if(st==='skipped'||st==='discarded'||st==='discard')scanStatusById.set(id,'discarded');else if(st==='correct'||st==='validated'||st==='gps'||st==='qr')scanStatusById.set(id,'validated')});
-      const resultEnded=analysisResultStatus(r)!=='not_started',slotOffsets=[[11,11],[11,-11],[-11,11],[-11,-11],[0,14]],slot=slotOffsets[i%slotOffsets.length];
+      const resultEnded=analysisResultStatus(r)!=='not_started',slotOffsets=[[0,-21],[13,-17],[20,-6],[20,6],[13,17],[0,21],[-13,17],[-20,6],[-20,-6],[-13,-17]],slot=slotOffsets[i%slotOffsets.length];
       routeControlIds.forEach(id=>{const pt=playbackControlPoint(id);if(!pt)return;const statusKind=scanStatusById.get(id)||(resultEnded?'pending':'');if(!statusKind)return;L.marker([pt.lat,pt.lng],{icon:L.divIcon({className:'analysis-pass-badge-wrap',html:`<div class="analysis-pass-status ${statusKind}" style="--runner-color:${color};--status-dx:${slot[0]}px;--status-dy:${slot[1]}px" title="${statusKind==='validated'?'Validada':statusKind==='discarded'?'Descartada':'Pendiente'}"></div>`,iconSize:[30,30],iconAnchor:[15,15]}),interactive:false,zIndexOffset:820}).addTo(analysisTrackGroup)});
       drawn++;
     });
     if(status){status.className='status '+(drawn?'ok':'warn');status.textContent=drawn?`${drawn} track${drawn===1?'':'s'} cargado${drawn===1?'':'s'} en memoria · reproducción local 00:00 / hora real · sin consultas a Firestore durante Play.`:'Selecciona participantes con track GPS persistente.'}
-    prepareAnalysisPlayback();setTimeout(()=>m.invalidateSize(),40);
+    setTimeout(()=>m.invalidateSize(),40);
   }
   function analysisResultStatus(r){const st=String(r?.status||r?.resultStatus||'').toLowerCase();if(['finished','incomplete','not_started'].includes(st))return st;if(r?.completed)return 'finished';return r?.startTime?'incomplete':'not_started'}
-  function analysisRankingMap(rs){return new Map(resultRankedRows(rs,discardPenaltyMs()/60000).filter(x=>x.rank!==null).map(x=>[String(x.row.participantId||""),x.rank]))}
+  function analysisRankingMap(rs){
+    const official=globalThis.MILITOPO_REPORT_CLASSIFICATION?.(String(state.eventId));
+    if(official?.general)return new Map(official.general.map(x=>[String(x.participantId),x.rank]));
+    if(rs.some(r=>r.courseFormat==="score"||r.courseFormat==="free"))return new Map();
+    return new Map(resultRankedRows(rs,discardPenaltyMs()/60000).filter(x=>x.rank!==null).map(x=>[String(x.row.participantId||""),x.rank]))}
   function fitAnalysisTrackParticipant(pid){const m=ensureAnalysisTrackMap();if(!m)return false;const r=analysisResults().find(x=>String(x.participantId||'')===String(pid||''));const pts=r?normalizedTrack(r):[];if(pts.length<2)return false;const b=L.latLngBounds(pts.map(q=>[q.lat,q.lng]));if(!b.isValid())return false;requestAnimationFrame(()=>setTimeout(()=>{m.invalidateSize();m.fitBounds(b.pad(.14),{padding:[24,24],maxZoom:19,animate:true})},60));return true}
   function renderAnalysisTracks(){
     const box=document.getElementById('raceAnalysisTracksSummary'),list=document.getElementById('raceAnalysisTrackParticipants');if(!list)return;
     const rawResults=analysisResults(),rankMap=analysisRankingMap(rawResults);
     const rs=[...rawResults].sort((a,b)=>{const ra=Number(rankMap.get(String(a.participantId||'')))||999999,rb=Number(rankMap.get(String(b.participantId||'')))||999999;if(ra!==rb)return ra-rb;const ta=adjustedResultMs(a),tb=adjustedResultMs(b);return (Number.isFinite(ta)?ta:Infinity)-(Number.isFinite(tb)?tb:Infinity)});
-    const available=rs.filter(analysisTrackCanLoad);for(const id of [...analysisTrackSelected])if(!available.some(r=>String(r.participantId||'')===id))analysisTrackSelected.delete(id);
+    const available=rs.filter(analysisTrackCanLoad);for(const id of analysisTrackSelected.keys())if(!available.some(r=>String(r.participantId||'')===id))analysisTrackSelected.delete(id);
     list.innerHTML=rs.map(r=>{
-      const pts=normalizedTrack(r),pid=String(r.participantId||''),dist=trackDistanceM(r),selected=analysisTrackSelected.has(pid),selIndex=[...analysisTrackSelected].indexOf(pid),color=analysisTrackColors[Math.max(0,selIndex)%analysisTrackColors.length],route=String(r.routeId||r.routeCode||r.route||'Sin recorrido'),duration=pts.length>1?pts[pts.length-1].timestamp-pts[0].timestamp:null,rank=rankMap.get(pid)||null,official=adjustedResultMs(r),canLoad=analysisTrackCanLoad(r),cloudPending=r?._v2Cloud&&pts.length<2&&analysisResultStatus(r)!=='not_started';
+      const pts=normalizedTrack(r),pid=String(r.participantId||''),dist=trackDistanceM(r),selected=analysisTrackSelected.has(pid),color=runnerColor(pid),route=String(r.routeId||r.routeCode||r.route||'Sin recorrido'),duration=pts.length>1?pts[pts.length-1].timestamp-pts[0].timestamp:null,rank=rankMap.get(pid)||null,official=adjustedResultMs(r),canLoad=analysisTrackCanLoad(r),cloudPending=r?._v2Cloud&&pts.length<2&&analysisResultStatus(r)!=='not_started';
       return `<label class="analysis-track-choice${selected?' is-selected':''}"><input data-analysis-track-id="${escapeHtml(pid)}" type="checkbox" ${selected?'checked':''} ${canLoad?'':'disabled'} onchange="toggleAnalysisTrack(decodeURIComponent('${encodeURIComponent(pid)}'),this.checked)"><span class="analysis-track-swatch" style="background:${selected?color:'#777'}"></span><span class="analysis-track-choice-info"><strong><span class="analysis-track-rank">${rank?`#${rank}`:`—`}</span> · ${escapeHtml(participantLabel(r))}</strong><em>${escapeHtml(pid)} · ${escapeHtml(route)}</em><small class="analysis-track-adjusted">Tiempo oficial: <b>${Number.isFinite(official)?formatAnalysisMs(official):'--'}</b></small><small>Track: ${cloudPending?`☁ Track persistente en Firestore${Number(r.trackPointCount||0)>0?` · ${Number(r.trackPointCount||0)} pts`:''}`:pts.length>1?`${pts.length} pts cargados en memoria`:'No disponible'}${Number.isFinite(dist)?` · ${(dist/1000).toFixed(2)} km`:''}</small><small>${Number.isFinite(duration)?`Duración GPS: ${formatPlayback(duration)}`:(cloudPending?'Se descarga al seleccionar':'')}</small></span></label>`;
     }).join('')||'<div class="status warn">No hay participantes con resultado.</div>';
-    const selectionCount=document.getElementById('analysisTrackSelectionCount');if(selectionCount)selectionCount.textContent=analysisTrackSelected.size+' seleccionados';if(box){box.innerHTML='';box.style.display='none'}ensureAnalysisTrackMap();drawAnalysisTracks();
+    const selectionCount=document.getElementById('analysisTrackSelectionCount');if(selectionCount)selectionCount.textContent=analysisTrackSelected.size+' / 10';if(box){box.innerHTML='';box.style.display='none'}
+    drawAnalysisTracks();
+    if(analysisTrackSelected.size)prepareAnalysisPlayback();
   }
-  window.MILITOPO_LIVE_ATTACH_TRACK=function(participantId,track,meta={}){try{if(!Array.isArray(track)||track.length<2)return false;ensureImportedResultsStore();const r=(state.importedResults||[]).find(x=>String(x.participantId||'')===String(participantId||''));if(!r)return false;r.track=track;r.gpsTrack=track;r.trackPointCount=Math.max(Number(meta.trackPointCount)||0,track.length);r.trackLiveUpdatedAt=new Date().toISOString();saveState();if(Number(currentAppStep)===7)renderAnalysisTracks();return true}catch(e){console.warn('No se pudo asociar el track en vivo',e);return false}};
+  window.MILITOPO_LIVE_ATTACH_TRACK=function(participantId,track,meta={}){try{if(!Array.isArray(track)||track.length<2)return false;ensureImportedResultsStore();const r=(state.importedResults||[]).find(x=>String(x.participantId||'')===String(participantId||''));if(!r)return false;r.track=track;r.gpsTrack=track;r.trackPointCount=Math.max(Number(meta.trackPointCount)||0,track.length);r.trackLiveUpdatedAt=new Date().toISOString();saveState();if(reportOpen&&activeReport==='tracks')renderAnalysisTracks();return true}catch(e){console.warn('No se pudo asociar el track en vivo',e);return false}};
 
 
   // V37 · Fase 3B: análisis inteligente de navegación
@@ -13228,7 +13325,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     return {x,finished,elapsedMs,adjustedMs,penaltyMs,skipped,pending,penalizedPending,correct,targetId,label:finished?'Finalizado':(targetId==='FINISH'?'Hacia llegada':'Buscando '+targetId)};
   }
   function liveLeaderRows(){
-    return (analysisPlayback.prepared||[]).map(x=>liveLeaderPosition(x,analysisPlayback.currentMs)).filter(Boolean).sort((a,b)=>(a.adjustedMs-b.adjustedMs)||(a.elapsedMs-b.elapsedMs)||((a.skipped+a.pending)-(b.skipped+b.pending))||participantLabel(a.x.r).localeCompare(participantLabel(b.x.r),'es',{numeric:true})).slice(0,5);
+    return (analysisPlayback.prepared||[]).map(x=>liveLeaderPosition(x,analysisPlayback.currentMs)).filter(Boolean).sort((a,b)=>(a.adjustedMs-b.adjustedMs)||(a.elapsedMs-b.elapsedMs)||((a.skipped+a.pending)-(b.skipped+b.pending))||participantLabel(a.x.r).localeCompare(participantLabel(b.x.r),'es',{numeric:true}));
   }
   window.renderLiveRaceLeader=function(){
     const box=document.getElementById('analysisLiveLeader');if(!box)return;const rows=liveLeaderRows();
@@ -13236,7 +13333,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     const leader=rows[0];box.innerHTML=`<div class="analysis-live-leader-head"><div><small>LÍDER POR TIEMPO OFICIAL</small><strong>🥇 ${escapeHtml(participantLabel(leader.x.r))}</strong><span>${escapeHtml(String(leader.x.r.routeId||leader.x.r.routeCode||'--'))} · ${escapeHtml(leader.label)}</span></div><b class="analysis-adjusted-time-main">${formatPlayback(leader.adjustedMs)}</b></div><div class="analysis-live-leader-list">${rows.map((z,i)=>`<div class="analysis-live-leader-row ${i===0?'leader':''}"><b>${i+1}</b><i style="background:${z.x.color}"></i><span><strong>${escapeHtml(participantLabel(z.x.r))}</strong><small>${escapeHtml(z.label)}</small><small class="analysis-leader-counts"><span>⏭ ${z.skipped}</span><span>⏳ ${z.pending}</span></small></span><em class="analysis-adjusted-time">${formatPlayback(z.adjustedMs)}</em></div>`).join('')}</div>`;
   };
 
-  window.renderRaceAnalysis=function(){ensureRaceAnalysisState();renderAnalysisSummary();renderAnalysisSegments();renderAnalysisSplits();renderAnalysisTracks();renderSmartNavigationAnalysis();renderLiveRaceLeader();};
+  window.renderRaceAnalysis=function(){window.openRaceAnalysisTab(activeReport);};
 
   function archivePayload(){
     ensureRaceAnalysisState();
@@ -13250,7 +13347,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   };
 
   const oldGoStep=goStep;
-  goStep=function(n,opts={}){const out=oldGoStep(n,opts);if(Number(currentAppStep)===5){enforceStep5AnalysisFirst();ensureRaceAnalysisState();const sel=document.getElementById('raceSegmentCount');if(sel)sel.value=String(state.raceAnalysis.segmentCount||3);const pen=document.getElementById('raceDiscardPenaltyMinutes');if(pen)pen.value=String(state.raceAnalysis.discardPenaltyMinutes??15);buildRaceSegmentsEditor(false)}if(Number(currentAppStep)===7)renderRaceAnalysis();return out};
+  goStep=function(n,opts={}){const out=oldGoStep(n,opts);if(Number(currentAppStep)===5){enforceStep5AnalysisFirst();ensureRaceAnalysisState();const sel=document.getElementById('raceSegmentCount');if(sel)sel.value=String(state.raceAnalysis.segmentCount||3);const pen=document.getElementById('raceDiscardPenaltyMinutes');if(pen)pen.value=String(state.raceAnalysis.discardPenaltyMinutes??15);buildRaceSegmentsEditor(false)}if(Number(currentAppStep)===7)window.openRaceAnalysisTab("summary");return out};
 
   const oldReset=resetStateToFreshEvent;
   resetStateToFreshEvent=function(){const id=oldReset.apply(this,arguments);state.raceAnalysis={version:2,segments:[],segmentCount:3,segmentNames:['Tramo 1','Tramo 2','Tramo 3'],boundaries:[],discardPenaltyMinutes:15,trackSettings:{enabled:true,minSeconds:4,minDistanceM:4,maxAccuracyM:35}};return id};
