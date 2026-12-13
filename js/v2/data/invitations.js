@@ -94,30 +94,43 @@ function invitationUrl(id) {
   root.searchParams.set("invite", String(id));
   return root.href;
 }
-function raceInvitation(event, url) {
-  const clean = value => String(value || "").replace(/[\r\n*]+/g," ").trim();
-  const lines = ["🧭 *MILITOPO · Orientación deportiva*", "",
-    "¡Hola! Te invitamos a participar en nuestra próxima carrera de orientación.", "",
-    "🏆 *" + (clean(event.eventName) || "Carrera de orientación") + "*"];
-  const ms = raceStartMs(event.scheduledStartAt);
-  if (Number.isFinite(ms)) {
-    try {
-      const options = {timeZone:event.timeZone || "Europe/Madrid"};
-      lines.push("📅 " + new Intl.DateTimeFormat("es-ES",{...options,dateStyle:"long"}).format(ms),
-        "🕘 Inicio previsto · " + new Intl.DateTimeFormat("es-ES",{...options,timeStyle:"short"}).format(ms) + " h");
-    } catch { /* No mostrar un horario en otra zona. */ }
+function zoneOf(event){
+  const name=String(event.meetingPoint?.name||"").replace(/[\r\n*]+/g," ").trim();
+  return /^Punto (seleccionado en el mapa|de encuentro)$/i.test(name)?"":name.slice(0,100);
+}
+function planUrl(id,plan){
+  const project=globalThis.MILITOPO_V2_CONFIG?.firebase?.projectId;
+  if(!project || !/^[a-f0-9]{64}$/.test(plan?.key))return "";
+  return "https://europe-west1-"+project+".cloudfunctions.net/orientationPublicPlan?id="+encodeURIComponent(id)+"&key="+plan.key;
+}
+function raceInvitation(event,url,info={}){
+  const clean=value=>String(value||"").replace(/[\r\n*]+/g," ").trim();
+  const zone=clean(info.plan?.zone||info.zone||zoneOf(event));
+  const lines=["🧭 *MILITOPO · Orientación deportiva*","","¡Hola! Te invitamos a nuestra próxima carrera de orientación.","",
+    "🏆 *"+(clean(event.eventName)||"Carrera de orientación")+"*"];
+  if(zone)lines.push("📍 "+zone);
+  const ms=raceStartMs(event.scheduledStartAt);
+  if(Number.isFinite(ms)){
+    try{
+      const timeZone=event.timeZone||"Europe/Madrid";
+      lines.push("📅 "+new Intl.DateTimeFormat("es-ES",{timeZone,dateStyle:"long"}).format(ms),
+        "🕘 Inicio previsto · "+new Intl.DateTimeFormat("es-ES",{timeZone,timeStyle:"short"}).format(ms)+" h");
+    }catch{}
   }
-  const place = clean(event.meetingPoint?.name);
-  if (place && !/^Punto (seleccionado en el mapa|de encuentro)$/i.test(place)) lines.push("📍 " + place);
-  lines.push("🗺️ " + (event.courseFormat==="score"?"Score":event.courseFormat==="free"?"Orden libre":"Recorrido lineal"),
-    event.punchMethod==="classic"?"🎟️ Fichaje con pinzas clásicas":"📱 Fichaje por GPS o QR", "",
-    "Pon a prueba tu orientación y encuentra las balizas de tu recorrido.", "",
-    "Para confirmar tu participación, inicia sesión o crea tu cuenta en MILITOPO y acepta la invitación.", "",
-    "👉 *Accede a la carrera*", url, "", "¡Nos vemos en la salida!");
+  const free=["score","free"].includes(event.courseFormat);
+  const km=info.distance>0?Number(info.distance).toLocaleString("es-ES",{maximumFractionDigits:2})+" km":"";
+  lines.push("🗺️ "+(event.courseFormat==="score"?"Score":free?"Orden libre":"Recorrido lineal"),
+    event.punchMethod==="classic"?"🎟️ Fichaje con pinzas clásicas":"📱 Fichaje por GPS o QR",
+    "📏 Distancia media · "+(km|| (free?"Variable según el itinerario":"Sin datos")),
+    "⛰️ Dificultad media · "+(info.level||(free?"Variable según el itinerario":"Sin datos")));
+  if(free&&(km||info.level))lines.push("Valores orientativos. Tú eliges el orden de las balizas.");
+  const pdf=planUrl(event.eventId,info.plan);
+  if(pdf)lines.push("","📄 *Descargar plano sin balizas y simbología general*",pdf);
+  lines.push("","👉 *Inscríbete en MILITOPO*","Inicia sesión o crea tu cuenta y acepta la invitación.",url,"","¡Nos vemos en la salida!");
   return lines.join("\n");
 }
-function shareMessage(row) {
-  return raceInvitation({...state.event,eventName:row.eventName || state.event?.eventName},invitationUrl(row.id));
+function shareMessage(row){
+  return raceInvitation({...state.event,eventName:row.eventName||state.event?.eventName},invitationUrl(row.id),state.shareInfo);
 }
 
 function eventStatusLabelEs(value) {
@@ -149,6 +162,10 @@ function injectStyle() {
     #m2RaceLink button{flex:1 1 115px;min-height:44px;min-width:0;padding:9px 5px!important;border-radius:12px;font-size:13px!important;font-weight:800;white-space:normal!important}
     #m2RaceLink button::after{display:none!important}
     #m2RaceLink button:is([data-link-action="getOrCreate"],[data-link-action="copy"]){background:linear-gradient(120deg,#f3d787,#d8b45f)!important;color:#161c10!important}
+    #m2RaceLink [data-plan-details]{display:block;margin-bottom:12px;padding:12px 0 0;border-block:1px solid #977e4670}
+    #m2RaceLink [data-plan-details] label{display:grid;gap:7px;color:#f3d787;font-size:14px}
+    #m2RaceLink [data-plan-details] input{text-align:left;color:#fff;background:#101b12;border-radius:10px;border:1px solid #c1a961}
+    #m2RaceLink button[data-link-action="prepare"]{background:#215338!important;color:white!important}
     #m2RaceLink button[data-link-action="disable"]{flex-basis:100%;color:#ffb8a7!important;background:transparent!important;border:1px solid #ac6555!important}
     .m2-invites{margin:14px 0;padding:14px;border:1px solid rgba(255,255,255,.16);border-radius:14px;background:rgba(255,255,255,.035)}
     .m2-invites-head{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
@@ -184,6 +201,9 @@ function mountRaceLink(panel) {
   const box = panel.querySelector("#m2RaceLink");
   const field = box.querySelector("input"), note = box.querySelector("p");
   const buttons = [...box.querySelectorAll("button")];
+  const zone=box.querySelector("[data-plan-zone]"),details=box.querySelector("[data-plan-details]");
+  const pdfField=box.querySelector("[data-plan-url]"),summary=box.querySelector("[data-plan-info]");
+  zone.oninput=()=>{state.shareInfo.zone=zone.value;};
   const hint = "Cualquier persona con el enlace y una cuenta verificada podrá aceptar mientras haya plazas y las inscripciones estén abiertas.";
   let key = "", secret = "", busy = false;
   function refresh() {
@@ -193,14 +213,27 @@ function mountRaceLink(panel) {
     if (next !== key) {
       key = next;
       secret = field.value = "";
+      state.shareInfo={zone:valid?zoneOf(event):""};
+      zone.value=state.shareInfo.zone;
       note.textContent = hint;
       busy = false;
     }
     box.hidden = !valid;
     field.hidden = !secret;
+    details.hidden=!secret;
+    zone.disabled=busy;
+    const info=state.shareInfo||{};
+    const pdf=planUrl(event?.eventId,info.plan);
+    pdfField.hidden=!pdf;pdfField.value=pdf;
+    summary.textContent=(info.distance?Number(info.distance).toLocaleString("es-ES",{maximumFractionDigits:2})+" km":"Distancia variable o sin datos")+" · "+(info.level?"Dificultad "+info.level:"Dificultad variable o sin datos")+
+      (pdf?" · PDF listo para compartir":" · Prepara el PDF para incluirlo en el mensaje.");
+
     for (const button of buttons) {
       const action = button.dataset.linkAction;
       button.hidden = action === "getOrCreate" ? !!secret : !secret || (action === "share" && !navigator.share);
+      if(action==="copyPdf"||action==="remove")button.hidden=!secret||!pdf;
+      if(action==="prepare")button.textContent=pdf?"Actualizar plano PDF":"Preparar plano PDF";
+      if(action==="share")button.textContent=pdf?"Compartir con PDF":"Compartir sin PDF";
       button.disabled = busy || !navigator.onLine;
     }
   }
@@ -211,21 +244,39 @@ function mountRaceLink(panel) {
     if (!key || button.disabled || button.hidden) return;
     const action = button.dataset.linkAction;
     const before = key, eventId = state.event.eventId;
+    if(action==="prepare"&&!zone.value.trim()){note.textContent="Indica la zona o localidad, por ejemplo Los Garres, Murcia.";zone.focus();return;}
+    if(action==="share"&&state.shareInfo.plan&&zone.value.trim()!==state.shareInfo.plan.zone){note.textContent="Pulsa Actualizar plano PDF para guardar la zona antes de compartir.";return;}
     const current = () => before === key && currentEventId() === eventId && canManage() && key === state.auth.uid + ":" + eventId;
     busy = true;
     refresh();
     try {
-      if (action === "copy") {
+      if(action==="prepare"||action==="remove"){
+        const remove=action==="remove";
+        if(!confirm(remove?"¿Retirar el plano público? La invitación seguirá activa.":
+          "Cualquier persona con el enlace podrá descargar el plano y la simbología mientras las invitaciones estén abiertas. Comprueba que el fondo original no incluye marcas privadas. Si sustituyes el PDF, su enlace anterior dejará de funcionar. ¿Continuar?"))return;
+        note.textContent=remove?"Retirando el plano…":"Preparando el plano y la simbología…";
+        const svc=await services();
+        if(!current())return;
+        const pages=remove?undefined:await globalThis.MILITOPO_R2_BRIDGE.invitationPlanPages(eventId,current);
+        if(!current())return;
+        const {data}=await svc.callable("orientationRacePlan",{eventId,action,secret,zone:zone.value.trim(),...(pages?{pages}:{})});
+        if(!current())return;
+        state.shareInfo.plan=data.plan;
+        note.textContent=remove?"Plano retirado.":"PDF listo. Puedes copiar solo el plano o compartir la invitación completa.";
+        return;
+      }
+      if (action === "copy"||action==="copyPdf") {
+        const input=action==="copyPdf"?pdfField:field;
         try {
-          await navigator.clipboard.writeText(field.value);
+          await navigator.clipboard.writeText(input.value);
           if (current()) note.textContent = "Enlace copiado. Ya puedes pegarlo en la otra aplicación.";
         } catch {
-          if (current()) { field.focus(); field.select(); note.textContent = "Selecciona el enlace completo y pulsa Copiar."; }
+          if (current()) { input.focus(); input.select(); note.textContent = "Selecciona el enlace completo y pulsa Copiar."; }
         }
         return;
       }
       if (action === "share") {
-        await navigator.share({title:state.event.eventName || "MILITOPO",text:raceInvitation(state.event,field.value)});
+        await navigator.share({title:state.event.eventName || "MILITOPO",text:raceInvitation(state.event,field.value,state.shareInfo)});
         return;
       }
       if (action === "disable") {
@@ -242,6 +293,7 @@ function mountRaceLink(panel) {
       if (!current()) return;
       if (action === "disable" && data.disabled) {
         field.value = secret = "";
+        state.shareInfo.plan=null;
         note.textContent = "Enlace desactivado. Puedes generar otro cuando quieras.";
       } else {
         if (!/^[a-f0-9]{64}$/.test(data.secret)) throw new Error("No se pudo obtener el enlace.");
@@ -253,7 +305,7 @@ function mountRaceLink(panel) {
       }
     } catch (error) {
       if (current() && error.name !== "AbortError") {
-        if (["functions/not-found","functions/failed-precondition","functions/permission-denied"].includes(error.code)) field.value = secret = "";
+        if (action!=="prepare"&&action!=="remove"&&["functions/not-found","functions/failed-precondition","functions/permission-denied"].includes(error.code)) field.value = secret = "";
         note.textContent = error.message || "No se pudo preparar el enlace. Comprueba tu conexión.";
       }
     } finally {
@@ -277,6 +329,15 @@ function ensurePanel() {
       <strong id="m2RaceLinkTitle"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14l4-4M7 11l-2 2a4 4 0 0 0 6 6l3-3M17 13l2-2a4 4 0 0 0-6-6l-3 3"/></svg>Invitar por enlace</strong>
       <p role="status"></p>
       <input type="text" readonly hidden aria-label="Enlace de la carrera">
+      <section data-plan-details hidden>
+        <label>📍 Zona o localidad<input data-plan-zone type="text" maxlength="100" placeholder="Ej. Los Garres, Murcia"></label>
+        <p data-plan-info></p>
+        <input data-plan-url type="text" hidden readonly aria-label="Enlace público del PDF">
+        <div><button type="button" data-link-action="prepare">Preparar plano PDF</button>
+        <button type="button" data-link-action="copyPdf">Copiar enlace PDF</button>
+        <button type="button" data-link-action="remove">Retirar PDF</button></div>
+        <p>Un PDF con plano sin balizas y guía de símbolos. El enlace caduca al cerrar las invitaciones.</p>
+      </section>
       <div>
         <button type="button" data-link-action="getOrCreate">Obtener enlace</button>
         <button type="button" hidden data-link-action="copy">Copiar enlace</button>
@@ -386,7 +447,23 @@ async function loadEvent({ force = false } = {}) {
     if (!snap.exists()) { if (changedEvent) state.list.innerHTML = ""; paint("El evento todavía no existe en Firestore."); return false; }
     const data = snap.data() || {};
     if (roleOf() !== "super_admin" && String(data.ownerUid || "") !== String(state.auth.uid || "")) { if (changedEvent) state.list.innerHTML = ""; paint("Este evento no pertenece a esta cuenta."); return false; }
-    state.event = { ...data, eventId: snap.id }; state.loadedEventId = eventId; paint(); await loadInvitations(); return true;
+    if(eventId!==currentEventId()||!canManage())return false;
+    state.event = { ...data, eventId: snap.id }; state.loadedEventId = eventId; paint();
+    if(data.status==="published"&&!data.registrationClosed){
+      const target=state.shareInfo;
+      try{
+        const svc=await services();
+        const {data:info}=await svc.callable("orientationRacePlan",{action:"info",eventId});
+        if(target===state.shareInfo&&eventId===currentEventId()){
+          if(info.plan&&target.zone===zoneOf(state.event)){
+            target.zone=info.plan.zone;
+            state.panel.querySelector("[data-plan-zone]").value=target.zone;
+          }
+          Object.assign(target,info);state.refreshRaceLink();
+        }
+      }catch{if(target===state.shareInfo)state.panel.querySelector("#m2RaceLink p").textContent="No se pudieron consultar las medias y el PDF. Comprueba la conexión y la versión de Firebase.";}
+    }
+    await loadInvitations(); return true;
   } catch (error) { console.error("[MILITOPO E2] load event", error); paint("No se pudo leer el evento. La aplicación local sigue intacta."); return false; }
   finally { state.loading = false; }
 }
