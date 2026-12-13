@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.23";
+const BUILD_ID="2.1.24";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.17",
@@ -35,7 +35,7 @@ const APP_SHELL=[
   "../../js/v2/auth/roles.js",
 
   "../../js/v2/ui/pwa-update.js?v=2.1.16",
-  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.21","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
+  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.24","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.0.55",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
@@ -50,9 +50,8 @@ const APP_SHELL=[
   "../../js/v2/profile/personal-profile-ui.js?v=2.0.38",
   "../../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009",
   // Dependencias exactas de runner.html para iniciar y reanudar offline.
-  "../../js/v2/auth/auth-ui.css?v=2.0.78",
+  "../../js/v2/auth/auth-ui.css?v=2.1.24",
   "../../js/v2/auth/end-session.js",
-  "../../js/v2/auth/auth-ui.js?v=2.0.78",
   "../../js/v2/data/invitation-inbox.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/live/runner-session-v2.js?v=v2-f210-close-presence-20261031",
   "../js/live/live-phase2.js?v=v2-f231-sin-archivado-20261102",
