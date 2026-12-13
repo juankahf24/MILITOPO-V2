@@ -99,3 +99,71 @@ button{touch-action:manipulation}
 @media(prefers-reduced-motion:reduce){
   .result-sheet,#m2RaceV2 .m2race-route-sheet,#m2RaceV2 .m2race-start-sheet{scroll-behavior:auto!important}
 }
+
+/* Histórico personal · 6C */
+#rhResultModal .result-sheet{width:min(100%,720px);scrollbar-gutter:auto}
+#rhResultModal .pa6{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
+#rhResultModal .pa6>small{font:800 .78rem/1.35 system-ui;color:#f0d99d;letter-spacing:.045em}
+#rhResultModal .pa6 nav{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#rhResultModal .pa6 :is(nav button,.pa-replay){
+  background:#1b2b20!important;color:#fff4d6!important;font:750 14px/1.2 system-ui!important;
+  min-height:44px!important;width:100%;margin:0;padding:7px!important;min-width:0!important;
+  border:1px solid #887449!important;border-radius:12px!important;letter-spacing:normal!important;
+  text-transform:none!important;cursor:pointer;white-space:normal!important;box-shadow:none!important
+}
+#rhResultModal .pa6 :is(nav button,.pa-replay)::after{content:none!important}
+#rhResultModal .pa6 nav button[aria-pressed=true],#rhResultModal .pa6 .pa-replay{
+  background:linear-gradient(115deg,#ffe6a1,#dfac50)!important;color:#202313!important
+}
+#rhResultModal .pa-replay:disabled{opacity:.6}
+#rhResultModal .pa-content{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
+#rhResultModal .pa-content>*{min-width:0;margin:0}
+#rhResultModal .pa-row,#rhResultModal .pa-score{
+  background:linear-gradient(145deg,#283626,#132419);border:1px solid #d5bd764f;border-radius:16px;
+  padding:12px;display:grid;gap:10px;font:550 14px/1.35 system-ui;text-align:left;color:#fff8e6
+}
+#rhResultModal .pa-row>div:first-child,#rhResultModal .pa-score{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#rhResultModal .pa-row>div>b{color:#f3d787;font-size:15px}
+#rhResultModal .pa-row>div>b.pa-ok{color:#a7e7b6}
+#rhResultModal .pa-score strong{display:block;color:#ffdb85;font-size:22px}
+#rhResultModal .pa-score>div:last-child{font-size:13px;font-weight:600;line-height:1.55}
+#rhResultModal .pa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;border-top:1px solid #bca56552;padding-top:8px;font-size:12px;color:#d4d9c8}
+#rhResultModal .pa-grid b{display:block;color:#fff6dd;font-size:13px;font-variant-numeric:tabular-nums}
+#rhResultModal .pa-note{font:500 13px/1.42 system-ui;color:#e2e4d7;margin:0}
+#rhResultModal .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#rhResultModal .detail-status{flex-wrap:wrap}
+#rhResultModal .detail-status .detail-rank{white-space:normal}
+#r7RunnerHistory .r7h-seq:empty{display:none}
+#r7RunnerHistory .r7h-head>div{min-width:0}
+#r7RunnerHistory .r7h-head p{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#r7RunnerHistory .r7h-speed{font-size:16px!important}
+@media(min-width:560px){
+ #rhResultModal .pa6 nav{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
+ #rhResultModal .detail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-height:470px) and (orientation:landscape){
+ #r7RunnerHistory .r7h-head small,#r7RunnerHistory .r7h-head p{display:none}
+ #r7RunnerHistory .r7h-main{grid-template-columns:minmax(0,1fr) minmax(290px,42%);grid-template-rows:minmax(0,1fr)}
+ #r7RunnerHistory .r7h-player{display:flex;flex-direction:column;justify-content:center;min-width:0;gap:4px;overflow:auto}
+ #r7RunnerHistory .r7h-player>*{width:100%;flex:none}
+}
+#rhResultModal .pa6 .history-class-table{min-width:1100px!important;width:100%!important}
+#rhResultModal .pa6 .history-class-table :is(th,td){font-size:12px!important;line-height:1.35!important;padding:9px 5px!important;white-space:normal!important}
+#rhResultModal .pa6 .history-class-table :is(th,td):nth-child(2){width:157px!important;max-width:157px!important}
+#rhResultModal .pa6 .history-class-runner{width:146px;min-width:146px;max-width:none;grid-template-columns:30px minmax(0,1fr)}
+#rhResultModal .pa6 .history-class-runner-copy :is(strong,span){font-size:12px!important;max-width:100%;white-space:nowrap}
+#rhResultModal .pa6 .history-class-table-note{font-size:12px}
+#rhResultModal .pa6 .history-class-summary small{font-size:9px}
+#rhResultModal .pa6 .history-class-summary strong{font-size:15px}
+#rhResultModal .pa6 .history-class-head strong{font-size:13px}
+#rhResultModal .pa6 .history-class-head :is(small,span){font-size:10px}
+#rhResultModal .pa6 .history-class-head{flex-wrap:wrap}
+#rhResultModal .pa6 .history-class-status{font-size:11px}
+#rhResultModal .pa6 .history-class-table th{overflow-wrap:normal}
+#rhResultModal .pa6 .history-class-tabs button{font-size:13px!important;min-height:42px}
+#rhResultModal .pa6 .detail-box small,#r7RunnerHistory .r7h-kpi small{font-size:10px!important;letter-spacing:.025em!important}
+#r7RunnerHistory .r7h-kpi b{font-size:12px!important}
+#r7RunnerHistory .r7h-controls button{font-size:clamp(10px,2.8vw,13px)!important}
+@media(max-height:620px) and (orientation:portrait){
+ #r7RunnerHistory .r7h-main{grid-template-rows:minmax(0,1fr) auto}
+}
