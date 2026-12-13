@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.25";
+const BUILD_ID="2.1.26";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.17",
@@ -21,13 +21,13 @@ const APP_SHELL=[
   "../../assets/transition/militopo-landscape.webp",
   // URL dinámica exacta utilizada por runner-history-v2.js.
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
-  "../css/orientation-modes.css?v=2.0.78",
+  "../css/orientation-modes.css?v=2.1.26",
   "../js/premium/experience-picker.js?v=2.0.82",
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.23","./race-link.js?v=2.1.21",
+  "./runner-home-v4.js?v=2.1.26","./race-link.js?v=2.1.21",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -47,7 +47,7 @@ const APP_SHELL=[
   "../../js/v2/ui/confirm-dialog.js?v=v2-r6a-carrera-activa-20261006",
   "../../js/v2/race/race-info-ui.js?v=2.0.78",
   "../../assets/tactical-gold/google-maps.png",
-  "../../js/v2/profile/personal-profile-ui.js?v=2.0.38",
+  "../../js/v2/profile/personal-profile-ui.js?v=2.1.26",
   "../../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009",
   // Dependencias exactas de runner.html para iniciar y reanudar offline.
   "../../js/v2/auth/auth-ui.css?v=2.1.24",
