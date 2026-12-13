@@ -165,7 +165,7 @@ function checkPrintedGrid(design){
  if(design.eventId!==currentId()||!ready()||(header.startGridVersion||0)!==design.scheduleVersion)
    throw Error("La carrera o los turnos han cambiado. Vuelve a descargar el paquete actualizado.");
 }
-globalThis.MILITOPO_PACKAGE=Object.freeze({checkPrintedGrid,ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
+globalThis.MILITOPO_PACKAGE=Object.freeze({reportConfig:id=>id===eventId&&id===currentId()?{format:header?.courseFormat,values:header?.scoreRules?.points,paper:isClassic(id)}:{},checkPrintedGrid,ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
 installStyle();setInterval(watchEvent,1200);watchEvent();
 
 globalThis.addEventListener("militopo:v2-auth-ready",()=>{finishDialog?.close();unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});
