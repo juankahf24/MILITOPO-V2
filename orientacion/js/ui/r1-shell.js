@@ -39,7 +39,7 @@
   const NAV_TARGET_SELECTOR=[
     '[data-more-action]','[role="tab"]','button[aria-expanded]:not(.mp-power-trigger)',
     '[data-r3-manager-action]','[data-r3-manager-tab]','[data-r3-back-manager]',
-    '[data-r4-part-tab]','[data-r4-live-jump]','[data-r4-analysis-tab]','[data-r4-go-lifecycle]',
+    '[data-r4-part-tab]','[data-r4-live-jump]','[data-r4-go-lifecycle]',
     '[data-r3-complete-routes]','[data-r2-route-choice]','[data-r5-race-choice]',
     '[data-r4-results-view]','[data-h5-view]','[data-roster-filter]','[data-live-layer]','[data-track-layer]',
     '#m2CloudRecoveryOpen','#m2OrganizerHistoryOpen','.m2-cloud-event-open','.m2-history-open-results',
@@ -326,7 +326,7 @@
     closeWorkspace(false);const body=$("#r1WorkspaceBody"),titleEl=$("#r1WorkspaceTitle");if(!body)return;
     state.mapHome=false;document.body.classList.add("r1-workspace-open");
     try{state.participantsObserver?.disconnect?.()}catch(_){} state.participantsObserver=null;
-    titleEl.textContent=title;body.innerHTML="";state.hosted=[];body.classList.remove("r3-manager-view","r4-participants-view","r4-live-view","r4-analysis-view");
+    titleEl.textContent=title;body.innerHTML="";state.hosted=[];body.classList.remove("r3-manager-view","r4-participants-view","r4-live-view");
     const managerTitle=state.managerModuleTitle;state.managerModuleTitle=null;
     if(managerTitle){
       const nav=document.createElement("div");nav.className="r3-module-nav";
@@ -342,10 +342,11 @@
     resetWorkspaceScroll();requestAnimationFrame(resetWorkspaceScroll);setTimeout(()=>{resetWorkspaceScroll();window.dispatchEvent(new Event("resize"))},80);
   }
   function closeWorkspace(returnToMap=true){
+    if(state.hosted.some(({node})=>node.id==="step7"))window.closeRaceAnalysis?.();
     state.liveObserver?.disconnect();
     state.liveObserver = null;
     state.hosted.forEach(({node,marker})=>{try{node.classList.remove("r1-hosted");marker.parentNode?.insertBefore(node,marker);marker.remove()}catch(_){}});
-    state.hosted=[];state.managerOpen=false;try{state.participantsObserver?.disconnect?.()}catch(_){} state.participantsObserver=null;state.workspace?.classList.remove("is-open");if(state.workspace){const body=$("#r1WorkspaceBody",state.workspace);body?.classList.remove("r4-participants-view","r4-live-view","r4-analysis-view");if(body){body.innerHTML="";delete body.dataset.r5AnalysisReady;body.classList.remove("r5-comparative-analysis-view")}}document.body.style.overflow="";
+    state.hosted=[];state.managerOpen=false;try{state.participantsObserver?.disconnect?.()}catch(_){} state.participantsObserver=null;state.workspace?.classList.remove("is-open");if(state.workspace){const body=$("#r1WorkspaceBody",state.workspace);body?.classList.remove("r4-participants-view","r4-live-view");if(body){body.innerHTML="";delete body.dataset.r5AnalysisReady;body.classList.remove("r5-comparative-analysis-view")}}document.body.style.overflow="";
     document.body.classList.remove("r1-workspace-open","r5-premium-tool-open");state.premiumModuleKind=null;if(state.workspace)delete state.workspace.dataset.premiumTool;state.mapHome=!!returnToMap;
     if(returnToMap){document.body.classList.remove("r5-premium-tool-pending");state.premiumLaunchId=(state.premiumLaunchId||0)+1}
     if(returnToMap&&document.body.classList.contains("mor-organizer-shell")){
@@ -509,7 +510,7 @@
     document.body.classList.add("r5-premium-tool-pending");
     if(kind==="participants")openParticipantsModule(false);
     else if(kind==="live")openLiveModule(false);
-    else if(kind==="analysis")openStep(7,"ANÁLISIS COMPARATIVO");
+    else if(kind==="analysis")openStep(7,"ANÁLISIS DE CARRERA");
     else openResultsModule(false);
     const attach=()=>{
       if(state.premiumLaunchId!==launchId)return;
@@ -528,7 +529,7 @@
     if(state.premiumModuleKind!==kind||!state.workspace?.classList.contains("is-open"))return;
     const body=$("#r1WorkspaceBody",state.workspace),title=$("#r1WorkspaceTitle",state.workspace);
     if(!body)return;
-    const cfg={participants:["PARTICIPANTES","Invita, asigna y comprueba quién participa."],live:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS COMPARATIVO","Compara hasta cinco corredores, reproduce sus tracks y estudia parciales, desvíos y tiempos."]}[kind];
+    const cfg={participants:["PARTICIPANTES","Invita, asigna y comprueba quién participa."],live:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS DE CARRERA","Balizas, recorridos y rendimiento de los participantes."]}[kind];
     if(title)title.textContent=cfg[0];
     state.workspace.dataset.premiumTool=kind;
     let hero=body.querySelector(".r5-premium-tool-hero");
@@ -543,7 +544,7 @@
       if(!step)return;
       body.dataset.r5AnalysisReady="yes";
       body.classList.add("r5-comparative-analysis-view");
-      try{window.renderRaceAnalysis?.();window.openRaceAnalysisTab?.("tracks")}catch(error){console.warn("[MILITOPO R5] análisis comparativo",error)}
+      try{window.openRaceAnalysisTab?.("summary")}catch(error){console.warn("[MILITOPO R5] análisis comparativo",error)}
       setTimeout(()=>{try{window.dispatchEvent(new Event("resize"))}catch(_){}},130);
     }
   }
@@ -628,24 +629,9 @@
     openInjected(["m2EventHistoricalResults"],"RESULTADOS Y CLASIFICACIÓN",1);
     setTimeout(()=>{try{window.MILITOPO_V2_RESULTS_SET_VIEW?.("results")}catch(_){}},120);
   }
-  function decorateAnalysisModule(){
-    const body=$("#r1WorkspaceBody"),stack=$(".r1-module-stack",body),step=$("#step7",body);if(!body||!stack||!step)return false;
-    body.classList.add("r4-analysis-view");
-    let hub=$("#r4AnalysisHub",body);
-    if(!hub){
-      hub=document.createElement("section");hub.id="r4AnalysisHub";hub.className="r4-analysis-hub";
-      hub.innerHTML=`<div class="r4-analysis-hero"><div><span>ORGANIZACIÓN · POST-CARRERA</span><h2>REPRODUCTOR Y ANÁLISIS</h2><small>${currentEventName()}</small></div><b>MULTICORREDOR</b></div><div class="r4-analysis-metrics"><div><strong>HASTA 5</strong><span>CORREDORES</span></div><div><strong>00:00</strong><span>DESDE EL INICIO</span></div><div><strong>HORA REAL</strong><span>SEGÚN SALIDA</span></div><div><strong>1× · 2× · 4× · 10×</strong><span>VELOCIDAD</span></div></div><div class="r4-analysis-jumps"><button type="button" data-r4-analysis-tab="tracks">REPRODUCTOR</button><button type="button" data-r4-analysis-tab="summary">RESUMEN Y ANÁLISIS</button></div>`;
-      stack.parentNode.insertBefore(hub,stack);
-      hub.addEventListener("click",event=>{const tab=event.target.closest("[data-r4-analysis-tab]")?.dataset.r4AnalysisTab;if(!tab)return;try{window.openRaceAnalysisTab?.(tab)}catch(_){};const target=tab==="tracks"?$("#analysisPanelTracks",step):$("#analysisPanelSummary",step);target?.scrollIntoView?.({behavior:"smooth",block:"start"})});
-    }
-    try{window.renderRaceAnalysis?.();window.openRaceAnalysisTab?.("tracks")}catch(_){}
-    setTimeout(()=>{try{window.dispatchEvent(new Event("resize"))}catch(_){}},100);
-    return true;
-  }
   function openAnalysisModule(fromManager=false){
-    if(fromManager)state.managerModuleTitle="REPRODUCTOR Y ANÁLISIS";
-    const opened=openStep(7,"REPRODUCTOR Y ANÁLISIS");
-    if(opened!==false){setTimeout(decorateAnalysisModule,120);setTimeout(decorateAnalysisModule,320)}
+    if(fromManager)state.managerModuleTitle="ANÁLISIS DE CARRERA";
+    return openStep(7,"ANÁLISIS DE CARRERA");
   }
   function openHistory(){const btn=$("#m2OrganizerHistoryOpen");if(btn){btn.click();return}openInjected(["m2EventHistoricalResults"],"HISTÓRICO Y RESULTADOS",1)}
   function openProfile(){
