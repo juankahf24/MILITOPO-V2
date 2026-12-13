@@ -324,11 +324,74 @@ const approvalsInFlight = new Set();
 let approvalListKey = "";
 let approvalContext = "";
 
+function slotTime(slot){
+  if(!slot?.at)return "Manual";
+  return new Intl.DateTimeFormat("es-ES",{timeZone:slot.zone||"Europe/Madrid",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(slot.at);
+}
+function slotTargets(rows,at){
+  return rows.filter(r=>!r.startedAt && r.startSlot?.at && (!at || (r.startSlot.at===at &&
+    r.startSlot.attendance!=="absent" && r.startAuthorization?.status!=="approved")));
+}
+function slotTools(rows){
+  const timed=slotTargets(rows);
+  if(!timed.length)return "";
+  const eligible=slotTargetsForApproval(timed);
+  const groups=new Map();
+  for(const r of eligible)groups.set(r.startSlot.at,(groups.get(r.startSlot.at)||0)+1);
+  const attendanceCount=kind=>timed.filter(r=>r.startSlot.attendance===kind).length;
+  const summary="Presentes "+attendanceCount("present")+" · Ausentes "+attendanceCount("absent")+
+    " · Sin comprobar "+attendanceCount("waiting");
+  return `<div style="background:#dabe6a10;border:1px solid #dabe6a66;border-radius:14px;padding:12px;display:grid;gap:10px">
+    <strong>Turnos pendientes</strong><small>${summary}</small>
+    ${groups.size?`<select aria-label="Turno para autorizar" style="min-width:0;width:100%;font-size:16px;min-height:44px;padding:6px;border-radius:10px;border:1px solid #c9ab61;background:#13241a;color:#fff4d8" data-slot-choice>
+      ${[...groups].map(([at,count])=>`<option value="${at}">${esc(slotTime({at,zone:timed[0].startSlot.zone}))} · ${count}</option>`).join("")}</select>
+      <button type="button" data-slot-action="group">Autorizar turno</button>
+      <small>Excluye ausentes y autorizados. Cada corredor debe iniciar su recorrido a partir de su hora.</small>`:""}
+    <button type="button" data-slot-action="delay" style="background:#352f1d!important;border-color:#cda957!important;color:#ffe299!important">Retrasar salidas pendientes</button>
+    <small>El retraso incluye a los autorizados que siguen sin salir. Se conserva su autorización.</small></div>`;
+}
+function slotTargetsForApproval(rows){
+  return rows.filter(r=>r.startSlot.attendance!=="absent" && r.startAuthorization?.status!=="approved");
+}
+let slotBusy=false;
+async function changeSlots(button){
+  if(slotBusy || !canManage() || state.runStatus!=="active")return;
+  const {eventId,runId,panel}=state, action=button.dataset.slotAction;
+  const feedback=panel.querySelector("#m2StartFeedback");
+  const at=action==="group"?Number(panel.querySelector("[data-slot-choice]")?.value):null;
+  if(action==="group"&&!at)return;
+  const rows=slotTargets(participantRows().filter(r=>["ready","not_started"].includes(normalizedStatus(r))),at);
+  if(!rows.length)return;
+  let minutes=null;
+  if(!at){
+    const value=prompt("¿Cuántos minutos quieres retrasar las salidas pendientes?","5");
+    if(value===null)return;
+    minutes=Number(value);
+    if(!Number.isInteger(minutes)||minutes<1||minutes>1440){feedback.textContent="Indica de 1 a 1440 minutos.";return}
+  }
+  const msg=at?"¿Autorizar a "+rows.length+" participante(s) del turno de "+slotTime(rows[0].startSlot)+"?":
+    "¿Retrasar "+minutes+" min las "+rows.length+" salidas pendientes? Los que ya salieron conservan su tiempo.";
+  if(!confirm(msg))return;
+  slotBusy=true;button.disabled=true;feedback.textContent="Actualizando turnos…";
+  const current=()=>eventId===state.eventId&&runId===state.runId&&canManage();
+  try{
+    const svc=await services();
+    if(!current())return;
+    const expected=rows.map(r=>JSON.stringify([r.uid,r.startSlot.at]));
+    const {data}=await svc.callable("liveStartAuthorization",{eventId,expectedRunId:runId,action,at,minutes,expected});
+    if(current())feedback.textContent=(at?"Autorizaciones concedidas · ":"Salidas retrasadas · ")+data.count;
+  }catch(e){if(current())feedback.textContent=e.message||"Revisa el estado de las salidas."}
+  finally{slotBusy=false;button.disabled=false}
+}
+
 async function approveStart(event) {
+  const bulk=event.target.closest("[data-slot-action]");
+  if(bulk)return changeSlots(bulk);
   const button = event.target.closest("button[data-approve]");
   if (!button || button.disabled || !canManage()) return;
   const {eventId, runId} = state;
   const uid = button.dataset.approve;
+  if(state.participants[uid]?.startSlot?.attendance==="absent"&&!confirm("Figura como ausente. ¿Confirmas que puede salir?"))return;
   const key = JSON.stringify([eventId, runId, uid]);
   if (approvalsInFlight.has(key)) return;
   approvalsInFlight.add(key);
@@ -354,18 +417,21 @@ function renderApprovals(panel, rows) {
   }
   const list = section.hidden ? [] : rows.filter(row => ["ready", "not_started"].includes(normalizedStatus(row)));
   const priority = row => ({pending:0, approved:2}[row.startAuthorization?.status] ?? 1);
-  list.sort((a,b) => priority(a) - priority(b));
+  list.sort((a,b) => (a.startSlot?.at||0)-(b.startSlot?.at||0) || priority(a) - priority(b));
   section.dataset.requests = String(list.filter(row => priority(row) === 0).length);
-  const markup = list.map(row => {
+  const markup = slotTools(list)+list.map(row => {
     const approved = priority(row) === 2;
     const pending = priority(row) === 0;
     const busy = approvalsInFlight.has(JSON.stringify([state.eventId, state.runId, row.uid]));
     const name = row.displayName || row.username || row.participantId || row.uid;
-    return `<div class="m2-start-row"><div><strong>${esc(name)}</strong><small>${esc([row.participantId, row.routeId].filter(Boolean).join(" · "))} · ${approved ? "Autorizado" : pending ? "Solicita salir" : "Sin solicitud"}</small></div><button type="button" data-approve="${esc(row.uid)}" aria-label="Autorizar salida de ${esc(name)}" ${approved || busy ? "disabled" : ""}>${approved ? "✓ Autorizado" : busy ? "Autorizando…" : "Autorizar"}</button></div>`;
+    return `<div class="m2-start-row"><div><strong>${esc(name)}</strong>${row.startSlot?`<small style="display:block;color:#ffdc91">${esc(slotTime(row.startSlot))}${row.startSlot.delay?" · +"+row.startSlot.delay+" min":""} · ${({present:"Presente",absent:"Ausente",waiting:"Sin comprobar"})[row.startSlot.attendance]||""}</small>`:""}<small>${esc([row.participantId, row.routeId].filter(Boolean).join(" · "))} · ${approved ? "Autorizado" : pending ? "Solicita salir" : "Sin solicitud"}</small></div><button type="button" data-approve="${esc(row.uid)}" aria-label="Autorizar salida de ${esc(name)}" ${approved || busy ? "disabled" : ""}>${approved ? "✓ Autorizado" : busy ? "Autorizando…" : "Autorizar"}</button></div>`;
   }).join("") || "<p>No hay corredores pendientes de salida.</p>";
   if (markup !== approvalListKey || !panel.querySelector("#m2StartRows").hasChildNodes()) {
     approvalListKey = markup;
+    const oldChoice=panel.querySelector("[data-slot-choice]")?.value;
     panel.querySelector("#m2StartRows").innerHTML = markup;
+    const choice=panel.querySelector("[data-slot-choice]");
+    if(choice&&[...choice.options].some(o=>o.value===oldChoice))choice.value=oldChoice;
   }
 }
 
@@ -400,20 +466,20 @@ function render() {
   if (state.lastError) message.textContent = state.lastError;
   else if (!state.eventId) message.textContent = "Carga un evento para conectar el seguimiento V2.";
   else if (!state.runId) message.textContent = rows.length
-    ? `${rows.length} corredor${rows.length === 1 ? "" : "es"} autorizado${rows.length === 1 ? "" : "s"}. El seguimiento se activará al iniciar la carrera.`
+    ? `${rows.length} corredor${rows.length === 1 ? "" : "es"} inscrito${rows.length === 1 ? "" : "s"}. El seguimiento se activará al iniciar la carrera.`
     : (state.eventStatus === "published"
-      ? "Evento PUBLICADO. No hay corredores autorizados todavía."
-      : `Evento ${eventLabel}. No hay corredores autorizados todavía.`);
+      ? "Evento PUBLICADO. No hay corredores inscritos todavía."
+      : `Evento ${eventLabel}. No hay corredores inscritos todavía.`);
   else message.textContent = state.runStatus === "finished"
     ? "Carrera finalizada. Se conserva la última tabla recibida."
     : "Seguimiento conectado en tiempo real.";
 
   run.textContent = state.runId
     ? `Sesión: ${state.runId} · ${runLabel} · ${rows.length} participante${rows.length === 1 ? "" : "s"}`
-    : `Pre-salida · ${rows.length} corredor${rows.length === 1 ? "" : "es"} autorizado${rows.length === 1 ? "" : "s"}`;
+    : `Pre-salida · ${rows.length} corredor${rows.length === 1 ? "" : "es"} inscrito${rows.length === 1 ? "" : "s"}`;
 
   if (!state.runId && !rows.length) {
-    body.innerHTML = `<tr><td colspan="11">Todavía no hay corredores autorizados para el seguimiento.</td></tr>`;
+    body.innerHTML = `<tr><td colspan="11">Todavía no hay corredores inscritos para el seguimiento.</td></tr>`;
     syncClockTimer();
     return;
   }
