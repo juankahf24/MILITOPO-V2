@@ -7,6 +7,7 @@ function status(row){
   if(row.start==null)return "Sin salir";
   if(row.finish==null)return "En carrera";
   if(row.marks.length!==row.points.length||row.marks.includes("pending"))return "Pendiente de revisión";
+  if(row.courseFormat==="score")return "Válida";
   return row.marks.every(mark=>mark==="ok")?"Válida":"Tarjeta incompleta";
 }
 function duration(row){
@@ -26,11 +27,13 @@ function ranking(rows){
   }
   if(!groups.size)return "<p>La clasificación aparecerá cuando haya una tarjeta válida con salida y llegada.</p>";
   return [...groups].sort(([a],[b])=>a.localeCompare(b)).map(([route,group])=>{
-    group.sort((a,b)=>(a.finish-a.start)-(b.finish-b.start)||a.slot.localeCompare(b.slot));
+    const compare=(a,b)=>(b.score?.net||0)-(a.score?.net||0)||
+      (a.score?.tie==="controls"?(b.score?.hits||0)-a.score.hits:0)||(a.finish-a.start)-(b.finish-b.start);
+    group.sort((a,b)=>compare(a,b)||a.slot.localeCompare(b.slot,"es",{numeric:true}));
     let rank=0,last=null;
     return '<section><h3>Recorrido '+escape(route)+'</h3>'+group.map((row,i)=>{
-      const time=row.finish-row.start;if(last!==time){rank=i+1;last=time;}
-      return '<div class="mcf-row"><b>'+rank+'º · '+identity(row)+'</b><span>'+escape(row.slot)+' · '+duration(row)+'</span></div>';
+      if(!last||compare(row,last)){rank=i+1;last=row;}
+      return '<div class="mcf-row"><b>'+rank+'º · '+identity(row)+'</b><span>'+escape(row.slot)+' · '+(row.score?row.score.net+" pts · ":"")+duration(row)+'</span></div>';
     }).join("")+'</section>';
   }).join("");
 }
@@ -38,11 +41,28 @@ function markDrawing(pin){
   if(!Array.isArray(pin?.holes))return "";
   return '<svg viewBox="-8 -8 16 16" aria-label="Patrón de '+escape(pin.id)+'" role="img">'+pin.holes.filter(h=>Number.isFinite(h.x)&&Number.isFinite(h.y)).map(h=>'<circle cx="'+h.x+'" cy="'+h.y+'" r=".65"/>').join("")+'</svg>';
 }
+function planned(row,zone){
+  if(!row.plannedAt)return "Salida manual";
+  return "Prevista · "+new Intl.DateTimeFormat("es-ES",{timeZone:zone,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(row.plannedAt);
+}
+function scheduling(row,zone){
+  const attendance={present:"Presente",absent:"Ausente",waiting:"Sin comprobar"}[row.attendance];
+  const info=[planned(row,zone),attendance];
+  if(row.start!=null){
+    info.push("Real "+new Intl.DateTimeFormat("es-ES",{timeZone:zone,timeStyle:"medium"}).format(row.start*1000));
+    if(row.plannedAt){
+      const seconds=row.start-row.plannedAt/1000,n=Math.abs(seconds);
+      info.push(seconds===0?"Puntual":(seconds>0?"Retraso ":"Adelanto ")+Math.floor(n/60)+" min "+n%60+" s");
+    }
+  }
+  return escape(info.filter(Boolean).join(" · "));
+}
 export function openClassicFinish({eventId,call,isCurrent}){
   if(document.querySelector(".mcf-dialog"))return;
   const dialog=document.createElement("dialog");dialog.className="mcf-dialog";dialog.setAttribute("aria-labelledby","mcf-title");
   dialog.innerHTML='<header><div><small>CONTROL DE META</small><h2 id="mcf-title">Tarjetas clásicas</h2></div><button type="button" data-close aria-label="Cerrar">×</button></header><main></main><p data-status role="status"></p>';
   const main=dialog.querySelector("main"),note=dialog.querySelector("[data-status]"),opener=document.activeElement;
+  let zone,scheduleVersion;
   let rows=[],pins=new Map(),mode="cards",editing=null,busy=false,dirty=false;
   const current=()=>dialog.open&&isCurrent();
   function valid(){if(current())return true;dialog.close();return false;}
@@ -54,7 +74,7 @@ export function openClassicFinish({eventId,call,isCurrent}){
   function list(){
     editing=null;dirty=false;
     main.innerHTML='<nav><button data-tab="cards" aria-pressed="'+(mode==="cards")+'">Participantes</button><button data-tab="rank" aria-pressed="'+(mode==="rank")+'">Clasificación</button></nav>'+
-      (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+identity(r)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
+      (mode==="rank"?ranking(rows):rows.map((r,i)=>'<button data-row="'+i+'" class="mcf-row"><b>'+identity(r)+'</b><span>'+escape(r.slot)+' · '+escape(r.route)+' · '+status(r)+'</span><span style="color:#f3d787">'+scheduling(r,zone)+'</span></button>').join("")||"<p>No hay participantes confirmados.</p>")+
       '<button data-refresh>Actualizar lista</button><button class="mcf-save" data-review-final>Revisar cierre oficial</button>';
   }
   async function load(){
@@ -63,7 +83,8 @@ export function openClassicFinish({eventId,call,isCurrent}){
     try{
       const data=await call("orientationClassicFinish",{eventId,action:"list"});
       if(!valid())return;
-      rows=data.rows.sort((a,b)=>a.slot.localeCompare(b.slot,"es",{numeric:true}));pins=new Map(data.pins.map(a=>[a.control,a.pin]));
+      zone=data.timeZone||"Europe/Madrid";scheduleVersion=data.scheduleVersion;
+      rows=data.rows.sort((a,b)=>(a.plannedAt||0)-(b.plannedAt||0)||a.slot.localeCompare(b.slot,"es",{numeric:true}));pins=new Map(data.pins.map(a=>[a.control,a.pin]));
       dialog.querySelector("h2").textContent=data.name;note.textContent="";list();
     }catch(error){if(current()){note.textContent=error.message||"No se pudo cargar la carrera.";main.innerHTML='<button data-refresh>Reintentar</button>';}}
     finally{busy=false;}
@@ -97,8 +118,8 @@ export function openClassicFinish({eventId,call,isCurrent}){
   function card(row){
     editing=row;dirty=false;note.textContent="";
     const timeField=(key,label)=>'<label>'+label+'<span class="mcf-time"><input type="datetime-local" step="1" data-time="'+key+'" value="'+localValue(row[key])+'"><button type="button" data-now="'+key+'">Ahora</button></span></label>';
-    main.innerHTML='<button data-back>Volver a participantes</button><h3>'+identity(row)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><form>'+
-      timeField("start","Salida")+timeField("finish","Llegada")+'<fieldset><legend>'+(row.courseFormat==="score"?"Score · solo las correctas suman. Revisa también las vacías.":row.courseFormat==="free"?"Orden libre · revisa por código":"Corrección por orden de recorrido")+'</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
+    main.innerHTML='<button data-back>Volver a participantes</button><h3>'+identity(row)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><p style="color:#f3d787">'+scheduling(row,zone)+'</p><small>La previsión usa '+escape(zone)+'. Registra las horas reales en la hora local del dispositivo. Solo estas cuentan para el resultado.</small><form>'+
+      timeField("start","Salida real")+timeField("finish","Llegada real")+'<fieldset><legend>'+(row.courseFormat==="score"?"Score · solo las correctas suman. Revisa también las vacías.":row.courseFormat==="free"?"Orden libre · revisa por código":"Corrección por orden de recorrido")+'</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
       row.points.map((id,i)=>'<label class="mcf-mark"><span>'+(["score","free"].includes(row.courseFormat)?"":String(i+1)+' · ')+escape(id)+(row.scoreRules?' · '+Number(row.scoreRules.points[id])+' pts':'')+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Baliza '+escape(id)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
       '</fieldset><button type="submit" class="mcf-save">Guardar tarjeta</button></form>';
     const form=main.querySelector("form");
@@ -109,11 +130,12 @@ export function openClassicFinish({eventId,call,isCurrent}){
       const read=k=>{const value=form.querySelector('[data-time="'+k+'"]').value;if(value&&row[k]!=null&&value===localValue(row[k]))return row[k];return value?Math.floor(new Date(value).getTime()/1000):null;};
       const start=read("start"),finish=read("finish"),marks=[...form.querySelectorAll("[data-mark]")].map(s=>s.value);
       if(finish!==null&&(start===null||finish<start)){note.textContent="Comprueba la salida y la llegada.";return;}
+      if(row.attendance==="absent"&&row.start==null&&start!=null&&!confirm("Figura como ausente. ¿Confirmas que ha tomado la salida?"))return;
       busy=true;main.inert=true;note.textContent="Guardando…";
       try{
-        const result=await call("orientationClassicFinish",{action:"save",eventId,uid:row.uid,version:row.version,start,finish,marks});
+        const result=await call("orientationClassicFinish",{action:"save",scheduleVersion,eventId,uid:row.uid,version:row.version,start,finish,marks});
         if(!valid())return;
-        Object.assign(row,{start,finish,marks,version:result.version});list();note.textContent="Tarjeta guardada.";
+        Object.assign(row,{start,finish,marks,version:result.version,score:result.score});list();note.textContent="Tarjeta guardada.";
       }catch(error){if(current())note.textContent=(error.message||"No se pudo guardar.")+(String(error.code||"").endsWith("aborted")?" Vuelve a participantes y pulsa Actualizar lista.":"");}
       finally{busy=false;main.inert=false;}
     };

@@ -40,6 +40,7 @@ async function download(){
   if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="score"?4:result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
   if(header?.courseFormat==="free"&&result.courseFormat!=="free")throw new Error("Actualiza getOrientationPackageRoster antes de imprimir el orden libre.");
   if((header?.courseFormat==="score"||result.courseFormat==="score")&&(!result.scoreRules||result.courseFormat!=="score"))throw new Error("Actualiza getOrientationPackageRoster antes de imprimir Score.");
+  if(result.punchMethod==="classic"&&!Number.isInteger(result.scheduleVersion))throw Error("Actualiza getOrientationPackageRoster en Firebase para imprimir los turnos.");
   publishedDesign=result;
   roster=result.participants||[];if(!roster.length)throw new Error('No hay participantes confirmados.');
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;
@@ -58,7 +59,7 @@ async function download(){
 }
 function confirmClosure(review){
  return new Promise(resolve=>{
-  dialog.innerHTML=`<section class="mp-package-card"><small>CIERRE DE INSCRIPCIONES</small><h1 id="mp-package-title">¿Cerrar participantes?</h1><div class="mp-close-stats"><article><strong>${Number(review.participantCount)||0}</strong><span>Confirmados con recorrido</span></article><article><strong>${Number(review.pendingCount)||0}</strong><span>Invitaciones sin responder</span></article></div><p>Las invitaciones pendientes quedarán bloqueadas. No podrás añadir ni retirar participantes. El ZIP incluirá únicamente a los participantes confirmados con su recorrido.</p>${header?.punchMethod==="classic"?"<p>Al confirmar, se preparará la descarga con los planos y tarjetas personales.</p>":""}<p>Este cierre no inicia ni finaliza la carrera. Revisa la tabla antes de confirmar; no hay opción de reabrir las inscripciones.</p><button class="mp-close-danger" data-accept-close>SÍ, CERRAR PARTICIPANTES</button><button class="mp-close-cancel" data-cancel-close>VOLVER A REVISAR</button></section>`;
+  dialog.innerHTML=`<section class="mp-package-card"><small>CIERRE DE INSCRIPCIONES</small><h1 id="mp-package-title">¿Cerrar participantes?</h1><div class="mp-close-stats"><article><strong>${Number(review.participantCount)||0}</strong><span>Confirmados con recorrido</span></article><article><strong>${Number(review.pendingCount)||0}</strong><span>Invitaciones sin responder</span></article></div><p>Las invitaciones pendientes quedarán bloqueadas. No podrás añadir ni retirar participantes. El ZIP incluirá únicamente a los participantes confirmados con su recorrido.</p>${header?.punchMethod==="classic"?"<p>Después del cierre, puedes asignar las horas en 04 Turnos de salida e imprimir en 05 Paquete del organizador.</p>":""}<p>Este cierre no inicia ni finaliza la carrera. Revisa la tabla antes de confirmar; no hay opción de reabrir las inscripciones.</p><button class="mp-close-danger" data-accept-close>SÍ, CERRAR PARTICIPANTES</button><button class="mp-close-cancel" data-cancel-close>VOLVER A REVISAR</button></section>`;
   dialog.querySelector('[data-accept-close]').onclick=()=>resolve(true);
   const cancel=dialog.querySelector('[data-cancel-close]');cancel.onclick=()=>resolve(false);cancel.focus();
  });
@@ -75,9 +76,7 @@ async function closeRegistration(){
    await call('closeOrientationRegistration',{eventId:id,confirmationToken:review.confirmationToken});
   }
   if(header?.punchMethod==="classic"){
-   closeDialog();
-   if(id!==currentId())return;
-   await download();
+   screen('Participantes cerrados','En Gestionar carrera, guarda los horarios en 04 Turnos de salida. Después descarga las tarjetas en 05 Paquete del organizador. Si prefieres salida manual, puedes ir al 05 directamente.',{done:true});
    return;
   }
   screen('Participantes cerrados','Descarga el ZIP desde Gestionar carrera. Después abre LIVE para iniciar cuando comience la actividad.',{error:true});dialog.querySelector('button').textContent='VOLVER A LA CARRERA';
@@ -118,7 +117,7 @@ function registrationHtml(){
  const removed=review.members.length-active.length;
  const name=row=>row.displayName||row.targetDisplayName||(row.username?'@'+row.username:'')||(row.targetUsername?'@'+row.targetUsername:'')||row.email||row.targetEmail||row.uid||row.id;
  return `<header class="mp-close-heading"><small>REVISIÓN FINAL DE INSCRIPCIONES</small><h2>${closed?'Participantes cerrados':'Cerrar participantes'}</h2><p>Comprueba quién correrá y qué recorrido tiene asignado antes de habilitar el paquete del organizador.</p></header>${review.error?`<p role="alert">${esc(review.error)}</p>`:!loaded?'<p role="status">Comprobando participantes e invitaciones…</p>':`<div class="mp-close-stats"><article><strong>${active.length}</strong><span>Participantes confirmados</span></article><article><strong>${pending.length}</strong><span>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</span></article></div><h3>Participantes y recorridos</h3><div class="mp-close-table"><table><thead><tr><th>Participante</th><th>Plaza</th><th>Recorrido</th></tr></thead><tbody>${active.length?active.map(m=>`<tr><td>${esc(name(m))}${m.username&&m.displayName?`<br><small>@${esc(m.username)}</small>`:''}</td><td>${esc(m.participantId||m.webParticipantId||'Sin asignar')}</td><td>${esc(m.routeId||m.courseId||'Sin asignar')}</td></tr>`).join(''):'<tr><td colspan="3">Todavía no hay participantes confirmados.</td></tr>'}</tbody></table></div><h3>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</h3><div class="mp-close-table"><table><thead><tr><th>Usuario</th><th>Estado</th></tr></thead><tbody>${pending.length?pending.map(i=>`<tr><td>${esc(name(i))}</td><td>${closed?'Bloqueada por cierre':'Sin responder'}</td></tr>`).join(''):'<tr><td colspan="2">No quedan invitaciones pendientes.</td></tr>'}</tbody></table></div>${removed?`<p>${removed} participante(s) retirado(s): quedan fuera del ZIP.</p>`:''}`}
- <div class="mp-close-warning"><strong>${closed?'Inscripciones bloqueadas':'Qué ocurrirá al cerrar'}</strong><p>No se podrán añadir ni retirar participantes. Las invitaciones sin responder ya no podrán aceptarse. El ZIP incluirá a los participantes confirmados con recorrido; la carrera seguirá publicada hasta que la inicies.</p></div><button class="mp-close-danger" data-close-registration ${closed||!loaded||!active.length||header?.status!=='published'||running?'disabled':''}>${closed?'🔒 PARTICIPANTES CERRADOS':'CERRAR PARTICIPANTES'}</button>${closed&&header?.punchMethod==='classic'?'<p>Descarga tus tarjetas en Gestionar carrera → Paquete del organizador.</p>':closed?'<p>Descarga el ZIP desde Gestionar carrera → Paquete del organizador.</p><button class="mp-live-shortcut" data-open-live>IR A LIVE PARA INICIAR →</button>':''}`;
+ <div class="mp-close-warning"><strong>${closed?'Inscripciones bloqueadas':'Qué ocurrirá al cerrar'}</strong><p>No se podrán añadir ni retirar participantes. Las invitaciones sin responder ya no podrán aceptarse. El ZIP incluirá a los participantes confirmados con recorrido; la carrera seguirá publicada hasta que la inicies.</p></div><button class="mp-close-danger" data-close-registration ${closed||!loaded||!active.length||header?.status!=='published'||running?'disabled':''}>${closed?'🔒 PARTICIPANTES CERRADOS':'CERRAR PARTICIPANTES'}</button>${closed&&header?.punchMethod==='classic'?'<p>En Gestionar carrera, configura 04 Turnos de salida si quieres imprimir las horas. Descarga las tarjetas en 05 Paquete del organizador.</p>':closed?'<p>Descarga el ZIP desde Gestionar carrera → Paquete del organizador.</p><button class="mp-live-shortcut" data-open-live>IR A LIVE PARA INICIAR →</button>':''}`;
 }
 function refreshControls(){
  const closed=header?.registrationClosed===true&&eventId===currentId();
@@ -159,10 +158,14 @@ async function openFinish(id){
  const uid=globalThis.MILITOPO_V2_AUTH?.uid;
  const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
  if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
- const {openClassicFinish}=await import("./classic-finish.js?v=2.1.17");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.24");
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
-globalThis.MILITOPO_PACKAGE=Object.freeze({ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
+function checkPrintedGrid(design){
+ if(design.eventId!==currentId()||!ready()||(header.startGridVersion||0)!==design.scheduleVersion)
+   throw Error("La carrera o los turnos han cambiado. Vuelve a descargar el paquete actualizado.");
+}
+globalThis.MILITOPO_PACKAGE=Object.freeze({checkPrintedGrid,ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
 installStyle();setInterval(watchEvent,1200);watchEvent();
 
 globalThis.addEventListener("militopo:v2-auth-ready",()=>{finishDialog?.close();unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});
