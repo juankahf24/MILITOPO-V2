@@ -432,3 +432,8 @@ body:has(#mpStartGrid[open]) {overflow:hidden}
   #mpStartGrid header p,#mpStartGrid header small {display:none}
   #mpStartGrid footer {padding-block:4px}
 }
+
+#militopoPremiumHome .mp-step[data-management-kind="field"] .mp-step-actions button {flex-basis:100%}
+#militopoPremiumHome .mp-step .mp-step-actions button.mp-field-download:enabled {
+  background:#284b39!important;color:#d4fcdf!important;border-color:#76cf9480!important;
+}
