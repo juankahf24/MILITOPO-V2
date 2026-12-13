@@ -49,6 +49,7 @@ function publishOrganizerResults() {
   const eventId = String(state.eventId || currentEventId() || "").trim();
   globalThis.MILITOPO_V2_ORGANIZER_RESULTS = {
     eventId,
+    error: state.error,
     rows: state.rows.map(row => ({ ...row })),
     updatedAt: Date.now()
   };
@@ -87,6 +88,7 @@ async function loadOrganizerPlaybackResult(input = {}) {
 }
 
 globalThis.MILITOPO_V2_LOAD_ORGANIZER_PLAYBACK_RESULT = loadOrganizerPlaybackResult;
+globalThis.MILITOPO_REPORT_CLASSIFICATION = id => canManage() && id===state.eventId && state.classification?.eventId===id ? state.classification : null;
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>'"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[ch]));
@@ -369,7 +371,8 @@ async function loadClassification(force = false) {
     if (typeof svc.callable !== "function") throw new Error("Backend de clasificación no disponible.");
     const response = await svc.callable("getEventClassification", { eventId, clientVersion:"v2-h5-classification-20260925" });
     if (token !== state.classToken || eventId !== currentEventId()) return;
-    state.classification = response?.data || null;
+    state.classification = response?.data ? {...response.data,eventId} : null;
+    globalThis.dispatchEvent(new CustomEvent("militopo:report-ranks",{detail:{eventId}}));
     state.classError = "";
   } catch (error) {
     if (token !== state.classToken) return;
@@ -495,7 +498,9 @@ async function bindResults(force = false) {
   render();
   try {
     const { firestore } = await services();
+    if(state.bindingKey!==key||currentEventId()!==eventId)return;
     state.unsubscribe = onSnapshot(collection(firestore, "events", eventId, "results"), snap => {
+      if(state.bindingKey!==key||currentEventId()!==eventId)return;
       // Una revisión GPS recién publicada invalida el reproductor cacheado.
       for (const changed of snap.docChanges()) organizerPlaybackCache.delete(`${eventId}:${changed.doc.id}`);
       state.rows = snap.docs.map(d => ({ id:d.id, ...(d.data() || {}) }));
@@ -504,6 +509,7 @@ async function bindResults(force = false) {
       render();
       loadClassification(false);
     }, error => {
+      if(state.bindingKey!==key)return;
       console.error("[MILITOPO H2] resultados", error);
       state.rows = [];
       state.error = String(error?.message || "No se pudieron consultar los resultados de Firestore.");
