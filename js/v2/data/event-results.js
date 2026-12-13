@@ -57,6 +57,7 @@ function publishOrganizerResults() {
 }
 
 function safePlaybackPoint(raw) {
+  if([raw?.lat,raw?.lng??raw?.lon,raw?.at].some(v=>!["number","string"].includes(typeof v)||!String(v).trim()))return null;
   const lat = Number(raw?.lat), lng = Number(raw?.lng ?? raw?.lon), at = Number(raw?.at), seq = Number(raw?.seq);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(at)) return null;
   if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || at <= 0) return null;
@@ -80,7 +81,18 @@ async function loadOrganizerPlaybackResult(input = {}) {
     : collection(resultRef, "trackChunks"));
   const chunks = chunksSnap.docs.map(row => ({ index: Math.max(0, Number(row.data()?.index || 0)), points: Array.isArray(row.data()?.points) ? row.data().points : [] })).sort((a,b) => a.index - b.index);
   const track = [];
-  for (const chunk of chunks) for (const raw of chunk.points) { const point = safePlaybackPoint(raw); if (point) track.push(point); }
+  let gap=false,previous=null;
+  for (const chunk of chunks) {
+    if(!chunk.points.length||(previous!==null&&chunk.index!==previous+1))gap=true;
+    previous=chunk.index;
+    for (const raw of chunk.points) {
+      const point=safePlaybackPoint(raw);
+      if(!point){gap=true;continue}
+      if(gap)point.breakBefore=true;
+      track.push(point);
+      gap=false;
+    }
+  }
   track.sort((a,b) => (a.seq - b.seq) || (a.at - b.at));
   const payload = { ok:true, eventId, runnerUid, result:{ id: resultSnap.id, ...(resultSnap.data() || {}) }, track };
   organizerPlaybackCache.set(cacheKey, payload);
