@@ -86,7 +86,7 @@ function aggregate(rows,design,official,config){
     const ids=r.routePoints?.length?controls(r.routePoints):def?.ids||[];
     const meta=catalog.get(route);
     const outcome=status(r);
-    const person={name:r.displayName||r.participantName||(r.username?"@"+r.username:r.participantId)||"Sin nombre",route,outcome,
+    const person={uid:r.runnerUid||r.id,pid:r.participantId,name:r.displayName||r.participantName||(r.username?"@"+r.username:r.participantId)||"Sin nombre",route,outcome,
       rank:ranks.get(r.runnerUid||r.id),duration:r.durationMs,official:r.officialDurationMs,score:r.score?.net,
       distance:paper?null:r.trackDistanceM};
     people.push(person);
@@ -117,10 +117,11 @@ function aggregate(rows,design,official,config){
       const valid=kind==="hit"&&positive(at)&&(!positive(start)||at>=start)&&(!positive(end)||at<=end);
       const ms=valid&&positive(from)&&at>from?at-from:null;
       const key=prev+" → "+id;
-      person.splits.push({key,kind,ms});
+      const split={key,kind,ms,from,to:at,origin:prev,destination:id};
+      person.splits.push(split);
       if(ms){
         if(!legs.has(key))legs.set(key,[]);
-        legs.get(key).push({ms,person});
+        legs.get(key).push({ms,person,split});
       }
       from=valid?at:null;
       prev=id;
@@ -132,9 +133,8 @@ function aggregate(rows,design,official,config){
   for(const c of routesList)Object.assign(c,summary(c.people));
   const segments=[...legs].map(([id,list])=>{
     list.sort((a,b)=>a.ms-b.ms);
-    const n=list.length,low=list[0].ms,mid=Math.floor(n/2);
-    return {id,list,n,low,gap:list[n-1].ms-low,mean:avg(list.map(row=>row.ms)),
-      median:(list[mid].ms+list[Math.floor((n-1)/2)].ms)/2};
+    const n=list.length,low=list[0].ms;
+    return {id,list,n,gap:list[n-1].ms-low};
   }).sort(order);
   const spread=segments.filter(x=>x.n>=3).sort((a,b)=>b.gap-a.gap)[0];
   return {paper,format,score,points,courses:routesList,people,spread,segments,...summary(people)};
@@ -191,14 +191,86 @@ function routeList(d){
 }
 function line(name,val){return `<div class="a6-line"><span>${esc(name)}</span><b>${esc(val)}</b></div>`;}
 function comparisons(d,tab){
-  if(tab==="splits")return note("Tiempos de paso sin penalizaciones. Si falta una hora, el tramo queda sin tiempo.")+
-    d.people.map(p=>`<details class="a6-card"><summary><span>${esc(p.name)}</span><small>${esc(p.route)}</small><b>${time(p.duration)}</b></summary>
-    <div class="a6-body">${p.splits.map(x=>line(x.key,x.kind==="hit"?time(x.ms):labels[x.kind])).join("")||note("Sin salida")}</div></details>`).join("");
-  if(!d.segments.length)return note("No hay dos fichajes consecutivos con horas verificables.");
-  return note("Solo se comparan los mismos puntos en el mismo sentido. Se incluyen tramos válidos de quienes abandonaron.")+
-    d.segments.map(x=>`<details class="a6-card"><summary><span>${esc(x.id)}</span><small>${x.n} tiempos</small><b>${time(x.low)}</b></summary>
-    <div class="a6-body">${line("Media",time(x.mean))}${line("Mediana",time(x.median))}
-    ${x.list.map(({person,ms})=>line(person.name+" · "+person.route,time(ms)+(ms>x.low?" (+"+time(ms-x.low)+")":" · Mejor"))).join("")}</div></details>`).join("");
+  const splits=tab==="splits";
+  return note(splits?"Tiempos sin penalizaciones. Abre un participante para ver sus tramos.":"Mismos controles y sentido. Se incluyen tramos válidos de quienes abandonaron.")+
+    `<div class="a6-filter">
+    <input type="search" aria-label="Buscar por nombre o baliza" placeholder="Nombre o baliza" autocomplete="off">
+    <select aria-label="Recorrido"><option value="">Todos los recorridos</option>${d.courses.map(c=>`<option value="${esc(c.id)}">${esc(c.id)}</option>`).join("")}</select>
+    <select aria-label="Ordenar por"><option value="label">${splits?"Nombre":"Tramo"}</option><option value="time">${splits?"Tiempo real":"Mejor tiempo"}</option>${splits?"":'<option value="gap">Diferencia</option><option value="size">Participantes</option>'}</select>
+    <button type="button" aria-label="Cambiar orden">↑ Ascendente</button></div>
+    <small role="status"></small><div class="a6-list"></div>`;
+}
+const clean=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+function bindComparisons(panel,d,tab,ctx){
+  const splits=tab==="splits",box=panel.querySelector(".a6-filter");
+  const search=box.querySelector("input"),[course,sort]=box.querySelectorAll("select"),orderButton=box.querySelector("button");
+  const list=panel.querySelector(".a6-list"),counter=box.nextElementSibling;
+  let direction=1;
+  function refresh(){
+    const term=clean(search.value.trim());
+    const match=p=>(!course.value||course.value===p.route);
+    const named=p=>clean(p.name+" "+(p.pid||"")).includes(term);
+    const rows=[];
+    if(splits){
+      for(const p of d.people){
+        if(!match(p))continue;
+        const items=named(p)?p.splits:p.splits.filter(x=>clean(x.key).includes(term));
+        if(!items.length&&!named(p))continue;
+        rows.push({label:p.name,time:p.duration,detail:p.route,items:items.map(split=>({split,person:p,ms:split.ms}))});
+      }
+    }else{
+      for(const seg of d.segments){
+        const byCode=clean(seg.id).includes(term);
+        const items=seg.list.filter(x=>match(x.person)&&(byCode||named(x.person)));
+        const n=items.length;
+        if(!n)continue;
+        const mid=Math.floor(n/2);
+        rows.push({label:seg.id,time:items[0].ms,size:n,gap:items[n-1].ms-items[0].ms,items,
+          mean:avg(items.map(x=>x.ms)),median:(items[mid].ms+items[Math.floor((n-1)/2)].ms)/2,detail:n+(n===1?" tiempo":" tiempos")});
+      }
+    }
+    const key=sort.value;
+    rows.sort((a,b)=>{
+      const labels=a.label.localeCompare(b.label,"es",{numeric:true});
+      if(key==="label")return direction*labels;
+      if(key==="time"&&positive(a.time)!==positive(b.time))return positive(a.time)?-1:1;
+      return direction*(a[key]-b[key])||labels;
+    });
+    counter.textContent=rows.length?(splits?"Participantes":"Tramos")+" · "+rows.length+(splits?"":" · Mejor tiempo de la selección"):"Sin coincidencias para estos filtros.";
+    list.innerHTML=rows.map((r,i)=>`<details class="a6-card" data-row="${i}"><summary><span>${esc(r.label)}</span><small>${esc(r.detail)}</small><b>${time(r.time)}</b></summary></details>`).join("");
+    for(const card of list.children)card.ontoggle=()=>{
+      if(!card.open||!list.contains(card))return;
+      for(const other of list.querySelectorAll("details[open]"))if(other!==card)other.open=false;
+      if(card.querySelector(".a6-body"))return;
+      const row=rows[card.dataset.row],items=row.items;
+      const body=document.createElement("div");body.className="a6-body";
+      const selectable=!splits&&items.length>1;
+      body.innerHTML=(splits?"":line("Media",time(row.mean))+line("Mediana",time(row.median))+line("Diferencia máxima",row.gap?time(row.gap):"00:00:00"))+
+        (selectable?'<button class="a6-compare" type="button" disabled>Marca de 2 a 10 para comparar</button>':"")+
+        (items.map(({split,person,ms},i)=>{
+          const name=splits?split.key:person.name+" · "+person.route;
+          const val=ms?time(ms)+(splits?"":ms===row.time?" · Mejor":" · +"+time(ms-row.time)):split.kind==="hit"?"Sin tiempo":labels[split.kind];
+          return `<div class="a6-leg">${selectable?`<input type="checkbox" aria-label="Comparar ${esc(name)}" value="${i}">`:""}<span>${esc(name)}<b>${esc(val)}</b></span>${ms?`<button type="button" data-leg="${i}" aria-label="Ver tramo de ${esc(person.name)} · ${esc(split.key)}">▶ Ver tramo</button>`:""}</div>`;
+        }).join("")||note("Sin salida"));
+      const checked=()=>[...body.querySelectorAll("input:checked")];
+      const compare=body.querySelector(".a6-compare");
+      body.onchange=()=>{
+        const n=checked().length;
+        for(const c of body.querySelectorAll("input"))c.disabled=n>=10&&!c.checked;
+        compare.disabled=n<2;
+        compare.textContent=n<2?"Marca de 2 a 10 para comparar":"▶ Comparar "+n+" corredores";
+      };
+      body.onclick=e=>{
+        const btn=e.target.closest("button");if(!btn)return;
+        const chosen=btn===compare?checked().map(c=>items[c.value]):[items[btn.dataset.leg]];
+        ctx.play(chosen);
+      };
+      card.append(body);
+    };
+  }
+  search.oninput=refresh;course.onchange=sort.onchange=refresh;
+  orderButton.onclick=()=>{direction*=-1;orderButton.textContent=direction===1?"↑ Ascendente":"↓ Descendente";refresh()};
+  refresh();
 }
 let map;
 function release(){map?.remove();map=null;}
@@ -229,6 +301,7 @@ function draw(panel,tab,ctx){
   panel.innerHTML=`<section class="a6"><header><small>${mode} · ${d.paper?"Pinzas":"Móvil"} · ${d.courses.length} recorridos</small><h2>${esc(title)}</h2></header>
   ${!d.total?note(ctx.error||"Sin resultados disponibles. Comprueba la conexión y la carrera seleccionada."):
     tab==="summary"?overview(d):tab==="controls"?pointList(d):tab==="courses"?routeList(d):comparisons(d,tab)}</section>`;
+  if(d.total&&(tab==="segments"||tab==="splits"))return bindComparisons(panel,d,tab,ctx);
   panel.querySelectorAll("details").forEach(el=>el.ontoggle=()=>{
     if(!el.isConnected||!panel.contains(el))return;
     if(el.open){
