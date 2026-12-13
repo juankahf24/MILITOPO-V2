@@ -4,7 +4,7 @@ const {randomBytes} = require("node:crypto");
 // Only the organizer can read the reusable secret. No token is stored in
 // members, invitations, audit logs, or the event document visible to runners.
 function createRaceLink({db, FieldValue, HttpsError, requireVerified, cleanEventId,
-  assertManagerForEvent, loadRouteCatalog, assignInvitedRunner, appendInvitationAudit}) {
+  assertManagerForEvent, loadRouteCatalog, assignInvitedRunner, appendInvitationAudit, removePlan}) {
   const invalid = () => new HttpsError("not-found", "El enlace ya no está activo. Pide otro a la organización.");
   return async request => {
     const identity = requireVerified(request);
@@ -32,7 +32,7 @@ function createRaceLink({db, FieldValue, HttpsError, requireVerified, cleanEvent
       }
       if (action === "disable") {
         tx.delete(linkRef);
-        return {disabled:true};
+        return {disabled:true,cleanup:current.plan?.key};
       }
       if (!publication || header.status !== "published" || header.registrationClosed === true)
         throw new HttpsError("failed-precondition", "Esta carrera no admite inscripciones en este momento.");
@@ -40,7 +40,7 @@ function createRaceLink({db, FieldValue, HttpsError, requireVerified, cleanEvent
         if (active) return {secret: current.secret};
         const key = randomBytes(32).toString("hex");
         tx.set(linkRef, {secret:key, publication, ownerUid:header.ownerUid, createdBy:uid, createdAt:FieldValue.serverTimestamp()});
-        return {secret:key, created:true};
+        return {secret:key, created:true,cleanup:current?.plan?.key};
       }
       const member = await tx.get(memberRef);
       if (member.exists && (member.data().status || "active") !== "active")
@@ -89,6 +89,8 @@ function createRaceLink({db, FieldValue, HttpsError, requireVerified, cleanEvent
       }
       return {...info, joined:true, invitationId:ref.id, routeId:assignment.routeId, participantId:assignment.participantId};
     });
+    if(result.cleanup)await removePlan(result.cleanup);
+    delete result.cleanup;
     if (result.created || result.disabled || result.invitationId) {
       const audit = result.created ? "RACE_LINK_CREATED" : result.disabled ? "RACE_LINK_DISABLED" : "RACE_LINK_ACCEPTED";
       await appendInvitationAudit(audit, uid, {eventId, invitationId:result.invitationId || null});

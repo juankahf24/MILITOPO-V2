@@ -27,6 +27,12 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
     return {uid:member.uid, username:member.username, displayName:member.displayName, slot:member.participantId,
       route:member.routeId, courseFormat,points,scoreRules:courseFormat==="score"?require("./score").routeRules(header.scoreRules,points):null};
   }
+  function provisional(runner,record){
+    if(runner.courseFormat!=="score"||record.start==null||record.finish==null||
+       record.marks.length!==runner.points.length||record.marks.includes("pending"))return null;
+    return require("./score").calculateScore(runner.scoreRules,runner.points,
+      runner.points.filter((_,i)=>record.marks[i]==="ok"),(record.finish-record.start)*1000);
+  }
   function empty() {return {version:0,start:null,finish:null,marks:[]};}
   function time(value) {
     if(value===null)return null;
@@ -64,9 +70,13 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
             resultIncompleteCount:review.counts.invalid+review.counts.withdrawn,resultNotStartedCount:review.counts.absent});
           return {official:true};
         }
-        return {name:header.eventName||ref.id,rows,pins:header.classicPunchAssignments||[]};
+        const grid=await require("./start-grid").paperGrid(tx,ref,header,registered,HttpsError);
+        for(const row of rows)Object.assign(row,grid.byUid.get(row.uid),{score:provisional(row,row)});
+        return {name:header.eventName||ref.id,scheduleVersion:grid.version,timeZone:grid.zone,rows,pins:header.classicPunchAssignments||[]};
       }
       if(data.action!=="save"||typeof data.uid!=="string"||!data.uid||data.uid.length>128||data.uid.includes("/")||['.','..'].includes(data.uid))fail("invalid-argument","Tarjeta desconocida.");
+      if(data.scheduleVersion!=null && data.scheduleVersion!==(header.startGridVersion||0))
+        fail("aborted","Han cambiado los turnos. Actualiza la lista antes de guardar.");
       const card=cards.doc(data.uid);
       const [m,stored]=await Promise.all([tx.get(members.doc(data.uid)),tx.get(card)]);
       const confirmed=await confirmedClassicMember(db,tx,ref,m);
@@ -79,12 +89,12 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
       if(finish===null&&data.marks.some(v=>v!=="pending"))fail("invalid-argument","Registra la llegada antes de corregir las casillas.");
       if(previous.start!==null&&start===null||previous.finish!==null&&finish===null)fail("invalid-argument","Puedes corregir la hora registrada, pero no dejarla vacía.");
       const unchanged=start===previous.start&&finish===previous.finish&&data.marks.every((v,i)=>v===(previous.marks[i]||"pending"));
-      if(unchanged)return {version:previous.version};
+      if(unchanged)return {version:previous.version,score:provisional(runner,previous)};
       if(data.version!==previous.version)fail("aborted","Otra persona ha actualizado esta tarjeta. Vuelve a abrirla para revisar sus cambios.");
       const version=previous.version+1,record={start,finish,marks:data.marks,route:runner.route,points:runner.points,version,updatedBy:actor.uid,updatedAt:FieldValue.serverTimestamp()};
       tx.set(card,record);
       tx.create(card.collection("revisions").doc(String(version)),record);
-      return {version};
+      return {version,score:provisional(runner,record)};
     });
   };
 }

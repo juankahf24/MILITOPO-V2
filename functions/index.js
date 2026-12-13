@@ -2,7 +2,7 @@
 const {scoreIssue,routeRules,calculateScore,rankScore}=require("./score");
 
 const { setGlobalOptions } = require("firebase-functions/v2");
-const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
 const { onDocumentWritten } = require("firebase-functions/v2/firestore");
 const { onValueWritten } = require("firebase-functions/v2/database");
 const { createReconciler } = require("./p03-track-reconcile");
@@ -771,10 +771,16 @@ async function assignInvitedRunner({tx, eventRef, memberRef, stateRef, assignmen
   return summary;
 }
 
+const racePlans=require("./race-plan").racePlan({
+  db,bucket:()=>getStorage().bucket(),requireVerified,cleanEventId,assertManagerForEvent,loadRouteCatalog,HttpsError
+});
+exports.orientationRacePlan=onCall({enforceAppCheck:false},racePlans.manage);
+exports.orientationPublicPlan=onRequest({invoker:"public"},racePlans.download);
+
 const {createRaceLink} = require("./race-link");
 exports.orientationRaceLink = onCall({ enforceAppCheck: false }, createRaceLink({
   db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent,
-  loadRouteCatalog, assignInvitedRunner, appendInvitationAudit
+  loadRouteCatalog, assignInvitedRunner, appendInvitationAudit, removePlan:racePlans.remove
 }));
 
 exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request => {
@@ -3744,8 +3750,10 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
       const confirmed = await confirmedClassicMembers(db,tx,ref);
       requireClassicIdentities(confirmed,report);
       const courseFormat=header.courseFormat||"linear";
-      const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat}));
-      return {ok:true,eventId,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+      const grid=await paperGrid(tx,ref,header,confirmed,HttpsError);
+      const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat,...grid.byUid.get(uid),
+        scheduleZone:grid.zone,scheduleVersion:grid.version}));
+      return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
     }
     const members=await tx.get(ref.collection("members"));
     return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
@@ -3768,7 +3776,7 @@ const {createFieldOperations}=require("./field-operations");
 exports.orientationFieldOperations=onCall({enforceAppCheck:false},
   createFieldOperations({db,HttpsError,requireVerified,cleanEventId,assertManagerForEvent}));
 
-const {createStartGrid,gridFingerprint} = require("./start-grid");
+const {createStartGrid,gridFingerprint,paperGrid} = require("./start-grid");
 exports.orientationStartGrid = onCall({enforceAppCheck:false}, createStartGrid({
   db, rtdb, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent
 }));

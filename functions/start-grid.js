@@ -113,4 +113,15 @@ function createStartGrid({db, rtdb, FieldValue, HttpsError, requireVerified, cle
     return result;
   };
 }
-module.exports={createStartGrid,gridFingerprint};
+// Los horarios son informativos. Nunca se copian al registro de tiempos reales.
+async function paperGrid(tx,ref,header,confirmed,HttpsError){
+  const grid=(await tx.get(ref.collection("system").doc("startGrid"))).data();
+  const zone=header.timeZone||"Europe/Madrid";
+  if(!grid)return {version:0,zone,byUid:new Map()};
+  const roster=confirmed.map(m=>({uid:m.uid,bib:String(m.participantId),routeId:String(m.routeId)}));
+  const byUid=new Map(grid.plan.rows.map(r=>[r.uid,{plannedAt:r.at,attendance:r.attendance}]));
+  if(grid.fingerprint!==gridFingerprint(header,roster)||byUid.size!==confirmed.length||confirmed.some(m=>!byUid.has(m.uid)))
+    throw new HttpsError("failed-precondition","Los turnos han cambiado. Revisa los participantes en 04 Turnos de salida.");
+  return {version:grid.version,zone,byUid};
+}
+module.exports={createStartGrid,gridFingerprint,paperGrid};
