@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.26";
+const BUILD_ID="2.1.27";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,15 +36,16 @@ const CORE_ASSETS=[
   "../js/v2/ui/pwa-update.js?v=2.1.16",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
-  "./css/r1-shell.css?v=2.1.25",
+  "./css/r1-shell.css?v=2.1.27",
   "./css/r2-map-workspace.css?v=r2g-pwa-sharp-real-elevation-20261003",
   "./css/r9o-final-polish.css?v=r9o-final-20261011",
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.1.26",
   "./css/orientation-modes.css?v=2.1.26",
   "./css/premium-builder.css?v=2.1.18",
-  "./js/results/race-report.js?v=2.1.25",
-  "./js/app.js?v=2.1.25",
+  "./js/results/gps-viewer.js?v=2.1.27",
+  "./js/results/race-report.js?v=2.1.27",
+  "./js/app.js?v=2.1.27",
   "./js/premium/package-flow.js?v=2.1.25",
   "./js/ui/r1-shell.js?v=2.1.25",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -70,7 +71,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.25",
+  "./js/core/app-main.js?v=2.1.27",
   "./js/premium/field-operations.js?v=2.1.20",
   "./js/premium/field-store.js?v=2.1.19",
   "./css/field-operations.css?v=2.1.20",
@@ -105,7 +106,7 @@ const CORE_ASSETS=[
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.23",
   "../js/v2/live/organizer-live-map.js?v=2.1.18",
-  "../js/v2/data/event-results.js?v=2.1.25"
+  "../js/v2/data/event-results.js?v=2.1.27"
 ];
 
 const FIREBASE_SDK_ASSETS=[
