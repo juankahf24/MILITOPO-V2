@@ -199,7 +199,8 @@ function managementCard(row,ctx,index){
     <p id="mpp-reason-${kind}">${esc(note)}</p>
     <div class="mp-step-actions">${first?'<button type="button" class="mp-step-edit" data-mpp-action="builder">Editar diseño</button>':""}
     <button type="button" aria-label="${esc(done?"Publicada":locked?title+" · Bloqueado":action)}" aria-describedby="mpp-reason-${kind}" data-mpp-action="${gate.action||"unavailable"}" aria-disabled="${!gate.ok}" ${gate.ok?"":"disabled"} class="${done?"mp-step-ok":""}">
-      ${done?"✓ Publicada":locked?stepIcon("lock")+" Bloqueado":action+icon("arrow")}</button></div></article>`;
+      ${done?"✓ Publicada":locked?stepIcon("lock")+" Bloqueado":action+icon("arrow")}</button>
+    ${kind==="field"&&gate.ok?`<button type="button" class="mp-field-download" data-mpp-action="field-pdf">${icon("download")} Descargar plano PDF</button>`:""}</div></article>`;
 }
 function operationsHtml(){
   const ctx=current(), s=status(ctx.status), classic=globalThis.MILITOPO_PACKAGE?.isClassic?.(ctx.eventId);
@@ -331,10 +332,28 @@ async function run(action){
     const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id;
     if(!valid()||!operationAllowed("starts").ok)return false;
     try{
-      const {openStartGrid}=await import("./start-grid.js?v=2.1.22");
+      const {openStartGrid}=await import("./start-grid.js?v=2.1.23");
       if(valid())await openStartGrid({id,uid,name:ctx.eventName,valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir la parrilla.");}
     return true;
+  }
+  if(action==="field-pdf"){
+    if(state.fieldPdfBusy||!canManage()||!operationAllowed("field").ok)return false;
+    const id=current().eventId,uid=state.auth.uid;
+    const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id&&operationAllowed("field").ok;
+    const button=state.root.querySelector('[data-mpp-action="field-pdf"]');
+    const original=button.innerHTML;state.fieldPdfBusy=true;button.disabled=true;button.textContent="Preparando plano…";
+    try{
+      const blob=await globalThis.MILITOPO_R2_BRIDGE.fieldPlanPdf(id,valid);
+      if(!valid())return false;
+      const link=document.createElement("a");
+      link.download="MILITOPO_Montaje_"+id+".pdf";
+      link.href=URL.createObjectURL(blob);
+      document.body.appendChild(link);link.click();link.remove();
+      setTimeout(()=>URL.revokeObjectURL(link.href),60000);
+      return true;
+    }catch(error){if(valid())globalThis.alert(error.message||"No se pudo generar el plano.");return false}
+    finally{state.fieldPdfBusy=false;button.disabled=false;button.innerHTML=original}
   }
   if(action==="open-field"){
     const ctx=current(),uid=state.auth.uid,id=ctx.eventId;

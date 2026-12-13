@@ -99,11 +99,12 @@ export async function openStartGrid({id,uid,name,valid}) {
     <label>Por turno<input type="number" inputmode="numeric" id="sg-lanes" min="1" max="${people.size}" value="${lanes}"></label></div>
     <label>Orden inicial<select id="sg-order">${options({bib:"Por dorsal",random:"Sorteo aleatorio"},order)}</select></label>
     <label class="sg-check"><input type="checkbox" id="sg-alt" ${alternate?"checked":""}>Alternar recorridos cuando sea posible</label>`}
-    </div><div class="sg-box"><strong>Antes de empezar</strong><p>El horario es de organización. Generar y guardar la parrilla no envía avisos, no autoriza salidas y no inicia el cronómetro.</p></div>`;
+    ${!info.classic && mode!=="manual"?`<label>Permitir solicitar la salida (min antes)<input type="number" inputmode="numeric" id="sg-lead" value="${config.lead}" min="0" max="60"></label><p>De 0 a 60 minutos. El corredor solo podrá iniciar a partir de su hora con autorización.</p>`:""}
+    </div><div class="sg-box"><strong>Antes de empezar</strong><p>${info.classic?"La organización registra la salida real con las tarjetas.":"Al guardar, cada corredor podrá consultar su turno. Autoriza desde LIVE. El tiempo empieza cuando el corredor inicia su recorrido."}</p></div>`;
   }
   function inputSettings(){
     const val=(id,key)=>$(id)?.value??config[key];
-    return {mode:$("#sg-mode").value,interval:Number(val("#sg-interval","interval")),lanes:Number(val("#sg-lanes","lanes")),
+    return {mode:$("#sg-mode").value,lead:Number(val("#sg-lead","lead")),interval:Number(val("#sg-interval","interval")),lanes:Number(val("#sg-lanes","lanes")),
       order:val("#sg-order","order"),alternate:$("#sg-alt")?.checked??config.alternate,first:val("#sg-first","first")};
   }
   function validate(rows,mode,lanes){
@@ -208,6 +209,7 @@ export async function openStartGrid({id,uid,name,valid}) {
         if(settings.mode!=="stagger"){settings.interval=60;settings.lanes=1}
         if(!Number.isInteger(settings.interval)||settings.interval<1||settings.interval>3600)throw Error("El intervalo debe ser de 1 a 3600 segundos.");
         if(!Number.isInteger(settings.lanes)||settings.lanes<1||settings.lanes>people.size)throw Error("Revisa el número de corredores por turno.");
+        if(!Number.isInteger(settings.lead)||settings.lead<0||settings.lead>60)throw Error("El margen debe ser de 0 a 60 minutos.");
         const at=settings.mode==="manual"?null:time.parse(first);
         const generated=generateGrid(info.roster,settings,at,plan?.rows);
         validate(generated.rows,settings.mode,settings.lanes);
@@ -245,7 +247,7 @@ export async function openStartGrid({id,uid,name,valid}) {
     time=clock(info.timeZone);
     people=new Map(info.roster.map(m=>[m.uid,m]));
     plan=info.plan;
-    config={mode:"stagger",interval:60,lanes:1,order:"bib",alternate:true,...plan,
+    config={lead:5,mode:"stagger",interval:60,lanes:1,order:"bib",alternate:true,...plan,
       first:time.label(plan?.rows[0].at??info.start??Date.now())};
     tab=info.locked||plan?"grid":"settings";
     render(info.stale?"Cambió la lista de participantes. Genera de nuevo los turnos.":"");
