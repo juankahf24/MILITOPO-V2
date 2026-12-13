@@ -2,12 +2,55 @@ import {doc,getDoc,writeBatch,serverTimestamp} from 'https://www.gstatic.com/fir
 import {getAuth,updateProfile} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import {openProfilePhotoMenu} from './profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009';
 const escape=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const fields=[['bio','BIOGRAFÍA','text',180],['city','CIUDAD','text',80],['country','PAÍS','text',60],['age','EDAD','number',120],['gender','GÉNERO','select'],['weightKg','PESO (kg)','number',400],['heightCm','ALTURA (cm)','number',250]];
-export function validatePersonalProfile(values){
- const displayName=String(values.displayName||'').trim();if(!displayName||displayName.length>80)throw Error('Introduce un nombre de entre 1 y 80 caracteres.');
+const fields=[['bio','BIOGRAFÍA','text',180],['city','CIUDAD','text',80],['country','PAÍS','text',60],['birthDate','FECHA DE NACIMIENTO','date'],['gender','GÉNERO','select'],['weightKg','PESO (kg)','number',400],['heightCm','ALTURA (cm)','number',250]];
+// Una fecha civil no debe cambiar de día al cambiar de zona horaria.
+function todayLocal(){
+ const now=new Date();
+ return [now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
+}
+function ageAt(birth,today=todayLocal()){
+ if(typeof birth!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(birth)||birth>today)return null;
+ const [year,month,day]=birth.split('-').map(Number);
+ const date=new Date(Date.UTC(year,month-1,day));
+ if(date.getUTCFullYear()!==year||date.getUTCMonth()!==month-1||date.getUTCDate()!==day)return null;
+ const years=Number(today.slice(0,4))-year-Number(today.slice(5)<birth.slice(5));
+ return years>=0&&years<=120?years:null;
+}
+function legacyAge(p){
+ if(p.birthDate||p.age==null||p.age==='')return null;
+ const n=Number(p.age);
+ return Number.isInteger(n)&&n>=0&&n<=120?n:null;
+}
+function ageText(n){return n==null?'Sin indicar':n===1?'1 año':n+' años';}
+export function validatePersonalProfile(values,previous={}){
+ const displayName=String(values.displayName||'').trim();
+ if(!displayName||displayName.length>80)throw Error('Introduce un nombre de entre 1 y 80 caracteres.');
  const personal={};
- for(const [key,label,type,max] of fields){const raw=String(values[key]??'').trim();if(type==='number'){const n=raw===''?null:Number(raw.replace(',','.'));const min=key==='age'?0:key==='heightCm'?50:1;if(n!==null&&(!Number.isFinite(n)||n<min||n>max||(key==='age'&&!Number.isInteger(n))))throw Error(`Revisa ${label.toLowerCase()}.`);personal[key]=n;}else{if(type==='select'&&!['','Hombre','Mujer','No binario','Prefiero no indicarlo'].includes(raw))throw Error('Selecciona una opción de género válida.');if(max&&raw.length>max)throw Error(`${label}: máximo ${max} caracteres.`);personal[key]=raw;}}
+ for(const [key,label,type,max] of fields){
+  const raw=String(values[key]??'').trim();
+  if(type==='date'){
+   if(raw&&ageAt(raw)===null)throw Error('Comprueba la fecha de nacimiento. Debe ser válida, sin superar hoy ni los 120 años.');
+   if(raw)personal.birthDate=raw;
+   else if(legacyAge(previous)!==null)personal.age=legacyAge(previous);
+  }else if(type==='number'){
+   const n=raw===''?null:Number(raw.replace(',','.'));
+   if(n!==null&&(!Number.isFinite(n)||n<(key==='heightCm'?50:1)||n>max))throw Error(`Revisa ${label.toLowerCase()}.`);
+   personal[key]=n;
+  }else{
+   if(type==='select'&&!['','Hombre','Mujer','No binario','Prefiero no indicarlo'].includes(raw))throw Error('Selecciona una opción de género válida.');
+   if(max&&raw.length>max)throw Error(`${label}: máximo ${max} caracteres.`);
+   personal[key]=raw;
+  }
+ }
  return {displayName,personal};
+}
+function profileField([key,label,type,max],p){
+ const value=escape(p[key]??'');
+ if(type==='date')return `<label class="mp-birth">${label}<input type="date" lang="es" name="birthDate" max="${todayLocal()}" autocomplete="bday" value="${value}" aria-describedby="mp-age-note"></label>
+  <div class="mp-age"><span>EDAD</span><output aria-label="Edad calculada" id="mp-age-note" aria-live="polite"></output></div>`;
+ if(type==='select')return `<label class="mp-gender">${label}<select name="${key}">${['','Hombre','Mujer','No binario','Prefiero no indicarlo'].map(v=>`<option value="${v}" ${p[key]===v?'selected':''}>${v||'Sin indicar'}</option>`).join('')}</select></label>`;
+ const attrs=type==='number'?`step=".1" min="${key==='heightCm'?50:1}" max="${max}"`:`maxlength="${max}"`;
+ return `<label>${label}<input name="${key}" type="${type}" ${attrs} value="${value}"></label>`;
 }
 function styles(){if(document.getElementById('mp-personal-style'))return;const s=document.createElement('style');s.id='mp-personal-style';s.textContent=`
 .mp-personal{background:#fff;color:#193c2a;border:1px solid #d9e5da;border-radius:22px;padding:clamp(18px,3vw,26px);margin:18px 0;box-shadow:0 8px 28px #153c2210;text-align:left;min-width:0}.mp-personal h2{font:800 22px/1.2 system-ui;margin:0 0 18px;color:#193c2a}.mp-personal dl{margin:0}.mp-personal dl>div{display:grid;grid-template-columns:minmax(95px,.7fr) minmax(0,1.3fr);gap:14px;padding:13px 0;border-top:1px solid #e2eae1}.mp-personal dt{font:750 11px/1.5 system-ui;letter-spacing:.04em;color:#718071}.mp-personal dd{font:500 15px/1.5 system-ui;margin:0;overflow-wrap:anywhere;color:#244b34}.mp-personal button,.mp-personal-modal button{min-height:48px;border:0;border-radius:12px;padding:12px 18px;background:#1d5738;color:#fff;font:800 13px/1.4 system-ui;cursor:pointer}.mp-personal>button{width:100%;margin-top:18px}
@@ -24,11 +67,23 @@ html body .mp-personal-modal .mp-personal-form input:-webkit-autofill{-webkit-te
 #rhPersonalProfile .mp-personal{background:linear-gradient(145deg,#223d31,#1b2c24)!important;color:#e8eee4;border-color:#6f8c744d;box-shadow:0 8px 24px #0002}
 #rhPersonalProfile .mp-personal h2,#rhPersonalProfile .mp-personal dd{color:#edf3e8!important;text-shadow:none!important}
 #rhPersonalProfile .mp-personal dt{color:#acc2ad!important}#rhPersonalProfile .mp-personal dl>div{border-top-color:#77907a38}#rhPersonalProfile .mp-personal>button{background:#d4ba77;color:#173323}
+
+.mp-personal-modal{grid-template-columns:minmax(0,1fr)}
+.mp-personal-modal .mp-personal-editor,.mp-personal-form :is(input,select,.mp-age){min-width:0;max-width:100%}
+.mp-personal-form .mp-age{display:grid;align-content:start;gap:7px;min-width:0;font:800 11px/1.3 system-ui}
+.mp-personal-form .mp-age output{display:flex;align-items:center;min-height:46px;padding:8px 11px;box-sizing:border-box;font:700 15px/1.25 system-ui;background:#21442f;color:#f8df99;border:1px solid #a6925a;border-radius:10px;overflow-wrap:anywhere}
+.mp-personal-modal .mp-birth input{color-scheme:dark;min-height:46px;font-size:16px!important;text-align:left!important}
+.mp-personal-modal .mp-birth input::-webkit-date-and-time-value{text-align:left}
+.mp-personal-form .mp-gender{grid-column:1/-1}
+.mp-personal-actions{flex-wrap:wrap}
+.mp-personal dt{overflow-wrap:anywhere}
 `;document.head.appendChild(s);}
 export function personalProfileHtml(data={},email=''){
  styles();const p=data.preferences?.personalProfile||{};
+ const age=p.birthDate?ageAt(p.birthDate):legacyAge(p);
+ const birth=p.birthDate&&age!==null?p.birthDate.split('-').reverse().join('/'):'';
  const row=(label,value)=>`<div><dt>${label}</dt><dd>${escape(value===null||value===undefined||value===''?'Sin indicar':value)}</dd></div>`;
- return `<section class="mp-personal"><h2>Datos del perfil</h2><dl>${row('NOMBRE',data.displayName)}${row('BIOGRAFÍA',p.bio)}${row('CIUDAD',p.city)}${row('PAÍS',p.country)}${row('EDAD',p.age==null?'':p.age+' años')}${row('GÉNERO',p.gender)}${row('PESO',p.weightKg==null?'':p.weightKg+' kg')}${row('ALTURA',p.heightCm==null?'':p.heightCm+' cm')}${row('CORREO',email||data.email)}</dl><button type="button" data-personal-edit>EDITAR PERFIL</button></section>`;
+ return `<section class="mp-personal"><h2>Datos del perfil</h2><dl>${row('NOMBRE',data.displayName)}${row('BIOGRAFÍA',p.bio)}${row('CIUDAD',p.city)}${row('PAÍS',p.country)}${row('FECHA DE NACIMIENTO',birth)}${row('EDAD',ageText(age))}${row('GÉNERO',p.gender)}${row('PESO',p.weightKg==null?'':p.weightKg+' kg')}${row('ALTURA',p.heightCm==null?'':p.heightCm+' cm')}${row('CORREO',email||data.email)}</dl><button type="button" data-personal-edit>EDITAR PERFIL</button></section>`;
 }
 const PROFILE_SAVE_TIMEOUT_MS=15000;
 function profileWithin(promise,ms,message){
@@ -54,17 +109,25 @@ function showPersonalSaved(overlay,message){
 export async function openPersonalProfileEditor(options){
  const {app,firestore,user,onSaved}=options;verifySession(app,user);styles();if(document.querySelector('.mp-personal-modal'))return;
  const snap=await profileWithin(getDoc(doc(firestore,'users',user.uid)),8000,'No se pudo cargar el perfil. Comprueba la conexión e inténtalo de nuevo.');verifySession(app,user);const data=snap.data()||{},p=data.preferences?.personalProfile||{},previous=document.activeElement;
- const overlay=document.createElement('div');overlay.className='mp-personal-modal';overlay.innerHTML=`<section class="mp-personal-editor" role="dialog" aria-modal="true" aria-labelledby="mp-personal-title"><h2 id="mp-personal-title">Editar perfil</h2><p>El mismo perfil para organizar y correr.</p><button type="button" class="mp-personal-photo" data-photo aria-label="Ver o editar foto de perfil">${editorPhotoHtml(data,user)}</button><form><div class="mp-personal-form"><label>NOMBRE<input name="displayName" maxlength="80" required value="${escape(data.displayName||user.displayName||'')}"></label>${fields.map(([key,label,type,max])=>`<label>${label}${type==='select'?`<select name="${key}">${['','Hombre','Mujer','No binario','Prefiero no indicarlo'].map(v=>`<option value="${v}" ${p[key]===v?'selected':''}>${v||'Sin indicar'}</option>`).join('')}</select>`:`<input name="${key}" type="${type}" ${type==='number'?`step="${key==='age'?1:'.1'}" min="${key==='age'?0:key==='heightCm'?50:1}" max="${max}"`:`maxlength="${max}"`} value="${escape(p[key]??'')}">`}</label>`).join('')}</div><p role="status" aria-live="polite"></p><div class="mp-personal-actions"><button type="button" class="mp-personal-cancel">CANCELAR</button><button type="submit">GUARDAR CAMBIOS</button></div></form></section>`;
+ const overlay=document.createElement('div');overlay.className='mp-personal-modal';overlay.innerHTML=`<section class="mp-personal-editor" role="dialog" aria-modal="true" aria-labelledby="mp-personal-title"><h2 id="mp-personal-title">Editar perfil</h2><p>El mismo perfil para organizar y correr.</p><button type="button" class="mp-personal-photo" data-photo aria-label="Ver o editar foto de perfil">${editorPhotoHtml(data,user)}</button><form><div class="mp-personal-form"><label>NOMBRE<input name="displayName" maxlength="80" required value="${escape(data.displayName||user.displayName||'')}"></label>${fields.map(field=>profileField(field,p)).join('')}</div><p role="status" aria-live="polite"></p><div class="mp-personal-actions"><button type="button" class="mp-personal-cancel">CANCELAR</button><button type="submit">GUARDAR CAMBIOS</button></div></form></section>`;
  let busy=false,closed=false,saved=false;const close=(returnToProfile=false)=>{if(closed)return;closed=true;document.removeEventListener('keydown',key);overlay.remove();const target=returnToProfile?document.querySelector('.mpp-home.is-open .mp-personal,#rhPersonalProfile .mp-personal'):null;if(target){target.querySelector('[data-personal-edit]')?.focus?.({preventScroll:true});target.scrollIntoView?.({block:'start',behavior:globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});}else previous?.focus?.({preventScroll:true});};const key=e=>{if(document.querySelector('.m2-photo-ui,.m2-photo-viewer'))return;if(e.key==='Escape'){e.preventDefault();close();}if(e.key==='Tab'){const nodes=[...overlay.querySelectorAll('button:not(:disabled),input,select')],first=nodes[0],last=nodes.at(-1);if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}}};
  document.body.appendChild(overlay);document.addEventListener('keydown',key);overlay.querySelector('input').focus();overlay.querySelector('.mp-personal-cancel').onclick=()=>close();
  const status=overlay.querySelector('[role=status]');
+ const birth=overlay.querySelector('[name=birthDate]'),age=overlay.querySelector('#mp-age-note');
+ const updateAge=()=>{
+  const years=birth.value?ageAt(birth.value):legacyAge(p);
+  age.textContent=birth.validity.badInput||birth.value&&years===null?'Revisa la fecha':years!==null?ageText(years)+(birth.value?'':' · anterior'):'Automática con la fecha';
+ };
+ birth.addEventListener('input',updateAge);
+ birth.addEventListener('change',updateAge);
+ updateAge();
  const photo=overlay.querySelector('[data-photo]');
  const bindPhotoFallback=()=>photo.querySelector('img')?.addEventListener('error',e=>e.target.remove(),{once:true});bindPhotoFallback();
  photo.onclick=()=>openPersonalPhoto({...options,onSaved:async()=>{
   await onSaved?.();const fresh=await getDoc(doc(firestore,'users',user.uid));verifySession(app,user);photo.innerHTML=editorPhotoHtml(fresh.data()||{},user);bindPhotoFallback();
  }}).catch(e=>status.textContent=e.message);
  overlay.querySelector('form').onsubmit=async e=>{e.preventDefault();if(busy||saved)return;const values=Object.fromEntries(new FormData(e.currentTarget));try{
-  const {displayName,personal}=validatePersonalProfile(values);verifySession(app,user);busy=true;overlay.querySelectorAll('button').forEach(b=>b.disabled=!b.classList?.contains('mp-personal-cancel'));overlay.querySelector('.mp-personal-cancel').textContent='CERRAR';status.textContent='Guardando…';
+  const {displayName,personal}=validatePersonalProfile(values,p);verifySession(app,user);busy=true;overlay.querySelectorAll('button').forEach(b=>b.disabled=!b.classList?.contains('mp-personal-cancel'));overlay.querySelector('.mp-personal-cancel').textContent='CERRAR';status.textContent='Guardando…';
   const deadline=Date.now()+PROFILE_SAVE_TIMEOUT_MS;let committing=false;const wait=promise=>profileWithin(promise,deadline-Date.now(),committing?'Firebase aún no ha confirmado el guardado. Puedes cerrar y comprobar el perfil al recuperar la conexión.':'No se pudo contactar con Firebase. Comprueba la conexión e inténtalo de nuevo.');
   const latest=await wait(getDoc(doc(firestore,'users',user.uid)));verifySession(app,user);const source=latest.data()||{},username=String(source.usernameKey||source.username||'').replace(/^@/,'');const batch=writeBatch(firestore);
   batch.update(doc(firestore,'users',user.uid),{displayName,'preferences.personalProfile':personal,updatedAt:serverTimestamp()});
