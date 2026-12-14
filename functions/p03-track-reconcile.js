@@ -5,6 +5,7 @@
 // permit regression tests without accessing production data.
 const { createHash, randomUUID } = require("node:crypto");
 
+const {trackEvidence}=require("./track-evidence");
 const CHUNK_SIZE = 250;
 const LEASE_MS = 8 * 60 * 1000;
 const PATH_SEGMENT = /^[A-Za-z0-9_-]{1,128}$/;
@@ -16,6 +17,7 @@ function normalize(raw, start, finish) {
   let rejected = 0;
   const seen = new Set();
   for (const row of entries) {
+    if(row?.lat==null||row?.lng==null||row.lat===""||row.lng===""){rejected++;continue;}
     const lat = Number(row?.lat), lng = Number(row?.lng);
     const at = Number(row?.at), seq = Number(row?.seq), accuracy = Number(row?.accuracy);
     if (!Number.isFinite(lat) || lat < -90 || lat > 90 ||
@@ -38,24 +40,16 @@ function hashPoints(points) {
   return h.digest("hex");
 }
 function distanceMeters(points) {
-  let sum = 0;
-  const rad = Math.PI / 180;
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i];
-    const dp = (b.lat - a.lat) * rad, dl = (b.lng - a.lng) * rad;
-    const h = Math.sin(dp / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dl / 2) ** 2;
-    const d = 12742000 * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
-    if (Number.isFinite(d) && d >= 0 && d <= 5000) sum += d;
-  }
-  return Math.round(sum);
+  return trackEvidence(points).distanceM ?? 0;
 }
-function trackPatch(points, fingerprint, revision, rejected, previousCount, stamp) {
+function trackPatch(points, fingerprint, revision, rejected, previousCount, stamp, start, end) {
+  const gpsEvidence=trackEvidence(points,start,end);
   const first = points[0] || null, last = points[points.length - 1] || null;
   const endpoint = p => p ? { lat: p.lat, lng: p.lng, at: p.at, seq: p.seq } : null;
   return {
     activeTrackRevision: revision, trackFingerprintSha256: fingerprint,
     trackPointCount: points.length, trackChunkCount: Math.ceil(points.length / CHUNK_SIZE),
-    trackDistanceM: distanceMeters(points), trackStart: endpoint(first), trackEnd: endpoint(last),
+    gpsEvidence, trackDistanceM: gpsEvidence.distanceM ?? 0, trackStart: endpoint(first), trackEnd: endpoint(last),
     trackReconcileExcludedCount: rejected, trackReconcileNewPointCount: Math.max(0, points.length - previousCount),
     trackReconcileMethod: "p03-gps-only-no-official-rescore", trackReconciledAt: stamp,
     trackReconcileLease: null
@@ -137,7 +131,7 @@ function createReconciler({ db, rtdb, FieldValue, logger = console }) {
       if (hashPoints(latestPoints) !== fingerprint) throw new Error("P03_TRACK_CHANGED_DURING_RECONCILE");
 
       const patch = trackPatch(points, fingerprint, revision, rejected,
-        Math.max(0, Number(previous.trackPointCount || 0)), FieldValue.serverTimestamp());
+        Math.max(0, Number(previous.trackPointCount || 0)), FieldValue.serverTimestamp(),startMs,finishMs);
       const committed = await db.runTransaction(async tx => {
         const snap = await tx.get(resultRef);
         if (!snap.exists) return false;

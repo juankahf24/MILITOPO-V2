@@ -1,5 +1,7 @@
 "use strict";
-const {scoreIssue,routeRules,calculateScore,rankScore}=require("./score");
+const {scoreIssue,routeRules,calculateScore}=require("./score");
+const {participantOrder,h5ResultStatus,h5Duration,resultReason,classify}=require("./classification-policy");
+const {trackEvidence,sampleForMap}=require("./track-evidence");
 
 const { setGlobalOptions } = require("firebase-functions/v2");
 const { onCall, onRequest, HttpsError } = require("firebase-functions/v2/https");
@@ -528,12 +530,6 @@ function newRunId() {
 // La asignación se realiza en backend para que dos aceptaciones simultáneas no puedan
 // quedarse con la misma plaza. Una plaza permanece reservada aunque el corredor sea
 // retirado temporalmente del censo.
-function participantOrder(value) {
-  const text = String(value || "").trim();
-  const number = Number((text.match(/\d+/) || [])[0] || 0);
-  return Number.isFinite(number) && number > 0 ? number : Number.MAX_SAFE_INTEGER;
-}
-
 function normalizeRouteMetric(value) {
   if (value === null || value === undefined || value === "") return null;
   const n = Number(value);
@@ -959,7 +955,7 @@ async function completeLiveStart(identity, eventRef, eventId, ownerUid, active, 
     }
 
     tx.set(eventRef, {
-      status: "live", liveRunId: runId, liveBackend: "cloud-functions-v2",
+      status: "live", classificationVersion: 2, liveRunId: runId, liveBackend: "cloud-functions-v2",
       liveAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
     }, { merge: true });
     return true;
@@ -1178,6 +1174,7 @@ const RESULT_TRACK_CHUNK_SIZE = 250;
 function normalizeTrackPoints(raw) {
   const rows = raw && typeof raw === "object" ? Object.values(raw) : [];
   return rows.map(row => {
+    if(row?.lat==null||row?.lng==null||row.lat===""||row.lng==="")return null;
     const lat = Number(row?.lat);
     const lng = Number(row?.lng);
     const accuracy = Math.max(0, Number(row?.accuracy || 0));
@@ -1199,16 +1196,6 @@ function haversineMeters(a, b) {
   const dl = (b.lng - a.lng) * rad;
   const h = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
   return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(Math.max(0, 1 - h)));
-}
-
-function trackDistanceMeters(points) {
-  let total = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    const d = haversineMeters(points[i - 1], points[i]);
-    // Filtra saltos GPS claramente imposibles para no falsear el resumen.
-    if (Number.isFinite(d) && d >= 0 && d <= 5000) total += d;
-  }
-  return Math.round(total);
 }
 
 // H6 · Detección histórica de paso por balizas a partir del track GPS.
@@ -1600,7 +1587,8 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
     : Math.max(0, Number(controlAnalysis.missingCount || 0)));
   const penalizedControlCount = discardedControlCount + pendingControlCount;
   const penaltyMs = penalizedControlCount * CONTROL_DISCARD_PENALTY_MS;
-  const officialDurationMs = durationMs == null || (eventData.courseFormat==="score"&&finalStatus!=="finished") ? null : durationMs + penaltyMs;
+  const officialDurationMs = durationMs == null || ((eventData.classificationVersion===2 || eventData.courseFormat==="score")&&finalStatus!=="finished") ? null : durationMs + penaltyMs;
+  const gpsEvidence=trackEvidence(points,startedAtMs,finishedAtMs);
   const first = points[0] || null;
   const last = points[points.length - 1] || null;
 
@@ -1663,7 +1651,10 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
     trackReconcileLease: null,
     trackPointCount: points.length,
     trackChunkCount: Math.ceil(points.length / RESULT_TRACK_CHUNK_SIZE),
-    trackDistanceM: trackDistanceMeters(points),
+    gpsEvidence, trackDistanceM: gpsEvidence.distanceM ?? 0,
+    classificationVersion: eventData.classificationVersion===2?2:1,
+    finishReason: row.manualFinishIncomplete?"runner_manual_incomplete":controlProgress.finishValidated?"arrival_validated":null,
+    syncWarning: Boolean(row.pendingSyncWarning),
     trackStart: first ? { lat: first.lat, lng: first.lng, at: first.at, seq: first.seq } : null,
     trackEnd: last ? { lat: last.lat, lng: last.lng, at: last.at, seq: last.seq } : null,
     source,
@@ -3004,7 +2995,9 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           eventName: String(row.eventName || eventData.eventName || "Carrera de orientación").slice(0, 140),
           description: String((eventData.description ?? row.description) || "").trim().slice(0, 500),
           raceDesign: raceDesignCounts(eventData),
-          courseFormat:row.courseFormat||"linear",score:row.score||null,...(row.punchMethod==="classic"?{classicOutcome:row.classicOutcome,routeId:row.routeId,controlExpectedCount:row.controlExpectedCount,controlDetectedCount:row.controlDetectedCount}:{}),
+          courseFormat:row.courseFormat||"linear",score:row.score||null,
+          classicOutcome:row.classicOutcome||null,routeId:row.routeId||null,
+          controlExpectedCount:row.controlExpectedCount??null,controlDetectedCount:row.controlDetectedCount??null,
           eventStatus: String(eventData.status || "").toLowerCase(),
           ownerUid: String(row.ownerUid || eventData.ownerUid || "").slice(0, 160),
           runId: String(row.runId || "").slice(0, 180),
@@ -3013,7 +3006,7 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           finishedAtMs: Math.max(0, Number(row.finishedAtMs || 0)) || null,
           durationMs: row.durationMs == null ? null : Math.max(0, Number(row.durationMs || 0)),
           penaltyMs: Math.max(0, Number(row.penaltyMs || 0)),
-          officialDurationMs: row.classicOutcome && row.classicOutcome!=="valid" ? null : row.officialDurationMs == null ? (row.durationMs == null ? null : Math.max(0, Number(row.durationMs || 0)) + Math.max(0, Number(row.penaltyMs || 0))) : Math.max(0, Number(row.officialDurationMs || 0)),
+          officialDurationMs: h5Duration(row), resultReason:resultReason(row), syncWarning:row.syncWarning===true,
           pendingControlCount: Math.max(0, Number(row.pendingControlCount ?? row.controlMissingCount ?? 0)),
           discardedControlCount: Math.max(0, Number(row.discardedControlCount || 0)),
           trackDistanceM: Math.max(0, Number(row.trackDistanceM || 0)),
@@ -3068,26 +3061,13 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     return Number.isFinite(n) && n > 0 ? n : null;
   }
   function safeTrackPoint(row) {
+    if(row?.lat==null||row?.lng==null||row.lat===""||row.lng==="")return null;
     const lat = Number(row?.lat), lng = Number(row?.lng), at = Number(row?.at), seq = Number(row?.seq);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(at) || !Number.isFinite(seq)) return null;
     if (lat < -90 || lat > 90 || lng < -180 || lng > 180 || at <= 0 || seq <= 0) return null;
     const accuracy = Math.max(0, Number(row?.accuracy || 0));
     return { lat, lng, at, seq, accuracy: Math.round(accuracy * 10) / 10 };
   }
-  function sampleForMap(points, maxPoints = 6000) {
-    if (points.length <= maxPoints) return points;
-    const out = [];
-    const used = new Set();
-    const last = points.length - 1;
-    for (let i = 0; i < maxPoints; i += 1) {
-      const index = Math.round((i * last) / (maxPoints - 1));
-      if (used.has(index)) continue;
-      used.add(index);
-      out.push(points[index]);
-    }
-    return out;
-  }
-
   try {
     const eventRef = db.collection("events").doc(eventId);
     const [eventSnap, resultSnap, memberSnap] = await Promise.all([
@@ -3130,10 +3110,16 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     });
     chunks.sort((a, b) => a.index - b.index);
     const track = [];
+    let previousChunk=-1,cut=false;
     for (const chunk of chunks) {
+      if(chunk.index!==previousChunk+1||!chunk.points.length)cut=true;
+      previousChunk=chunk.index;
       for (const raw of chunk.points) {
         const point = safeTrackPoint(raw);
-        if (point) track.push(point);
+        if (!point) {cut=true;continue;}
+        if(cut||raw.breakBefore)point.breakBefore=true;
+        track.push(point);
+        cut=false;
       }
     }
     track.sort((a, b) => a.seq - b.seq || a.at - b.at);
@@ -3238,11 +3224,11 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
       : (Array.isArray(member.routePoints) && member.routePoints.length)
         ? member.routePoints
         : (Array.isArray(selectedCourse?.points) ? selectedCourse.points : []);
-    const recomputedTrackAnalysis = analyzeControlPasses(track, effectiveRoutePoints, checkpoints, startedAtMs, finishedAtMs);
-    const hasStoredLiveValidation = ["free","score"].includes(result.courseFormat) || String(result.controlDetectionMethod || "").includes("live_gps_qr");
-    const controlAnalysis = hasStoredLiveValidation && Array.isArray(result.controlPasses)
+    // Si hay fichajes originales, la lectura del histórico no los reconstruye desde el GPS.
+    const hasStoredLiveValidation = Array.isArray(result.controlPasses) &&
+      (result.controlPasses.length>0 || ["free","score"].includes(result.courseFormat) || String(result.controlDetectionMethod || "").includes("live_gps_qr"));
+    const controlAnalysis = hasStoredLiveValidation
       ? {
-          ...recomputedTrackAnalysis,
           method: String(result.controlDetectionMethod || "live_gps_qr_with_track_recovery_v1"),
           expectedCount: Math.max(0, Number(result.controlExpectedCount || result.controlPasses.length || 0)),
           detectedCount: Math.max(0, Number(result.controlDetectedCount || 0)),
@@ -3251,24 +3237,12 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
           validation: String(result.controlValidation || "unavailable"),
           passes: result.controlPasses
         }
-      : recomputedTrackAnalysis;
-    if (!hasStoredLiveValidation && Number(result.controlAnalysisVersion || 0) !== CONTROL_ANALYSIS_VERSION) {
-      await resultSnap.ref.set({
-        routePoints: effectiveRoutePoints.slice(0, 120),
-        controlAnalysisVersion: controlAnalysis.version,
-        controlDetectionMethod: controlAnalysis.method,
-        controlExpectedCount: controlAnalysis.expectedCount,
-        controlDetectedCount: controlAnalysis.detectedCount,
-        controlMissingCount: controlAnalysis.missingCount,
-        controlCompletionPct: controlAnalysis.completionPct,
-        controlValidation: controlAnalysis.validation,
-        controlPasses: controlAnalysis.passes,
-        controlAnalyzedAt: FieldValue.serverTimestamp()
-      }, { merge: true });
-    }
+      : analyzeControlPasses(["free","score"].includes(result.courseFormat)?[]:track, effectiveRoutePoints, checkpoints, startedAtMs, finishedAtMs);
+    // Consultar el histórico no modifica el documento de resultados.
+    const gpsEvidence=trackEvidence(track,startedAtMs,finishedAtMs);
     const hours = durationMs && durationMs > 0 ? durationMs / 3600000 : 0;
-    const avgSpeedKmh = hours > 0 ? Math.round(((distanceM / 1000) / hours) * 100) / 100 : null;
-    const paceMinKm = durationMs && distanceM > 0 ? Math.round(((durationMs / 60000) / (distanceM / 1000)) * 100) / 100 : null;
+    const avgSpeedKmh = hours > 0 && gpsEvidence.segments && !gpsEvidence.missingMs ? Math.round(((distanceM / 1000) / hours) * 100) / 100 : null;
+    const paceMinKm = durationMs && distanceM > 0 && gpsEvidence.segments && !gpsEvidence.missingMs ? Math.round(((durationMs / 60000) / (distanceM / 1000)) * 100) / 100 : null;
 
     const itineraryAnalysis = ["free","score"].includes(result.courseFormat)?{version:1,available:false,reason:"Orden libre · no hay un itinerario de referencia."}:["finished", "archived"].includes(String(eventData.status || "").toLowerCase())
       ? (selectedCourse && (!explicitCourseId || explicitCourseId === selectedCourse.courseId)
@@ -3303,7 +3277,8 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         finishedAtMs: finishedAtMs || null,
         durationMs: durationMs == null ? null : durationMs,
         penaltyMs: Math.max(0, Number(result.penaltyMs || 0)),
-        officialDurationMs: result.officialDurationMs == null ? (durationMs == null ? null : durationMs + Math.max(0, Number(result.penaltyMs || 0))) : Math.max(0, Number(result.officialDurationMs || 0)),
+        officialDurationMs:h5Duration({...result,durationMs}), resultReason:resultReason(result),
+        syncWarning:result.syncWarning===true, gpsEvidence,
         pendingControlCount: Math.max(0, Number(result.pendingControlCount ?? result.controlMissingCount ?? controlAnalysis.missingCount ?? 0)),
         discardedControlCount: Math.max(0, Number(result.discardedControlCount || 0)),
         penalizedControlCount: Math.max(0, Number(result.penalizedControlCount ?? ((Number(result.pendingControlCount ?? result.controlMissingCount ?? controlAnalysis.missingCount)||0)+(Number(result.discardedControlCount)||0)))),
@@ -3349,80 +3324,8 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
 });
 
 
-// H5 · Clasificación oficial V2.
-// Una misma fuente genera la clasificación GENERAL y POR RECORRIDO para
-// organizador y corredores. Todo participante que haya tomado la SALIDA recibe
-// puesto: FINALIZADOS primero e INCOMPLETOS después, ambos ordenados por TIEMPO
-// OFICIAL. Solo NO SALIÓ permanece visible sin puesto.
-function h5ResultStatus(value) {
-  const status = String(value || "not_started").toLowerCase();
-  return ["finished", "incomplete", "not_started"].includes(status) ? status : "not_started";
-}
-function h5RunnerLabel(row = {}) {
-  const displayName = String(row.displayName || "").trim();
-  const username = String(row.username || "").replace(/^@/, "").trim();
-  if (displayName && username) return `${displayName} (@${username})`;
-  if (displayName) return displayName;
-  if (username) return `@${username}`;
-  return String(row.participantId || "Corredor");
-}
-function h5Duration(row = {}) {
-  if(row.score && row.status!=="finished")return null;
-  if(row.classicOutcome && row.classicOutcome!=="valid")return null;
-  // F2.22: un resultado sin cronometraje no equivale a 00:00:00.
-  if (row.officialDurationMs != null && String(row.officialDurationMs).trim() !== "") {
-    const official = Number(row.officialDurationMs);
-    return Number.isFinite(official) && official >= 0 ? official : null;
-  }
-  if (row.durationMs == null || String(row.durationMs).trim() === "") return null;
-  const real = Number(row.durationMs);
-  const penalty = row.penaltyMs == null ? 0 : Number(row.penaltyMs);
-  return Number.isFinite(real) && real >= 0 && Number.isFinite(penalty) && penalty >= 0 ? real + penalty : null;
-}
-function h5RankRows(rows) {
-  if(rows.some(r=>r.courseFormat==="score"))return rankScore(rows);
-  const statusOrder = { finished: 0, incomplete: 1, not_started: 2 };
-  const sorted = [...rows].sort((a, b) => {
-    const sa = statusOrder[h5ResultStatus(a.status)] ?? 9;
-    const sb = statusOrder[h5ResultStatus(b.status)] ?? 9;
-    if (sa !== sb) return sa - sb;
-    if (sa <= 1) {
-      const da = h5Duration(a), dbb = h5Duration(b);
-      if (da !== dbb) return (da ?? Number.MAX_SAFE_INTEGER) - (dbb ?? Number.MAX_SAFE_INTEGER);
-    }
-    const pa = participantOrder(a.participantId), pb = participantOrder(b.participantId);
-    if (pa !== pb) return pa - pb;
-    return h5RunnerLabel(a).localeCompare(h5RunnerLabel(b), "es", { numeric: true });
-  });
-
-  const leaderDuration = h5Duration(sorted.find(row => h5ResultStatus(row.status) === "finished" && h5Duration(row) != null));
-  let previousDuration = null;
-  let previousStatus = null;
-  let previousRank = 0;
-  let rankedOrdinal = 0;
-  return sorted.map(row => {
-    const status = h5ResultStatus(row.status);
-    const duration = h5Duration(row);
-    let rank = null;
-    // Sin tiempo oficial verificable no se asigna puesto ficticio.
-    if (status !== "not_started" && (row.courseFormat!=="free"||status==="finished") && duration !== null) {
-      rankedOrdinal += 1;
-      if (duration != null && previousDuration !== null && duration === previousDuration && status === previousStatus) rank = previousRank;
-      else rank = rankedOrdinal;
-      previousDuration = duration;
-      previousStatus = status;
-      previousRank = rank;
-    }
-    return {
-      ...row,
-      status,
-      rank,
-      gapToLeaderMs: status === "finished" && rank != null && leaderDuration != null && duration != null ? Math.max(0, duration - leaderDuration) : null
-    };
-  });
-}
 function h5PublicRow(row = {}) {
-  return {score:row.score||null,
+  return {score:row.score||null, resultReason:row.resultReason, syncWarning:row.syncWarning===true,
     runnerUid: String(row.runnerUid || row.uid || "").slice(0, 180),
     participantId: String(row.participantId || "").slice(0, 80) || null,
     routeId: String(row.routeId || "").slice(0, 80) || null,
@@ -3506,7 +3409,10 @@ async function buildEventClassification(eventRef, eventData) {
       photoURL: String(profile.photoURL || result.photoURL || member.photoURL || "").slice(0, 1800) || null,
       courseFormat:eventData.courseFormat||"linear",score:result.score||null,classicOutcome: result.classicOutcome || null,
       status: hasResult ? h5ResultStatus(result.status) : "not_started",
-      durationMs: hasResult && result.durationMs != null ? Math.max(0, Number(result.durationMs || 0)) : null,
+      durationMs: hasResult && result.durationMs!=null && String(result.durationMs).trim()!=="" &&
+        Number.isFinite(Number(result.durationMs)) && Number(result.durationMs)>=0 ? Number(result.durationMs) : null,
+      classificationVersion:eventData.classificationVersion===2?2:1,
+      resultReason:hasResult?resultReason(result):"absent", syncWarning:result.syncWarning===true,
       officialDurationMs: hasResult ? h5Duration(result) : null,
       penaltyMs: hasResult ? Math.max(0, Number(result.penaltyMs || 0)) : 0,
       discardedControlCount: hasResult ? Math.max(0, Number(result.discardedControlCount || 0)) : 0,
@@ -3527,14 +3433,10 @@ async function buildEventClassification(eventRef, eventData) {
     });
   }
 
-  const general = h5RankRows(rows);
-  const routeIds = [...new Set(rows.map(row => String(row.routeId || "").trim()).filter(Boolean))]
-    .sort((a, b) => a.localeCompare(b, "es", { numeric: true }));
-  const byRoute = {};
+  const {general,byRoute,routeIds,legacy,byRouteOnly}=classify(rows,eventData);
   const routeSummary = [];
   for (const routeId of routeIds) {
-    const ranked = h5RankRows(rows.filter(row => String(row.routeId || "") === routeId));
-    byRoute[routeId] = ranked;
+    const ranked=byRoute[routeId];
     const course = courseById.get(routeId) || {};
     routeSummary.push({
       routeId,
@@ -3546,10 +3448,7 @@ async function buildEventClassification(eventRef, eventData) {
       routeControlCount: Math.max(0, Number(course.routeControlCount ?? ranked[0]?.routeControlCount ?? 0))
     });
   }
-  if((eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) && routeIds.length>1){
-    return {general:routeIds.flatMap(id=>byRoute[id].map(row=>({...row,rank:null,gapToLeaderMs:null}))),byRoute,routes:routeSummary};
-  }
-  return { general, byRoute, routes: routeSummary };
+  return {general,byRoute,routes:routeSummary,legacy,byRouteOnly};
 }
 
 exports.getEventClassification = onCall({ enforceAppCheck: false, timeoutSeconds: 120, memory: "512MiB" }, async request => {
@@ -3592,23 +3491,25 @@ exports.getEventClassification = onCall({ enforceAppCheck: false, timeoutSeconds
         eventId,
         eventName: String(eventData.eventName || "Carrera de orientación").slice(0, 140),
         status: String(eventData.status || "").toLowerCase(),
-        courseFormat:eventData.courseFormat||"linear",provisional: String(eventData.status || "").toLowerCase() === "live"
+        courseFormat:eventData.courseFormat||"linear",provisional: !["finished","archived"].includes(eventData.status),
+        legacyRanking:built.legacy,byRouteOnly:built.byRouteOnly
       },
       summary: counts,
       routes: built.routes,
       general: publicGeneral,
       byRoute: publicByRoute,
       my: myGeneral ? {
+        byRouteOnly:built.byRouteOnly,legacyRanking:built.legacy,
         generalRank: myGeneral.rank == null ? null : (Number.isFinite(Number(myGeneral.rank)) ? Number(myGeneral.rank) : null),
         generalCount: built.general.length,
         generalFinishedCount: built.general.filter(row => row.status === "finished").length,
-        generalRankedCount: built.general.filter(row => (eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) ? row.rank!=null : row.status !== "not_started").length,
+        generalRankedCount: built.general.filter(row=>row.rank!=null).length,
         generalGapMs: myGeneral.gapToLeaderMs == null ? null : (Number.isFinite(Number(myGeneral.gapToLeaderMs)) ? Number(myGeneral.gapToLeaderMs) : null),
         routeId: myGeneral.routeId || null,
         routeRank: myRoute?.rank == null ? null : (Number.isFinite(Number(myRoute.rank)) ? Number(myRoute.rank) : null),
         routeCount: myRouteRows.length,
         routeFinishedCount: myRouteRows.filter(row => row.status === "finished").length,
-        routeRankedCount: myRouteRows.filter(row => (eventData.punchMethod==="classic"||["free","score"].includes(eventData.courseFormat)) ? row.rank!=null : row.status !== "not_started").length,
+        routeRankedCount: myRouteRows.filter(row=>row.rank!=null).length,
         routeGapMs: myRoute?.gapToLeaderMs == null ? null : (Number.isFinite(Number(myRoute.gapToLeaderMs)) ? Number(myRoute.gapToLeaderMs) : null)
       } : null
     };
