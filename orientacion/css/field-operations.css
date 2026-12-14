@@ -104,15 +104,29 @@ dialog.fo::backdrop,dialog.fo-sheet::backdrop{background:#040b08cf}
 .fo main:has(.fo-mapview:not([hidden])){flex-basis:320px}
 .fo .fo-mapbox{position:relative;flex:1;min-height:150px;isolation:isolate}
 .fo .fo-map{position:absolute;inset:0;min-height:0;z-index:0;height:100%}
-.fo .fo-zoom,.fo .fo-guide{position:absolute;z-index:1;display:grid;gap:4px}
-.fo .fo-zoom{bottom:24px;right:9px}
-.fo .fo-zoom button,.fo .fo-guide button{background:#102018f5;box-shadow:0 2px 6px #0005;border-color:#e4c371;color:#ffe5a0}
-.fo .fo-zoom button,.fo .fo-guide button[data-act=endGuide]{font-size:22px;width:42px;padding:2px;line-height:1}
-.fo .fo-guide{top:7px;left:8px;right:58px;grid-template-columns:minmax(0,auto) 42px;justify-content:start}
+.fo .fo-guide{position:absolute;z-index:1;display:grid;gap:4px}
+.fo .fo-mapbox button.fo-float{
+  position:absolute;z-index:2;display:grid;place-items:center;width:44px;height:44px;min-height:44px;padding:0;
+  background:transparent!important;box-shadow:none!important;border:none!important;border-radius:12px;
+  color:#fff!important;touch-action:manipulation
+}
+.fo .fo-float svg{
+  width:36px;height:36px;box-sizing:border-box;padding:6px;border-radius:10px;
+  border:1px solid #ffffff73;background:rgba(9,17,14,.52);box-shadow:0 1px 3px #0003;
+  fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round;pointer-events:none
+}
+.fo .fo-float[data-act=expand]{bottom:20px;right:4px}
+.fo .fo-float[data-act=follow]{top:4px;left:4px}
+.fo .fo-float[data-act=follow] svg{border-radius:50%}
+.fo .fo-float[data-act=follow][aria-pressed=true] svg{background:#005eacb8;border-color:#fff;box-shadow:0 0 0 2px #1179c366}
+.fo .fo-float[aria-pressed=true] .fo-out,.fo .fo-float[aria-pressed=false] .fo-in{display:none}
+.fo .fo-guide button{background:#102018f5;box-shadow:0 2px 6px #0005;border-color:#e4c371;color:#ffe5a0}
+.fo .fo-guide button[data-act=endGuide]{font-size:22px;width:42px;padding:2px;line-height:1}
+.fo .fo-guide{top:6px;left:52px;right:6px;grid-template-columns:minmax(0,auto) 42px;justify-content:start}
 .fo .fo-guide button[data-act=target]{font-size:13px;font-variant-numeric:tabular-nums;padding-inline:8px;white-space:normal}
 .fo .fo-bearing{display:inline-block;font:900 19px/1 system-ui;margin-right:6px;vertical-align:middle;color:#fff}
 .fo .fo-target b{outline:3px solid white;box-shadow:0 0 0 6px #1068b6}
-.fo .fo-controls{display:grid;grid-template-columns:1.28fr 1fr .9fr;gap:6px;padding:8px}
+.fo .fo-controls{display:grid;grid-template-columns:1fr;gap:6px;padding:8px}
 .fo .fo-controls button{padding:7px 3px;white-space:normal;min-height:45px}
 .fo .fo-locate{font-variant-numeric:tabular-nums}
 .fo.fo-wide .fo-status,.fo.fo-wide .fo-overview,.fo.fo-wide .fo-tools select,.fo.fo-wide header small{display:none}
