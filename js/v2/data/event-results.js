@@ -1,3 +1,4 @@
+import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.31";
 import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.30";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.14";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
@@ -64,6 +65,7 @@ async function loadOrganizerPlaybackResult(input = {}) {
   const eventId = String(input.eventId || currentEventId() || state.eventId || "").trim();
   const runnerUid = String(input.runnerUid || "").trim();
   if (!eventId || !runnerUid) throw new Error("Falta identificar el evento o el corredor.");
+  const account=state.auth.uid;
   const cacheKey = `${eventId}:${runnerUid}`;
   if (!input.force && organizerPlaybackCache.has(cacheKey)) return organizerPlaybackCache.get(cacheKey);
   const { firestore } = await services();
@@ -90,6 +92,7 @@ async function loadOrganizerPlaybackResult(input = {}) {
   }
   track.sort((a,b) => (a.seq - b.seq) || (a.at - b.at));
   const payload = { ok:true, eventId, runnerUid, result:{ id: resultSnap.id, ...(resultSnap.data() || {}) }, track };
+  if(account!==state.auth?.uid||!canManage()||currentEventId()!==eventId)throw new Error("Ha cambiado la sesión o la carrera.");
   organizerPlaybackCache.set(cacheKey, payload);
   return payload;
 }
@@ -123,10 +126,10 @@ function injectStyle() {
     .m2-h2-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;flex-wrap:wrap}.m2-h2-heading{display:grid;gap:3px}.m2-h2-heading span{font:850 .53rem/1 system-ui;letter-spacing:.11em;color:#96a394}.m2-h2-title{font:950 1.18rem/1 system-ui;letter-spacing:.025em;color:#f3f2e7}.m2-h2-chip{padding:6px 10px;border-radius:999px;border:1px solid rgba(216,180,94,.28);background:rgba(216,180,94,.08);font-size:.68rem;font-weight:900;color:#f1dda6}
     .m2-h2-message{margin:9px 0 11px;font-size:.68rem;line-height:1.4;color:#adb8ac}.m2-h2-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:10px 0 12px}.m2-h2-metric{min-width:0;padding:10px 5px;border-radius:12px;border:1px solid rgba(255,255,255,.07);background:rgba(255,255,255,.03);text-align:center}.m2-h2-metric strong{display:block;font:950 1.08rem/1 system-ui}.m2-h2-metric span{display:block;margin-top:4px;font:850 .49rem/1.08 system-ui;letter-spacing:.045em;color:#99a499}
     .m2-h2-tools{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:5px 0 10px;flex-wrap:wrap}.m2-h2-source{font-size:.61rem;color:#89958a}.m2-h2-refresh{min-height:36px;padding:6px 12px;border-radius:10px;border:1px solid rgba(216,180,94,.28);background:rgba(216,180,94,.09);color:#f5e6b7;font:900 .62rem/1 system-ui;cursor:pointer}.m2-h2-refresh:disabled{opacity:.45;cursor:not-allowed}
-    .m2-r4-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}.m2-r4-tab{min-height:42px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(0,0,0,.16);color:#d7ddd3;font:900 .67rem/1 system-ui;letter-spacing:.045em;cursor:pointer}.m2-r4-tab.active{background:#d8b45e;color:#211708;border-color:#f1d88e}.m2-r4-view[hidden]{display:none!important}
+    .m2-r4-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.m2-r4-tab{min-height:42px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(0,0,0,.16);color:#d7ddd3;font:900 .67rem/1 system-ui;letter-spacing:.045em;cursor:pointer}.m2-r4-tab.active{background:#d8b45e;color:#211708;border-color:#f1d88e}.m2-r4-view[hidden]{display:none!important}
     .m2-h2-table-wrap,.m2-h5-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid rgba(255,255,255,.08);border-radius:13px;max-width:100%}.m2-h2-table{width:100%;border-collapse:collapse;min-width:1470px;background:rgba(0,0,0,.08)}.m2-h2-table th,.m2-h2-table td,.m2-h5-table th,.m2-h5-table td{padding:8px 7px;border-bottom:1px solid rgba(255,255,255,.055);font-size:.61rem;text-align:left;white-space:nowrap}.m2-h2-table th,.m2-h5-table th{font-size:.52rem;color:#d9c792;letter-spacing:.04em;position:sticky;top:0;background:#172219;z-index:2}.m2-h2-table td:first-child,.m2-h5-table td:nth-child(2){white-space:normal;min-width:170px}.m2-h2-state{display:inline-flex;padding:4px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.13);font-size:.53rem;font-weight:900}.m2-h2-state.finished{color:#dcffd0;border-color:rgba(126,220,150,.35);background:rgba(82,145,66,.15)}.m2-h2-state.incomplete{color:#ffe4a8;border-color:rgba(245,204,121,.34);background:rgba(160,114,43,.14)}.m2-h2-state.not_started{color:#d2d8dc;opacity:.72}.m2-h2-empty{padding:18px!important;text-align:center!important;font-size:.70rem!important;color:#9ba69d}.m2-h2-num{font-variant-numeric:tabular-nums}.m2-h2-official{font-weight:950;color:#f4e2ad}.m2-h2-penalty{font-weight:900;color:#ffc98b}.m2-h2-detail{display:block;margin-top:3px;font-size:.54rem;line-height:1.3;font-weight:500;color:#aebca9;white-space:normal}.m2-h2-warning{color:#ffc490}.m2-h2-counter{font-variant-numeric:tabular-nums;font-weight:850}
     .m2-h5{margin:0}.m2-h5-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}.m2-h5-title{font:950 .78rem/1 system-ui;letter-spacing:.07em;color:#f3dfa8}.m2-h5-note{margin:7px 0 9px;font-size:.65rem;line-height:1.4;color:#9da79e}.m2-h5-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.m2-h5-tab{min-height:35px;padding:6px 10px;border-radius:999px;border:1px solid rgba(240,193,106,.28);background:rgba(240,193,106,.06);color:#f1ede0;font:900 .61rem/1 system-ui;cursor:pointer}.m2-h5-tab.active{background:#d8b45e;color:#201608;border-color:#f2d58f}.m2-h5-table{width:100%;border-collapse:collapse;min-width:1090px}.m2-h5-rank{font-weight:950;color:#f6e2a6}.m2-h5-gap{font-variant-numeric:tabular-nums}.m2-h5-own{background:rgba(240,193,106,.08)}
-    @media(max-width:600px){.m2-h2{padding:10px}.m2-h2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-h2-heading .m2-h2-title{font-size:1.02rem}.m2-r4-tab{min-height:40px;font-size:.61rem}}
+    @media(max-width:600px){.m2-h2{padding:10px}.m2-h2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-h2-heading .m2-h2-title{font-size:1.02rem}.m2-r4-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-r4-tab{min-height:44px;font-size:.61rem;min-width:0;padding:5px;overflow-wrap:anywhere}#prCount{grid-column:1/-1}}
   `;
   document.head.appendChild(style);
 }
@@ -152,7 +155,9 @@ function ensurePanel() {
     <div class="m2-r4-tabs" role="tablist" aria-label="Vista de resultados">
       <button type="button" class="m2-r4-tab active" data-r4-results-view="results">RESULTADOS</button>
       <button type="button" class="m2-r4-tab" data-r4-results-view="classification">CLASIFICACIÓN</button>
+      <button type="button" id="prCount" class="m2-r4-tab" data-r4-results-view="reviews">REVISIONES</button>
     </div>
+    <section id="prInbox" class="pr7 m2-r4-view" aria-label="Revisiones de fichajes" hidden></section>
     <section id="m2R4ResultsView" class="m2-r4-view">
       <div class="m2-h2-table-wrap"><table class="m2-h2-table"><thead><tr><th>PARTICIPANTE</th><th>ESTADO</th><th>RECORRIDO</th><th>SALIDA</th><th>LLEGADA</th><th>TIEMPO REAL</th><th>DESCARTADAS</th><th>PENDIENTES</th><th>PENALIZACIÓN</th><th>TIEMPO OFICIAL</th><th>BALIZAS</th><th>VALIDACIÓN</th><th>GPS GUARDADO</th><th>COBERTURA GPS</th></tr></thead><tbody id="m2H2Body"><tr><td colspan="14" class="m2-h2-empty">Sin resultados cargados.</td></tr></tbody></table></div>
     </section>
@@ -169,12 +174,12 @@ function ensurePanel() {
     const nav = step.querySelector(".nav-row");
     if (nav) nav.insertAdjacentElement("beforebegin", panel); else step.appendChild(panel);
   }
-  panel.querySelector("#m2H2Refresh")?.addEventListener("click", () => { bindResults(true); loadClassification(true); });
+  panel.querySelector("#m2H2Refresh")?.addEventListener("click", () => { syncInbox(true); bindResults(true); loadClassification(true); });
   panel.addEventListener("click", event => {
     const download = event.target.closest("[data-class-export]");
     if(download){void downloadClassification(download.dataset.classExport);return;}
     const main = event.target.closest("[data-r4-results-view]");
-    if (main) { state.mainView = String(main.dataset.r4ResultsView || "results"); renderMainView(); return; }
+    if (main) { state.mainView = String(main.dataset.r4ResultsView || "results"); renderMainView(); if(state.mainView==="reviews")syncInbox(true); return; }
     const btn = event.target.closest("[data-h5-view]");
     if (!btn) return;
     state.classView = String(btn.dataset.h5View || "general");
@@ -188,9 +193,47 @@ function setText(id, value) {
   const node = state.panel?.querySelector(`#${id}`);
   if (node) node.textContent = String(value ?? "");
 }
+let inbox=null;
+function resetInbox(){
+  inbox?.controller.clear();
+  inbox=null;
+}
+function syncInbox(force=false,control){
+  if(!state.panel)return;
+  const eventId=currentEventId(),account=state.auth?.uid;
+  const closed=["finished","archived"].includes(state.eventStatus);
+  const key=JSON.stringify([eventId,account,closed]);
+  if(!canManage()||!eventId){resetInbox();return;}
+  if(inbox?.key!==key||inbox.panel!==state.panel){
+    resetInbox();
+    const panel=state.panel;
+    const active=()=>canManage()&&state.auth?.uid===account&&currentEventId()===eventId&&panel===state.panel&&inbox?.key===key;
+    const api={eventId,account,active,closed,
+      async call(payload){
+        const svc=await services();
+        if(!active())throw new Error("Ha cambiado la sesión.");
+        return (await svc.callable("orientationPunchReviews",payload)).data;
+      },
+      async samples(q){
+        const {firestore}=await services();
+        if(!active()||!q.control||q.control.includes("/"))throw new Error("Control no válido");
+        const [cp,record]=await Promise.all([
+          getDoc(doc(firestore,"events",eventId,"checkpoints",q.control)),
+          loadOrganizerPlaybackResult({eventId,runnerUid:q.runnerUid,force:true})
+        ]);
+        if(!active()||record.result.runId!==q.runId)throw new Error("Edición diferente");
+        const p=cp.data();
+        return nearestSamples(record.track,{lat:p?.lat,lng:p?.lon??p?.lng},q.evidence);
+      }};
+    inbox={key,panel,controller:managerReviews(panel.querySelector("#prInbox"),panel.querySelector("#prCount"),api)};
+    force=true;
+  }
+  if(force)void inbox.controller.refresh(state.mainView!=="reviews",control);
+}
 function renderMainView() {
   if (!state.panel) return;
-  const view = state.mainView === "classification" ? "classification" : "results";
+  const view = ["classification","reviews"].includes(state.mainView)?state.mainView:"results";
+  state.panel.querySelector("#prInbox").hidden=view!=="reviews";
   state.mainView = view;
   const results = state.panel.querySelector("#m2R4ResultsView");
   const classification = state.panel.querySelector("#m2R4ClassView");
@@ -378,6 +421,10 @@ async function loadClassification(force = false) {
     const response = await svc.callable("getEventClassification", { eventId, clientVersion:"v2-h5-classification-20260925" });
     if (token !== state.classToken || eventId !== currentEventId()) return;
     state.classification = response?.data ? {...response.data,eventId} : null;
+    if(state.classification?.event?.eventId===eventId&&!state.eventStatus){
+      state.eventStatus=state.classification.event.status||"";
+      syncInbox();
+    }
     globalThis.dispatchEvent(new CustomEvent("militopo:report-ranks",{detail:{eventId}}));
     state.classError = "";
   } catch (error) {
@@ -422,6 +469,7 @@ function render() {
   ensurePanel();
   if (!state.panel) return;
   renderExportControls();
+  syncInbox();
   const eventId = currentEventId();
   const body = state.panel.querySelector("#m2H2Body");
   const refresh = state.panel.querySelector("#m2H2Refresh");
@@ -535,6 +583,7 @@ async function bindResults(force = false) {
 function updateFromHeader(event) {
   const next = String(event?.detail?.header?.eventId || document.getElementById("eventId")?.value || "").trim();
   if (next !== state.eventId) {
+    resetInbox();
     state.eventId = next;
     state.eventStatus = "";
     ++state.classToken;state.classLoading=false;
@@ -552,7 +601,13 @@ function init() {
   ensurePanel();
   publishOrganizerResults();
   addEventListener("militopo:v2-auth-ready", event => {
-    state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
+    const auth=event?.detail||globalThis.MILITOPO_V2_AUTH||null;
+    if(state.auth?.uid!==auth?.uid||state.auth?.role!==auth?.role||!auth?.emailVerified){
+      resetInbox();stopResults();organizerPlaybackCache.clear();
+      state.rows=[];state.classification=null;++state.classToken;state.classLoading=false;
+      state.auth=auth;publishOrganizerResults();render();renderClassification();
+    }
+    state.auth=auth;
     setTimeout(() => bindResults(true), 160);
   });
   addEventListener("militopo:v2-auth-signed-out", () => {
@@ -561,11 +616,13 @@ function init() {
   addEventListener("militopo:v2-orientation-header", updateFromHeader);
   addEventListener("militopo:v2-cloud-event-applied", event => {
     if (!event?.detail?.ok) return;
+    if(event.detail.eventId&&event.detail.eventId!==state.eventId)resetInbox();
     state.eventId = String(event.detail.eventId || state.eventId || "");
     setTimeout(() => bindResults(true), 200);
   });
   addEventListener("militopo:v2-event-status", event => {
     const detail = event?.detail || {};
+    if(detail.eventId&&detail.eventId!==state.eventId)resetInbox();
     if (detail.eventId) state.eventId = String(detail.eventId);
     state.eventStatus = String(detail.status || state.eventStatus || "").toLowerCase();
     render();
@@ -573,6 +630,7 @@ function init() {
   });
   addEventListener("militopo:v2-event-status-changed", event => {
     const detail = event?.detail || {};
+    if(detail.eventId&&detail.eventId!==state.eventId)resetInbox();
     if (detail.eventId) state.eventId = String(detail.eventId);
     if (detail.to) state.eventStatus = String(detail.to).toLowerCase();
     setTimeout(() => { bindResults(true); loadClassification(true); }, 350);
@@ -585,9 +643,11 @@ function init() {
   }
 }
 
-globalThis.MILITOPO_V2_RESULTS_SET_VIEW = view => {
-  state.mainView = view === "classification" ? "classification" : "results";
+globalThis.MILITOPO_V2_RESULTS_SET_VIEW = (view,review) => {
+  if(review&&review.eventId!==currentEventId())return;
+  state.mainView = ["classification","reviews"].includes(view)?view:"results";
   renderMainView();
+  syncInbox(true,review?.control||"");
 };
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init, { once:true });
