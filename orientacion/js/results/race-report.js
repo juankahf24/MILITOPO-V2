@@ -12,15 +12,15 @@ const number=n=>n.toLocaleString("es-ES",{maximumFractionDigits:2});
 const km=m=>positive(m)?number(m/1000)+" km":"—";
 const time=ms=>{
   if(!positive(ms))return "—";
-  const s=Math.round(ms/1000);
+  const s=Math.floor(ms/1000);
   return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(v=>String(v).padStart(2,"0")).join(":");
 };
-const labels={hit:"Fichada",optional:"Opcional sin visitar",pending:"Pendiente",skip:"Descartada",absent:"Sin salida",withdrawn:"Abandono",wrong:"Marca incorrecta",missing:"Sin perforación",unknown:"Sin verificar"};
+const labels={hit:"Fichada",optional:"Opcional sin visitar",pending:"Pendiente",skip:"Descartada",absent:"Sin salida",withdrawn:"Sin visita confirmada",wrong:"Marca incorrecta",missing:"Sin perforación",unknown:"Sin verificar"};
 function status(r){
   if(r.status==="not_started"||r.classicOutcome==="absent")return "absent";
   if(r.classicOutcome==="invalid")return "invalid";
   if(r.status==="finished"||(!r.status&&r.completed))return "finished";
-  return "withdrawn";
+  return r.classicOutcome==="withdrawn"||r.resultReason==="withdrawn"||r.finishReason==="runner_manual_incomplete"?"withdrawn":"incomplete";
 }
 function evidence(row,ids,paper,score,outcome){
   const marks=new Map(),times=new Map();
@@ -47,7 +47,7 @@ function evidence(row,ids,paper,score,outcome){
     const value=marks.get(id);
     if(outcome==="absent")marks.set(id,"absent");
     else if(!value||["pending","unknown"].includes(value)){
-      if(outcome==="withdrawn")marks.set(id,"withdrawn");
+      if(outcome==="withdrawn"||outcome==="incomplete")marks.set(id,"withdrawn");
       else if(value==="pending"&&score)marks.set(id,"optional");
       else if(!value)marks.set(id,"unknown");
     }
@@ -58,7 +58,7 @@ function summary(people){
   const count=kind=>people.filter(p=>p.outcome===kind).length;
   const finished=people.filter(p=>p.outcome==="finished");
   const gps=finished.map(p=>p.distance).filter(positive), durations=finished.map(p=>p.duration).filter(positive);
-  return {total:people.length,finished:finished.length,withdrawn:count("withdrawn"),invalid:count("invalid"),absent:count("absent"),
+  return {total:people.length,finished:finished.length,withdrawn:count("withdrawn"),incomplete:count("incomplete"),invalid:count("invalid"),absent:count("absent"),
     rate:pct(finished.length,people.length-count("absent")),distance:avg(gps),gps:gps.length,time:avg(durations),timed:durations.length};
 }
 function aggregate(rows,design,official,config){
@@ -78,7 +78,9 @@ function aggregate(rows,design,official,config){
     if(r.participantId)slots.set(String(r.participantId),def);
   });
   const catalog=new Map((official?.routes||[]).map(r=>[r.routeId,r]));
-  const ranks=new Map((official?.event?.provisional?[]:official?.general||[]).filter(r=>r.runnerUid).map(r=>[r.runnerUid,r.rank]));
+  const byRouteOnly=!!official?.event?.byRouteOnly;
+  const ranked=byRouteOnly?Object.values(official.byRoute||{}).flat():official?.general||[];
+  const ranks=new Map((official?.event?.provisional?[]:ranked).filter(r=>r.runnerUid).map(r=>[r.runnerUid,r.rank]));
   for(const r of rows){
     const route=String(r.routeId||"Sin recorrido");
     const slot=slots.get(String(r.participantId));
@@ -88,7 +90,7 @@ function aggregate(rows,design,official,config){
     const outcome=status(r);
     const person={uid:r.runnerUid||r.id,pid:r.participantId,name:r.displayName||r.participantName||(r.username?"@"+r.username:r.participantId)||"Sin nombre",route,outcome,
       rank:ranks.get(r.runnerUid||r.id),duration:r.durationMs,official:r.officialDurationMs,score:r.score?.net,
-      distance:paper?null:r.trackDistanceM};
+      distance:paper?null:r.gpsEvidence?r.gpsEvidence.distanceM:r.trackDistanceM,partial:!!r.gpsEvidence?.missingMs};
     people.push(person);
     if(!courses.has(route))courses.set(route,{id:route,people:[],points:new Set(),issues:0,
       planned:format==="linear"?(meta?.routeDistanceKm??r.routeDistanceKm??def?.metrics.distanceKm):null,
@@ -105,7 +107,7 @@ function aggregate(rows,design,official,config){
     }
     person.splits=[];
     if(paper||outcome==="absent")continue;
-    if(outcome==="finished"&&course.planned>0&&person.distance>=course.planned*1000&&ids.length&&ids.every(id=>marks.get(id)==="hit"))
+    if(!person.partial&&outcome==="finished"&&course.planned>0&&person.distance>=course.planned*1000&&ids.length&&ids.every(id=>marks.get(id)==="hit"))
       person.efficiency=100000*course.planned/person.distance;
     // En orden libre el servidor guarda las visitas primero y las opcionales sin visitar al final.
     const path=format==="linear"?ids:ids.filter(id=>!["pending","optional","unknown","withdrawn"].includes(marks.get(id)));
@@ -137,7 +139,7 @@ function aggregate(rows,design,official,config){
     return {id,list,n,gap:list[n-1].ms-low};
   }).sort(order);
   const spread=segments.filter(x=>x.n>=3).sort((a,b)=>b.gap-a.gap)[0];
-  return {paper,format,score,points,courses:routesList,people,spread,segments,...summary(people)};
+  return {paper,format,score,byRouteOnly,points,courses:routesList,people,spread,segments,...summary(people)};
 }
 const metric=(title,value,note="")=>`<div><span>${esc(title)}</span><b>${esc(value)}</b>${note?`<small>${esc(note)}</small>`:""}</div>`;
 const percent=n=>n==null?"—":n+" %";
@@ -147,15 +149,15 @@ function overview(d){
   const efficient=d.people.filter(p=>p.efficiency>0).sort((a,b)=>b.efficiency-a.efficiency)[0];
   const problem=d.points.filter(p=>p.issues).sort((a,b)=>b.issues-a.issues)[0];
   const longest=d.courses.filter(c=>c.timed>=3).sort((a,b)=>b.time-a.time);
-  const best=winners.map(p=>p.name+(d.score?" · "+(p.score??"—")+" pts":" · "+time(p.official))).join(" / ");
+  const best=winners.map(p=>(d.byRouteOnly?p.route+" · ":"")+p.name+(d.score?" · "+(p.score??"—")+" pts":" · "+time(p.official))).join(" / ");
   return `<div class="a6-grid">
   ${metric("Participantes",d.total)}${metric(d.paper?"Tarjetas válidas":"Finalizados",d.finished)}
-  ${metric("Abandonos",d.withdrawn)}${metric("Sin salida",d.absent)}
-  ${d.paper?metric("Tarjetas incorrectas",d.invalid):metric("Distancia GPS media",km(d.distance),d.gps+" con GPS")}
+  ${metric("Incompletos",d.withdrawn+d.incomplete,d.withdrawn+" abandonos confirmados")}${metric("Sin salida",d.absent)}
+  ${d.paper?metric("Tarjetas incorrectas",d.invalid):metric("Distancia GPS media",km(d.distance),d.gps+" con GPS · "+d.people.filter(p=>p.partial&&p.outcome==="finished").length+" con huecos conocidos")}
   ${metric("Tiempo real medio",time(d.time),d.timed+" con tiempo")}
   </div><div class="a6-progress"><b>${percent(d.rate)}</b> de quienes salieron completaron la carrera con resultado válido</div>
   <h3>Claves de la carrera</h3><div class="a6-insights">
-  ${best?metric("🏆 Primer puesto oficial",best):metric("🏆 Clasificación","Consulta 07 · Resultados","Puestos oficiales por recorrido")}
+  ${best?metric(d.byRouteOnly?"🏆 Primeros por recorrido":"🏆 Primer puesto oficial",best):metric("🏆 Clasificación","Consulta 07 · Resultados","Puestos oficiales por recorrido")}
   ${efficient?metric("🧭 Mayor eficiencia estimada",efficient.name,number(efficient.efficiency)+" % · Distancia prevista / GPS"):""}
   ${problem?metric("🚩 Más incidencias",problem.id,problem.issues+" de "+problem.valid+" registros evaluables"):""}
   ${longest.length>1?metric("⛰ Mayor tiempo medio",longest[0].id+" · "+time(longest[0].time),longest[0].timed+" tiempos · Mínimo 3 por recorrido"):""}
@@ -184,7 +186,7 @@ function routeList(d){
       ${d.format==="linear"?metric("Prevista",km(c.planned*1000))+metric("Desnivel +",Number.isFinite(c.ascent)?number(c.ascent)+" m":"—"):""}
       ${!d.paper?metric("GPS medio",km(c.distance),c.gps+" con GPS"):metric("Tarjetas incorrectas",c.invalid)}
       ${d.score?metric("Puntos medios",scores.length?number(avg(scores)):"—"):""}
-      ${metric("Abandonos",c.withdrawn)}${metric("Sin salida",c.absent)}${metric("Incidencias",c.issues)}
+      ${metric("Incompletos",c.withdrawn+c.incomplete,c.withdrawn+" abandonos confirmados")}${metric("Sin salida",c.absent)}${metric("Incidencias",c.issues)}
       </div>${diff}${note([...c.points].join(" · ")||"Sin balizas identificadas")}
       ${c.people.map(p=>line(p.name,({finished:"Finalizado",invalid:"Tarjeta incorrecta",...labels})[p.outcome])).join("")}</div></details>`;
     }).join("");
