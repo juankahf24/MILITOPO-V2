@@ -9,7 +9,7 @@ import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
 import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.30";
 import "./runner-history-v2.js?v=2.1.30";
-import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.31";
+import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.32";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {
   initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,
@@ -748,7 +748,7 @@ function historyCard(row){
     metrics=metric("RECORRIDO",row.routeId)+metric("PERFORACIONES CORRECTAS",row.controlDetectedCount+" / "+row.controlExpectedCount);
   }
   const hasTrack=!row.classicOutcome&&state!=="not_started"&&Math.max(0,Number(row.trackPointCount||0))>1;
-  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}<span class="event-date">${(row.score?"Score · "+Number(row.score.net)+" pts · ":row.courseFormat==="free"?"Orden libre · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(resultLabel(row))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">VER RESULTADO</button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">▶ REPRODUCIR GPS</button>`:""}</div></article>`;
+  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}<span class="event-date">${row.resultRevision?"Rectificación nº "+esc(row.resultRevision)+" · ":""}${(row.score?"Score · "+Number(row.score.net)+" pts · ":row.courseFormat==="free"?"Orden libre · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(resultLabel(row))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">VER RESULTADO</button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">▶ REPRODUCIR GPS</button>`:""}</div></article>`;
 }
 
 function filteredHistoryRows(){
@@ -872,6 +872,10 @@ async function loadPersonalResult(eventId,uid){
     throw new Error("Este resultado no corresponde a la sesión actual.");
   }
   if(classification?.event?.eventId&&classification.event.eventId!==eventId)throw new Error("Clasificación de otra carrera.");
+  const ranked=classification?.general?.find(row=>row.runnerUid===uid);
+  if(ranked&&(ranked.resultRevision||0)!==(r.resultRevision||0)){
+    classificationCache.delete(eventId);throw new Error("El resultado ha cambiado. Vuelve a abrirlo para ver la última revisión.");
+  }
   return {detail,classification,model:personalAnalysis(detail)};
 }
 async function openHistoryAnalysis(eventId,eventName){
@@ -1042,6 +1046,10 @@ async function refreshRunnerHistory(app,request){
     if(!currentListRequest(request))return false;
     if(result?.data?.uid!==request.uid||!Array.isArray(result.data.results)){
       throw new Error("La respuesta del histórico no corresponde a la sesión.");
+    }
+    const previousVersions=new Map(historyRows.map(row=>[row.eventId,row.resultsRevision||0]));
+    for(const row of result.data.results){
+      if((row.resultsRevision||0)!==previousVersions.get(row.eventId))classificationCache.delete(row.eventId);
     }
     historyRows=result.data.results;
     // Las colas GPS antiguas se identifican únicamente con el historial de esta cuenta.

@@ -1,5 +1,5 @@
 // Histórico personal. Se usan exclusivamente los datos del resultado devuelto al titular.
-import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.31";
+import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.32";
 import "../js/results/race-report.js?v=2.1.31";
 import "../js/results/gps-viewer.js?v=2.1.27";
 
@@ -85,7 +85,7 @@ export function personalAnalysis(data){
 }
 
 const labels={hit:"Fichada",skip:"Descartada",pending:"Pendiente",optional:"Opcional sin visitar",withdrawn:"Sin visitar",unknown:"Sin verificar",wrong:"Incorrecta",missing:"Sin perforar",absent:"Sin salida"};
-const source={gps:"GPS",qr:"QR",gps_track_recovery:"Recuperada por GPS"};
+const source={review:"Rectificación oficial",gps:"GPS",qr:"QR",gps_track_recovery:"Recuperada por GPS"};
 export function mountPersonalAnalysis(root,model,ui){
   const {esc,time,summary,classification,play}=ui;
   const {r,controls,legs,full,paper,started,linear,reduced}=model;
@@ -122,7 +122,7 @@ export function mountPersonalAnalysis(root,model,ui){
         (ui.reviews?'<div class="pr7" data-pr-control="'+esc(p.checkpointId)+'"></div>':"")+'</article>';
     }).join("");
   }
-  root.innerHTML='<section class="pa6"><small>'+esc(format)+' · '+(paper?"Pinzas":"Móvil")+' · '+esc(r.courseId||"Sin recorrido")+'</small>'+
+  root.innerHTML='<section class="pa6"><small>'+(r.resultRevision?'Resultado rectificado · nº '+esc(r.resultRevision)+' · ':"")+esc(format)+' · '+(paper?"Pinzas":"Móvil")+' · '+esc(r.courseId||"Sin recorrido")+'</small>'+
     '<nav aria-label="Análisis individual">'+tabs.map(([id,label])=>'<button type="button" data-pa-tab="'+id+'">'+label+'</button>').join("")+'</nav><div class="pa-content"></div></section>';
   const panel=root.querySelector(".pa-content"),nav=root.querySelector("nav");
   function show(id){
