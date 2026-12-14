@@ -11112,13 +11112,18 @@ function resultTrackStepM(a,b){
 }
 function resultTrackDistanceM(r){
     const raw=Array.isArray(r?.track)?r.track:Array.isArray(r?.gpsTrack)?r.gpsTrack:[];
+    if(r?.gpsEvidence)return resultMetric(r.gpsEvidence.distanceM);
     let previous=null,total=0,segments=0;
     for(const sample of raw){
         const point=resultTrackPoint(sample);
-        if(previous&&point){const distance=resultTrackStepM(previous,point);if(distance<500){total+=distance;segments++;}}
+        if(previous&&point&&!point.breakBefore&&!point.estimatedTime&&!previous.estimatedTime){
+            const a=resultMetric(previous.timestamp??previous.at),b=resultMetric(point.timestamp??point.at);
+            const distance=resultTrackStepM(previous,point);
+            if(a!==null&&b!==null&&b>a&&b-a<=30000&&distance!==null&&distance<500){total+=distance;segments++;}
+        }
         previous=point;
     }
-    return segments?total:resultMetric(r?.trackDistanceM);
+    return segments?total:raw.length?null:resultMetric(r?.trackDistanceM);
 }
 function resultMs(r){
     const saved=resultMetric(r?.durationMs);if(saved!==null)return saved;
@@ -11136,6 +11141,8 @@ function resultPenaltyMs(r,minutes=15){
     return (discarded+pending)*perControl;
 }
 function resultOfficialMs(r,minutes=15){
+    if(r?.classicOutcome&&r.classicOutcome!=="valid")return null;
+    if(resultFinalStatus(r)!=="finished"&&!(r?.classificationVersion===1&&r.courseFormat==="linear"&&r.status==="incomplete"))return null;
     const saved=resultMetric(r?.officialDurationMs);if(saved!==null)return saved;
     const raw=resultMs(r);return raw===null?null:raw+resultPenaltyMs(r,minutes);
 }
@@ -11146,6 +11153,7 @@ function resultFinalStatus(r){
     return r?.completed?"finished":r?.startTime?"incomplete":"not_started";
 }
 function resultRankedRows(rows,minutes=15){
+    const multiple=new Set(rows.map(r=>r.routeId).filter(Boolean)).size>1;
     const priority={finished:0,incomplete:1,not_started:2};
     const sorted=[...rows].sort((a,b)=>{
         const status=priority[resultFinalStatus(a)]-priority[resultFinalStatus(b)];if(status)return status;
@@ -11156,7 +11164,7 @@ function resultRankedRows(rows,minutes=15){
     let ordinal=0,previousTime=null,previousStatus=null,previousRank=null;
     return sorted.map(row=>{
         const time=resultOfficialMs(row,minutes),status=resultFinalStatus(row);let rank=null;
-        if(time!==null&&status!=="not_started"){
+        if(!multiple&&time!==null&&status==="finished"&&row.courseFormat!=="score"){
             ordinal++;rank=time===previousTime&&status===previousStatus?previousRank:ordinal;
             previousTime=time;previousStatus=status;previousRank=rank;
         }
@@ -13254,7 +13262,11 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
   function analysisResultStatus(r){const st=String(r?.status||r?.resultStatus||'').toLowerCase();if(['finished','incomplete','not_started'].includes(st))return st;if(r?.completed)return 'finished';return r?.startTime?'incomplete':'not_started'}
   function analysisRankingMap(rs){
     const official=globalThis.MILITOPO_REPORT_CLASSIFICATION?.(String(state.eventId));
-    if(official?.general)return new Map(official.general.map(x=>[String(x.participantId),x.rank]));
+    if(official?.general){
+      const ranked=official.event?.byRouteOnly?Object.values(official.byRoute||{}).flat():official.general;
+      return new Map(ranked.map(x=>[String(x.participantId),x.rank]));
+    }
+    if(rs.some(r=>r._v2Cloud))return new Map();
     if(rs.some(r=>r.courseFormat==="score"||r.courseFormat==="free"))return new Map();
     return new Map(resultRankedRows(rs,discardPenaltyMs()/60000).filter(x=>x.rank!==null).map(x=>[String(x.row.participantId||""),x.rank]))}
   function fitAnalysisTrackParticipant(pid){const m=ensureAnalysisTrackMap();if(!m)return false;const r=analysisResults().find(x=>String(x.participantId||'')===String(pid||''));const pts=r?normalizedTrack(r):[];if(pts.length<2)return false;const b=L.latLngBounds(pts.map(q=>[q.lat,q.lng]));if(!b.isValid())return false;requestAnimationFrame(()=>setTimeout(()=>{m.invalidateSize();m.fitBounds(b.pad(.14),{padding:[24,24],maxZoom:19,animate:true})},60));return true}
