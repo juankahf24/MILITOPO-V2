@@ -1,3 +1,4 @@
+import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.30";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.14";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
    Fuente exclusiva: Firestore events/{eventId}/results. No depende del Live RTDB. */
@@ -18,12 +19,6 @@ const STATUS_ES = {
   live: "EN DIRECTO",
   finished: "FINALIZADO",
   archived: "FINALIZADO"
-};
-const PAPER_ES={valid:"Tarjeta válida",invalid:"Tarjeta incorrecta",withdrawn:"Abandono",absent:"No salió"};
-const RESULT_ES = {
-  finished: "FINALIZADO",
-  incomplete: "ABANDONO",
-  not_started: "NO SALIÓ"
 };
 const state = {
   auth: globalThis.MILITOPO_V2_AUTH || null,
@@ -88,7 +83,7 @@ async function loadOrganizerPlaybackResult(input = {}) {
     for (const raw of chunk.points) {
       const point=safePlaybackPoint(raw);
       if(!point){gap=true;continue}
-      if(gap)point.breakBefore=true;
+      if(gap||raw.breakBefore)point.breakBefore=true;
       track.push(point);
       gap=false;
     }
@@ -150,7 +145,7 @@ function ensurePanel() {
     <div class="m2-h2-metrics">
       <div class="m2-h2-metric"><strong id="m2H2Total">0</strong><span>RESULTADOS</span></div>
       <div class="m2-h2-metric"><strong id="m2H2Finished">0</strong><span>FINALIZADOS</span></div>
-      <div class="m2-h2-metric"><strong id="m2H2Incomplete">0</strong><span>ABANDONOS</span></div>
+      <div class="m2-h2-metric"><strong id="m2H2Incomplete">0</strong><span>INCOMPLETOS</span></div>
       <div class="m2-h2-metric"><strong id="m2H2NotStarted">0</strong><span>NO SALIERON</span></div>
     </div>
     <div class="m2-h2-tools"><div class="m2-h2-source">Resultados persistentes de la carrera</div><button id="m2H2Refresh" class="m2-h2-refresh" type="button">ACTUALIZAR</button></div>
@@ -159,7 +154,7 @@ function ensurePanel() {
       <button type="button" class="m2-r4-tab" data-r4-results-view="classification">CLASIFICACIÓN</button>
     </div>
     <section id="m2R4ResultsView" class="m2-r4-view">
-      <div class="m2-h2-table-wrap"><table class="m2-h2-table"><thead><tr><th>PARTICIPANTE</th><th>ESTADO</th><th>RECORRIDO</th><th>SALIDA</th><th>LLEGADA</th><th>TIEMPO REAL</th><th>DESCARTADAS</th><th>PENDIENTES</th><th>PENALIZACIÓN</th><th>TIEMPO OFICIAL</th><th>BALIZAS</th><th>VALIDACIÓN</th><th>DISTANCIA</th><th>TRACK GPS</th></tr></thead><tbody id="m2H2Body"><tr><td colspan="14" class="m2-h2-empty">Sin resultados cargados.</td></tr></tbody></table></div>
+      <div class="m2-h2-table-wrap"><table class="m2-h2-table"><thead><tr><th>PARTICIPANTE</th><th>ESTADO</th><th>RECORRIDO</th><th>SALIDA</th><th>LLEGADA</th><th>TIEMPO REAL</th><th>DESCARTADAS</th><th>PENDIENTES</th><th>PENALIZACIÓN</th><th>TIEMPO OFICIAL</th><th>BALIZAS</th><th>VALIDACIÓN</th><th>GPS GUARDADO</th><th>COBERTURA GPS</th></tr></thead><tbody id="m2H2Body"><tr><td colspan="14" class="m2-h2-empty">Sin resultados cargados.</td></tr></tbody></table></div>
     </section>
     <section id="m2R4ClassView" class="m2-r4-view" hidden>
       <section class="m2-h5"><div class="m2-h5-head"><div class="m2-h5-title">CLASIFICACIÓN</div><div id="m2H5Chip" class="m2-h2-chip">SIN DATOS</div></div><div id="m2H5Note" class="m2-h5-note">GENERAL incluye a todos los participantes. POR RECORRIDO compara únicamente corredores con el mismo recorrido.</div><div id="m2H5Tabs" class="m2-h5-tabs"></div><div class="m2-h5-table-wrap"><table class="m2-h5-table"><thead><tr><th>PUESTO</th><th>PARTICIPANTE</th><th>PLAZA</th><th>RECORRIDO</th><th>DISTANCIA</th><th>PENALIZACIÓN</th><th>DESC./PEND.</th><th>TIEMPO OFICIAL</th><th>DIF. LÍDER</th><th>ESTADO</th></tr></thead><tbody id="m2H5Body"><tr><td colspan="10" class="m2-h2-empty">Sin clasificación cargada.</td></tr></tbody></table></div></section>
@@ -222,7 +217,8 @@ function penaltyMs(row = {}) {
   return storedPenalty(row) ?? 0;
 }
 function officialDurationMs(row = {}) {
-  if(row.score&&row.status!=="finished")return null;
+  if(row.status==="not_started" || (row.status==="incomplete" &&
+    (row.score||row.courseFormat==="free"||row.classificationVersion===2)))return null;
   if(row.classicOutcome && row.classicOutcome!=="valid")return null;
   for (const value of [row.officialDurationMs, row.adjustedDurationMs, row.officialTimeMs]) {
     const number = nonnegativeMetric(value);
@@ -312,23 +308,14 @@ function renderClassification() {
   tabs.innerHTML = `<button class="m2-h5-tab ${state.classView === "general" ? "active" : ""}" type="button" data-h5-view="general">GENERAL</button>` + routes.map(route => `<button class="m2-h5-tab ${state.classView === route.routeId ? "active" : ""}" type="button" data-h5-view="${esc(route.routeId)}">${esc(route.routeId)} · ${esc(route.participantCount)} corredores</button>`).join("");
 
   if (state.classError) note.textContent = `⚠️ ${state.classError}`;
-  else if(data?.event?.courseFormat==="score")note.textContent="Score · Puestos por recorrido según los puntos netos. Solo clasifican quienes registran la llegada.";
-  else if(data?.event?.courseFormat==="free") note.textContent="Orden libre · Puestos por recorrido. Solo clasifican quienes completan todas sus balizas y la llegada.";
-  else if(data?.general?.some(r=>r.classicOutcome)) note.textContent="Pinzas clásicas · El puesto corresponde a las tarjetas válidas de cada recorrido. Los empates comparten puesto.";
-  else if (state.classView === "general") note.textContent = "GENERAL asigna puesto cuando existe tiempo oficial verificable: FINALIZADOS primero e ABANDONOS después. Dentro de cada estado se ordena por TIEMPO OFICIAL. NO SALIÓ queda sin puesto.";
-  else {
-    const route = routes.find(row => row.routeId === state.classView) || {};
-    const distance = Number.isFinite(Number(route.routeDistanceKm)) ? `${Number(route.routeDistanceKm).toFixed(2)} km` : "distancia —";
-    note.textContent = `${state.classView}: ${route.participantCount || 0} participantes · ${distance} · FINALIZADOS primero e ABANDONOS después, con puesto solo si existe tiempo oficial. NO SALIÓ queda sin puesto.`;
-  }
-
+  else note.textContent=data?rankExplanation(data.event,state.classView==="general"):"Esperando la clasificación.";
   renderExportControls();
   if (state.classLoading) { body.innerHTML = '<tr><td colspan="10" class="m2-h2-empty">Calculando clasificación…</td></tr>'; return; }
   const rows = classRows();
   if (!rows.length) { body.innerHTML = `<tr><td colspan="10" class="m2-h2-empty">${state.classError ? "No se pudo cargar la clasificación." : "Todavía no hay participantes clasificables."}</td></tr>`; return; }
   body.innerHTML = rows.map(row => {
     const status = ["finished","incomplete","not_started"].includes(String(row.status)) ? String(row.status) : "not_started";
-    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong>${row.score?`<small style="display:block">${Number(row.score.gross)} − ${Number(row.score.deduction)} = ${Number(row.score.net)} pts</small>`:""}</td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td></tr>`;
+    return `<tr class="${row.runnerUid === state.auth?.uid ? "m2-h5-own" : ""}"><td class="m2-h5-rank">${row.rank ?? "—"}</td><td><strong>${esc(runnerName(row))}</strong>${row.score?`<small style="display:block">${Number(row.score.gross)} − ${Number(row.score.deduction)} = ${Number(row.score.net)} pts</small>`:""}</td><td>${esc(row.participantId || "—")}</td><td>${esc(row.routeId || "—")}</td><td data-sort-value="${esc(row.routeDistanceKm ?? "")}">${row.routeDistanceKm == null ? "—" : `${esc(Number(row.routeDistanceKm).toFixed(2))} km`}</td><td class="m2-h2-penalty" data-sort-value="${esc(status === "not_started" ? "" : storedPenalty(row) ?? "")}">${status === "not_started" || storedPenalty(row) === null ? "—" : `+${esc(formatDuration(penaltyMs(row)))}`}</td><td>${status === "not_started" ? "—" : `${esc(countOrDash(row.discardedControlCount))} / ${esc(countOrDash(row.pendingControlCount))}`}</td><td data-sort-value="${esc(officialDurationMs(row) ?? "")}"><strong>${esc(formatDuration(officialDurationMs(row)))}</strong></td><td class="m2-h5-gap" data-sort-value="${esc(row.gapToLeaderMs ?? "")}">${esc(formatGap(row.gapToLeaderMs))}</td><td><span class="m2-h2-state ${esc(status)}">${esc(resultLabel(row))}</span>${row.syncWarning&&resultLabel(row)!=="Revisar sincronización"?'<small style="display:block">Revisar sincronización</small>':""}</td></tr>`;
   }).join("");
   window.MILITOPO_TABLE_SORT?.bind(body);
 }
@@ -347,7 +334,7 @@ function renderExportControls(){
 function classificationExportRows(rows){
   return rows.map(row=>{
     const status=["finished","incomplete","not_started"].includes(row.status)?row.status:"not_started";
-    return [row.rank??"—",runnerName(row),row.participantId||"—",row.routeId||"—",row.routeDistanceKm==null?"—":`${Number(row.routeDistanceKm).toFixed(2)} km`,status==="not_started"||storedPenalty(row)===null?"—":`+${formatDuration(penaltyMs(row))}`,status==="not_started"?"—":`${countOrDash(row.discardedControlCount)} / ${countOrDash(row.pendingControlCount)}`,formatDuration(officialDurationMs(row)),formatGap(row.gapToLeaderMs),(PAPER_ES[row.classicOutcome]||RESULT_ES[status])];
+    return [row.rank??"—",runnerName(row),row.participantId||"—",row.routeId||"—",row.routeDistanceKm==null?"—":`${Number(row.routeDistanceKm).toFixed(2)} km`,status==="not_started"||storedPenalty(row)===null?"—":`+${formatDuration(penaltyMs(row))}`,status==="not_started"?"—":`${countOrDash(row.discardedControlCount)} / ${countOrDash(row.pendingControlCount)}`,formatDuration(officialDurationMs(row)),formatGap(row.gapToLeaderMs),resultLabel(row)];
   });
 }
 async function downloadClassification(format){
@@ -357,16 +344,16 @@ async function downloadClassification(format){
   const selected=classRows();
   const classic=selected.every(row=>row.classicOutcome);
   const score=data.event?.courseFormat==="score";
-  const headers=score?["Puesto rec.","Nombre","Usuario","Recorrido","Aciertos","Brutos","Descuento","Netos","Tiempo","Estado"]:classic?["Puesto rec.","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
-  const ranks=new Map(Object.values(data.byRoute||{}).flat().map(row=>[row.runnerUid,row.rank]));
-  const rows=score?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+  const headers=score?["Puesto","Nombre","Usuario","Recorrido","Aciertos","Brutos","Descuento","Netos","Tiempo","Estado"]:classic?["Puesto","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
+
+  const rows=score?selected.map(row=>[row.rank??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.score?.hits??"—",row.score?.gross??"—",row.score?.deduction??"—",row.score?.net??"—",formatDuration(row.durationMs),
-    row.status==="finished"?"Finalizado":row.status==="incomplete"?"Abandono":"Sin salida"]):classic?selected.map(row=>[ranks.get(row.runnerUid)??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+    resultLabel(row)]):classic?selected.map(row=>[row.rank??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.participantId,row.controlDetectedCount,row.controlExpectedCount,formatDuration(row.durationMs),
-    formatDuration(row.officialDurationMs),PAPER_ES[row.classicOutcome]]):classificationExportRows(data.event?.courseFormat==="free"?selected.map(row=>({...row,rank:ranks.get(row.runnerUid)})):selected);
+    formatDuration(row.officialDurationMs),resultLabel(row)]):classificationExportRows(selected);
   state.exportBusy=true;renderExportControls();
   try{
-    const blob=format==="xlsx"?await classificationExcel(rows,headers):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?"general":"del recorrido "+view,headers);
+    const blob=format==="xlsx"?await classificationExcel(rows,headers):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?(data.event.byRouteOnly?"general sin puesto común":"general"):"del recorrido "+view,headers);
     if(eventId!==currentEventId()||uid!==state.auth?.uid||!canManage()||!["finished","archived"].includes(state.eventStatus))return;
     saveBlob(blob,exportFilename(eventId,view,format));
   }catch(error){exportError=String(error?.message||"No se pudo descargar la clasificación.");}
@@ -374,8 +361,15 @@ async function downloadClassification(format){
 }
 async function loadClassification(force = false) {
   const eventId = currentEventId();
-  if (!canManage() || !eventId || !navigator.onLine) { if (!eventId) state.classification = null; renderClassification(); return; }
-  if (state.classLoading && !force) return;
+  if (!canManage() || !eventId || !navigator.onLine) {
+    ++state.classToken;
+    state.classLoading=false;state.classRefreshPending=false;
+    state.classification=null;
+    state.classError=eventId&&!navigator.onLine?"Sin conexión. Actualiza la clasificación al recuperar la red.":"";
+    renderClassification();return;
+  }
+  if (state.classLoading && !force) {state.classRefreshPending=true;return;}
+  state.classRefreshPending=false;
   const token = ++state.classToken;
   state.classLoading = true; state.classError = ""; renderClassification();
   try {
@@ -392,7 +386,11 @@ async function loadClassification(force = false) {
     state.classification = null;
     state.classError = String(error?.message || "No se pudo calcular la clasificación.");
   } finally {
-    if (token === state.classToken) { state.classLoading = false; renderClassification(); }
+    if (token === state.classToken) {
+      state.classLoading = false;
+      if(state.classRefreshPending)void loadClassification(true);
+      else renderClassification();
+    }
   }
 }
 
@@ -444,7 +442,7 @@ function render() {
       const live = state.eventStatus === "live";
       setText("m2H2Message", live ? "La carrera está EN DIRECTO. Los participantes aparecerán aquí cuando su resultado se consolide." : "Todavía no hay resultados guardados para esta carrera.");
     } else if (state.eventStatus === "live") {
-      setText("m2H2Message", "Resultados parciales. Al FINALIZAR la carrera se consolidarán también abandonos y participantes que no salieron.");
+      setText("m2H2Message", "Resultados parciales. Al FINALIZAR la carrera se consolidarán también resultados incompletos y participantes que no salieron.");
     } else {
       setText("m2H2Message", "Resultados consolidados y disponibles para consulta permanente.");
     }
@@ -456,7 +454,7 @@ function render() {
   setText("m2H2Finished", counts.finished);
   setText("m2H2Incomplete", counts.incomplete);
   const incompleteLabel=document.getElementById("m2H2Incomplete")?.nextElementSibling;
-  if(incompleteLabel)incompleteLabel.textContent=rows.some(row=>row.classicOutcome)?"INCOMPLETAS":"ABANDONOS";
+  if(incompleteLabel)incompleteLabel.textContent=rows.some(row=>row.classicOutcome)?"INCOMPLETAS":"INCOMPLETOS";
   setText("m2H2NotStarted", counts.notStarted);
 
   if (!body) return;
@@ -471,10 +469,10 @@ function render() {
     const route = String(row.routeId || row.routeCode || row.recorrido || "—");
     return `<tr>
       <td><strong>${esc(runnerName(row))}</strong>${row.score?`<small style="display:block">${Number(row.score.gross)} − ${Number(row.score.deduction)} = ${Number(row.score.net)} pts</small>`:""}</td>
-      <td><span class="m2-h2-state ${esc(status)}">${esc((PAPER_ES[row.classicOutcome]||RESULT_ES[status]))}</span></td>
+      <td><span class="m2-h2-state ${esc(status)}">${esc(resultLabel(row))}</span>${row.syncWarning&&resultLabel(row)!=="Revisar sincronización"?'<small style="display:block">Revisar sincronización</small>':""}</td>
       <td>${esc(route)}</td>
       <td class="m2-h2-num" data-sort-value="${esc(row.startedAtMs || "")}">${esc(formatDateTime(row.startedAtMs))}</td>
-      <td class="m2-h2-num" data-sort-value="${esc(row.finishedAtMs || "")}">${esc(formatDateTime(row.finishedAtMs))}</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.finishedAtMs || "")}">${row.status==="incomplete"&&!row.arrivalValidated?"—":esc(formatDateTime(row.finishedAtMs))}</td>
       <td class="m2-h2-num" data-sort-value="${esc(row.durationMs ?? "")}">${esc(formatDuration(row.durationMs))}</td>
       <td class="m2-h2-num m2-h2-counter">${status === "not_started" ? "—" : esc(countOrDash(row.discardedControlCount))}</td>
       <td class="m2-h2-num m2-h2-counter">${status === "not_started" ? "—" : esc(countOrDash(row.pendingControlCount ?? row.controlMissingCount))}</td>
@@ -482,8 +480,8 @@ function render() {
       <td class="m2-h2-num m2-h2-official" data-sort-value="${esc(official ?? "")}">${esc(formatDuration(official))}</td>
       <td class="m2-h2-num">${nonnegativeMetric(row.controlExpectedCount) > 0 ? `${esc(countOrDash(row.controlDetectedCount ?? row.controlCompletedCount))} / ${esc(countOrDash(row.controlExpectedCount))}` : "—"}</td>
       <td class="m2-h2-num">${esc(sourceBreakdown(row))}</td>
-      <td class="m2-h2-num" data-sort-value="${esc(row.trackDistanceM ?? "")}">${esc(formatDistance(row.trackDistanceM))}</td>
-      <td class="m2-h2-num">${esc(Number(row.trackPointCount || 0))} puntos · ${esc(Number(row.trackChunkCount || 0))} bloques</td>
+      <td class="m2-h2-num" data-sort-value="${esc(row.trackDistanceM ?? "")}">${row.classicOutcome||row.gpsEvidence?.segments===0||!(row.trackPointCount>1||row.trackDistanceM>0)?"—":esc(formatDistance(row.trackDistanceM))}</td>
+      <td class="m2-h2-num">${row.classicOutcome?"—":esc(gpsNote(row.gpsEvidence)||(row.trackPointCount>1?"Histórico · Sin desglose":"Sin trazado"))}</td>
     </tr>`;
   }).join("");
   window.MILITOPO_TABLE_SORT?.bind(body);
