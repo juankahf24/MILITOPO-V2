@@ -500,7 +500,7 @@
     openInjected(["m2Invitations","m2ParticipantsAdmin"],"PARTICIPANTES",1);
     setTimeout(decorateParticipantsModule,150);setTimeout(decorateParticipantsModule,360);
   }
-  function openPremiumModule(kind){
+  function openPremiumModule(kind,review){
     if(!document.body.classList.contains("mor-organizer-shell"))return false;
     if(!["participants","live","results","analysis"].includes(kind))return false;
     state.managerModuleTitle=null;
@@ -511,7 +511,7 @@
     if(kind==="participants")openParticipantsModule(false);
     else if(kind==="live")openLiveModule(false);
     else if(kind==="analysis")openStep(7,"ANÁLISIS DE CARRERA");
-    else openResultsModule(false);
+    else openResultsModule(false,review);
     const attach=()=>{
       if(state.premiumLaunchId!==launchId)return;
       if(!state.workspace?.classList.contains("is-open"))return;
@@ -624,10 +624,10 @@
     openInjected(["m2OrganizerLiveMonitor","m2OrganizerLiveMap"],"LIVE · CENTRO DE SEGUIMIENTO",1);
     setTimeout(decorateLiveModule,150);setTimeout(decorateLiveModule,380);
   }
-  function openResultsModule(fromManager=false){
+  function openResultsModule(fromManager=false,review){
     if(fromManager)state.managerModuleTitle="RESULTADOS Y CLASIFICACIÓN";
     openInjected(["m2EventHistoricalResults"],"RESULTADOS Y CLASIFICACIÓN",1);
-    setTimeout(()=>{try{window.MILITOPO_V2_RESULTS_SET_VIEW?.("results")}catch(_){}},120);
+    setTimeout(()=>{try{window.MILITOPO_V2_RESULTS_SET_VIEW?.(review?"reviews":"results",review)}catch(_){}},120);
   }
   function openAnalysisModule(fromManager=false){
     if(fromManager)state.managerModuleTitle="ANÁLISIS DE CARRERA";
@@ -996,6 +996,10 @@
     premiumModule:kind=>openPremiumModule(kind),
     live:()=>openLiveModule(false),
     results:()=>openResultsModule(false),
+    reviews:(eventId,control)=>{
+      const review={eventId,control};
+      if(!openPremiumModule("results",review))openResultsModule(false,review);
+    },
     analysis:()=>openAnalysisModule(false),
     history:()=>openHistory(),
     profile:()=>openProfile(),
