@@ -81,3 +81,58 @@ dialog.fo::backdrop,dialog.fo-sheet::backdrop{background:#040b08cf}
 .fo-sheet label{display:grid;gap:6px;margin:14px 0}
 @media(max-height:650px){.fo header{padding-block:calc(6px + env(safe-area-inset-top)) 6px}.fo main{flex-basis:260px}}
 @media(max-width:355px){.fo-tools button{padding-inline:6px}.fo-tools select{max-width:100%}.fo-count{font-size:13px}.fo .fo-tools{padding-inline:7px;gap:4px}}
+
+/* Controles de campo. Los botones quedan fuera de la zona de arrastre de Leaflet. */
+.fo .fo-status{flex-wrap:wrap}
+.fo .fo-status span{flex:1;min-width:68px}
+.fo [data-phase]{font-size:12px;color:#f8f3e5}
+.fo .fo-overview nav button[aria-pressed=true],.fo-sheet .fo-primary button.gold{
+  background:linear-gradient(125deg,#ffe4a0,#e6b151)!important;color:#161c10!important;border:1px solid #ffeab3!important
+}
+.fo .fo-overview nav button[aria-pressed=true]::before{content:"✓ ";font-weight:900}
+.fo .fo-primary{margin:10px 0}
+.fo .fo-primary p,.fo .fo-sheet [data-warning]:empty{margin:0}
+.fo .fo-sheet [data-warning]{overflow-wrap:anywhere}
+.fo .fo-sheet{max-height:92vh;max-height:92dvh;overscroll-behavior:contain}
+.fo .fo-sheet [data-warning]:empty{display:none}
+.fo .fo-primary button[data-act=guide]{color:#e6f4ff;background:#152f39;border-color:#6292a7}
+.fo .fo-tools{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:6px}
+.fo .fo-tools button{padding-inline:7px}
+.fo .fo-layers{flex-wrap:wrap}
+.fo .fo-layers button{min-height:38px}
+.fo .fo-mapview{min-height:295px}
+.fo main:has(.fo-mapview:not([hidden])){flex-basis:320px}
+.fo .fo-mapbox{position:relative;flex:1;min-height:150px;isolation:isolate}
+.fo .fo-map{position:absolute;inset:0;min-height:0;z-index:0;height:100%}
+.fo .fo-zoom,.fo .fo-guide{position:absolute;z-index:1;display:grid;gap:4px}
+.fo .fo-zoom{bottom:24px;right:9px}
+.fo .fo-zoom button,.fo .fo-guide button{background:#102018f5;box-shadow:0 2px 6px #0005;border-color:#e4c371;color:#ffe5a0}
+.fo .fo-zoom button,.fo .fo-guide button[data-act=endGuide]{font-size:22px;width:42px;padding:2px;line-height:1}
+.fo .fo-guide{top:7px;left:8px;right:58px;grid-template-columns:minmax(0,auto) 42px;justify-content:start}
+.fo .fo-guide button[data-act=target]{font-size:13px;font-variant-numeric:tabular-nums;padding-inline:8px;white-space:normal}
+.fo .fo-bearing{display:inline-block;font:900 19px/1 system-ui;margin-right:6px;vertical-align:middle;color:#fff}
+.fo .fo-target b{outline:3px solid white;box-shadow:0 0 0 6px #1068b6}
+.fo .fo-controls{display:grid;grid-template-columns:1.28fr 1fr .9fr;gap:6px;padding:8px}
+.fo .fo-controls button{padding:7px 3px;white-space:normal;min-height:45px}
+.fo .fo-locate{font-variant-numeric:tabular-nums}
+.fo.fo-wide .fo-status,.fo.fo-wide .fo-overview,.fo.fo-wide .fo-tools select,.fo.fo-wide header small{display:none}
+.fo.fo-wide header{padding-bottom:4px;padding-top:calc(4px + env(safe-area-inset-top))}
+.fo.fo-wide header h2{font-size:17px}
+.fo.fo-wide .fo-tools{grid-template-columns:1fr auto;padding-top:4px}
+.fo.fo-wide main:has(.fo-mapview:not([hidden])){flex-basis:210px}
+.fo.fo-wide .fo-mapview{min-height:210px}
+@media(max-width:390px){
+  .fo .fo-tools{grid-template-columns:1fr auto}
+  .fo .fo-tools select{grid-row:2;grid-column:1/-1}
+  .fo .fo-controls{gap:4px;padding:6px}
+  .fo .fo-controls button{font-size:12px}
+  .fo .fo-sheet{padding-inline:12px}
+}
+@media(max-height:520px) and (orientation:landscape){
+  .fo.fo-wide header{position:absolute;z-index:2;right:6px;top:3px;padding:0;border:none;background:none}
+  .fo.fo-wide header div{display:none}
+  .fo.fo-wide .fo-tools{padding-right:56px}
+  .fo.fo-wide .fo-mapview{display:grid;grid-template-columns:100px minmax(0,1fr) 110px}
+  .fo.fo-wide .fo-layers,.fo.fo-wide .fo-controls{display:flex;flex-direction:column;justify-content:center;padding:3px}
+  .fo.fo-wide .fo-controls button,.fo.fo-wide .fo-layers button{width:100%;flex:0 1 auto}
+}
