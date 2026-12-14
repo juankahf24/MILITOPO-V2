@@ -9,7 +9,7 @@ import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
 import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.30";
 import "./runner-history-v2.js?v=2.1.30";
-import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.30";
+import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.31";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {
   initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,
@@ -946,6 +946,13 @@ async function openResultDetail(eventId,eventName){
     paintRaceDescription(els.resultDescription,detail.event);
     const my=classification?.my||{};
     mountPersonalAnalysis(els.resultBody,model,{
+      reviews:["finished","archived"].includes(detail.event.status)?{
+        account:uid,eventId,active,
+        call:async payload=>{
+          if(!active())throw new Error("Sesión cerrada");
+          return (await httpsCallable(functions,"orientationPunchReviews")(payload)).data;
+        }
+      }:null,
       esc,time:formatDuration,summary:personalSummary(model,my,detail.itineraryAnalysis),
       classification(panel){
         panel.innerHTML=classification?renderHistoricalClassification(classification,model.paper?my.routeId||model.r.courseId:"general"):

@@ -1,5 +1,6 @@
 // Histórico personal. Se usan exclusivamente los datos del resultado devuelto al titular.
-import "../js/results/race-report.js?v=2.1.30";
+import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.31";
+import "../js/results/race-report.js?v=2.1.31";
 import "../js/results/gps-viewer.js?v=2.1.27";
 
 const code=v=>String(v||"").trim().toUpperCase();
@@ -113,11 +114,12 @@ export function mountPersonalAnalysis(root,model,ui){
   }
   function evidence(){
     const heading=paper?"Marcas de la tarjeta revisada.":linear?"Controles de tu recorrido.":"Visitas registradas y controles sin visitar.";
-    return note(heading)+controls.map(p=>{
+    return note(heading)+(ui.reviews?'<div class="pr7" role="status" data-pr-info></div>':"")+controls.map(p=>{
       const hit=p.kind==="hit";
       const label=paper&&hit?"Correcta":labels[p.kind]||"Sin verificar";
       const info=paper?"":[hit?source[p.source]:"",positive(p.passedAtMs)?"Hora "+new Date(p.passedAtMs).toLocaleTimeString("es-ES",{hour12:false}):"",hit&&positive(p.passedAtMs)&&positive(r.startedAtMs)&&p.passedAtMs>=r.startedAtMs?"Acumulado "+time(p.passedAtMs-r.startedAtMs):"",positive(p.penaltyMs)?"Penalización +"+time(p.penaltyMs):""].filter(Boolean).join(" · ");
-      return '<article class="pa-row"><div><strong>'+esc(p.checkpointId)+'</strong><b class="'+(hit?"pa-ok":"")+'">'+esc(label)+'</b></div>'+(info?note(info):"")+'</article>';
+      return '<article class="pa-row"><div><strong>'+esc(p.checkpointId)+'</strong><b class="'+(hit?"pa-ok":"")+'">'+esc(label)+'</b></div>'+(info?note(info):"")+
+        (ui.reviews?'<div class="pr7" data-pr-control="'+esc(p.checkpointId)+'"></div>':"")+'</article>';
     }).join("");
   }
   root.innerHTML='<section class="pa6"><small>'+esc(format)+' · '+(paper?"Pinzas":"Móvil")+' · '+esc(r.courseId||"Sin recorrido")+'</small>'+
@@ -127,7 +129,10 @@ export function mountPersonalAnalysis(root,model,ui){
     for(const b of nav.children)b.setAttribute("aria-pressed",String(id===b.dataset.paTab));
     if(id==="ranking")classification(panel);
     else if(id==="legs")panel.innerHTML=rows();
-    else if(id==="controls")panel.innerHTML=evidence();
+    else if(id==="controls"){
+      panel.innerHTML=evidence();
+      if(ui.reviews)void runnerReviews(panel,model,ui.reviews);
+    }
     else panel.innerHTML=badge+summary+(!started||paper?"":full?.covered?
       (full.missing&&!r.gpsEvidence?note(missingTime(full.missing)+" sin trazado GPS. Consulta los cortes en Tramos."):"")+replay(-1,"Mapa y reproductor GPS"):
       note("No hay suficientes muestras GPS para reproducir. Puedes consultar los fichajes."));
