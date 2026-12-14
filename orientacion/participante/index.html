@@ -271,7 +271,7 @@ body.runner-choosing > .runner-home {display:none}
           <nav class="history-filters" aria-label="Filtrar histórico">
             <button type="button" class="is-active" data-history-filter="all">TODAS <span id="rhHistAll">0</span></button>
             <button type="button" data-history-filter="finished">FINALIZADAS <span id="rhHistFinished">0</span></button>
-            <button type="button" data-history-filter="incomplete">ABANDONOS <span id="rhHistIncomplete">0</span></button>
+            <button type="button" data-history-filter="incomplete">INCOMPLETOS <span id="rhHistIncomplete">0</span></button>
             <button type="button" data-history-filter="not_started">NO SALIÓ <span id="rhHistNotStarted">0</span></button>
           </nav>
           <div class="events" id="rhHistoryEvents"></div>
@@ -304,7 +304,7 @@ body.runner-choosing > .runner-home {display:none}
           <div class="profile-stats">
             <div class="profile-stat"><small>PARTICIPACIONES</small><strong id="rhProfileParticipations">—</strong></div>
             <div class="profile-stat"><small>FINALIZADAS</small><strong id="rhProfileFinished">—</strong></div>
-            <div class="profile-stat"><small>ABANDONOS</small><strong id="rhProfileIncomplete">—</strong></div>
+            <div class="profile-stat"><small>INCOMPLETOS</small><strong id="rhProfileIncomplete">—</strong></div>
             <div class="profile-stat"><small>KM TOTALES</small><strong id="rhProfileKm">—</strong></div>
             <div class="profile-stat"><small>CONTROLES</small><strong id="rhProfileControls">—</strong></div>
             <div class="profile-stat"><small>DESNIVEL +</small><strong id="rhProfileElevation">—</strong></div>
@@ -377,8 +377,8 @@ body.runner-choosing > .runner-home {display:none}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.17"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.28"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.30"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.16" data-release="2.1.28" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.16" data-release="2.1.30" data-sw="./sw.js"></script>
 </body>
 </html>

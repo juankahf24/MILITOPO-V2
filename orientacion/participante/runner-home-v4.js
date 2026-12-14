@@ -1,3 +1,4 @@
+import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.30";
 import {watchMessages} from "../js/ui/private-support.js?v=2.1.8";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js";
@@ -6,9 +7,9 @@ import {bindPowerMenu} from "../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/race-info-ui.js?v=2.0.78";
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
-import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.23";
-import "./runner-history-v2.js?v=2.1.28";
-import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.28";
+import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.30";
+import "./runner-history-v2.js?v=2.1.30";
+import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.30";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {
   initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,
@@ -382,8 +383,8 @@ async function refreshOrganizerSummary() {
   }
 }
 
-function statusES(s){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA",incomplete:"ABANDONO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||String(s||"").toUpperCase();}
-function formatDuration(ms){const n=Number(ms);if(!Number.isFinite(n)||n<0)return "—";const total=Math.round(n/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return h>0?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`;}
+function statusES(s){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA",incomplete:"INCOMPLETO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||String(s||"").toUpperCase();}
+function formatDuration(ms){const n=Number(ms);if(!Number.isFinite(n)||n<0)return "—";const total=Math.floor(n/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return h>0?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`;}
 function formatDate(ms){const n=Number(ms);if(!Number.isFinite(n)||n<=0)return "";try{return new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(n));}catch(_){return "";}}
 function formatKm(m){const n=Number(m);return Number.isFinite(n)&&n>0?`${(n/1000).toFixed(2)} km`:"0.00 km";}
 function formatKmCompact(km){const n=Number(km);if(!Number.isFinite(n)||n<=0)return "0 km";const digits=n>=100?0:1;return `${n.toFixed(digits).replace(".",",")} km`;}
@@ -733,9 +734,9 @@ function historyCard(row){
     metrics=[metric("TIEMPO REAL",real||"—"),metric("PENALIZACIÓN",formatPenalty(penalty)),metric("DISTANCIA",distance?formatKm(distance):"—")].join("");
     rank=`<div class="history-rank loading" data-rank-event="${esc(row.eventId)}"><small>CLASIFICACIÓN</small><strong>Consultando…</strong></div>`;
   }else if(state==="incomplete"){
-    primary=`<div class="result-main"><small>TIEMPO REGISTRADO</small><strong>${esc(official||real||"—")}</strong></div>`;
-    secondary=`<div class="result-side"><small>ESTADO</small><strong>ABANDONO</strong></div>`;
-    metrics=[metric(row.courseFormat==="score"?"OPCIONALES SIN VISITAR":"PENDIENTES",String(pending)),metric("DESCARTADAS",String(discarded)),metric("DISTANCIA",distance?formatKm(distance):"—")].join("");
+    primary=`<div class="result-main"><small>TIEMPO REGISTRADO</small><strong>${esc(real||"—")}</strong></div>`;
+    secondary=`<div class="result-side"><small>ESTADO</small><strong>${esc(resultLabel(row))}</strong></div>`;
+    metrics=[metric(row.courseFormat==="score"?"OPCIONALES SIN VISITAR":"PENDIENTES",String(row.courseFormat==="score"?optionalCount(row):pending)),metric("DESCARTADAS",String(discarded)),metric("DISTANCIA",distance?formatKm(distance):"—")].join("");
     rank=`<div class="history-rank loading" data-rank-event="${esc(row.eventId)}"><small>CLASIFICACIÓN</small><strong>Consultando…</strong></div>`;
   }else{
     primary=`<div class="result-main"><small>RESULTADO</small><strong>NO SALIÓ</strong></div>`;
@@ -747,7 +748,7 @@ function historyCard(row){
     metrics=metric("RECORRIDO",row.routeId)+metric("PERFORACIONES CORRECTAS",row.controlDetectedCount+" / "+row.controlExpectedCount);
   }
   const hasTrack=!row.classicOutcome&&state!=="not_started"&&Math.max(0,Number(row.trackPointCount||0))>1;
-  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}<span class="event-date">${(row.score?"Score · "+Number(row.score.net)+" pts · ":row.courseFormat==="free"?"Orden libre · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(paperState(row.classicOutcome)||statusES(state))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">VER RESULTADO</button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">▶ REPRODUCIR GPS</button>`:""}</div></article>`;
+  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}<span class="event-date">${(row.score?"Score · "+Number(row.score.net)+" pts · ":row.courseFormat==="free"?"Orden libre · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(resultLabel(row))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">VER RESULTADO</button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">▶ REPRODUCIR GPS</button>`:""}</div></article>`;
 }
 
 function filteredHistoryRows(){
@@ -785,14 +786,14 @@ async function getClassification(eventId,{force=false}={}){
     throw error;
   }
 }
-function classificationIsOfficial(data={}){const status=String(data?.event?.status||'').toLowerCase(),summary=data?.summary||{},total=Math.max(0,Number(summary.total||0)),terminal=Math.max(0,Number(summary.finished||0))+Math.max(0,Number(summary.incomplete||0));return ['finished','finalized','archived'].includes(status)||(total>0&&terminal>=total)}
+function classificationIsOfficial(data={}){return !data.event?.provisional&&["finished","archived","finalized"].includes(data.event?.status)}
 
 function classificationName(row={}){const d=String(row.displayName||'').trim(),u=String(row.username||'').replace(/^@/,'').trim();return d||u&&`@${u}`||String(row.participantId||'Corredor')}
 function classificationInitials(row={}){const p=classificationName(row).replace(/^@/,'').trim().split(/\s+/).filter(Boolean);return ((p[0]?.[0]||'')+(p[1]?.[0]||'')).toUpperCase()||'M'}
-function classificationStatus(row={}){return paperState(row.classicOutcome)||({finished:'FINALIZÓ',incomplete:'ABANDONO',not_started:'NO SALIÓ'})[String(row.status||'').toLowerCase()]||statusES(row.status)}
+function classificationStatus(row={}){return resultLabel(row)}
 function classificationDistance(meters){const n=Number(meters);if(!Number.isFinite(n)||n<=0)return '—';const km=n/1000;return `${km.toLocaleString('es-ES',{minimumFractionDigits:km>=10?1:2,maximumFractionDigits:2})} km`}
 function classificationControls(row={}){const done=Math.max(0,Number(row.controlDetectedCount||0)),expected=Math.max(0,Number(row.controlExpectedCount||row.routeControlCount||0));return expected?`${done}/${expected}`:(done?String(done):'—')}
-function classificationRouteInfo(data,routeId){if(!routeId)return '';const route=(data?.routes||[]).find(item=>String(item.routeId||'')===String(routeId))||{};return `<div class="history-class-route-info"><div><small>RECORRIDO</small><strong>${esc(routeId)}</strong></div><div><small>PARTICIPANTES</small><strong>${esc(route.participantCount??(data?.byRoute?.[routeId]?.length||0))}</strong></div><div><small>DISTANCIA</small><strong>${Number.isFinite(Number(route.routeDistanceKm))?`${Number(route.routeDistanceKm).toFixed(2)} km`:'—'}</strong></div><div><small>DESNIVEL +</small><strong>${Number.isFinite(Number(route.routePositiveM))?`${Math.round(Number(route.routePositiveM))} m`:'—'}</strong></div></div>`}
+function classificationRouteInfo(data,routeId){if(!routeId)return '';const route=(data?.routes||[]).find(item=>String(item.routeId||'')===String(routeId))||{};return `<div class="history-class-route-info"><div><small>RECORRIDO</small><strong>${esc(routeId)}</strong></div><div><small>PARTICIPANTES</small><strong>${esc(route.participantCount??(data?.byRoute?.[routeId]?.length||0))}</strong></div><div><small>DISTANCIA</small><strong>${route.routeDistanceKm!=null&&Number.isFinite(Number(route.routeDistanceKm))?`${Number(route.routeDistanceKm).toFixed(2)} km`:'—'}</strong></div><div><small>DESNIVEL +</small><strong>${route.routePositiveM!=null&&Number.isFinite(Number(route.routePositiveM))?`${Math.round(Number(route.routePositiveM))} m`:'—'}</strong></div></div>`}
 function classificationRowsHtml(rows=[],score=false){
   if(!rows.length)return '<div class="history-class-empty">Sin corredores en esta clasificación.</div>';
   const classic=rows.some(r=>r.classicOutcome);
@@ -800,7 +801,7 @@ function classificationRowsHtml(rows=[],score=false){
     const name=classificationName(row),username=String(row.username||'').replace(/^@/,''),me=String(row.runnerUid||'')===String(currentUser?.uid||''),photo=String((me?profile?.photoURL:'')||row.photoURL||'').trim();
     const rank=row.rank==null?'—':`${row.rank}º`,official=row.officialDurationMs==null?'—':formatDuration(row.officialDurationMs),real=row.durationMs==null?'—':formatDuration(row.durationMs),penalty=Number(row.penaltyMs||0)>0?formatDuration(row.penaltyMs):'0:00';
     const statusKey=String(row.status||'not_started').toLowerCase(),status=classificationStatus(row),participant=[username?`@${username}`:'',row.participantId||''].filter(Boolean).join(' · ');
-    return `<tr class="${me?'is-me':''}"><td class="is-rank">${esc(rank)}</td><td data-sort-value="${esc(name)}"><div class="history-class-runner"><button type="button" class="history-class-photo" data-class-photo-uid="${esc(row.runnerUid||'')}" data-class-photo-url="${esc(photo)}" data-class-photo-name="${esc(name)}" aria-label="Ver foto de ${esc(name)}">${photo?`<img loading="lazy" decoding="async" src="${esc(photo)}" alt="">`:esc(classificationInitials(row))}</button><div class="history-class-runner-copy"><strong>${esc(name)}${me?' · TÚ':''}</strong><span>${esc(participant||'Corredor MILITOPO')}</span></div></div></td>${score?'<td data-sort-value="'+esc(row.score?.net??'')+'"><strong>'+esc(row.score?.net??'—')+'</strong></td><td>'+esc(row.score?.deduction??'—')+'</td>':''}<td>${esc(row.routeId||'—')}</td><td><span class="history-class-status ${esc(statusKey)}">${esc(status)}</span></td><td class="history-class-official" data-sort-value="${esc(row.officialDurationMs ?? "")}">${esc(official)}</td><td class="${Number(row.penaltyMs||0)>0?'':'history-class-zero'}" data-sort-value="${esc(row.penaltyMs ?? 0)}">${esc(penalty)}</td><td data-sort-value="${esc(row.durationMs ?? "")}">${esc(real)}</td><td>${esc(classificationControls(row))}</td>${classic?"":`<td>${esc(Number(row.discardedControlCount||0))}</td><td>${esc(Number(row.pendingControlCount||0))}</td><td data-sort-value="${esc(row.trackDistanceM ?? "")}">${esc(classificationDistance(row.trackDistanceM))}</td>`}</tr>`;
+    return `<tr class="${me?'is-me':''}"><td class="is-rank">${esc(rank)}</td><td data-sort-value="${esc(name)}"><div class="history-class-runner"><button type="button" class="history-class-photo" data-class-photo-uid="${esc(row.runnerUid||'')}" data-class-photo-url="${esc(photo)}" data-class-photo-name="${esc(name)}" aria-label="Ver foto de ${esc(name)}">${photo?`<img loading="lazy" decoding="async" src="${esc(photo)}" alt="">`:esc(classificationInitials(row))}</button><div class="history-class-runner-copy"><strong>${esc(name)}${me?' · TÚ':''}</strong><span>${esc(participant||'Corredor MILITOPO')}</span></div></div></td>${score?'<td data-sort-value="'+esc(row.score?.net??'')+'"><strong>'+esc(row.score?.net??'—')+'</strong></td><td>'+esc(row.score?.deduction??'—')+'</td>':''}<td>${esc(row.routeId||'—')}</td><td><span class="history-class-status ${esc(statusKey)}">${esc(status)}</span></td><td class="history-class-official" data-sort-value="${esc(row.officialDurationMs ?? "")}">${esc(official)}</td><td class="${Number(row.penaltyMs||0)>0?'':'history-class-zero'}" data-sort-value="${esc(row.penaltyMs ?? 0)}">${esc(penalty)}</td><td data-sort-value="${esc(row.durationMs ?? "")}">${esc(real)}</td><td>${esc(classificationControls(row))}</td>${classic?"":`<td>${esc(Number(row.discardedControlCount||0))}</td><td>${esc(score?optionalCount(row):Number(row.pendingControlCount||0))}</td><td data-sort-value="${esc(row.trackDistanceM ?? "")}">${esc(classificationDistance(row.trackDistanceM))}</td>`}</tr>`;
   }).join('');
   return `<div class="history-class-table-scroll"><table class="history-class-table"><thead><tr><th>PUESTO</th><th>CORREDOR</th>${score?"<th>PUNTOS</th><th>DESCUENTO</th>":""}<th>REC.</th><th>ESTADO</th><th>TIEMPO OFICIAL</th><th>PENAL.</th><th>TIEMPO REAL</th><th>CONTROLES</th>${classic?"":'<th>DESC.</th><th>'+(score?'OPCIONALES SIN VISITAR':'PEND.')+'</th><th>DIST. GPS</th>'}</tr></thead><tbody>${body}</tbody></table></div><div class="history-class-table-note">Desliza horizontalmente la tabla para consultar todos los datos de carrera.</div>`;
 }
@@ -810,7 +811,7 @@ function renderHistoricalClassification(data,view='general'){
   const rows=active==='general'?(data.general||[]):((data.byRoute||{})[active]||[]),tabs=[`<button type="button" class="${active==='general'?'is-active':''}" data-history-class-view="general">GENERAL</button>`,...routeIds.map(id=>`<button type="button" class="${active===id?'is-active':''}" data-history-class-view="${esc(id)}">${esc(id)}</button>`)].join('');
   const summary=data.summary||{},scopeSummary=active==='general'?{total:Number(summary.total??rows.length),finished:Number(summary.finished||0),incomplete:Number(summary.incomplete||0),notStarted:Number(summary.notStarted||0)}:{total:rows.length,finished:rows.filter(row=>String(row.status||'')==='finished').length,incomplete:rows.filter(row=>String(row.status||'')==='incomplete').length,notStarted:rows.filter(row=>String(row.status||'')==='not_started').length},finished=scopeSummary.finished,incomplete=scopeSummary.incomplete,notStarted=scopeSummary.notStarted,total=scopeSummary.total;
   const official=!data.event?.provisional&&classificationIsOfficial(data),phase=official?'CLASIFICACIÓN OFICIAL':'CLASIFICACIÓN PROVISIONAL';
-  return `<section class="history-classification ${official?'is-official':'is-provisional'}" data-history-classification data-current-view="${esc(active)}"><div class="history-class-head"><div><small>${esc(phase)}</small><strong>${active==='general'?'GENERAL':`RECORRIDO ${esc(active)}`}</strong></div><div class="history-class-head-meta"><span class="history-class-phase ${official?'is-official':'is-provisional'}">${official?'OFICIAL':'EN DIRECTO'}</span><span>${esc(total)} participantes · ${esc(routeIds.length)} recorridos</span></div></div><div class="history-class-summary"><div><strong>${esc(total)}</strong><small>TOTAL</small></div><div><strong>${esc(finished)}</strong><small>FINALIZARON</small></div><div><strong>${esc(incomplete)}</strong><small>${rows.some(r=>r.classicOutcome)?"INCOMPLETAS":"ABANDONOS"}</small></div><div><strong>${esc(notStarted)}</strong><small>NO SALIÓ</small></div></div><div class="history-class-tabs">${tabs}</div>${active==='general'?'':classificationRouteInfo(data,active)}${classificationRowsHtml(rows,data.event?.courseFormat==="score"||rows.some(r=>r.score))}</section>`;
+  return `<section class="history-classification ${official?'is-official':'is-provisional'}" data-history-classification data-current-view="${esc(active)}"><div class="history-class-head"><div><small>${esc(phase)}</small><strong>${active==='general'?'GENERAL':`RECORRIDO ${esc(active)}`}</strong></div><div class="history-class-head-meta"><span class="history-class-phase ${official?'is-official':'is-provisional'}">${official?'OFICIAL':'EN DIRECTO'}</span><span>${esc(total)} participantes · ${esc(routeIds.length)} recorridos</span></div></div><div class="history-class-summary"><div><strong>${esc(total)}</strong><small>TOTAL</small></div><div><strong>${esc(finished)}</strong><small>FINALIZARON</small></div><div><strong>${esc(incomplete)}</strong><small>${rows.some(r=>r.classicOutcome)?"INCOMPLETAS":"INCOMPLETOS"}</small></div><div><strong>${esc(notStarted)}</strong><small>NO SALIÓ</small></div></div><div class="history-class-tabs">${tabs}</div><p class="pa-note">${esc(rankExplanation(data.event,active==="general"))}</p>${active==='general'?'':classificationRouteInfo(data,active)}${classificationRowsHtml(rows,data.event?.courseFormat==="score"||rows.some(r=>r.score))}</section>`;
 }
 function bindHistoricalClassification(root,data){if(!root||!data)return;window.MILITOPO_TABLE_SORT?.bind(root.querySelector(".history-class-table tbody"));root.querySelectorAll('[data-history-class-view]').forEach(btn=>btn.addEventListener('click',()=>{const section=root.querySelector('[data-history-classification]');if(!section)return;section.outerHTML=renderHistoricalClassification(data,btn.dataset.historyClassView||'general');bindHistoricalClassification(root,data)}));root.querySelectorAll('[data-class-photo-uid]').forEach(btn=>btn.addEventListener('click',()=>{const uid=String(btn.dataset.classPhotoUid||''),photoURL=String(btn.dataset.classPhotoUrl||''),name=String(btn.dataset.classPhotoName||'Corredor');if(uid&&uid===String(currentUser?.uid||''))openProfilePhotoMenu({photoURL:profile?.photoURL||photoURL,name,canChange:true,onSave:saveRunnerPhotoBlob});else openProfilePhotoViewer({photoURL,name})}))}
 
@@ -822,7 +823,7 @@ async function hydrateVisibleRanks(){
     try{const data=await getClassification(eventId),my=data?.my;if(!my){node.classList.remove("loading");node.querySelector("strong").textContent="Sin puesto";return;}
       const generalCount=my.generalRankedCount||my.generalCount||"—";
       const routeCount=my.routeRankedCount||my.routeCount||"—";
-      const general=my.generalRank?`<span class="rank-line"><em>GENERAL</em><b>${esc(my.generalRank)}º de ${esc(generalCount)}</b></span>`:`<span class="rank-line"><em>GENERAL</em><b>Sin puesto</b></span>`;
+      const general=my.generalRank?`<span class="rank-line"><em>GENERAL</em><b>${esc(my.generalRank)}º de ${esc(generalCount)}</b></span>`:`<span class="rank-line"><em>GENERAL</em><b>${my.byRouteOnly?"Por recorrido":"Sin puesto"}</b></span>`;
       const route=my.routeId?`<span class="rank-line"><em>${esc(my.routeId)}</em><b>${my.routeRank?`${esc(my.routeRank)}º de ${esc(routeCount)}`:"Sin puesto"}</b></span>`:"";
       node.classList.remove("loading");node.innerHTML=`<small>CLASIFICACIÓN</small><div class="rank-lines">${general}${route}</div>`;
     }catch(_){node.classList.remove("loading");node.querySelector("strong").textContent="No disponible";}
@@ -845,7 +846,7 @@ function renderDashboard(){
   if(live){els.hero.innerHTML=`<div><div class="hero-kicker">CARRERA EN DIRECTO</div><h2 class="hero-title">${esc(live.eventName||"Carrera")}</h2>${raceDescriptionHtml(live)}${slotLine(live.eventId)}${raceChatButton(live)}<div class="hero-sub">${esc([live.participantId,live.routeId].filter(Boolean).join(" · ")||"Tu carrera está lista")}</div>${raceInfoHtml(live)}</div><div class="hero-footer"><span class="hero-badge live">● EN DIRECTO</span><button class="hero-btn" type="button" data-hero-enter="${esc(live.eventId)}">ENTRAR</button></div>`;refreshOwnSlots();els.hero.querySelector("[data-hero-enter]")?.addEventListener("click",()=>enterRace(live.eventId));return;}
   if(published){els.hero.innerHTML=`<div><div class="hero-kicker">PRÓXIMA CARRERA</div><h2 class="hero-title">${esc(published.eventName||"Carrera")}</h2>${raceDescriptionHtml(published)}${slotLine(published.eventId)}${raceChatButton(published)}<div class="hero-sub">${esc([published.participantId,published.routeId].filter(Boolean).join(" · ")||"Tu plaza está confirmada")}. ${published.punchMethod==="classic"?"Recoge tu tarjeta en la salida.":"Esperando el inicio de la organización."}</div>${raceInfoHtml(published)}</div><div class="hero-footer"><span class="hero-badge published">PUBLICADA</span><button class="hero-btn" type="button" data-hero-races>VER CARRERAS</button></div>`;refreshOwnSlots();els.hero.querySelector("[data-hero-races]")?.addEventListener("click",()=>{setMainTab("races");setRaceTab("active");});return;}
   if(invite){els.hero.innerHTML=`<div><div class="hero-kicker">NUEVA INVITACIÓN</div><h2 class="hero-title">${esc(invite.eventName||"Carrera")}</h2><div class="hero-sub">Tienes una invitación pendiente. Al aceptarla MILITOPO te asignará una plaza y un recorrido.</div></div><div class="hero-footer"><span class="hero-badge published">INVITACIÓN</span><button class="hero-btn" type="button" data-hero-invite>REVISAR</button></div>`;els.hero.querySelector("[data-hero-invite]")?.addEventListener("click",()=>{setMainTab("races");setRaceTab("invites");});return;}
-  if(latest){const state=String(latest.status||"").toLowerCase(),official=latest.officialDurationMs==null?"":formatDuration(latest.officialDurationMs);els.hero.innerHTML=`<div><div class="hero-kicker">ÚLTIMO RESULTADO</div><h2 class="hero-title">${esc(latest.eventName||"Carrera")}</h2>${raceDescriptionHtml(latest)}<div class="hero-sub">${esc(paperState(latest.classicOutcome)||statusES(state))}${official?` · Tiempo oficial ${esc(official)}`:""}${Number(latest.trackDistanceM||0)>0?` · ${esc(formatKm(latest.trackDistanceM))}`:""}</div></div><div class="hero-footer"><span class="hero-badge">${esc(formatDate(latest.finishedAtMs||latest.startedAtMs||latest.consolidatedAtMs)||"HISTÓRICO")}</span><button class="hero-btn" type="button" data-hero-result>VER RESULTADO</button></div>`;els.hero.querySelector("[data-hero-result]")?.addEventListener("click",()=>openResultDetail(latest.eventId,latest.eventName||"Carrera"));return;}
+  if(latest){const state=String(latest.status||"").toLowerCase(),official=latest.officialDurationMs==null?"":formatDuration(latest.officialDurationMs);els.hero.innerHTML=`<div><div class="hero-kicker">ÚLTIMO RESULTADO</div><h2 class="hero-title">${esc(latest.eventName||"Carrera")}</h2>${raceDescriptionHtml(latest)}<div class="hero-sub">${esc(resultLabel(latest))}${official?` · Tiempo oficial ${esc(official)}`:""}${Number(latest.trackDistanceM||0)>0?` · ${esc(formatKm(latest.trackDistanceM))}`:""}</div></div><div class="hero-footer"><span class="hero-badge">${esc(formatDate(latest.finishedAtMs||latest.startedAtMs||latest.consolidatedAtMs)||"HISTÓRICO")}</span><button class="hero-btn" type="button" data-hero-result>VER RESULTADO</button></div>`;els.hero.querySelector("[data-hero-result]")?.addEventListener("click",()=>openResultDetail(latest.eventId,latest.eventName||"Carrera"));return;}
   els.hero.innerHTML='<div><div class="hero-kicker">MILITOPO</div><h2 class="hero-title">Tu próxima carrera aparecerá aquí</h2><div class="hero-sub">Cuando aceptes una invitación publicada, tendrás acceso desde esta pantalla.</div></div><div class="hero-footer"><span class="hero-badge">SIN CARRERAS</span></div>';
 }
 
@@ -893,9 +894,9 @@ async function openHistoryAnalysis(eventId,eventName){
 function personalSummary(model,my,analysis){
   const {r,paper,started,linear}=model;
   const rank=(pos,count)=>pos?pos+"º de "+(count||"—"):"Sin puesto";
-  const general=rank(my.generalRank,my.generalRankedCount||my.generalCount);
+  const general=my.byRouteOnly?"Por recorrido":rank(my.generalRank,my.generalRankedCount||my.generalCount);
   const route=rank(my.routeRank,my.routeRankedCount||my.routeCount);
-  const status=paperState(r.classicOutcome)||statusES(r.status);
+  const status=resultLabel(r);
   const header='<div class="detail-status"><div class="detail-state"><small>RESULTADO</small><strong>'+esc(status)+'</strong></div><div class="detail-general"><small>GENERAL</small><strong class="detail-rank">'+esc(general)+'</strong></div></div>';
   if(!started)return header+'<div class="detail-empty-result"><strong>Sin salida registrada</strong><span>No hay tiempos ni fichajes que analizar.</span></div>';
   const duration=ms=>ms==null?"—":formatDuration(ms);
@@ -906,15 +907,28 @@ function personalSummary(model,my,analysis){
   ];
   if(paper)boxes.push(["PLAZA",r.participantId||"—"]);
   else{
-    boxes.push(["DISTANCIA GPS",r.trackDistanceM>0?formatKm(r.trackDistanceM):"—"],
+    boxes.push(["GPS GUARDADO",r.trackDistanceM>0?formatKm(r.trackDistanceM):r.gpsEvidence?.segments?"0 m":"—"],
       [r.courseFormat==="score"?"OPCIONALES SIN VISITAR":"PENDIENTES",r.courseFormat==="score"?model.controls.filter(p=>p.kind==="optional").length:r.pendingControlCount??0],
-      ["DESCARTADOS",r.discardedControlCount??0],
+      ["DESCARTADOS",r.discardedControlCount??0]);
+    if(!r.gpsEvidence?.missingMs)boxes.push(
       ["RITMO",r.paceMinKm>0?formatDuration(r.paceMinKm*60000)+" /km":"—"],
       ["VELOCIDAD MEDIA",r.avgSpeedKmh>0?Number(r.avgSpeedKmh).toFixed(2)+" km/h":"—"]);
     if(linear)boxes.push(["DESNIVEL +",r.coursePositiveM==null?"—":Math.round(r.coursePositiveM)+" m"]);
     if(!r.score||r.penaltyMs)boxes.push(["PENALIZACIÓN",formatPenalty(r.penaltyMs)]);
   }
-  return header+'<div class="detail-grid">'+boxes.map(([a,b])=>'<div class="detail-box"><small>'+esc(a)+'</small><strong>'+esc(b)+'</strong></div>').join("")+'</div>'+(linear&&!paper?itineraryAnalysisHtml(analysis):"");
+  const notes=[];
+  if(my.legacyRanking)notes.push("Regla anterior de Lineal. Se conservan los puestos históricos.");
+  if(my.byRouteOnly)notes.push("Los puestos se asignan por recorrido.");
+  if(r.syncWarning)notes.push("Revisa la sincronización de tus fichajes.");
+  if(r.status==="incomplete")notes.push(status==="Abandono"?"Abandono registrado.":"Falta una llegada confirmada. Este registro no demuestra un abandono.");
+  if(!paper&&r.gpsEvidence){
+    notes.push(gpsNote(r.gpsEvidence)+".");
+    if(r.gpsEvidence.missingMs>0)notes.push("El tiempo de carrera se conserva. Sin cobertura completa se omiten el ritmo y la velocidad media.");
+    if(r.gpsEvidence.distanceM!==r.trackDistanceM&&r.trackDistanceM>0)notes.push("El GPS guardado usa el cálculo original. La cobertura se estima con los tramos verificables.");
+    if(model.reduced)notes.push("El mapa se ha simplificado. La cobertura se calcula con las muestras disponibles antes de simplificar.");
+  }
+  const info=notes.length?'<p class="pa-note">'+esc(notes.join(" "))+'</p>':"";
+  return header+info+'<div class="detail-grid">'+boxes.map(([a,b])=>'<div class="detail-box"><small>'+esc(a)+'</small><strong>'+esc(b)+'</strong></div>').join("")+'</div>'+(linear&&!paper?itineraryAnalysisHtml(analysis):"");
 }
 async function openResultDetail(eventId,eventName){
   const uid=currentUser?.uid;
@@ -976,9 +990,9 @@ function renderPerformance(){
 async function renderRecentPerformances(){
   if(!els.performanceList)return;const rows=historyRows.slice(0,5);if(els.performanceCount)els.performanceCount.textContent=rows.length?`${rows.length} RECIENTES`:"SIN DATOS";
   if(!rows.length){els.performanceList.innerHTML='<div class="empty-card"><strong>Sin actuaciones todavía</strong><span>Finaliza una carrera para empezar tu análisis.</span></div>';return;}
-  els.performanceList.innerHTML=rows.map(row=>{const state=String(row.status||"not_started").toLowerCase(),official=row.officialDurationMs==null?"—":formatDuration(row.officialDurationMs),distance=Number(row.trackDistanceM||0)>0?formatKm(row.trackDistanceM):"—",penalty=formatPenalty(row.penaltyMs),date=formatDate(row.finishedAtMs||row.startedAtMs||row.consolidatedAtMs)||"—";return `<div class="performance-row is-action" data-perf-event="${esc(row.eventId||"")}" data-perf-name="${esc(row.eventName||"Carrera")}" role="button" tabindex="0" aria-label="Ver resultado de ${esc(row.eventName||"Carrera")}"><div class="performance-row-main"><strong>${esc(row.eventName||"Carrera")}</strong><span>${esc(date)} · ${esc(distance)} · PEN. ${esc(penalty)}</span><i class="perf-state ${esc(state)}">${esc(paperState(row.classicOutcome)||statusES(state))}</i></div><div class="performance-row-side"><b>${esc(official)}</b><small class="perf-rank loading">CLASIFICACIÓN…</small></div></div>`;}).join("");
+  els.performanceList.innerHTML=rows.map(row=>{const state=String(row.status||"not_started").toLowerCase(),official=row.officialDurationMs==null?"—":formatDuration(row.officialDurationMs),distance=Number(row.trackDistanceM||0)>0?formatKm(row.trackDistanceM):"—",penalty=formatPenalty(row.penaltyMs),date=formatDate(row.finishedAtMs||row.startedAtMs||row.consolidatedAtMs)||"—";return `<div class="performance-row is-action" data-perf-event="${esc(row.eventId||"")}" data-perf-name="${esc(row.eventName||"Carrera")}" role="button" tabindex="0" aria-label="Ver resultado de ${esc(row.eventName||"Carrera")}"><div class="performance-row-main"><strong>${esc(row.eventName||"Carrera")}</strong><span>${esc(date)} · ${esc(distance)} · PEN. ${esc(penalty)}</span><i class="perf-state ${esc(state)}">${esc(resultLabel(row))}</i></div><div class="performance-row-side"><b>${esc(official)}</b><small class="perf-rank loading">CLASIFICACIÓN…</small></div></div>`;}).join("");
   els.performanceList.querySelectorAll("[data-perf-event]").forEach(card=>{const open=()=>openResultDetail(card.dataset.perfEvent,card.dataset.perfName||"Resultado");card.addEventListener("click",open);card.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();open();}});});
-  await Promise.allSettled(rows.map(async row=>{const card=[...(els.performanceList?.querySelectorAll("[data-perf-event]")||[])].find(el=>String(el.dataset.perfEvent||"")===String(row.eventId||"")),node=card?.querySelector(".perf-rank");if(!node||!row.eventId)return;try{const data=await getClassification(row.eventId),my=data?.my;if(my?.generalRank)node.textContent=`GENERAL ${my.generalRank}º de ${my.generalRankedCount||my.generalCount||"—"}`;else node.textContent="SIN PUESTO";}catch(_){node.textContent="CLASIFICACIÓN NO DISP.";}node.classList.remove("loading");}));
+  await Promise.allSettled(rows.map(async row=>{const card=[...(els.performanceList?.querySelectorAll("[data-perf-event]")||[])].find(el=>String(el.dataset.perfEvent||"")===String(row.eventId||"")),node=card?.querySelector(".perf-rank");if(!node||!row.eventId)return;try{const data=await getClassification(row.eventId),my=data?.my;if(my?.generalRank)node.textContent=`GENERAL ${my.generalRank}º de ${my.generalRankedCount||my.generalCount||"—"}`;else if(my?.routeRank)node.textContent=`${my.routeId} · ${my.routeRank}º de ${my.routeRankedCount||my.routeCount}`;else node.textContent="SIN PUESTO";}catch(_){node.textContent="CLASIFICACIÓN NO DISP.";}node.classList.remove("loading");}));
 }
 function renderProfileStats(){
   if(currentMainTab!=="profile")return;
@@ -1006,7 +1020,7 @@ async function hydrateBestRank(){
   let best=null;
   const settled=await Promise.allSettled(rows.map(async row=>({row,data:await getClassification(row.eventId)})));
   if(historyRows!==historyAtRequest)return;
-  for(const item of settled){if(item.status!=="fulfilled")continue;const {row,data}=item.value||{},my=data?.my,rank=Number(my?.generalRank);if(Number.isFinite(rank)&&rank>0&&(!best||rank<best.rank))best={rank,count:my.generalRankedCount||my.generalCount||"—",eventName:row?.eventName||"Carrera"};}
+  for(const item of settled){if(item.status!=="fulfilled")continue;const {row,data}=item.value||{},my=data?.my,rank=Number(my?.generalRank??my?.routeRank);if(Number.isFinite(rank)&&rank>0&&(!best||rank<best.rank))best={rank,count:my.generalRank?(my.generalRankedCount||my.generalCount):(my.routeRankedCount||my.routeCount),eventName:(row?.eventName||"Carrera")+(my.generalRank?"":" · "+my.routeId)};}
   const label=best?`${best.rank}º de ${best.count}`:"Sin puesto";
   if(els.profileBestRank)els.profileBestRank.textContent=label;
   if(els.recordBestRank)els.recordBestRank.textContent=label;

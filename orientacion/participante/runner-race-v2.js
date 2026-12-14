@@ -421,16 +421,15 @@
 
   function classificationOfficial(data={}){
     const status=String(data?.event?.status||"").toLowerCase();
-    const summary=data?.summary||{},total=Math.max(0,Number(summary.total||0));
-    const terminal=Math.max(0,Number(summary.finished||0))+Math.max(0,Number(summary.incomplete||0));
-    return ["finished","finalized","archived"].includes(status)||(total>0&&terminal>=total);
+    return !data.event?.provisional && ["finished","finalized","archived"].includes(status);
   }
   function classificationRunnerName(row={}){
     const name=String(row.displayName||"").trim(),username=String(row.username||"").replace(/^@/,"").trim();
     return name||(username?`@${username}`:String(row.participantId||"Corredor"));
   }
   function classificationLiveRows(data={}){
-    const rows=Array.isArray(data.general)?data.general:[],uid=String(state.auth?.uid||""),chosen=[];
+    const scope=data.my?.byRouteOnly?data.byRoute?.[data.my.routeId]:data.general;
+    const rows=Array.isArray(scope)?scope:[],uid=String(state.auth?.uid||""),chosen=[];
     rows.filter(row=>row.rank!=null).slice(0,3).forEach(row=>chosen.push(row));
     const mine=rows.find(row=>String(row.runnerUid||"")===uid);
     if(mine&&!chosen.some(row=>String(row.runnerUid||"")===uid))chosen.push(mine);
@@ -444,6 +443,7 @@
     const total=Math.max(0,Number(summary.total||0)),terminal=Math.max(0,Number(summary.finished||0))+Math.max(0,Number(summary.incomplete||0));
     if(progress)progress.textContent=total?`${Math.min(terminal,total)} de ${total} han terminado`:"Esperando participantes";
     if(note)note.textContent=state.classificationOfficial?"Clasificación cerrada. Todos los resultados ya son oficiales.":"Se actualiza automáticamente conforme terminan los demás corredores.";
+    if(note&&my.byRouteOnly)note.textContent="Puestos de tu recorrido · "+(my.routeId||"Sin asignar")+". "+note.textContent;
     el("m2sumGeneralRank").textContent=my.generalRank?`${my.generalRank}º de ${Math.max(1,Number(my.generalRankedCount||my.generalCount||0))}`:"—";
     el("m2sumRouteLabel").textContent=my.routeId?`${my.routeId} · MI RECORRIDO`:"MI RECORRIDO";
     el("m2sumRouteRank").textContent=my.routeRank?`${my.routeRank}º de ${Math.max(1,Number(my.routeRankedCount||my.routeCount||0))}`:"—";
@@ -486,15 +486,16 @@
     const cs=controlsApi()?.snapshot?.()||{};
     const pendingFallback=Math.max(0,Number(cs.pendingControlCount??Math.max(0,Number(cs.expectedCount||0)-Number(cs.completedCount||0))));
     const discardedFallback=Math.max(0,Number(cs.discardedControlCount||0));
-    const penaltyFallback=(pendingFallback+discardedFallback)*CONTROL_PENALTY_MS;
+    const scoreFinish=state.controlPlan?.courseFormat==="score";
+    const penaltyFallback=incomplete||scoreFinish?0:(pendingFallback+discardedFallback)*CONTROL_PENALTY_MS;
     el("m2sumRealTime").textContent=rawFallback==null?"—":fmtClock(rawFallback);
     el("m2sumPenalty").textContent=penaltyFallback?`+${fmtClock(penaltyFallback)}`:"—";
-    el("m2sumPending").textContent=String(pendingFallback);
+    el("m2sumPending").textContent=scoreFinish?"0":String(pendingFallback);
     el("m2sumDiscarded").textContent=String(discardedFallback);
-    el("m2sumTime").textContent=rawFallback==null?"—":fmtClock(rawFallback+penaltyFallback);
+    el("m2sumTime").textContent=incomplete||scoreFinish||rawFallback==null?"—":fmtClock(rawFallback+penaltyFallback);
     el("m2sumReduced").textContent=["score","free"].includes(state.controlPlan?.courseFormat)?"—":fmtKm(basic.routeDistanceKm);
     el("m2sumControls").textContent=`${Math.max(0,Number(cs.serverCompletedCount??cs.completedCount??0))} / ${Math.max(0,Number(cs.expectedCount||basic.routeControlCount||0))}`;
-    el("m2sumArrival").textContent=fmtTime(basic.finishedAt||state.localArrivalAt);
+    el("m2sumArrival").textContent=incomplete?"—":fmtTime(basic.finishedAt||state.localArrivalAt);
     ["m2sumTrack","m2sumSpeed","m2sumPace","m2sumPoints","m2sumGeneralRank","m2sumRouteRank"].forEach(id=>el(id).textContent="—");
     el("m2sumRouteLabel").textContent=basic.routeId?`${basic.routeId} · MI RECORRIDO`:"MI RECORRIDO";
     state.classificationData=null;state.classificationOfficial=false;stopClassificationUpdates();
@@ -509,7 +510,7 @@
       const svc=await services();if(!current())return;
       const [detailRes,classRes]=await Promise.allSettled([svc.callable("getRunnerResultDetail",{eventId:token.context.eventId}),svc.callable("getEventClassification",{eventId:token.context.eventId})]);
       if(!current())return;
-      if(detailRes.status==="fulfilled"&&detailRes.value?.data?.result?.runId===token.context.runId){const r=detailRes.value?.data?.result||{};const raw=r.durationMs==null?null:Math.max(0,Number(r.durationMs||0)),pen=Math.max(0,Number(r.penaltyMs||0)),official=r.officialDurationMs==null?(raw==null?null:raw+pen):Math.max(0,Number(r.officialDurationMs||0));el("m2sumTime").textContent=r.score?String(r.score.net)+" pts":official==null?el("m2sumTime").textContent:fmtClock(official);el("m2sumRealTime").textContent=raw==null?el("m2sumRealTime").textContent:fmtClock(raw);el("m2sumPenalty").textContent=r.score?"−"+r.score.deduction+" pts":pen?`+${fmtClock(pen)}`:"—";el("m2sumPending").textContent=String(Math.max(0,Number(r.pendingControlCount??r.controlMissingCount??0)));el("m2sumDiscarded").textContent=String(Math.max(0,Number(r.discardedControlCount||0)));el("m2sumTrack").textContent=fmtTrackKm(r.trackDistanceM);el("m2sumReduced").textContent=r.reducedDistanceKm==null?el("m2sumReduced").textContent:fmtKm(r.reducedDistanceKm);el("m2sumControls").textContent=`${Math.max(0,Number(r.controlDetectedCount||0))} / ${Math.max(0,Number(r.controlExpectedCount||0))}`;el("m2sumSpeed").textContent=r.avgSpeedKmh==null?"—":`${Number(r.avgSpeedKmh).toFixed(2)} km/h`;el("m2sumPace").textContent=fmtPace(r.paceMinKm);el("m2sumPoints").textContent=String(Math.max(0,Number(r.trackPointCount||0)));el("m2sumArrival").textContent=fmtTime(r.finishedAtMs||basic.finishedAt||state.localArrivalAt);}
+      if(detailRes.status==="fulfilled"&&detailRes.value?.data?.result?.runId===token.context.runId){const r=detailRes.value?.data?.result||{};const raw=r.durationMs==null?null:Math.max(0,Number(r.durationMs||0)),pen=Math.max(0,Number(r.penaltyMs||0)),official=r.officialDurationMs==null?(raw==null?null:raw+pen):Math.max(0,Number(r.officialDurationMs||0));el("m2sumTime").textContent=incomplete?"—":r.score?String(r.score.net)+" pts":official==null?el("m2sumTime").textContent:fmtClock(official);el("m2sumRealTime").textContent=raw==null?el("m2sumRealTime").textContent:fmtClock(raw);el("m2sumPenalty").textContent=incomplete?"—":r.score?"−"+r.score.deduction+" pts":pen?`+${fmtClock(pen)}`:"—";el("m2sumPending").textContent=String(Math.max(0,Number(r.pendingControlCount??r.controlMissingCount??0)));el("m2sumDiscarded").textContent=String(Math.max(0,Number(r.discardedControlCount||0)));el("m2sumTrack").textContent=fmtTrackKm(r.trackDistanceM);el("m2sumReduced").textContent=r.reducedDistanceKm==null?el("m2sumReduced").textContent:fmtKm(r.reducedDistanceKm);el("m2sumControls").textContent=`${Math.max(0,Number(r.controlDetectedCount||0))} / ${Math.max(0,Number(r.controlExpectedCount||0))}`;el("m2sumSpeed").textContent=r.avgSpeedKmh==null?"—":`${Number(r.avgSpeedKmh).toFixed(2)} km/h`;el("m2sumPace").textContent=fmtPace(r.paceMinKm);el("m2sumPoints").textContent=String(Math.max(0,Number(r.trackPointCount||0)));el("m2sumArrival").textContent=incomplete?"—":fmtTime(r.finishedAtMs||basic.finishedAt||state.localArrivalAt);}
       if(classRes.status==="fulfilled")paintFinishClassification(classRes.value?.data||{});
     }catch(_){}
     if(!current())return;

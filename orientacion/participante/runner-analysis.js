@@ -1,5 +1,5 @@
 // Histórico personal. Se usan exclusivamente los datos del resultado devuelto al titular.
-import "../js/results/race-report.js?v=2.1.27";
+import "../js/results/race-report.js?v=2.1.30";
 import "../js/results/gps-viewer.js?v=2.1.27";
 
 const code=v=>String(v||"").trim().toUpperCase();
@@ -116,7 +116,7 @@ export function mountPersonalAnalysis(root,model,ui){
     return note(heading)+controls.map(p=>{
       const hit=p.kind==="hit";
       const label=paper&&hit?"Correcta":labels[p.kind]||"Sin verificar";
-      const info=paper?"":[hit?source[p.source]:"",hit&&positive(p.passedAtMs)&&positive(r.startedAtMs)&&p.passedAtMs>=r.startedAtMs?"Acumulado "+time(p.passedAtMs-r.startedAtMs):"",positive(p.penaltyMs)?"Penalización +"+time(p.penaltyMs):""].filter(Boolean).join(" · ");
+      const info=paper?"":[hit?source[p.source]:"",positive(p.passedAtMs)?"Hora "+new Date(p.passedAtMs).toLocaleTimeString("es-ES",{hour12:false}):"",hit&&positive(p.passedAtMs)&&positive(r.startedAtMs)&&p.passedAtMs>=r.startedAtMs?"Acumulado "+time(p.passedAtMs-r.startedAtMs):"",positive(p.penaltyMs)?"Penalización +"+time(p.penaltyMs):""].filter(Boolean).join(" · ");
       return '<article class="pa-row"><div><strong>'+esc(p.checkpointId)+'</strong><b class="'+(hit?"pa-ok":"")+'">'+esc(label)+'</b></div>'+(info?note(info):"")+'</article>';
     }).join("");
   }
@@ -129,7 +129,7 @@ export function mountPersonalAnalysis(root,model,ui){
     else if(id==="legs")panel.innerHTML=rows();
     else if(id==="controls")panel.innerHTML=evidence();
     else panel.innerHTML=badge+summary+(!started||paper?"":full?.covered?
-      (full.missing?note(missingTime(full.missing)+" sin trazado GPS. Consulta los cortes en Tramos."):"")+replay(-1,"Mapa y reproductor GPS"):
+      (full.missing&&!r.gpsEvidence?note(missingTime(full.missing)+" sin trazado GPS. Consulta los cortes en Tramos."):"")+replay(-1,"Mapa y reproductor GPS"):
       note("No hay suficientes muestras GPS para reproducir. Puedes consultar los fichajes."));
     root.closest(".result-sheet")?.scrollTo(0,0);
   }

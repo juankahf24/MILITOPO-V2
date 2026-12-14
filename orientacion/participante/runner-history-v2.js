@@ -377,7 +377,7 @@
         kpi("r7hAccuracy","Hasta",fmtDuration(leg.to-r.startedAtMs));
       }else{
         kpi("r7hOfficial",r.status==="finished"?"Tiempo oficial":"Tiempo real",fmtDuration((r.status==="finished"?r.officialDurationMs:r.durationMs)??-1));
-        kpi("r7hDistance","Distancia GPS",r.trackDistanceM>0?fmtDistance(r.trackDistanceM):"—");
+        kpi("r7hDistance",r.gpsEvidence?.missingMs?"GPS parcial":"Distancia GPS",r.gpsEvidence?(r.gpsEvidence.distanceM==null?"—":fmtDistance(r.gpsEvidence.distanceM)):r.trackDistanceM>0?fmtDistance(r.trackDistanceM):"—");
         kpi("r7hControls","Controles",(r.controlDetectedCount??0)+"/"+(r.controlExpectedCount??"—"));
         kpi("r7hAccuracy","Precisión GPS",r.gpsAccuracy?.averageM>0?Number(r.gpsAccuracy.averageM).toFixed(1)+" m":"—");
       }
