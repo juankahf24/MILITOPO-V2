@@ -1,4 +1,4 @@
-import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.31";
+import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.32";
 import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.30";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.14";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
@@ -209,6 +209,12 @@ function syncInbox(force=false,control){
     const panel=state.panel;
     const active=()=>canManage()&&state.auth?.uid===account&&currentEventId()===eventId&&panel===state.panel&&inbox?.key===key;
     const api={eventId,account,active,closed,
+      changed(uid){
+        if(!active())return;
+        organizerPlaybackCache.delete(eventId+":"+uid);
+        state.classification=null;
+        void loadClassification(true);
+      },
       async call(payload){
         const svc=await services();
         if(!active())throw new Error("Ha cambiado la sesión.");
@@ -291,6 +297,7 @@ function sourceBreakdown(row = {}) {
   const recovered = nonnegativeMetric(row.controlTrackRecoveryCount);
   if (gps === null && qr === null && recovered === null) return "—";
   const bits = [];
+  if(row.controlReviewCount>0)bits.push("Revisión "+row.controlReviewCount);
   if (gps !== null) bits.push(`GPS ${Math.trunc(gps)}`);
   if (qr !== null) bits.push(`QR ${Math.trunc(qr)}`);
   if (recovered !== null && recovered > 0) bits.push(`GPS recuperado ${Math.trunc(recovered)}`);
@@ -351,7 +358,7 @@ function renderClassification() {
   tabs.innerHTML = `<button class="m2-h5-tab ${state.classView === "general" ? "active" : ""}" type="button" data-h5-view="general">GENERAL</button>` + routes.map(route => `<button class="m2-h5-tab ${state.classView === route.routeId ? "active" : ""}" type="button" data-h5-view="${esc(route.routeId)}">${esc(route.routeId)} · ${esc(route.participantCount)} corredores</button>`).join("");
 
   if (state.classError) note.textContent = `⚠️ ${state.classError}`;
-  else note.textContent=data?rankExplanation(data.event,state.classView==="general"):"Esperando la clasificación.";
+  else note.textContent=data?(data.event?.resultsRevision?"Revisión de carrera "+data.event.resultsRevision+" · ":"")+rankExplanation(data.event,state.classView==="general"):"Esperando la clasificación.";
   renderExportControls();
   if (state.classLoading) { body.innerHTML = '<tr><td colspan="10" class="m2-h2-empty">Calculando clasificación…</td></tr>'; return; }
   const rows = classRows();
@@ -397,6 +404,9 @@ async function downloadClassification(format){
   state.exportBusy=true;renderExportControls();
   try{
     const blob=format==="xlsx"?await classificationExcel(rows,headers):await classificationPdf(rows,data.event.eventName||eventId,view==="general"?(data.event.byRouteOnly?"general sin puesto común":"general"):"del recorrido "+view,headers);
+    if(data!==state.classification||state.classLoading){
+      exportError="La clasificación ha cambiado. Genera el archivo de nuevo.";return;
+    }
     if(eventId!==currentEventId()||uid!==state.auth?.uid||!canManage()||!["finished","archived"].includes(state.eventStatus))return;
     saveBlob(blob,exportFilename(eventId,view,format));
   }catch(error){exportError=String(error?.message||"No se pudo descargar la clasificación.");}
@@ -560,6 +570,10 @@ async function bindResults(force = false) {
     state.unsubscribe = onSnapshot(collection(firestore, "events", eventId, "results"), snap => {
       if(state.bindingKey!==key||currentEventId()!==eventId)return;
       // Una revisión GPS recién publicada invalida el reproductor cacheado.
+      if(snap.docChanges().some(change=>change.type==="modified"&&change.doc.data().resultRevision)){
+        state.classification=null;
+        ++state.classToken;state.classLoading=false;state.classRefreshPending=false;
+      }
       for (const changed of snap.docChanges()) organizerPlaybackCache.delete(`${eventId}:${changed.doc.id}`);
       state.rows = snap.docs.map(d => ({ id:d.id, ...(d.data() || {}) }));
       state.error = "";

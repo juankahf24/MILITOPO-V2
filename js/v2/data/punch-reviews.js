@@ -1,14 +1,14 @@
 // Orientación · solicitudes de revisión. No se guarda texto privado en el dispositivo.
 const reasons={missing:"Fichaje que falta",time:"Hora incorrecta",discard:"Descarte o penalización",mark:"Marca de tarjeta incorrecta",other:"Otro motivo"};
-const states={pending:"Pendiente",reviewing:"En revisión"};
-const sources={qr:"QR",gps:"GPS",gps_track_recovery:"GPS recuperado",hit:"Confirmado",pending:"Sin confirmar",discard:"Descartada",ok:"Correcta",wrong:"Incorrecta",missing:"Sin marca"};
+const states={pending:"Pendiente",reviewing:"En revisión",accepted:"Estimada",rejected:"Desestimada"};
+const sources={review:"Rectificación oficial",qr:"QR",gps:"GPS",gps_track_recovery:"GPS recuperado",hit:"Confirmado",pending:"Sin confirmar",discard:"Descartada",ok:"Correcta",wrong:"Incorrecta",missing:"Sin marca"};
 const esc=v=>String(v??"").replace(/[&<>'"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[c]));
 const date=t=>t>0?new Date(t).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"medium"}):"Sin hora";
 const note=s=>'<p>'+esc(s)+'</p>';
 const button=(id,text,main=false)=>'<button type="button" data-pr="'+id+'" class="'+(main?"pr-gold":"")+'">'+esc(text)+'</button>';
 const option=(id,text,value)=>'<option value="'+esc(id)+'"'+(id===value?" selected":"")+'>'+esc(text)+'</option>';
-const receiptCount=n=>(n===1?"1 solicitud enviada":n+" solicitudes enviadas")+". La clasificación se mantiene hasta una resolución.";
-const badge=q=>'<strong>'+esc(states[q.status]||q.status)+'</strong>'+note("Enviada · "+date(q.created))+(q.reviewedAt?note("En revisión desde "+date(q.reviewedAt)):"");
+const receiptCount=n=>(n===1?"1 solicitud enviada":n+" solicitudes enviadas")+". Consulta el estado en cada baliza.";
+const badge=q=>'<strong>'+esc(states[q.status]||q.status)+'</strong>'+note("Enviada · "+date(q.created))+(q.reviewedAt?note("Revisión iniciada · "+date(q.reviewedAt)):"");
 const quote=q=>'<b>'+esc(reasons[q.reason])+'</b><blockquote dir="auto">'+esc(q.comment)+'</blockquote>';
 function failure(error){
   if(navigator.onLine===false)return "Sin conexión. Recupera la cobertura e inténtalo de nuevo.";
@@ -27,7 +27,9 @@ function styles(){
     .pr7 strong,.pr7 summary{color:#f3d787;font-weight:800}.pr7 summary{cursor:pointer;padding:6px 0}
     .pr7 details,.pr7 .pr-box{border:1px solid #92783f80;background:#14251a;border-radius:14px;padding:12px}
     .pr7 label{display:grid;gap:5px;font:700 13px/1.4 system-ui;color:#eddfbc}
-    .pr7 select,.pr7 textarea,.pr7 button{display:block;width:100%;height:auto;min-height:44px;padding:10px;border:1px solid #92783f;border-radius:11px;background:#07110b;color:#f5f1e6;font:500 16px/1.35 system-ui}
+    .pr7 .pr-delta{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;padding:7px 0;border-bottom:1px solid #d8b45f30;font:500 13px/1.35 system-ui}
+    .pr7 .pr-delta b{color:#f3d787}
+    .pr7 select,.pr7 textarea,.pr7 input,.pr7 button{display:block;width:100%;height:auto;min-height:44px;padding:10px;border:1px solid #92783f;border-radius:11px;background:#07110b;color:#f5f1e6;font:500 16px/1.35 system-ui}
     .pr7 button{cursor:pointer;color:#f3d787;font-weight:750;font-size:14px;white-space:normal}
     .pr7 button.pr-gold{background:#d8b45f;color:#07110b}.pr7 button:disabled{opacity:.55}
     .pr7 :focus-visible{outline:2px solid #f3d787;outline-offset:2px}
@@ -57,7 +59,7 @@ export async function runnerReviews(panel,model,api){
   try{
     data=await call("mine");
     if(!active())return;
-    if(data.paper!==model.paper||data.start!==model.r.startedAtMs||data.route!==model.r.courseId||
+    if((data.resultRevision||0)!==(model.r.resultRevision||0)||data.paper!==model.paper||data.start!==model.r.startedAtMs||data.route!==model.r.courseId||
        data.runId!==(model.r.runId||"")){
       top.textContent="El resultado ha cambiado. Cierra y vuelve a abrir el histórico.";
       return;
@@ -81,7 +83,7 @@ export async function runnerReviews(panel,model,api){
     const warning=()=>{const text=syncMessage(api,model.r,id);return text?'<p role="alert">'+esc(text)+'</p>':""};
     function rest(){
       const q=qs.get(id);
-      area.innerHTML=q?badge(q)+'<details><summary>Ver solicitud</summary>'+quote(q)+'</details>':
+      area.innerHTML=q?badge(q)+resolutionHtml(q)+'<details><summary>Ver solicitud</summary>'+quote(q)+'</details>':
         button("edit","Solicitar revisión · "+id);
     }
     function edit(){
@@ -174,6 +176,112 @@ export function nearestSamples(track,point,v){
   return rows.sort((a,b)=>a.m-b.m).slice(0,3).map(p=>date(p.at)+" · "+metres(p.m)+" · precisión "+metres(p.accuracy)).join("\n")||"Sin muestras GPS utilizables en la carrera.";
 }
 
+const decisions={validate:"Validar fichaje",time:"Corregir hora",missing:"Marcar como no fichada",ok:"Marca correcta",wrong:"Marca incorrecta",reject:"Desestimar solicitud"};
+const outcome={valid:"Válida",invalid:"Tarjeta incorrecta",withdrawn:"Abandono",finished:"Finalizado",penalized:"Con penalización",incomplete:"Incompleto",sync:"Revisar sincronización"};
+const place=v=>v==null?"—":v+"º";
+function duration(v){
+  if(v==null)return "—";
+  const sec=Math.floor(v/1000);
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,"0")).join(":")+
+    (v%1000?","+String(v%1000).padStart(3,"0"):"");
+}
+function changes(report,moves){
+  const before=report.before,after=report.after;
+  if(!before||!after)return "";
+  const fields=[["Estado","state",k=>outcome[k]||k],["Fichajes","hits"],["Tiempo oficial","official",duration],
+    ["Penalización","penalty",duration],["Puesto del recorrido","route",place],["Puesto general","general",place]];
+  if(before.points!=null||after.points!=null)fields.splice(2,0,["Puntos netos","points"]);
+  const lines=fields.map(([title,key,fmt=x=>x??"—"])=>{
+    const a=fmt(before[key]),b=fmt(after[key]);
+    return '<div class="pr-delta"><span>'+esc(title)+'</span><span>'+esc(a)+'</span><b>'+esc(b)+'</b></div>';
+  }).join("");
+  const affected=moves?.length?'<details><summary>Plazas que cambian de puesto · '+moves.length+'</summary>'+
+    moves.map(m=>note(m.slot+" · "+m.route+
+      (m.from.route!==m.to.route?" · Recorrido "+place(m.from.route)+" → "+place(m.to.route):"")+
+      (m.from.general!==m.to.general?" · General "+place(m.from.general)+" → "+place(m.to.general):""))).join("")+'</details>':
+    moves?note("Sin cambios de puesto."):"";
+  return '<div class="pr-box"><div class="pr-delta"><span>Resultado</span><strong>Antes</strong><strong>Después</strong></div>'+lines+'</div>'+affected;
+}
+function decisionText(d){
+  return '<strong>'+esc(decisions[d.mode])+'</strong>'+
+    (d.at?note("Hora reconocida · "+date(d.at)):d.mode==="validate"?note("Sin hora acreditada. Los parciales que dependan de ella quedarán en blanco."):"")+
+    '<blockquote dir="auto">'+esc(d.reason)+'</blockquote>';
+}
+function resolutionHtml(q,manager=false){
+  const d=q.resolution;
+  if(!d)return "";
+  return '<section class="pr7"><strong>'+esc(states[q.status])+' · '+esc(date(d.decidedAt))+'</strong>'+
+    decisionText(d)+(manager?note("Responsable · "+q.resolverUid)+(q.original?auditLine("Registro anterior",q.original):""):"")+
+    (d.mode==="reject"?note("Resultado sin cambios."):note("Rectificación nº "+d.after.version+
+      (q.editionRevision?" · Revisión de carrera "+q.editionRevision:""))+changes(d,manager?q.affected:null))+'</section>';
+}
+function bindDecision(box,q,send,alive,done){
+  const hit=!["discard","pending"].includes(q.evidence.current.source);
+  const modes=q.paper?["ok","wrong","missing"].filter(m=>m!==q.evidence.current.source):hit?["time","missing"]:["validate"];
+  modes.push("reject");
+  let draft={mode:"",reason:"",elapsed:""},busy=false;
+  function edit(){
+    box.innerHTML='<strong>Resolver solicitud · '+esc(q.control)+'</strong><label>Decisión<select required>'+
+      option("","Selecciona una decisión",draft.mode)+modes.map(m=>option(m,decisions[m],draft.mode)).join("")+'</select></label>'+
+      '<div data-pr-clock></div><label>Motivo visible para el corredor<textarea rows="3" maxlength="500" required placeholder="Explica la decisión sin incluir datos privados de terceros.">'+esc(draft.reason)+'</textarea></label>'+
+      note("Si faltan pruebas, deja la solicitud en revisión.")+'<p role="alert"></p>'+button("calculate","Ver efecto de la decisión",true);
+    const select=box.querySelector("select"),clock=box.querySelector("[data-pr-clock]");
+    function updateClock(){
+      const time=select.value==="time";
+      clock.innerHTML=time||select.value==="validate"?'<label>Tiempo desde la salida '+(time?"· obligatorio":"· opcional")+
+        '<input type="text" autocomplete="off" placeholder="HH:MM:SS" maxlength="13" value="'+esc(draft.elapsed)+'"></label>'+
+        note("Salida · "+date(q.evidence.start)+". Ejemplo 00:25:10 equivale a 25 min y 10 s desde la salida."+(time?"":" Si lo desconoces, déjalo vacío.")):"";
+    }
+    select.onchange=()=>{draft.elapsed="";updateClock();};updateClock();
+    const calc=box.querySelector("[data-pr=calculate]");
+    calc.onclick=async()=>{
+      if(busy||!alive())return;
+      draft={mode:select.value,reason:box.querySelector("textarea").value.trim(),elapsed:clock.querySelector("input")?.value.trim()||""};
+      const {mode,reason,elapsed}=draft,error=box.querySelector("[role=alert]");
+      if(!mode||!reason||reason.length>500){error.textContent="Selecciona la decisión y escribe el motivo.";return;}
+      let at=null;
+      if(elapsed||mode==="time"){
+        const m=/^(\d{1,3}):([0-5]\d):([0-5]\d)(?:[.,](\d{1,3}))?$/.exec(elapsed);
+        if(!m){error.textContent="Usa HH:MM:SS desde la salida. Puedes añadir milésimas.";return;}
+        at=q.evidence.start+(Number(m[1])*3600+Number(m[2])*60+Number(m[3]))*1000+Number((m[4]||"").padEnd(3,"0"));
+      }
+      const fields=box.querySelectorAll("button,select,textarea,input");
+      busy=true;for(const f of fields)f.disabled=true;calc.textContent="Calculando…";
+      try{
+        const preview=await send("preview",{id:q.id,decision:{mode,reason,at}});
+        if(alive())confirm(preview);
+      }catch(e){
+        if(alive()){error.textContent=failure(e);for(const f of fields)f.disabled=false;calc.textContent="Volver a calcular";}
+      }finally{busy=false;}
+    };
+  }
+  function confirm(p){
+    const reject=p.decision.mode==="reject";
+    box.innerHTML='<strong>Vista previa · '+esc(q.name+" · "+q.route+" · "+q.control)+'</strong>'+
+      decisionText(p.decision)+changes(p,p.moves)+
+      note(reject?"Al confirmar se cerrará la solicitud sin modificar el resultado.":"Al confirmar se actualizará el resultado oficial. Se conservará el original. Vuelve a generar los documentos descargados.")+
+      '<p role="alert"></p>'+button("apply",reject?"Confirmar desestimación":"Aplicar rectificación oficial",true)+button("editDecision","Volver a editar");
+    box.scrollIntoView?.({block:"nearest"});
+    const apply=box.querySelector("[data-pr=apply]"),back=box.querySelector("[data-pr=editDecision]");
+    back.onclick=()=>{if(!busy)edit();};
+    apply.onclick=async()=>{
+      if(busy||!alive())return;
+      busy=true;apply.disabled=back.disabled=true;apply.textContent="Guardando…";
+      try{
+        const result=await send("apply",{id:q.id,decision:p.decision,token:p.token});
+        if(alive())done(result);
+      }catch(e){
+        if(!alive())return;
+        const stale=e?.code==="functions/aborted";
+        box.querySelector("[role=alert]").textContent=failure(e);
+        back.disabled=false;apply.disabled=stale;
+        apply.textContent=stale?"Vista previa caducada":"Reintentar confirmación";
+      }finally{busy=false;}
+    };
+  }
+  edit();
+}
+
 export function managerReviews(root,counter,api){
   styles();
   let epoch=0,rows=[],filters={},page=0;
@@ -252,11 +360,24 @@ export function managerReviews(root,counter,api){
             if(!valid(n)||!list.contains(el))return;
             if(q.status!==row.status){
               row.status=q.status;
+              count(rows.filter(x=>["pending","reviewing"].includes(x.status)).length);
               if(filters.status&&filters.status!==row.status){show(q.control+" · "+q.name+" · "+states[q.status]);return;}
               el.querySelector("summary").textContent=q.control+" · "+q.route+" · "+q.name+" · "+states[q.status];
             }
             area.innerHTML=note("Plaza "+q.slot+" · "+(q.paper?"Pinzas":"Móvil"))+badge(q)+quote(q)+evidenceHtml(q)+
-              (q.status==="pending"?button("review","Marcar en revisión",true):"");
+              resolutionHtml(q,true)+(q.status==="pending"?button("review","Marcar en revisión",true):
+                q.status==="reviewing"?'<div class="pr7" data-pr-decision></div>':"");
+            const box=area.querySelector("[data-pr-decision]");
+            if(box)bindDecision(box,q,call,()=>valid(n)&&list.contains(el)&&area.contains(box),result=>{
+              if(result.status==="accepted")api.changed?.(q.runnerUid);
+              row.status=result.status;
+              count(rows.filter(x=>["pending","reviewing"].includes(x.status)).length);
+              const message=q.control+" · "+q.name+" · "+states[result.status];
+              if(filters.status&&filters.status!==row.status){show(message);return;}
+              el.querySelector("summary").textContent=q.control+" · "+q.route+" · "+q.name+" · "+states[result.status];
+              area.innerHTML='<strong role="status">Decisión guardada</strong>'+resolutionHtml(result)+button("reread","Consultar registro actualizado");
+              area.querySelector("[data-pr=reread]").onclick=()=>load("detail");
+            });
             const mark=area.querySelector("[data-pr=review]");
             if(mark)mark.onclick=()=>load("review");
             const gps=area.querySelector("[data-pr-track]");
