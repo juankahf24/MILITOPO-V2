@@ -88,6 +88,8 @@ function publicationStructureVersion(value) {
 }
 
 function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
+  // 8A solo permite editar borradores. Evitar que una versión anterior trate Mixta como Lineal.
+  if (header?.courseFormat === "mixed") return ["Mixta solo admite borradores hasta habilitar el fichaje por bloques."];
   const errors = [];
   if(["free","score"].includes(header?.courseFormat) && !["mobile","classic"].includes(header.punchMethod))errors.push("Elige un método de fichaje válido.");
   const pointCount = Number(header?.checkpointSyncedCount);
