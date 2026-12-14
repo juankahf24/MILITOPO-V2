@@ -10240,7 +10240,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
     {
         try{
             const metaKey="militopo_premium_event_meta_v1:"+eventId;
-            const format={classicPunchAssignments:Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[],planMask:header.planMask||null,raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",scoreRules:header.scoreRules||null,punchMethod:header.punchMethod||"mobile"};
+            const format={...(header.courseFormat==="mixed"?{mixedCourses:Array.isArray(header.mixedCourses)?header.mixedCourses:[],premiumRouteCount:header.premiumRouteCount||rebuilt.uniqueRouteCount||1,premiumControlsPerRoute:header.premiumControlsPerRoute||state.controlsPerRoute||1}:{}),classicPunchAssignments:Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[],planMask:header.planMask||null,raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",scoreRules:header.scoreRules||null,punchMethod:header.punchMethod||"mobile"};
             const meta=reuseAsNew ? {
                 premiumSchemaVersion:4, ...format,
                 description:String(header.description||""),
