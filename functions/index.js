@@ -1518,6 +1518,7 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
   const resultRef = eventRef.collection("results").doc(uid);
   const existing = await resultRef.get();
   const previous = existing.exists ? (existing.data() || {}) : {};
+  if(previous.resultRevision>0)throw new HttpsError("failed-precondition","Este resultado ya tiene una rectificación oficial. Consulta el histórico.");
   if ((previous.runId && previous.runId !== runId) ||
       Number(previous.trackReconcileLease?.until || 0) > Date.now()) {
     throw new HttpsError("aborted", "El resultado está cambiando. Reintenta cuando termine la sincronización; se conserva el resultado publicado.");
@@ -2996,7 +2997,7 @@ exports.getRunnerHistory = onCall({ enforceAppCheck: false }, async request => {
           description: String((eventData.description ?? row.description) || "").trim().slice(0, 500),
           raceDesign: raceDesignCounts(eventData),
           courseFormat:row.courseFormat||"linear",score:row.score||null,
-          classicOutcome:row.classicOutcome||null,routeId:row.routeId||null,
+          classicOutcome:row.classicOutcome||null,routeId:row.routeId||null,resultRevision:row.resultRevision||0,resultsRevision:eventData.resultsRevision||0,
           controlExpectedCount:row.controlExpectedCount??null,controlDetectedCount:row.controlDetectedCount??null,
           eventStatus: String(eventData.status || "").toLowerCase(),
           ownerUid: String(row.ownerUid || eventData.ownerUid || "").slice(0, 160),
@@ -3088,7 +3089,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
     if(result.punchMethod==="classic"){
       const points=Array.isArray(result.routePoints)?result.routePoints:[];
       return {ok:true,event:{eventId,eventName:result.eventName,description:eventData.description||"",status:eventData.status},
-        result:{courseFormat:result.courseFormat||"linear",score:result.score||null,classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
+        result:{resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null,classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
           durationMs:result.durationMs,officialDurationMs:result.officialDurationMs,startedAtMs:result.startedAtMs,finishedAtMs:result.finishedAtMs,
           controlExpectedCount:points.length,controlDetectedCount:result.controlDetectedCount},
         controlPasses:points.map((checkpointId,i)=>({checkpointId,order:i+1,mark:result.classicMarks?.[i]||"pending"})),track:[]};
@@ -3270,7 +3271,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         participantCount: Math.max(0, Number(eventData.participantCount || 0))
       },
       result: {
-        courseFormat:result.courseFormat||"linear",score:result.score||null, runnerUid: uid,
+        resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null, runnerUid: uid,
         runId: String(result.runId || "").slice(0, 180),
         status: ["finished", "incomplete", "not_started"].includes(String(result.status || "")) ? String(result.status) : "not_started",
         startedAtMs: startedAtMs || null,
@@ -3325,7 +3326,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
 
 
 function h5PublicRow(row = {}) {
-  return {score:row.score||null, resultReason:row.resultReason, syncWarning:row.syncWarning===true,
+  return {resultRevision:row.resultRevision||0,score:row.score||null, resultReason:row.resultReason, syncWarning:row.syncWarning===true,
     runnerUid: String(row.runnerUid || row.uid || "").slice(0, 180),
     participantId: String(row.participantId || "").slice(0, 80) || null,
     routeId: String(row.routeId || "").slice(0, 80) || null,
@@ -3407,7 +3408,7 @@ async function buildEventClassification(eventRef, eventData) {
       displayName: String(result.displayName || member.displayName || profile.displayName || "").slice(0, 120) || null,
       username: String(result.username || member.username || profile.usernameKey || profile.username || "").replace(/^@/, "").slice(0, 40) || null,
       photoURL: String(profile.photoURL || result.photoURL || member.photoURL || "").slice(0, 1800) || null,
-      courseFormat:eventData.courseFormat||"linear",score:result.score||null,classicOutcome: result.classicOutcome || null,
+      resultRevision:result.resultRevision||0,courseFormat:eventData.courseFormat||"linear",score:result.score||null,classicOutcome: result.classicOutcome || null,
       status: hasResult ? h5ResultStatus(result.status) : "not_started",
       durationMs: hasResult && result.durationMs!=null && String(result.durationMs).trim()!=="" &&
         Number.isFinite(Number(result.durationMs)) && Number(result.durationMs)>=0 ? Number(result.durationMs) : null,
@@ -3492,7 +3493,7 @@ exports.getEventClassification = onCall({ enforceAppCheck: false, timeoutSeconds
         eventName: String(eventData.eventName || "Carrera de orientación").slice(0, 140),
         status: String(eventData.status || "").toLowerCase(),
         courseFormat:eventData.courseFormat||"linear",provisional: !["finished","archived"].includes(eventData.status),
-        legacyRanking:built.legacy,byRouteOnly:built.byRouteOnly
+        resultsRevision:eventData.resultsRevision||0,legacyRanking:built.legacy,byRouteOnly:built.byRouteOnly
       },
       summary: counts,
       routes: built.routes,

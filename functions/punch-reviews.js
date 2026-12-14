@@ -1,4 +1,5 @@
 "use strict";
+const {proposal,impact}=require("./review-correction");
 const {createHash}=require("node:crypto");
 
 function digest(...parts){
@@ -8,7 +9,7 @@ const list=a=>Array.isArray(a)?a:[];
 const number=n=>Number.isFinite(n)&&n>=0?n:null;
 const reasons=["missing","time","discard","mark","other"];
 
-// A closed publication owns a separate queue. No writes to results, members or event headers.
+// A closed publication owns a separate queue. Only a confirmed decision may change a result.
 function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertManagerForEvent,canonicalControlId:code,publicationStructureVersion:stamp}){
   function check(condition,message,error="failed-precondition"){
     if(!condition)throw new HttpsError(error,message);
@@ -27,7 +28,7 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
     return {key,paper,controls};
   }
   const receipt=q=>({id:q.id,control:q.control,status:q.status,created:q.created,reviewedAt:q.reviewedAt||null,
-    reason:q.reason,comment:q.comment});
+    reason:q.reason,comment:q.comment,resolution:q.resolution||null});
   const summary=q=>({id:q.id,control:q.control,status:q.status,created:q.created,name:q.name,route:q.route,slot:q.slot,paper:q.paper});
   function evidence(h,r,ctx,control){
     const passes=list(r.controlPasses);
@@ -68,7 +69,7 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
     const actor=requireVerified(request),d=request.data||{},eventId=cleanEventId(d.eventId);
     check(d.account===actor.uid,"La sesión ha cambiado. Abre de nuevo la carrera.","permission-denied");
     const runner=["mine","submit"].includes(d.action);
-    check(runner||["count","list","detail","review"].includes(d.action),"Acción desconocida.","invalid-argument");
+    check(runner||["count","list","detail","review","preview","apply"].includes(d.action),"Acción desconocida.","invalid-argument");
     const ref=db.collection("events").doc(eventId);
     return db.runTransaction(async tx=>{
       const h=(await tx.get(ref)).data();
@@ -84,7 +85,7 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
         const uid=actor.uid,r=await getResult(uid),ctx=resultContext(eventId,h,publication,uid,r);
         if(d.action==="mine"){
           const snap=await tx.get(queue.where("runnerUid","==",uid));
-          return {key:ctx.key,controls:ctx.controls,route:r.routeId,slot:r.participantId,
+          return {resultRevision:r.resultRevision||0,key:ctx.key,controls:ctx.controls,route:r.routeId,slot:r.participantId,
             name:r.displayName||r.username||r.participantId,eventName:h.eventName||eventId,
             runId:r.runId||"",start:r.startedAtMs,paper:ctx.paper,
             publishedMs:published?Math.floor(h.publishedAt.seconds*1000+(h.publishedAt.nanoseconds||0)/1e6):null,
@@ -121,12 +122,67 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
       check(q&&q.publication===publication,"La solicitud ya no está disponible.","not-found");
       const r=await getResult(q.runnerUid),ctx=resultContext(eventId,h,publication,q.runnerUid,r);
       check(q.key===ctx.key&&ctx.controls.includes(q.control),"Ha cambiado la asignación. Actualiza la lista.","aborted");
+      if(d.action==="apply"&&q.resolution){
+        check(q.token===d.token&&q.resolverUid===actor.uid,"Otro gestor ya resolvió esta solicitud. Actualiza la bandeja.","aborted");
+        return {ok:true,duplicate:true,status:q.status,resolution:q.resolution};
+      }
+      if(d.action==="preview"||d.action==="apply"){
+        check(q.status==="reviewing"&&!q.resolution,"Actualiza la bandeja. La solicitud debe estar en revisión.","aborted");
+        const {decision,patch}=proposal(h,r,ctx,q.control,d.decision||{},check);
+        // Replay the same classification as 07, including members without a result.
+        const [results,members]=await Promise.all([tx.get(ref.collection("results")),tx.get(ref.collection("members"))]);
+        const roster=new Map(members.docs.map(m=>[m.id,m.data()]));
+        const rows=results.docs.map(s=>{
+          const row=s.data(),member=roster.get(s.id)||{};
+          roster.delete(s.id);
+          return {...row,runnerUid:s.id,routeId:row.routeId||member.routeId||member.courseId||null,
+            participantId:row.participantId||member.participantId||member.webParticipantId||null};
+        });
+        if(h.classicResultsVersion!==1)for(const [uid,m] of roster){
+          if((m.status||"active")==="active")rows.push({runnerUid:uid,status:"not_started",
+            routeId:m.routeId||m.courseId||null,participantId:m.participantId||m.webParticipantId||null});
+        }
+        const report=impact(h,rows,q.runnerUid,patch);
+        // Bind the preview to the actor, publication, all ranked documents and the exact operation.
+        const versions=results.docs.map(s=>[s.id,stamp(s.updateTime),s.data().resultRevision||0]);
+        const token=digest(q.id,q.key,q.reviewedAt,actor.uid,decision,report,versions,h.resultsRevision||0,
+          r.controlPasses||null,r.classicMarks||null,r.activeTrackRevision||null,h.scoreRules||null);
+        if(d.action==="preview")return {decision,...report,token};
+        check(d.token===token,"Han cambiado los resultados o la propuesta. Calcula otra vista previa.","aborted");
+        const at=Date.now(),status=patch?"accepted":"rejected";
+        const resolution={...decision,decidedAt:at,before:report.before,after:report.after};
+        const record={status,resolution,resolverUid:actor.uid,token,affected:report.moves};
+        if(patch){
+          const result=ref.collection("results").doc(q.runnerUid);
+          // The exact pre-change document stays private. No manager comments go into public standings.
+          tx.create(doc.collection("history").doc("original"),r);
+          tx.update(result,{...patch,lastReviewAtMs:at,updatedAt:new Date(at)});
+          const updated=rows.map(row=>row.runnerUid===q.runnerUid?{...row,...patch}:row);
+          const total=state=>updated.filter(row=>row.status===state).length;
+          const header={resultsRevision:(h.resultsRevision||0)+1,resultsRevisedAt:new Date(at)};
+          if(patch.status&&patch.status!==r.status){
+            header.resultFinishedCount=total("finished");
+            header.resultIncompleteCount=total("incomplete");
+          }
+          tx.update(ref,header);
+          record.editionRevision=header.resultsRevision;
+        }
+        tx.update(doc,record);
+        return {ok:true,status,resolution};
+      }
       if(d.action==="review"&&q.status==="pending"){
         const update={status:"reviewing",reviewedAt:Date.now(),reviewerUid:actor.uid};
         tx.update(doc,update);
         Object.assign(q,update);
       }
-      return {...summary(q),...receipt(q),runnerUid:q.runnerUid,runId:r.runId||"",evidence:evidence(h,r,ctx,q.control)};
+      const view=evidence(h,r,ctx,q.control);
+      let original=null;
+      if(q.status==="accepted"){
+        const saved=(await tx.get(doc.collection("history").doc("original"))).data();
+        if(saved)original=evidence(h,saved,resultContext(eventId,h,publication,q.runnerUid,saved),q.control).current;
+      }
+      return {...summary(q),...receipt(q),runnerUid:q.runnerUid,runId:r.runId||"",evidence:view,original,
+        resolverUid:q.resolverUid||null,editionRevision:q.editionRevision||null,affected:q.affected||[]};
     });
   };
 }
