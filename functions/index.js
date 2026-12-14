@@ -3681,3 +3681,9 @@ const {createStartGrid,gridFingerprint,paperGrid} = require("./start-grid");
 exports.orientationStartGrid = onCall({enforceAppCheck:false}, createStartGrid({
   db, rtdb, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent
 }));
+
+exports.orientationPunchReviews = onCall({ enforceAppCheck: false },
+  require("./punch-reviews").createPunchReviews({
+    db, HttpsError, requireVerified, cleanEventId, assertManagerForEvent,
+    canonicalControlId, publicationStructureVersion
+  }));
