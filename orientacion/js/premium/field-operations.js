@@ -1,9 +1,10 @@
+import {fieldGPS,located,distance,direction} from "./field-gps.js?v=2.1.33";
 import {allowed,localRecord,sync} from "./field-store.js?v=2.1.19";
 
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const title=id=>id==="START"?"Salida":id==="FINISH"?"Meta":id;
 const stageName={pending:"Pendiente",placed:"Colocada",collected:"Recogida"};
-const located=p=>Number.isFinite(p.lat)&&Number.isFinite(p.lon);
+const phases={published:"Publicada",live:"En directo",finished:"Finalizada"};
 const coord=p=>[p.lat,p.lon];
 const date=t=>new Date(t).toLocaleString("es-ES",{dateStyle:"short",timeStyle:"short"});
 const empty={stage:"pending",issue:"",version:0};
@@ -14,7 +15,7 @@ function coordinatesHtml(p){
   if(!located(p))return "<p>Sin coordenadas</p>";
   let utm="";
   try{utm=globalThis.MILITOPO_R2_BRIDGE?.coordinatesToUtm?.(p.lat,p.lon)||"";}catch(_){ /* Mantener la ficha disponible si falta la proyección. */ }
-  const [zone,east,north]=utm.trim().split(/\s+/);
+  const [zone,east,north]=String(utm).trim().split(/\s+/);
   const label=zone&&east&&north?esc(zone+" · "+east+" E · "+north+" N"):"No disponible";
   return `<dl class="fo-coords"><dt>UTM · WGS84</dt><dd>${label}</dd>
     <dt>Latitud · Longitud</dt><dd>${p.lat.toFixed(6)}° · ${p.lon.toFixed(6)}°</dd></dl>`;
@@ -26,18 +27,11 @@ function pinHtml(pin){
   return `<div class="fo-pin"><svg viewBox="-${size} -${size} ${2*size} ${2*size}" aria-label="Perforaciones">${holes.map(h=>`<circle cx="${h.x}" cy="${h.y}" r=".48"/>`).join("")}</svg>
     <div>Pinza ${esc(pin.id)}<small>${pin.sample?"Patrón de muestra":"Patrón asignado"}</small></div></div>`;
 }
-function distance(pos,p){
-  if(!pos||!located(p))return "";
-  const rad=Math.PI/180;
-  const h=Math.sin((p.lat-pos.lat)*rad/2)**2+Math.cos(pos.lat*rad)*Math.cos(p.lat*rad)*Math.sin((p.lon-pos.lon)*rad/2)**2;
-  const m=12742000*Math.asin(Math.sqrt(Math.min(1,h)));
-  return m>=1000?(m/1000).toFixed(2)+" km":Math.round(m)+" m";
-}
 function style(){
   if(document.querySelector("link[data-fo-css]"))return;
   const link=document.createElement("link");
   link.dataset.foCss="";link.rel="stylesheet";
-  link.href=new URL("../../css/field-operations.css?v=2.1.20",import.meta.url);
+  link.href=new URL("../../css/field-operations.css?v=2.1.33",import.meta.url);
   return new Promise((resolve,reject)=>{
     link.onload=resolve;
     link.onerror=()=>{link.remove();reject(Error("No se pudo cargar el diseño de montaje. Vuelve a abrir con conexión."));};
@@ -52,20 +46,29 @@ export async function openField({uid,id,name,phase,valid}){
   const builder=globalThis.MILITOPO_PREMIUM.get("event-builder");
   const disk=localRecord(uid,id);
   let data=disk.read();
-  let tab=(data?.phase||phase)==="finished"?"pickup":"setup";
-  let filter="all",mode="list",selected="",layer="",map,base,markers,gpsDot,watch,pos;
+  let tab="setup";
+  // La consulta al servidor puede corregir una fase antigua, nunca elegir la pestaña.
+  let confirmed=false;
+  const differentPhase=()=>!confirmed&&data?.phase!==phase;
+  let filter="all",mode="list",selected="",layer="",map,base,markers,pos;
+  let gpsDot,accuracyRing,guideLine,goal="",follow=false,focusNext="",generation=data?.state.generation;
   let busy=0,notice="",gpsNote="",dead=false,editing=false,editVersion;
   const abort=new AbortController(),opts={signal:abort.signal};
   const dialog=document.createElement("dialog");
   dialog.className="fo";dialog.setAttribute("aria-label","Montaje y recogida");
   dialog.innerHTML=`<header><div><small>${esc(name||id)}</small><h2>Montaje y recogida</h2></div>
     <button data-act="exit" aria-label="Cerrar montaje">×</button></header>
-    <div class="fo-status"><span role="status"></span>${button("sync","Sincronizar")}</div>
+    <div class="fo-status"><b data-phase></b><span role="status"></span>${button("sync","Sincronizar")}</div>
     <section class="fo-overview"></section>
     <div class="fo-tools"><nav>${button("list","Lista")}${button("map","Mapa")}</nav>
-    <select aria-label="Filtrar puntos" data-filter></select>${button("gps","⌖ GPS")}</div>
+    <select aria-label="Filtrar puntos" data-filter></select>${button("gps","Activar GPS")}</div>
     <small class="fo-locate" role="status"></small>
-    <main><div class="fo-list"></div><div class="fo-mapview" hidden><div class="fo-layers"></div><div class="fo-map"></div></div></main>
+    <main><div class="fo-list"></div><div class="fo-mapview" hidden><div class="fo-layers"></div><div class="fo-mapbox">
+      <div class="fo-map" aria-label="Mapa de montaje y recogida"></div>
+      <div class="fo-zoom">${button("zoomIn","+")}${button("zoomOut","−")}</div>
+      <div class="fo-guide" hidden><button type="button" data-act="target"></button><button type="button" data-act="endGuide" aria-label="Quitar destino">×</button></div>
+      </div>
+      <div class="fo-controls">${button("center","⌖ Mi ubicación")}${button("follow","Seguirme")}${button("expand","Ampliar")}</div></div></main>
     <dialog class="fo-sheet" aria-label="Ficha de material"></dialog>`;
   const $=s=>dialog.querySelector(s),sheet=$(".fo-sheet"),list=$(".fo-list"),mapView=$(".fo-mapview");
   const alive=()=>!dead&&valid()&&allowed(uid);
@@ -75,6 +78,19 @@ export async function openField({uid,id,name,phase,valid}){
   const tone=r=>r.issue?"issue":r.stage;
   const pickup=()=>tab==="pickup";
   const action=act=>$('[data-act="'+act+'"]');
+  action("zoomIn").setAttribute("aria-label","Acercar mapa");
+  action("zoomOut").setAttribute("aria-label","Alejar mapa");
+  const gps=fieldGPS({
+    geo:{watchPosition:(...args)=>navigator.geolocation.watchPosition(...args),clearWatch:id=>navigator.geolocation.clearWatch(id)},
+    update(fix,message,on){
+      if(dead)return;
+      if(!alive()){close();return;}
+      pos=fix;gpsNote=message;
+      if(!on){follow=false;focusNext="";}
+      dialog.querySelectorAll("[data-distance]").forEach(node=>{node.textContent=distance(pos,point(node.dataset.distance));});
+      drawGPS();status();
+    }
+  });
   const done=r=>pickup()?r.stage==="collected":r.stage!=="pending";
   function matches(p){
     const r=row(p.id);
@@ -83,11 +99,16 @@ export async function openField({uid,id,name,phase,valid}){
   }
   function status(){
     const q=Object.values(data?.pending||{}),conflicts=q.filter(x=>x.conflict).length;
+    $("[data-phase]").textContent=phases[data?.phase]||phases[phase];
     $(".fo-status span").textContent=
-      [notice||(!navigator.onLine?"Sin conexión":busy?"Sincronizando…":q.length?"Guardado en este móvil":data?"Sincronizado":"Sin datos"),
+      [notice||(differentPhase()&&data?"Fase sin confirmar · Sincroniza":!navigator.onLine?"Sin conexión":busy?"Sincronizando…":q.length?"Guardado en este móvil":data?"Sincronizado":"Sin datos"),
        q.length?q.length+" por sincronizar":"",conflicts?conflicts+" en revisión":""].filter(Boolean).join(" · ");
     action("sync").disabled=!!busy||!navigator.onLine;
     $(".fo-locate").textContent=gpsNote;
+    action("gps").textContent=gps.active?"Parar GPS":"Activar GPS";
+    action("gps").setAttribute("aria-pressed",String(gps.active));
+    action("follow").setAttribute("aria-pressed",String(follow));
+    action("follow").textContent=follow?"Siguiendo":"Seguirme";
   }
   function draw(){
     if(!alive()){close();return;}
@@ -100,7 +121,8 @@ export async function openField({uid,id,name,phase,valid}){
     const incidents=all.filter(p=>row(p.id).issue).length;
     const end=data.phase==="finished",cleared=!!data.state.clearance;
     const caption=pickup()?"Balizas recogidas":"Balizas colocadas";
-    const hint=pickup()&&!end?"La recogida se habilita al finalizar la carrera.":
+    const hint=differentPhase()?"El estado guardado y la carrera no coinciden. Sincroniza antes de cambiar el material.":
+      !pickup()&&end?"Montaje cerrado. Selecciona Recogida para retirar el material.":pickup()&&!end?"La recogida se habilita al finalizar la carrera.":
       pickup()&&!cleared?"Confirma que nadie sigue en el terreno.":data.phase==="live"?"En carrera · Solo se pueden cambiar incidencias.":"";
     const complete=end&&cleared&&all.length&&all.every(p=>row(p.id).stage==="collected");
     $(".fo-overview").innerHTML=`<nav><button data-act="setup" aria-pressed="${!pickup()}">Montaje</button>
@@ -115,6 +137,7 @@ export async function openField({uid,id,name,phase,valid}){
     $("[data-filter]").innerHTML=Object.entries(filters).map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
     $("[data-filter]").value=filter;
     for(const v of ["map","list"])action(v).setAttribute("aria-pressed",mode===v);
+    if(mode!=="map")expand(false);
     list.hidden=mode!=="list";mapView.hidden=mode!=="map";
     const visible=all.filter(matches);
     list.innerHTML=visible.map(p=>{
@@ -134,6 +157,10 @@ export async function openField({uid,id,name,phase,valid}){
     if(!map){
       map=L.map($(".fo-map"),{maxZoom:22,zoomControl:false,attributionControl:true});
       markers=L.layerGroup().addTo(map);
+      map.on("dragstart",manual);
+      const pane=map.createPane("foPosition");
+      pane.style.zIndex="610";
+      pane.style.pointerEvents="none";
       const custom=globalThis.MILITOPO_ORIENTATION_CUSTOM_MAP?.getActive?.();
       const layers=["ign","pnoa","mapant"];
       if(custom?.url&&custom.bounds&&custom.id===data.design.customId)layers.push("custom");
@@ -146,9 +173,13 @@ export async function openField({uid,id,name,phase,valid}){
     }
     map.invalidateSize({pan:false});
     markers.clearLayers();
+    const target=point(goal);
+    if(goal&&!located(target))goal="";
+    // El filtro sigue mostrando solo las balizas elegidas. El destino se mantiene como referencia.
+    if(goal&&!visible.includes(target))visible.push(target);
     for(const p of visible.filter(located)){
       const r=row(p.id),name=title(p.id);
-      const icon=L.divIcon({className:"fo-marker",iconSize:[46,32],html:`<b data-tone="${tone(r)}">${esc(name)}${r.issue?"!":""}</b>`});
+      const icon=L.divIcon({className:"fo-marker"+(p.id===goal?" fo-target":""),iconSize:[46,32],html:`<b data-tone="${tone(r)}">${esc(name)}${r.issue?"!":""}</b>`});
       L.marker(coord(p),{icon,title:name}).addTo(markers).on("click",()=>show(p.id));
     }
     drawGPS();
@@ -167,25 +198,64 @@ export async function openField({uid,id,name,phase,valid}){
     base=item.addTo(map);layer=key;
     for(const b of $(".fo-layers").querySelectorAll("button"))b.setAttribute("aria-pressed",b.dataset.act===key);
   }
-  function drawGPS(){
-    if(!pos||!map)return;
-    if(!gpsDot)gpsDot=L.circleMarker(coord(pos),{radius:8,color:"white",fillColor:"#147ae2",fillOpacity:1,interactive:false}).addTo(map);
-    else gpsDot.setLatLng(coord(pos));
+  function manual(){
+    follow=false;focusNext="";status();
   }
-  function locate(){
-    if(pos&&mode==="map")map.setView(coord(pos),Math.max(16,map.getZoom()));
-    if(watch!=null)return;
-    if(!navigator.geolocation){gpsNote="GPS no disponible";status();return;}
-    gpsNote="Buscando tu posición…";status();let first=true;
-    watch=navigator.geolocation.watchPosition(({coords})=>{
-      if(!alive()){close();return;}
-      pos={lat:coords.latitude,lon:coords.longitude};gpsNote="Distancia en línea recta · GPS ±"+Math.round(coords.accuracy)+" m";
-      dialog.querySelectorAll("[data-distance]").forEach(node=>{const p=point(node.dataset.distance);if(p)node.textContent=distance(pos,p);});
-      drawGPS();if(first&&mode==="map")map.setView(coord(pos),Math.max(16,map.getZoom()));first=false;status();
-    },error=>{
-      gpsNote=error.code===1?"Permite la ubicación para ver distancias.":"GPS sin señal. Puedes seguir utilizando la lista.";
-      if(error.code===1){navigator.geolocation.clearWatch(watch);watch=null;}status();
-    },{enableHighAccuracy:true,maximumAge:5000,timeout:14000});
+  function expand(on){
+    dialog.classList.toggle("fo-wide",on);
+    action("expand").textContent=on?"Reducir":"Ampliar";
+    action("expand").setAttribute("aria-pressed",String(on));
+    if(on)dialog.scrollTop=0;
+  }
+  function drawGPS(){
+    const target=point(goal);
+    $(".fo-guide").hidden=!located(target);
+    if(located(target)){
+      const bearing=direction(pos,target);
+      const label=pos?distance(pos,target)+(bearing?" · "+bearing.degrees+"° "+bearing.cardinal:" · Dentro del margen GPS"):"Sin posición";
+      const targetButton=action("target");
+      targetButton.textContent=title(goal)+" · "+label;
+      if(bearing){
+        const arrow=document.createElement("span");
+        arrow.className="fo-bearing";arrow.setAttribute("aria-hidden","true");
+        arrow.style.transform="rotate("+bearing.degrees+"deg)";
+        arrow.textContent="↑";targetButton.prepend(arrow);
+      }
+      action("target").setAttribute("aria-label","Abrir ficha de "+title(goal)+". "+label);
+    }
+    if(!map)return;
+    if(guideLine&&(!pos||!located(target))){guideLine.remove();guideLine=null;}
+    if(!pos){
+      gpsDot?.remove();accuracyRing?.remove();gpsDot=accuracyRing=null;return;
+    }
+    const here=coord(pos);
+    if(!gpsDot){
+      accuracyRing=L.circle(here,{radius:pos.accuracy,color:"#247ede",weight:1,fillOpacity:.14,interactive:false}).addTo(map);
+      gpsDot=L.circleMarker(here,{pane:"foPosition",radius:8,weight:3,color:"white",fillColor:"#147ae2",fillOpacity:1,interactive:false}).addTo(map);
+    }else{
+      gpsDot.setLatLng(here);accuracyRing.setLatLng(here);accuracyRing.setRadius(pos.accuracy);
+    }
+    if(located(target)){
+      const path=[here,coord(target)];
+      if(!guideLine)guideLine=L.polyline(path,{color:"#0860b8",weight:4,dashArray:"8 7",interactive:false}).addTo(map);
+      else guideLine.setLatLngs(path);
+    }
+    if(mode!=="map")return;
+    if(focusNext==="both"&&located(target)){
+      map.fitBounds([here,coord(target)],{paddingTopLeft:[42,56],paddingBottomRight:[52,28],maxZoom:19,animate:false});
+    }else if(focusNext==="center")map.setView(here,Math.max(17,map.getZoom()),{animate:false});
+    else if(follow)map.panTo(here,{animate:false});
+    focusNext="";
+  }
+  function locate(focus){
+    focusNext=focus;
+    if(!gps.active)gps.start();
+    else if(pos)drawGPS();
+    else if(focus==="center"){
+      const keepFollowing=follow;
+      gps.stop();follow=keepFollowing;focusNext=focus;gps.start();
+    }
+    status();
   }
   function show(key){
     selected=key;editing=false;detail();
@@ -196,15 +266,30 @@ export async function openField({uid,id,name,phase,valid}){
     const p=point(selected);
     if(!p){sheet.close();return;}
     const r=row(selected),server=data.state.points[selected]||empty,q=data.pending[selected];
-    const info=globalThis.MILITOPO_R2_BRIDGE?.fieldIof?.(selected,p.iof)||{};
+    let info={};
+    try{info=globalThis.MILITOPO_R2_BRIDGE?.fieldIof?.(selected,p.iof)||{};}catch{/* La ficha sigue siendo operativa sin la simbología. */}
     const pending=r.stage==="pending",collected=r.stage==="collected";
     const versionLabel=q?"Pendiente de sincronizar":server.by||"Organización";
     const describe=x=>esc(stageName[x.stage]+(x.issue?" · "+x.issue:""));
-    const canPlace=!pickup()&&data.phase==="published";
-    const canPick=pickup()&&data.phase==="finished"&&data.state.clearance;
+    const canPlace=!differentPhase()&&!pickup()&&data.phase==="published";
+    const canPick=!differentPhase()&&pickup()&&data.phase==="finished"&&data.state.clearance;
+    const hint=differentPhase()?"La fase guardada no coincide. Sincroniza antes de registrar el material.":
+      data.phase==="live"?"Carrera en directo. Solo puedes registrar incidencias.":
+      data.phase==="published"&&pickup()?"La carrera está publicada. Para colocar esta baliza, vuelve a Montaje.":
+      data.phase==="finished"&&!pickup()?"El montaje ha terminado. Selecciona Recogida.":
+      data.phase==="finished"&&!canPick?"Habilita la recogida tras confirmar que todos los corredores están localizados.":"";
     sheet.innerHTML=`<div class="fo-top"><h2>${esc(title(p.id))} <small data-distance="${esc(p.id)}">${distance(pos,p)}</small></h2>
       <button data-act="back" aria-label="Cerrar ficha">×</button></div>
-      <div class="fo-detail" data-tone="${tone(r)}">${describe(r)}</div>
+      <div class="fo-detail" data-tone="${tone(r)}">${esc(phases[data.phase]||"Sin confirmar")} · ${pickup()?"Recogida":"Montaje"} · ${describe(r)}</div>
+      <div class="fo-actions fo-primary">
+      ${q?.conflict?`<p role="alert">${esc(q.conflict)}</p><p>En el servidor · ${describe(server)}${server.at?" · "+date(server.at):""}</p>
+        ${button("server","Usar la del servidor","gold")}${button("mine","Reintentar mi versión")}`:
+        canPlace?button("move",pending?"✓ Marcar como colocada":"Deshacer colocación",pending?"gold":""):
+        canPick?button("move",collected?"Deshacer recogida":"✓ Marcar como recogida",collected?"":"gold"):
+        `<p>${esc(hint||"Consulta el estado de la carrera.")}</p>${differentPhase()?button("sync","Sincronizar"):
+          pickup()&&data.phase==="published"?button("returnSetup","Volver a Montaje","gold"):
+          !pickup()&&data.phase==="finished"?button("openPickup","Ir a Recogida"):""}`}
+      ${located(p)?button("guide","Guiarme a "+esc(title(p.id))+" · GPS"):""}</div><p role="alert" data-warning></p>
       ${r.at?`<small>${esc(versionLabel)} · ${date(r.at)}</small>`:""}
       ${server.movement&&server.movement.at!==r.at?`<small>Último movimiento · ${esc(server.movement.by||"Organización")} · ${date(server.movement.at)}</small>`:""}
       <p>${esc(p.routes.join(" · ")||"Sin recorrido asignado")}${p.score!=null?" · "+esc(p.score)+" pts":""}</p>
@@ -212,13 +297,9 @@ export async function openField({uid,id,name,phase,valid}){
       ${pinHtml(p.pin)}
       ${coordinatesHtml(p)}
       <div class="fo-actions">
-      ${q?.conflict?`<p role="alert">${esc(q.conflict)}</p><p>En el servidor · ${describe(server)}${server.at?" · "+date(server.at):""}</p>
-        ${button("server","Usar la del servidor","gold")}${button("mine","Reintentar mi versión")}`:`
-      ${canPlace?button("move",pending?"✓ Marcar como colocada":"Deshacer colocación",pending?"gold":""):""}
-      ${canPick?button("move",collected?"Deshacer recogida":"✓ Marcar como recogida",collected?"":"gold"):""}
-      ${button("issue",r.issue?"Editar incidencia":"Registrar incidencia","danger")}
+      ${q?.conflict?"":`${button("issue",r.issue?"Editar incidencia":"Registrar incidencia","danger")}
       ${r.issue?button("resolve","Resolver incidencia"):""}`}
-      ${located(p)?button("focus","Centrar en el mapa"):""}</div><p role="alert" data-warning></p>`;
+      ${located(p)?button("focus","Centrar en el mapa"):""}</div>`;
   }
   function editIssue(){
     editing=true;
@@ -236,7 +317,11 @@ export async function openField({uid,id,name,phase,valid}){
   async function refresh(command="read"){
     if(!alive())return;
     busy++;notice="";status();
-    try{await sync(uid,id,command);}
+    try{
+      const online=navigator.onLine;
+      await sync(uid,id,command);
+      if(online&&navigator.onLine&&command==="read")confirmed=true;
+    }
     catch(e){
       if(["functions/permission-denied","functions/unauthenticated","functions/not-found"].includes(e.code)){
         close();globalThis.alert("Ya no tienes acceso a esta carrera.");return;
@@ -262,9 +347,31 @@ export async function openField({uid,id,name,phase,valid}){
     if(act==="sync"){await refresh();return;}
     if(act==="setup"||act==="pickup"){tab=act;filter="all";draw();return;}
     if(act==="list"||act==="map"){mode=act;draw();return;}
-    if(act==="fit"){fit();return;}
+    if(act==="fit"){manual();fit();return;}
+    if(act==="zoomIn"||act==="zoomOut"){map.setZoom(map.getZoom()+(act==="zoomIn"?1:-1),{animate:false});return;}
+    if(act==="expand"){expand(!dialog.classList.contains("fo-wide"));return;}
+    if(act==="follow"){
+      if(follow)manual();
+      else{follow=true;locate("center");}
+      return;
+    }
+    if(act==="center"){locate("center");return;}
+    if(act==="target"&&goal){show(goal);return;}
+    if(act==="endGuide"){goal="";manual();draw();return;}
+    if(act==="guide"){
+      if(!located(point(selected)))return;
+      goal=selected;sheet.close();filter="all";mode="map";manual();draw();
+      if(map){map.setView(coord(point(goal)),Math.max(17,map.getZoom()),{animate:false});locate("both");}
+      return;
+    }
+    if(act==="returnSetup"){tab="setup";filter="all";draw();sheet.scrollTop=0;return;}
+    if(act==="openPickup"){sheet.close();tab="pickup";filter="all";expand(false);draw();return;}
     if(Object.hasOwn(layerNames,act)){setLayer(act);return;}
-    if(act==="gps"){locate();return;}
+    if(act==="gps"){
+      if(gps.active){goal="";gps.stop();draw();}
+      else locate(mode==="map"?"center":"");
+      return;
+    }
     if(act==="clear"){
       if(!navigator.onLine){warn("Necesitas conexión para confirmar que nadie sigue en el terreno.");return;}
       if(confirm("¿Confirmas que todos los corredores están localizados y que nadie sigue en el terreno?"))await refresh("clear");
@@ -272,9 +379,12 @@ export async function openField({uid,id,name,phase,valid}){
     }
     const r=row(selected);
     if(act==="focus"){
-      const p=point(selected);sheet.close();filter="all";mode="map";draw();
+      const p=point(selected);manual();sheet.close();filter="all";mode="map";draw();
       if(map)map.setView(coord(p),Math.max(map.getZoom(),17),{animate:false});
     }else if(act==="move"){
+      if(differentPhase()||(!pickup()?data.phase!=="published":data.phase!=="finished"||!data.state.clearance)||data.pending[selected]?.conflict){
+        warn("El estado ha cambiado. Sincroniza y revisa la ficha.");return;
+      }
       if(pickup()&&r.stage==="pending"&&!confirm("El montaje de este punto no consta. ¿Has recogido físicamente el material?"))return;
       const stage=pickup()?(r.stage==="collected"?(data.state.points[selected]?.stage==="collected"?data.state.points[selected].beforePickup:data.state.points[selected]?.stage)||"pending":"collected"):
         r.stage==="pending"?"placed":"pending";
@@ -293,7 +403,7 @@ export async function openField({uid,id,name,phase,valid}){
   }
   function close(){
     if(dead)return;dead=true;abort.abort();
-    if(watch!=null)navigator.geolocation.clearWatch(watch);
+    gps.stop();
     map?.remove();if(sheet.open)sheet.close();
     dialog.close();dialog.remove();
   }
@@ -304,7 +414,7 @@ export async function openField({uid,id,name,phase,valid}){
   abort.signal.addEventListener("abort",()=>resize.disconnect(),{once:true});
   dialog.addEventListener("cancel",e=>{if(e.target===dialog){e.preventDefault();close();}},opts);
   dialog.addEventListener("click",e=>click(e).catch(err=>warn(err.name==="QuotaExceededError"?"Sin espacio. No se guardó el cambio.":err.message)),opts);
-  sheet.addEventListener("close",()=>{editing=false;selected="";},opts);
+  sheet.addEventListener("close",()=>{if(!sheet.open){editing=false;selected="";}},opts);
   $("[data-filter]").onchange=e=>{filter=e.target.value;draw();};
   for(const event of ["militopo:v2-auth-ready","militopo:v2-cloud-event-applied","militopo:v2-event-status-changed"]){
     addEventListener(event,()=>{if(!alive()||event==="militopo:v2-cloud-event-applied")close();else void refresh();},opts);
@@ -312,11 +422,17 @@ export async function openField({uid,id,name,phase,valid}){
   addEventListener("pagehide",close,opts);
   addEventListener("offline",status,opts);
   addEventListener("online",()=>refresh(),opts);
-  document.addEventListener("visibilitychange",()=>{if(!document.hidden)void refresh();},opts);
+  document.addEventListener("visibilitychange",()=>{gps.pause(document.hidden);if(!document.hidden)void refresh();},opts);
+  addEventListener("militopo:v2-auth-signed-out",close,opts);
   disk.listen(()=>{
     const next=disk.read();
     if(!next){close();return;}
-    if(data?.phase!=="finished"&&next.phase==="finished")tab="pickup";
+    if(next.state.generation!==generation&&generation){
+      goal="";manual();filter="all";tab="setup";if(sheet.open)sheet.close();
+      if(map){map.remove();map=null;layer="";base=markers=gpsDot=guideLine=accuracyRing=null;}
+    }
+    generation=next.state.generation;
+    if(next.phase==="published"&&data?.phase!=="published")tab="setup";
     data=next;draw();
   },abort.signal);
   dialog.showModal();

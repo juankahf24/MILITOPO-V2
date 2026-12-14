@@ -1031,7 +1031,7 @@ async function offerFieldHelp(token){
     {title:"CARRERA PUBLICADA",confirmText:"ABRIR MONTAJE Y RECOGIDA",cancelText:"AHORA NO",danger:false}
   );
   if(!open||!valid())return;
-  const {openField}=await import("./field-operations.js?v=2.1.20");
+  const {openField}=await import("./field-operations.js?v=2.1.33");
   if(valid())await openField({uid:token.uid,id:token.eventId,name:token.draft.name,phase:"published",valid});
 }
 async function publishRace(){
