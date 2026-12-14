@@ -287,8 +287,11 @@ function detail(el,p,ctx){
     Object.entries(p.counts).map(([k,n])=>line(labels[k],n)).join("")+
     note(ctx.iof(id)||"Sin descripción IOF")+
     (located?note(lat.toFixed(6)+" · "+lon.toFixed(6))+'<div class="a6-map" aria-label="Ubicación de la baliza"></div>':note("Sin ubicación disponible"))+
+    (window.MILITOPO_R1_SHELL?.reviews&&ctx.rows[0]?.eventId?'<button type="button" class="a6-compare" data-a6-reviews>Ver revisiones de '+esc(id)+'</button>':"")+
     "<h3>Participantes</h3>"+p.list.map(({person,kind})=>line(person.name+" · "+person.route,labels[kind])).join("");
   el.append(body);
+  const review=body.querySelector("[data-a6-reviews]");
+  if(review)review.onclick=()=>window.MILITOPO_R1_SHELL.reviews(ctx.rows[0].eventId,id);
   if(located&&window.L){
     map=L.map(body.querySelector(".a6-map"),{scrollWheelZoom:false,dragging:false}).setView([lat,lon],16);
     L.tileLayer("https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg",{maxNativeZoom:19,maxZoom:23,attribution:"PNOA · IGN"}).addTo(map);
