@@ -5,6 +5,7 @@ let MODULOS = 8;
     let currentStep = 1;
     let appMode = "topografica";
     const ORIENTACION_ACTIVA = true;
+    const TOPOGRAFIA_ACTIVA = false; // Pausa del acceso mientras se completa Orientación.
     let hasUnsavedChanges = false;
 
     let map = null;
@@ -4095,6 +4096,7 @@ function openMapModal() {
     }
 
     function showTopograficaMode(stepOverride = null) {
+        if (!TOPOGRAFIA_ACTIVA) return;
         applyTopografiaNightTheme();
         const mainSteps = document.querySelector(".steps-container");
         const step1 = document.getElementById("step1");
@@ -4227,9 +4229,9 @@ function openMapModal() {
 
     function setStartupVisualState(startupActive) {
         document.body.classList.toggle("startup-active", !!startupActive);
-        document.body.classList.toggle("topografia-visible", !startupActive);
+        document.body.classList.toggle("topografia-visible", TOPOGRAFIA_ACTIVA && !startupActive);
         const appContainer = document.querySelector(".container");
-        if (appContainer && "inert" in appContainer) appContainer.inert = !!startupActive;
+        if (appContainer && "inert" in appContainer) appContainer.inert = !TOPOGRAFIA_ACTIVA || !!startupActive;
         document.body.classList.remove("militopo-booting");
         syncTopoVisualTimer();
     }
@@ -4303,7 +4305,7 @@ function openMapModal() {
             const timerId = window.setTimeout(() => {
                 overlay.classList.add("startup-buttons-ready");
                 overlay.querySelectorAll(".startup-seq-btn").forEach(btn => {
-                    btn.disabled = false;
+                    btn.disabled = btn.getAttribute("aria-disabled") === "true";
                     delete btn.dataset.startupPrevDisabled;
                 });
                 overlay.dataset.buttonsReadyTimer = "";
@@ -4409,6 +4411,7 @@ function openMapModal() {
     }
 
     function enterStartupMode(mode) {
+        if (!TOPOGRAFIA_ACTIVA && mode !== "orientacion") return;
         if (mode === "orientacion") {
             const role = globalThis.MILITOPO_V2_AUTH?.role;
             const target = role === "organizer" || role === "super_admin"
@@ -4504,10 +4507,13 @@ function openMapModal() {
     });
 
     document.addEventListener("DOMContentLoaded", () => {
-        initTheme();
-        cargarStorage();
-        generarOpcionesRecorridos();
-        restaurarSeleccionNumRecorridos();
+        if (TOPOGRAFIA_ACTIVA) initTheme();
+        else document.body.classList.add("dark");
+        if (TOPOGRAFIA_ACTIVA) {
+            cargarStorage();
+            generarOpcionesRecorridos();
+            restaurarSeleccionNumRecorridos();
+        }
         window.addEventListener("pageshow", () => {
             document.body.classList.remove("page-exit", "startup-transition-lock");
             disableStartupTransitionFocusLock();
@@ -4516,11 +4522,16 @@ function openMapModal() {
         const startupParams = new URLSearchParams(window.location.search || "");
         const overlay = document.getElementById("startupModeOverlay");
         const requestedMode = (startupParams.get("modo") || "").toLowerCase();
-        const openTopografia = requestedMode === "topografia" || requestedMode === "topografica";
-
-        // La URL diferencia claramente el selector general de la rama Topografía:
-        //   /MILITOPO/                  -> selector inicial
-        //   /MILITOPO/?modo=topografia -> Topografía y recarga estable dentro de la rama
+        const topoRequested = ["topografia", "topografica"].includes(requestedMode);
+        const openTopografia = TOPOGRAFIA_ACTIVA && topoRequested;
+        if (topoRequested && !TOPOGRAFIA_ACTIVA) {
+            // Evitar reabrir el marcador antiguo y respetar los demás parámetros.
+            try {
+                const url = new URL(window.location.href);
+                url.searchParams.delete("modo");
+                window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+            } catch (_) { /* El bloqueo sigue activo aunque no se pueda limpiar la URL. */ }
+        }
         const finalizeInitialMode = () => {
             if (isRunnerSessionContext()) {
                 setStartupVisualState(false);
@@ -4552,8 +4563,9 @@ function openMapModal() {
         requestAnimationFrame(finalizeInitialMode);
         preloadStartupAssets();
 
-        document.getElementById("startupTopoBtn")?.addEventListener("click", () => enterStartupMode("topografica"));
+        if (TOPOGRAFIA_ACTIVA) document.getElementById("startupTopoBtn")?.addEventListener("click", () => enterStartupMode("topografica"));
         document.getElementById("startupOriBtn")?.addEventListener("click", () => enterStartupMode("orientacion"));
+        if (!TOPOGRAFIA_ACTIVA) return; // No iniciar el editor ni su autoguardado.
         document.getElementById("headerOriTab")?.addEventListener("click", () => {
             openStartupOverlaySmooth();
         });
@@ -5161,7 +5173,7 @@ function setupTopoVisualEnhancements() {
     syncTopoVisualTimer();
 }
 
-document.addEventListener("DOMContentLoaded", setupTopoVisualEnhancements);
+if (TOPOGRAFIA_ACTIVA) document.addEventListener("DOMContentLoaded", setupTopoVisualEnhancements);
 
 /* MILITOPO · instalación APP con selector Android / iPhone */
 (() => {
