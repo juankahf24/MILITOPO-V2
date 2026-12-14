@@ -1,3 +1,4 @@
+import * as mixed from "./mixed-editor.js?v=2.1.34";
 import {punchIssue} from "./punch-catalog.js?v=2.1.10";
 /* MILITOPO Premium · P2B/P2C/P3/P2D/P2E · asistente + IOF + recorridos + itinerario + preflight + publicación */
 import { doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
@@ -71,6 +72,10 @@ function preserveBeforeSuspend(){
   syncInputs();preservePendingEditor();
 }
 function pendingResumeRoute(draft){
+  if(draft.courseFormat==="mixed"){
+    const pending=Object.keys(draft.mixedEdits||{}).find(id=>JSON.stringify(draft.mixedEdits[id]?.blocks)!==JSON.stringify(draft.mixedCourses?.[id]));
+    if(pending)return pending;
+  }
   return draft.pendingItineraryEditor?.id||draft.pendingRouteEditor?.id||Object.keys(draft.pendingItineraryEditors||{})[0]||Object.keys(draft.pendingRouteEditors||{})[0]||routeId(1);
 }
 function validMetadataDates(draft){return Number.isFinite(new Date(draft.startAt).getTime())&&Number.isFinite(new Date(draft.endAt).getTime())}
@@ -79,10 +84,11 @@ function localDateTime(iso){if(!iso)return "";const d=new Date(iso);if(Number.is
 function mapsUrl(d=state.draft){const lat=Number(d.lat),lon=Number(d.lon);if(Number.isFinite(lat)&&lat>=-90&&lat<=90&&Number.isFinite(lon)&&lon>=-180&&lon<=180&&String(d.lat??"").trim()!==""&&String(d.lon??"").trim()!=="")return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${lat},${lon}`)}`;const q=String(d.locationName||"").trim();return q?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`:""}
 function mapsEmbedUrl(d=state.draft){const lat=Number(d.lat),lon=Number(d.lon),hasCoords=String(d.lat??"").trim()!==""&&String(d.lon??"").trim()!==""&&Number.isFinite(lat)&&Number.isFinite(lon),q=hasCoords?`${lat},${lon}`:(String(d.locationName||"").trim()||"Madrid, España"),z=Math.max(4,Math.min(21,Math.round(Number(d.locationZoom)||16)));return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=${z}&output=embed`}
 function fmtDate(local){if(!local)return "—";const d=new Date(local);if(Number.isNaN(d.getTime()))return local;return new Intl.DateTimeFormat("es-ES",{dateStyle:"medium",timeStyle:"short"}).format(d)}
-const courseLabels = {linear:"Lineal", free:"Orden libre",score:"Score"};
+const courseLabels = {linear:"Lineal", free:"Orden libre",score:"Score",mixed:"Mixta"};
 function newScore(){return {minutes:30,penalty:5,tie:"time",points:{}}}
 function scoreMode(){return state.draft.courseFormat==="score"}
-function freeOrder(){return scoreMode()||state.draft.courseFormat==="free"}
+function mixedMode(){return state.draft?.courseFormat==="mixed"}
+function freeOrder(){return mixedMode()||scoreMode()||state.draft.courseFormat==="free"}
 function scoreConfig(){
   const rules=state.draft.scoreRules??=newScore();
   rules.points??={};
@@ -216,6 +222,10 @@ function routeDesignProblem(id,s=snapshot()){
   const d=routeDetails(id),per=controlsPerRoute();
   if(!d||!Array.isArray(d.controls)||d.controls.length!==per)return `${id}: guarda exactamente ${per} balizas.`;
   const controls=d.controls.map(String),unique=new Set(controls);
+  if(mixedMode()){
+    const error=mixed.savedProblem(state.draft,id,controls);
+    if(error)return `${id} · ${error}`;
+  }
   if(unique.size!==controls.length||controls.some(pid=>!pid||pid==="START"||pid==="FINISH"))return `${id}: hay balizas repetidas o referencias inválidas.`;
   const available=new Map((s?.controls||[]).map(p=>[String(p.id),p]));
   for(const pid of controls){if(!available.has(pid)||!pointPlaced(available.get(pid)))return `${id}: la baliza ${pid} ya no existe o no tiene coordenadas válidas.`;}
@@ -245,7 +255,7 @@ function itineraryDesignProblem(id,s=snapshot()){
 function routesComplete(){const s=snapshot();return !pointDesignProblem(s)&&Array.from({length:routeTargetCount()},(_,i)=>routeDesignProblem(routeId(i+1),s)).every(x=>!x)}
 function lifecycleStatus(){return String(globalThis.MILITOPO_V2_EVENT_STATUS?.status||bridge()?.shell?.current?.().status||"draft").toLowerCase()}
 function lifecycleLabel(value=lifecycleStatus()){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA"})[String(value||"draft").toLowerCase()]||String(value||"").toUpperCase()}
-function preflightReady(){return preflightItems().every(x=>x.ok)}
+function preflightReady(){return !mixedMode()&&preflightItems().every(x=>x.ok)}
 
 function haversineMeters(a,b){const R=6371000,toRad=x=>x*Math.PI/180,la1=toRad(Number(a.lat)),la2=toRad(Number(b.lat)),dLa=toRad(Number(b.lat)-Number(a.lat)),dLo=toRad(Number(b.lon)-Number(a.lon));const h=Math.sin(dLa/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)))}
 function pathMeters(points=[]){let total=0;for(let i=1;i<points.length;i++)total+=haversineMeters(points[i-1],points[i]);return total}
@@ -263,7 +273,7 @@ function hydrateExisting(eventId){
   const base=freshDraft(),snap=snapshot();
   const print=globalThis.MILITOPO_PRINT_SETTINGS?.get?.();
   if(print?.eventId===eventId)Object.assign(base,print);
-  if(meta)Object.assign(base,{scoreRules:meta.scoreRules||base.scoreRules,raceType:meta.raceType||base.raceType,courseFormat:meta.courseFormat||base.courseFormat,punchMethod:meta.punchMethod||base.punchMethod,description:meta.description||"",...(meta.mapSelection?{mapLayer:meta.mapSelection?.layer||base.mapLayer,mapCenterLat:meta.mapSelection?.workCenter?.lat??"",mapCenterLon:meta.mapSelection?.workCenter?.lon??"",mapZoom:meta.mapSelection?.workCenter?.zoom??13,mapAreaConfirmed:Boolean(meta.mapSelection?.workCenter),customMapId:meta.mapSelection?.customMap?.id||"",customMapName:meta.mapSelection?.customMap?.name||"",customMapFormat:meta.mapSelection?.customMap?.format||""}:{}),startAt:localDateTime(meta.scheduledStartAt)||base.startAt,endAt:localDateTime(meta.scheduledEndAt)||base.endAt,timeZone:meta.timeZone||base.timeZone,locationName:meta.meetingPoint?.name||"",lat:meta.meetingPoint?.lat??"",lon:meta.meetingPoint?.lon??"",routeCount:meta.premiumRouteCount||base.routeCount,controlsPerRoute:meta.premiumControlsPerRoute||base.controlsPerRoute,itineraries:meta.premiumItineraries||base.itineraries||{}});
+  if(meta)Object.assign(base,{mixedCourses:mixed.unpack(meta.mixedCourses),scoreRules:meta.scoreRules||base.scoreRules,raceType:meta.raceType||base.raceType,courseFormat:meta.courseFormat||base.courseFormat,punchMethod:meta.punchMethod||base.punchMethod,description:meta.description||"",...(meta.mapSelection?{mapLayer:meta.mapSelection?.layer||base.mapLayer,mapCenterLat:meta.mapSelection?.workCenter?.lat??"",mapCenterLon:meta.mapSelection?.workCenter?.lon??"",mapZoom:meta.mapSelection?.workCenter?.zoom??13,mapAreaConfirmed:Boolean(meta.mapSelection?.workCenter),customMapId:meta.mapSelection?.customMap?.id||"",customMapName:meta.mapSelection?.customMap?.name||"",customMapFormat:meta.mapSelection?.customMap?.format||""}:{}),startAt:localDateTime(meta.scheduledStartAt)||base.startAt,endAt:localDateTime(meta.scheduledEndAt)||base.endAt,timeZone:meta.timeZone||base.timeZone,locationName:meta.meetingPoint?.name||"",lat:meta.meetingPoint?.lat??"",lon:meta.meetingPoint?.lon??"",routeCount:meta.premiumRouteCount||base.routeCount,controlsPerRoute:meta.premiumControlsPerRoute||base.controlsPerRoute,itineraries:meta.premiumItineraries||base.itineraries||{}});
   if(meta){for(const key of ["planScale","printMarginMm","pdfPlanCenterManual","planContourLegend","planMask"])if(Object.hasOwn(meta,key))base[key]=meta[key];}
   if(Array.isArray(meta?.classicPunchAssignments))base.classicPunches=Object.fromEntries(meta.classicPunchAssignments.map(a=>[a.control,a.pin]));
   if(eventDraft)Object.assign(base,eventDraft);
@@ -315,8 +325,8 @@ function destroyMaps(){
 }
 function progress(){
   const target=$("[data-mpb-progress]",ensure());
-  target.innerHTML=steps.map((label,i)=>`<button type="button" data-mpb-jump="${i}" class="${i===state.step?"is-active":""} ${i<state.step?"is-done":""}"><span class="mpb-progress-index">${i<state.step?"✓":String(i+1).padStart(2,"0")}</span><span class="mpb-progress-copy"><small>${i===7&&freeOrder()?"Balizas":esc(stepHints[i])}</small><b>${i===7&&freeOrder()?"REVISIÓN":esc(label)}</b></span></button>`).join("");
-  const pct=Math.round((state.step)/(steps.length-1)*100),current=steps[state.step];
+  target.innerHTML=steps.map((label,i)=>`<button type="button" data-mpb-jump="${i}" class="${i===state.step?"is-active":""} ${i<state.step?"is-done":""}"><span class="mpb-progress-index">${i<state.step?"✓":String(i+1).padStart(2,"0")}</span><span class="mpb-progress-copy"><small>${i===7&&mixedMode()?"Bloques":i===7&&freeOrder()?"Balizas":esc(stepHints[i])}</small><b>${i===7&&freeOrder()?"REVISIÓN":esc(label)}</b></span></button>`).join("");
+  const pct=Math.round((state.step)/(steps.length-1)*100),current=state.step===7&&mixedMode()?"BLOQUES":steps[state.step];
   const p=$("[data-mpb-rail-percent]",state.root),c=$("[data-mpb-rail-current]",state.root),st=$("[data-mpb-stage-title]",state.root);if(p)p.textContent=`${pct}%`;if(c)c.textContent=current;if(st)st.textContent=current;
 }
 function footer(){
@@ -349,7 +359,7 @@ function footer(){
     else existing.insertAdjacentHTML("beforeend",`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`);
     return;
   }
-  body.insertAdjacentHTML("beforeend",`<div class="mpb-flow-actions" aria-label="Navegación del asistente">${back}${next}${save}${msg?`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`:""}</div>`);
+  body.insertAdjacentHTML("beforeend",`<div class="mpb-flow-actions" aria-label="Navegación del asistente">${back}${last&&mixedMode()?"":next}${save}${msg?`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`:""}</div>`);
 }
 
 function field(id,label,type="text",value="",extra=""){return `<label class="mpb-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`}
@@ -361,8 +371,9 @@ function renderType(){return `<section class="mpb-step">${stepHead(1,"Competici�
       <option value="linear">Lineal</option>
       <option value="free" ${state.draft.courseFormat==="free"?"selected":""}>Orden libre</option>
       <option value="score" ${scoreMode()?"selected":""}>Score · por puntos</option>
+      <option value="mixed" ${mixedMode()?"selected":""}>Mixta · por bloques</option>
     </select>
-    <small>${scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura el tiempo en el paso 4 y los puntos en el 6.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Visita las balizas en el orden asignado."}</small>
+    <small>${mixedMode()?"Combina tramos lineales y libres en cada recorrido. Todas las balizas son obligatorias. Solo diseño y guardado de borradores.":scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura el tiempo en el paso 4 y los puntos en el 6.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Visita las balizas en el orden asignado."}</small>
   </label>
   <label class="mpb-field"><span>MÉTODO DE FICHAJE</span><select id="mpbPunchMethod" ${printEditable()?"":"disabled"}><option value="mobile">Móvil · GPS o QR</option><option value="classic" ${state.draft.punchMethod==="classic"?"selected":""}>Clásico · pinzas y tarjeta</option></select><small>Con móvil, el GPS registra la proximidad y el QR sirve de respaldo. Con pinzas, el corredor perfora una tarjeta en cada baliza. Tras publicar, invita a los corredores y cierra las inscripciones. El paquete del organizador incluirá sus tarjetas. En Control de meta podrás registrar las horas y corregir las tarjetas impresas.</small></label>${state.mode==="create"&&hasRecoverableDraft()?`<button type="button" class="mpb-restore-local" data-mpb-restore-local>RECUPERAR BORRADOR LOCAL GUARDADO</button>`:""}</section>`}
 function renderData(){return `<section class="mpb-step">${stepHead(2,"Dale identidad a la carrera","Nombre, descripción y capacidad prevista. Esta información acompañará al evento durante todo su ciclo.")}
@@ -583,18 +594,41 @@ function ensureRouteSelection(){
   }
 }
 function routeListHtml(){const count=routeTargetCount(),per=controlsPerRoute();return `<div class="mpb-route-list">${Array.from({length:count},(_,i)=>{const id=routeId(i+1),d=routeDetails(id),ok=Boolean(d&&!routeDesignProblem(id));return `<button type="button" data-mpb-route="${id}" class="${id===state.selectedRouteId?"is-selected":""} ${ok?"is-complete":""}"><span>${ok?"✓":String(i+1).padStart(2,"0")}</span><div><strong>${id}</strong><small>${ok?`${d.controls.length} controles · completo`:"Pendiente"}</small></div></button>`}).join("")}</div>`}
+function mixedEditor(){
+  return mixed.edit(state.draft,state.selectedRouteId,state.routeDraftControls);
+}
+function refreshMixed(){
+  if(mixedMode())state.routeDraftControls=mixed.flatten(mixedEditor().blocks);
+}
+function updateMixed(fn){
+  if(!mixedMode()||state.routeBusy||state.busy||!printEditable()||state.step!==6)return;
+  const message=fn(mixedEditor());
+  if(message){notify(message);return}
+  refreshMixed();
+  state.blockerMessage="";
+  preservePendingEditor();
+  saveDraft();
+  renderKeepScroll();
+}
+function bindMixed(body){
+  mixed.bind(body,(action,i,j)=>updateMixed(e=>{
+    if(action==="delete")return mixed.toggle(e,e.blocks[i].controls[j],controlsPerRoute());
+    return mixed.change(e,action,i,j,controlsPerRoute());
+  }),(...coords)=>updateMixed(e=>mixed.move(e,...coords)));
+}
 function routeOrderHtml(){
+  if(mixedMode())return mixed.html(mixedEditor(),controlsPerRoute(),esc);
   if(freeOrder())return `<div class="mpb-route-order"><span class="is-fixed">${scoreMode()?scoreMax(state.routeDraftControls)+" pts":"ORDEN LIBRE"}</span>${state.routeDraftControls.slice().sort().map(id=>`<button type="button" data-mpb-route-control="${esc(id)}">${esc(id)}<i>×</i></button>`).join("")}</div>`;
   const per=controlsPerRoute();return `<div class="mpb-route-order"><span class="is-fixed">SALIDA</span>${Array.from({length:per},(_,i)=>{const id=state.routeDraftControls[i];return id?`<button type="button" data-mpb-route-control="${esc(id)}"><b>${i+1}</b>${esc(id)}<i>×</i></button>`:`<span class="is-empty"><b>${i+1}</b>CONTROL</span>`}).join("")}<span class="is-fixed ${state.routeDraftControls.length===per?"is-connected":"is-waiting"}">${state.routeDraftControls.length===per?"✓ LLEGADA":"○ LLEGADA PENDIENTE"}</span></div>`}
 function routeControlsHtml(){const controls=(snapshot()?.controls||[]).filter(pointPlaced).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));return `<div class="mpb-route-control-grid">${controls.map(p=>{const idx=state.routeDraftControls.indexOf(p.id);return `<button type="button" data-mpb-route-control="${esc(p.id)}" class="${idx>=0?"is-selected":""}"><span>${idx>=0?(freeOrder()?"✓":idx+1):"+"}</span><strong>${esc(p.id)}${scoreMode()?" · "+Number(scoreConfig().points[p.id])+" pts":""}</strong></button>`}).join("")}</div>`}
-function renderRoutesStep(){ensureRouteSelection();const target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
+function renderRoutesStep(){ensureRouteSelection();refreshMixed();const target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",mixedMode()?"Selecciona un bloque y toca sus balizas en el mapa o en la lista. Completa cada bloque antes de pasar al siguiente.":scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
   <div class="mpb-route-layout"><aside class="mpb-route-panel mpb-card">
     <div class="mpb-route-config"><label><span>Nº DE RECORRIDOS</span><input id="mpbRouteCount" type="number" min="1" max="${Math.max(1,Math.min(30,Number(state.draft.participantCount)||1))}" value="${target}"></label><label><span>BALIZAS / RECORRIDO</span><input id="mpbControlsPerRoute" type="number" min="1" max="${Math.max(1,state.draft.controlCount)}" value="${per}"></label></div>
     <div class="mpb-section-label"><span>RECORRIDOS</span><small>${complete}/${target} completos</small></div>${routeListHtml()}
     <div class="mpb-route-builder"><div class="mpb-route-builder-head"><div><span>EDITANDO</span><strong>${esc(state.selectedRouteId)}</strong></div><b>${state.routeDraftControls.length}/${per}</b></div>
-      <div class="mpb-route-edit-actions"><button type="button" data-mpb-route-undo ${state.routeDraftControls.length?"":"disabled"}>↶ DESHACER ÚLTIMO</button><button type="button" data-mpb-route-restore ${routeDetails(state.selectedRouteId)?"":"disabled"}>↺ RESTAURAR GUARDADO</button><button type="button" class="is-danger" data-mpb-route-clear ${state.routeDraftControls.length?"":"disabled"}>LIMPIAR RECORRIDO</button></div>
-      <small class="mpb-route-edit-help">Puedes editar un recorrido guardado: añade las balizas nuevas, toca una seleccionada para quitarla o pulsa DESHACER ÚLTIMO. Los cambios no sustituyen el recorrido guardado hasta pulsar ACTUALIZAR RECORRIDO. LIMPIAR elimina el recorrido completo solo con confirmación.</small>${routeOrderHtml()}<div class="mpb-section-label"><span>AÑADIR BALIZAS</span><small>${freeOrder()?"Sin orden":"En orden"}</small></div>${routeControlsHtml()}
-      <button type="button" class="mpb-btn mpb-btn-primary mpb-route-save" data-mpb-save-route ${state.routeDraftControls.length===per&&!state.routeBusy?"":"disabled"}>${state.routeBusy?"GUARDANDO RECORRIDO…":routeDetails(state.selectedRouteId)?"ACTUALIZAR RECORRIDO":"GUARDAR RECORRIDO"}</button>
+      <div class="mpb-route-edit-actions"><button type="button" data-mpb-route-undo ${state.routeDraftControls.length?"":"disabled"}>${mixedMode()?"QUITAR ÚLTIMA":"↶ DESHACER ÚLTIMO"}</button><button type="button" data-mpb-route-restore ${routeDetails(state.selectedRouteId)?"":"disabled"}>↺ RESTAURAR GUARDADO</button><button type="button" class="is-danger" data-mpb-route-clear ${state.routeDraftControls.length?"":"disabled"}>LIMPIAR RECORRIDO</button></div>
+      <small class="mpb-route-edit-help">${mixedMode()?"El bloque dorado recibe las balizas. Arrastra por el asa o usa las flechas para mover bloques y balizas. Pulsa × para quitar una baliza. Guarda cada recorrido antes de salir para sincronizar sus bloques.":"Puedes editar un recorrido guardado: añade las balizas nuevas, toca una seleccionada para quitarla o pulsa DESHACER ÚLTIMO. Los cambios no sustituyen el recorrido guardado hasta pulsar ACTUALIZAR RECORRIDO. LIMPIAR elimina el recorrido completo solo con confirmación."}</small>${routeOrderHtml()}<div class="mpb-section-label"><span>AÑADIR BALIZAS</span><small>${mixedMode()?"Bloque "+(mixedEditor().active+1):freeOrder()?"Sin orden":"En orden"}</small></div>${routeControlsHtml()}
+      <button type="button" class="mpb-btn mpb-btn-primary mpb-route-save" data-mpb-save-route ${state.routeDraftControls.length===per&&!state.routeBusy&&(!mixedMode()||!mixed.problem(mixedEditor().blocks,per))?"":"disabled"}>${state.routeBusy?"GUARDANDO RECORRIDO…":routeDetails(state.selectedRouteId)?"ACTUALIZAR RECORRIDO":"GUARDAR RECORRIDO"}</button>
     </div>
   </aside><div class="mpb-route-map-wrap"><div id="mpbRouteMap" class="mpb-route-map" aria-label="Vista del recorrido manual"></div><div class="mpb-map-badge"><small>${esc(state.selectedRouteId)}</small><strong>${state.routeDraftControls.length}/${per} BALIZAS</strong></div></div></div></section>`}
 function itineraryRouteListHtml(){const count=routeTargetCount();return `<div class="mpb-itinerary-route-list">${Array.from({length:count},(_,i)=>{const id=routeId(i+1),done=itineraryComplete(id);return `<button type="button" data-mpb-itinerary-route="${id}" class="${id===state.selectedRouteId?"is-selected":""} ${done?"is-complete":""}"><span>${done?"✓":String(i+1).padStart(2,"0")}</span><strong>${id}</strong></button>`}).join("")}</div>`}
@@ -623,7 +657,14 @@ function loadItineraryDraft(id){
   state.itineraryDirty=Boolean(pending?.id===state.selectedRouteId)||(Boolean(source)&&(source.length!==state.itineraryDraftPoints.length||source.some((p,i)=>{const q=state.itineraryDraftPoints[i];return p.anchorId!==q.anchorId||p.lat!==q.lat||p.lon!==q.lon})));
 }
 
+function mixedPreview(){
+  return mixed.styles+Array.from({length:routeTargetCount()},(_,i)=>{
+    const id=routeId(i+1),issue=routeDesignProblem(id);
+    return issue?`<div class="mpb-insight">${esc(issue)}</div>`:mixed.preview(id,state.draft.mixedCourses[id],esc);
+  }).join("");
+}
 function renderItinerary(){
+  if(mixedMode())return `<section class="mpb-step">${stepHead(8,"Revisa los bloques","Sigue las flechas en cada bloque lineal. Dentro de un bloque libre, visita todas las balizas en el orden que prefieras.","MIXTA")}${mixedPreview()}</section>`;
   if(freeOrder()){
     const snapshotNow=snapshot();
     return `<section class="mpb-step">${stepHead(8,"Revisa cada recorrido",scoreMode()?"Solo puntúan las balizas asignadas. La llegada es obligatoria.":"Desde la salida, cada corredor elige su camino. Debe fichar todas las balizas asignadas antes de llegar a meta. Los códigos se muestran como referencia.",scoreMode()?"SCORE":"ORDEN LIBRE")}
@@ -645,7 +686,7 @@ function preflightItems(){const s=snapshot(),pinProblem=state.draft.punchMethod=
   {label:"Descripciones IOF",ok:io.allComplete,detail:`${io.complete}/${io.total} completas`,step:5},
   ...(state.draft.punchMethod==="classic"?[{label:"Pinzas asignadas",step:5,ok:!pinProblem,detail:pinProblem||"Cada baliza tiene su marca."}]:[]),
   {label:"Recorridos",ok:!pointError&&routeDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||`${routeDone}/${routeCount} válidos`,step:6},
-  freeOrder()?{label:scoreMode()?"Recorridos Score":"Orden libre",ok:!pointError&&routeDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||`${routeDone} recorridos · ${scoreMode()?"balizas opcionales":"todas las balizas obligatorias"}`,step:7}:{label:"Itinerarios reales",ok:!pointError&&routeDone===routeCount&&itDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||itineraryErrors.find(Boolean)||`${itDone}/${routeCount} válidos`,step:7}
+  freeOrder()?{label:mixedMode()?"Bloques mixtos":scoreMode()?"Recorridos Score":"Orden libre",ok:!pointError&&routeDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||`${routeDone} recorridos · ${scoreMode()?"balizas opcionales":"todas las balizas obligatorias"}`,step:7}:{label:"Itinerarios reales",ok:!pointError&&routeDone===routeCount&&itDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||itineraryErrors.find(Boolean)||`${itDone}/${routeCount} válidos`,step:7}
 ]}
 function publicationAvailability(ready=preflightReady(),editable=["draft","prepared"].includes(lifecycleStatus())){
   if(state.publishing)return "Publicación en curso. Espera a que termine.";
@@ -664,7 +705,15 @@ function refreshPublicationAvailability(){
   button.textContent=state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA";
   const note=state.root.querySelector("#mpbPublishAvailability");if(note)note.textContent=publicationAvailability(ready,editable);
 }
-function renderReview(){const printing=printPreflight(),items=preflightItems(),done=items.filter(x=>x.ok).length,pct=Math.round(done/items.length*100),all=done===items.length,status=lifecycleStatus(),published=status==="published",registrationClosed=Boolean(globalThis.MILITOPO_PACKAGE?.ready()),canPublish=["draft","prepared"].includes(status);return `<section class="mpb-step mpb-step-preflight">${stepHead(9,"Revisión final y publicación","MILITOPO comprueba el diseño completo. Publica la carrera cuando el diseño esté completo. El material se descarga desde Gestionar carrera después de cerrar participantes.","PREFLIGHT")}
+function renderReview(){
+  if(mixedMode()){
+    const items=preflightItems();
+    return `<section class="mpb-step mpb-step-preflight">
+      ${stepHead(9,"Revisión de la carrera mixta","Puedes guardar el diseño como borrador. La publicación estará disponible cuando se habiliten los fichajes por bloques.","SOLO DISEÑO")}
+      <div class="mpb-preflight-list">${items.map(item=>`<article class="${item.ok?"is-ok":"is-pending"}"><span>${item.ok?"✓":"!"}</span><div><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></div><button type="button" data-mpb-jump="${item.step}">REVISAR</button></article>`).join("")}</div>
+      ${mixedPreview()}</section>`;
+  }
+  const printing=printPreflight(),items=preflightItems(),done=items.filter(x=>x.ok).length,pct=Math.round(done/items.length*100),all=done===items.length,status=lifecycleStatus(),published=status==="published",registrationClosed=Boolean(globalThis.MILITOPO_PACKAGE?.ready()),canPublish=["draft","prepared"].includes(status);return `<section class="mpb-step mpb-step-preflight">${stepHead(9,"Revisión final y publicación","MILITOPO comprueba el diseño completo. Publica la carrera cuando el diseño esté completo. El material se descarga desde Gestionar carrera después de cerrar participantes.","PREFLIGHT")}
   <div class="mpb-preflight-hero ${all?"is-ready":"is-pending"}"><div><span>PREPARACIÓN DE LA CARRERA</span><strong>${pct}% ${all?"LISTA":"COMPLETA"}</strong><p>${all?"El diseño está completo. Puedes publicar la carrera. El ZIP se habilitará en Gestionar carrera al cerrar participantes.":`${items.length-done} requisitos pendientes antes de publicar.`}</p></div><b>${pct}%</b></div>
   <div class="mpb-preflight-list">${items.map(x=>`<article class="${x.ok?"is-ok":"is-pending"}"><span>${x.ok?"✓":"!"}</span><div><strong>${esc(x.label)}</strong><small>${esc(x.detail)}</small></div>${x.ok?`<b>COMPLETO</b>`:`<button type="button" data-mpb-jump="${x.step}">CORREGIR →</button>`}</article>`).join("")}</div>
   <div class="mpb-card mpb-print-settings"><strong>IMPRESIÓN DEL PLANO</strong><p>${esc(printing.detail)}</p><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-print-review>${printing.ok?"REVISAR ENCUADRE":"AJUSTAR ENCUADRE"}</button></div>
@@ -679,6 +728,7 @@ function render(){
   if(state.step!==2)state.printAdjust=false;
   destroyMaps();draftSaveStatus(state.localSaveMessage||"Los cambios se guardan en este dispositivo",Boolean(state.localSaveError));const title=$("[data-mpb-title]",ensure());if(title)title.textContent=state.eventId?"PREPARAR CARRERA":"NUEVA CARRERA";progress();
   const body=$("[data-mpb-body]",ensure());body.innerHTML=[renderType,renderData,renderPlan,renderSchedule,renderLocation,renderControls,renderRoutesStep,renderItinerary,renderReview][state.step]();footer();body.scrollTop=0;
+  if(mixedMode()&&state.step===6)bindMixed(body);
   if(state.step===2)setTimeout(initPlanMap,40);if(state.step===5&&state.controlsPhase==="placement")setTimeout(initControlsMap,40);if(state.step===6)setTimeout(initRoutesMap,40);if(state.step===7&&!freeOrder())setTimeout(initItineraryMap,40);
 }
 function syncInputs(){
@@ -697,7 +747,9 @@ function validateStep(step=state.step){
   if(step===2){if(printEditable() && (state.printAdjust || !state.draft.pdfPlanCenterManual))return "Guarda el encuadre del PDF en este paso.";if(!["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer))return "Selecciona el plano de la carrera.";if(state.draft.mapLayer==="custom"&&!activeCustomMap())return "Carga o selecciona un plano propio antes de continuar.";if(!state.draft.mapAreaConfirmed||!validWorkCenter())return "Fija la zona de trabajo tocando el mapa o usando tu ubicación."}
   if(step===3){const a=new Date(state.draft.startAt),b=new Date(state.draft.endAt);if(Number.isNaN(a.getTime())||Number.isNaN(b.getTime()))return "Indica el inicio y el final previsto.";if(b<=a)return "El final previsto debe ser posterior al inicio."}
   if(step===4&&!validCoords())return "Selecciona una ubicación: busca un lugar o pulsa AJUSTAR PUNTO EXACTO y confirma el marcador.";
+  if(step===5&&mixedMode()&&Number(state.draft.controlCount)<2)return "Mixta requiere al menos dos balizas.";
   if(step===5){if(state.draft.punchMethod==="classic"){const problem=punchIssue((snapshot()?.controls||[]).map(p=>p.id),state.draft.classicPunches);if(problem)return problem;}const issue=pointDesignProblem();if(issue)return issue;const missing=controlOrder().filter(p=>!pointPlaced(p)).map(p=>pointLabel(p)),io=iofSummary(),parts=[];if(missing.length)parts.push(`colocar ${missing.slice(0,5).join(", ")}${missing.length>5?"…":""}`);if(!io.allComplete)parts.push(`IOF pendiente: ${io.pending.slice(0,5).join(", ")}${io.pending.length>5?"…":""}`);if(parts.length)return `Pendiente: ${parts.join(" · ")}.`}
+  if(step===6&&mixedMode()&&controlsPerRoute()<2)return "Selecciona al menos dos balizas por recorrido.";
   if(step===6&&!routesComplete()){const s=snapshot(),specific=pointDesignProblem(s)||Array.from({length:routeTargetCount()},(_,i)=>routeDesignProblem(routeId(i+1),s)).find(Boolean);if(specific)return specific;const per=controlsPerRoute(),pending=[];for(let i=1;i<=routeTargetCount();i++){const id=routeId(i),d=routeDetails(id);if(!d||d.controls?.length!==per)pending.push(id)}return `Pendiente: guardar ${pending.slice(0,6).join(", ")}${pending.length>6?"…":""}.`}
   if(step===7&&freeOrder()&&!routesComplete())return "Revisa las balizas de cada recorrido en el paso 7.";
   if(step===7&&!freeOrder()&&!itinerariesComplete()){const s=snapshot(),specific=pointDesignProblem(s)||Array.from({length:routeTargetCount()},(_,i)=>routeDesignProblem(routeId(i+1),s)||itineraryDesignProblem(routeId(i+1),s)).find(Boolean);if(specific)return specific;const pending=[];for(let i=1;i<=routeTargetCount();i++){const id=routeId(i);if(!itineraryComplete(id))pending.push(id)}return `Pendiente: guardar itinerario real de ${pending.slice(0,6).join(", ")}${pending.length>6?"…":""}.`}
@@ -848,13 +900,13 @@ function placeSelectedControl(lat,lon){const api=r2();if(!api?.placePoint){notif
 function clearSelectedControl(){const api=r2();if(!api?.clearPoint)return;const id=state.selectedControlId;if(!id)return;if(api.clearPoint(id)!==true)return;api.setIofComplete?.(id,false);refreshControlsUi();notify(`${pointLabel({id})} eliminada`)}
 function saveIofAndNext(id){const api=r2();if(!api?.setIofComplete)return;const model=api.getIofModel?.(id);if(model?.complete){state.selectedControlId=nextWorkflowPoint(id);refreshControlsUi();return}const result=api.setIofComplete(id,true);if(!result?.ok){notify(result?.error||"No se pudo completar la descripción IOF.");return}state.selectedControlId=nextWorkflowPoint(id);refreshControlsUi();notify(`${pointLabel({id})} · IOF guardada`)}
 
-function renderKeepScroll(){const body=$("[data-mpb-body]",state.root),y=body?.scrollTop||0;render();requestAnimationFrame(()=>{const next=$("[data-mpb-body]",state.root);if(next)next.scrollTop=y})}
-function loadRouteDraft(id){state.selectedRouteId=String(id||"R01");const d=routeDetails(state.selectedRouteId),pending=state.draft?.pendingRouteEditors?.[state.selectedRouteId]||(state.draft?.pendingRouteEditor?.id===state.selectedRouteId?state.draft.pendingRouteEditor:null);state.routeDraftControls=pending?.id===state.selectedRouteId&&Array.isArray(pending.controls)?[...pending.controls]:d?.controls?[...d.controls]:[];saveDraft()}
-function toggleRouteControl(id){id=String(id||"");const idx=state.routeDraftControls.indexOf(id);if(idx>=0)state.routeDraftControls.splice(idx,1);else{const max=controlsPerRoute();if(state.routeDraftControls.length>=max){notify(`Este recorrido ya tiene ${max} balizas.`);return}state.routeDraftControls.push(id)}preservePendingEditor();renderKeepScroll()}
-function undoRouteControl(){if(!state.routeDraftControls.length)return;const removed=state.routeDraftControls.pop();preservePendingEditor();renderKeepScroll();notify(`${removed} retirada de la edición`)}
-async function restoreRouteDraft(){const d=routeDetails(state.selectedRouteId);if(!d?.controls?.length){notify("Este recorrido todavía no tiene una versión guardada.");return}const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM("Se descartarán los cambios que aún no has guardado y se restaurará la última versión guardada del recorrido.",{title:"RESTAURAR RECORRIDO",confirmText:"RESTAURAR"}):true;if(!ok)return;state.routeDraftControls=[...d.controls];preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} restaurado desde la versión guardada`)}
-async function clearRouteDraft(){const saved=routeDetails(state.selectedRouteId),hasDraft=state.routeDraftControls.length>0;if(!saved&&!hasDraft){notify("Este recorrido ya está vacío.");return}const text=saved?`Se borrará ${state.selectedRouteId} guardado y quedará PENDIENTE para que puedas crearlo de nuevo desde cero.`:`Se limpiará la edición actual de ${state.selectedRouteId}.`;const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(text,{title:"LIMPIAR RECORRIDO",confirmText:saved?"BORRAR Y REHACER":"LIMPIAR",danger:true}):true;if(!ok)return;if(saved){const removed=r2()?.deleteManualRoute?.(state.selectedRouteId);if(removed!==true){notify("No se pudo borrar el recorrido guardado.");return}if(state.draft.itineraries?.[state.selectedRouteId])delete state.draft.itineraries[state.selectedRouteId]}state.routeDraftControls=[];preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} limpio · listo para rehacer`) }
-async function handleRouteCountChange(raw){const requested=Math.max(1,Math.min(Math.max(1,Math.min(30,Number(state.draft.participantCount)||1)),Math.trunc(Number(raw)||1))),existing=existingRouteCount(),previous=routeTargetCount();if(requested===previous)return;if(requested<existing){const removed=[];for(let i=existing;i>requested;i--)removed.push(routeId(i));const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(`Ahora hay ${existing} recorridos guardados. Al bajar a ${requested} se borrará ${removed.join(", ")} y también sus itinerarios guardados.`,{title:"REDUCIR NÚMERO DE RECORRIDOS",confirmText:`DEJAR ${requested} RECORRIDOS`,danger:true}):true;if(!ok){const input=$("#mpbRouteCount",state.root);if(input)input.value=String(previous);return}for(const id of removed){r2()?.deleteManualRoute?.(id);if(state.draft.itineraries?.[id])delete state.draft.itineraries[id];
+function renderKeepScroll(){const panel=state.root.querySelector(".mpb-route-panel")?.scrollTop||0;const body=$("[data-mpb-body]",state.root),y=body?.scrollTop||0;render();requestAnimationFrame(()=>{const next=$("[data-mpb-body]",state.root);if(next)next.scrollTop=y;const side=state.root.querySelector(".mpb-route-panel");if(side)side.scrollTop=panel})}
+function loadRouteDraft(id){state.selectedRouteId=String(id||"R01");const d=routeDetails(state.selectedRouteId),pending=state.draft?.pendingRouteEditors?.[state.selectedRouteId]||(state.draft?.pendingRouteEditor?.id===state.selectedRouteId?state.draft.pendingRouteEditor:null);state.routeDraftControls=pending?.id===state.selectedRouteId&&Array.isArray(pending.controls)?[...pending.controls]:d?.controls?[...d.controls]:[];refreshMixed();saveDraft()}
+function toggleRouteControl(id){id=String(id||"");if(mixedMode())return updateMixed(e=>mixed.toggle(e,id,controlsPerRoute()));const idx=state.routeDraftControls.indexOf(id);if(idx>=0)state.routeDraftControls.splice(idx,1);else{const max=controlsPerRoute();if(state.routeDraftControls.length>=max){notify(`Este recorrido ya tiene ${max} balizas.`);return}state.routeDraftControls.push(id)}preservePendingEditor();renderKeepScroll()}
+function undoRouteControl(){if(!state.routeDraftControls.length)return;if(mixedMode())return toggleRouteControl(state.routeDraftControls.at(-1));const removed=state.routeDraftControls.pop();preservePendingEditor();renderKeepScroll();notify(`${removed} retirada de la edición`)}
+async function restoreRouteDraft(){const d=routeDetails(state.selectedRouteId);if(!d?.controls?.length){notify("Este recorrido todavía no tiene una versión guardada.");return}const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM("Se descartarán los cambios que aún no has guardado y se restaurará la última versión guardada del recorrido.",{title:"RESTAURAR RECORRIDO",confirmText:"RESTAURAR"}):true;if(!ok)return;state.routeDraftControls=[...d.controls];if(mixedMode()){delete state.draft.mixedEdits?.[state.selectedRouteId];refreshMixed()}preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} restaurado desde la versión guardada`)}
+async function clearRouteDraft(){const saved=routeDetails(state.selectedRouteId),hasDraft=state.routeDraftControls.length>0;if(!saved&&!hasDraft){notify("Este recorrido ya está vacío.");return}const text=saved?`Se borrará ${state.selectedRouteId} guardado y quedará PENDIENTE para que puedas crearlo de nuevo desde cero.`:`Se limpiará la edición actual de ${state.selectedRouteId}.`;const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(text,{title:"LIMPIAR RECORRIDO",confirmText:saved?"BORRAR Y REHACER":"LIMPIAR",danger:true}):true;if(!ok)return;if(saved){const removed=r2()?.deleteManualRoute?.(state.selectedRouteId);if(removed!==true){notify("No se pudo borrar el recorrido guardado.");return}if(state.draft.itineraries?.[state.selectedRouteId])delete state.draft.itineraries[state.selectedRouteId]}mixed.forget(state.draft,state.selectedRouteId);state.routeDraftControls=[];preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} limpio · listo para rehacer`) }
+async function handleRouteCountChange(raw){if(state.routeBusy)return;const requested=Math.max(1,Math.min(Math.max(1,Math.min(30,Number(state.draft.participantCount)||1)),Math.trunc(Number(raw)||1))),existing=existingRouteCount(),previous=routeTargetCount();if(requested===previous)return;if(requested<existing){const removed=[];for(let i=existing;i>requested;i--)removed.push(routeId(i));const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(`Ahora hay ${existing} recorridos guardados. Al bajar a ${requested} se borrará ${removed.join(", ")} y también sus itinerarios guardados.`,{title:"REDUCIR NÚMERO DE RECORRIDOS",confirmText:`DEJAR ${requested} RECORRIDOS`,danger:true}):true;if(!ok){const input=$("#mpbRouteCount",state.root);if(input)input.value=String(previous);return}for(const id of removed){mixed.forget(state.draft,id);r2()?.deleteManualRoute?.(id);if(state.draft.itineraries?.[id])delete state.draft.itineraries[id];
     if(state.draft.pendingRouteEditors)delete state.draft.pendingRouteEditors[id];
     if(state.draft.pendingItineraryEditors)delete state.draft.pendingItineraryEditors[id]}}state.draft.routeCount=requested;r2()?.configureManualRoutes?.(requested,controlsPerRoute());ensureRouteSelection();loadRouteDraft(state.selectedRouteId);saveDraft();renderKeepScroll();notify(`Configuración actualizada: ${requested} recorrido${requested===1?"":"s"}`)}
 function renderRouteMapContent(){
@@ -886,7 +938,17 @@ function renderRouteMapContent(){
 }
 
 function initRoutesMap(){if(state.step!==6||!state.opened||!globalThis.L)return;const el=$("#mpbRouteMap",state.root);if(!el)return;let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);state.routeMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.routeBase=previewLayer();state.routeBase?.addTo?.(state.routeMap);state.routeMarkers=L.layerGroup().addTo(state.routeMap);renderRouteMapContent();if(pts.length){try{state.routeMap.fitBounds(L.latLngBounds(pts.map(p=>[Number(p.lat),Number(p.lon)])),{padding:[38,38],maxZoom:17,animate:false})}catch(_){ }}setTimeout(()=>state.routeMap?.invalidateSize?.(),80)}
-async function saveCurrentRoute(){if(state.routeBusy)return;syncInputs();const api=r2(),per=controlsPerRoute();if(state.routeDraftControls.length!==per){notify(`Selecciona exactamente ${per} balizas.`);return}if(api?.configureManualRoutes?.(routeTargetCount(),per)!==true){notify("No se pudo guardar la configuración de recorridos.");return}state.routeBusy=true;renderKeepScroll();try{const result=await api.createManualRoute?.(state.selectedRouteId,state.routeDraftControls);if(!result?.ok){notify(result?.error||"No se pudo guardar el recorrido.");return}if(state.draft.pendingRouteEditor?.id===state.selectedRouteId)delete state.draft.pendingRouteEditor;
+async function saveCurrentRoute(){if(state.routeBusy)return;syncInputs();const api=r2(),per=controlsPerRoute();
+  const draft=state.draft,id=state.selectedRouteId,blocks=mixedMode()?mixed.copy(mixedEditor().blocks):null;
+  if(blocks){
+    const error=mixed.problem(blocks,per);
+    if(error||!printEditable()){notify(error||"Carrera bloqueada.");return}
+    refreshMixed();
+  }
+  if(state.routeDraftControls.length!==per){notify(`Selecciona exactamente ${per} balizas.`);return}if(api?.configureManualRoutes?.(routeTargetCount(),per)!==true){notify("No se pudo guardar la configuración de recorridos.");return}state.routeBusy=true;renderKeepScroll();try{const result=await api.createManualRoute?.(state.selectedRouteId,state.routeDraftControls);if(!result?.ok){notify(result?.error||"No se pudo guardar el recorrido.");return}if(draft!==state.draft||id!==state.selectedRouteId)return;
+  if(blocks){(draft.mixedCourses??={})[id]=blocks;}
+  else mixed.forget(draft,id);
+  if(state.draft.pendingRouteEditor?.id===state.selectedRouteId)delete state.draft.pendingRouteEditor;
   if(state.draft.pendingRouteEditors)delete state.draft.pendingRouteEditors[state.selectedRouteId];
   saveDraft();showCenterNotice("RECORRIDO GUARDADO",`${state.selectedRouteId} se ha guardado correctamente con ${per} balizas.`,{icon:"militopo"});const n=Number(state.selectedRouteId.replace(/\D/g,""))||1;if(n<routeTargetCount())loadRouteDraft(routeId(n+1));else loadRouteDraft(state.selectedRouteId)}finally{state.routeBusy=false;renderKeepScroll()}}
 
@@ -1005,7 +1067,7 @@ function geolocateWorkArea(){if(!navigator.geolocation){notify("Este dispositivo
 function geolocate(){if(!navigator.geolocation){notify("Este dispositivo no ofrece ubicación.");return}const btn=$("[data-mpb-geolocate]",state.root);if(btn){btn.disabled=true;btn.innerHTML="⌖ <span>LOCALIZANDO…</span>"}navigator.geolocation.getCurrentPosition(pos=>{setMeetingPoint(pos.coords.latitude,pos.coords.longitude,{name:state.draft.locationName||"Mi ubicación",zoom:16});if(btn){btn.disabled=false;btn.innerHTML="⌖ <span>MI UBICACIÓN</span>"}notify(`Ubicación obtenida · precisión ±${Math.round(pos.coords.accuracy||0)} m`)},err=>{if(btn){btn.disabled=false;btn.innerHTML="⌖ <span>MI UBICACIÓN</span>"}notify(err.code===1?"Permite el acceso a ubicación para usar este botón.":"No se pudo obtener la ubicación.")},{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function useWorkCenter(){if(!validWorkCenter())return;setMeetingPoint(state.draft.mapCenterLat,state.draft.mapCenterLon,{name:state.draft.locationName||"Punto de encuentro de la carrera",zoom:15});notify("Centro del plano usado como punto de encuentro.")}
 
-async function syncMetadata(eventId,attempt=0,isCurrent=()=>true){if(!isCurrent())return false;if(!validMetadataDates(state.draft)){draftSaveStatus("Borrador local conservado · completa las fechas para sincronizar");return false;}const custom=activeCustomMap(),iof=iofSummary();const meta={...printSettings(),classicPunchAssignments:state.draft.punchMethod==="classic"?(snapshot()?.controls||[]).filter(p=>state.draft.classicPunches?.[p.id]).map(p=>({control:p.id,pin:state.draft.classicPunches[p.id]})):[],premiumSchemaVersion:4,eventName:String(state.draft.name||"").trim(),participantCount:Math.max(1,Math.min(100,Number(state.draft.participantCount)||1)),raceType:state.draft.raceType,courseFormat:state.draft.courseFormat,scoreRules:scoreMode()?scoreConfig():null,punchMethod:state.draft.punchMethod,description:String(state.draft.description||"").trim(),mapSelection:{layer:state.draft.mapLayer,label:mapLabel(state.draft.mapLayer),workCenter:{lat:Number(state.draft.mapCenterLat),lon:Number(state.draft.mapCenterLon),zoom:Number(state.draft.mapZoom)||13},customMap:state.draft.mapLayer==="custom"?{id:custom?.id||state.draft.customMapId||"",name:custom?.name||state.draft.customMapName||"",format:custom?.format||state.draft.customMapFormat||""}:null},scheduledStartAt:new Date(state.draft.startAt).toISOString(),scheduledEndAt:new Date(state.draft.endAt).toISOString(),timeZone:state.draft.timeZone||"Europe/Madrid",meetingPoint:{name:String(state.draft.locationName||"").trim(),lat:validCoords()?Number(state.draft.lat):null,lon:validCoords()?Number(state.draft.lon):null,mapsUrl:mapsUrl()},premiumControlCount:Number(state.draft.controlCount)||0,premiumIofComplete:iof.allComplete,premiumRouteCount:routeTargetCount(),premiumControlsPerRoute:controlsPerRoute(),premiumItineraries:state.draft.itineraries||{},updatedAtLocal:new Date().toISOString()};try{localStorage.setItem(META_PREFIX+eventId,JSON.stringify(meta))}catch(_){ }if(!navigator.onLine)return false;try{const auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!auth?.uid)return false;const {firestore}=await globalThis.MILITOPO_V2.firebase();if(!isCurrent()||!navigator.onLine)return false;await setDoc(doc(firestore,"events",eventId),{...meta,ownerUid:String(auth.uid),updatedAt:serverTimestamp()},{merge:true});return true}catch(error){console.warn("[MILITOPO Premium Builder] metadata",error);if(attempt<2){await new Promise(r=>setTimeout(r,800*(attempt+1)));return syncMetadata(eventId,attempt+1,isCurrent)}return false}}
+async function syncMetadata(eventId,attempt=0,isCurrent=()=>true){if(!isCurrent())return false;if(!validMetadataDates(state.draft)){draftSaveStatus("Borrador local conservado · completa las fechas para sincronizar");return false;}const custom=activeCustomMap(),iof=iofSummary();const meta={...printSettings(),classicPunchAssignments:state.draft.punchMethod==="classic"?(snapshot()?.controls||[]).filter(p=>state.draft.classicPunches?.[p.id]).map(p=>({control:p.id,pin:state.draft.classicPunches[p.id]})):[],premiumSchemaVersion:4,eventName:String(state.draft.name||"").trim(),participantCount:Math.max(1,Math.min(100,Number(state.draft.participantCount)||1)),raceType:state.draft.raceType,courseFormat:state.draft.courseFormat,mixedCourses:mixedMode()?mixed.pack(state.draft,routeTargetCount()):[],scoreRules:scoreMode()?scoreConfig():null,punchMethod:state.draft.punchMethod,description:String(state.draft.description||"").trim(),mapSelection:{layer:state.draft.mapLayer,label:mapLabel(state.draft.mapLayer),workCenter:{lat:Number(state.draft.mapCenterLat),lon:Number(state.draft.mapCenterLon),zoom:Number(state.draft.mapZoom)||13},customMap:state.draft.mapLayer==="custom"?{id:custom?.id||state.draft.customMapId||"",name:custom?.name||state.draft.customMapName||"",format:custom?.format||state.draft.customMapFormat||""}:null},scheduledStartAt:new Date(state.draft.startAt).toISOString(),scheduledEndAt:new Date(state.draft.endAt).toISOString(),timeZone:state.draft.timeZone||"Europe/Madrid",meetingPoint:{name:String(state.draft.locationName||"").trim(),lat:validCoords()?Number(state.draft.lat):null,lon:validCoords()?Number(state.draft.lon):null,mapsUrl:mapsUrl()},premiumControlCount:Number(state.draft.controlCount)||0,premiumIofComplete:iof.allComplete,premiumRouteCount:routeTargetCount(),premiumControlsPerRoute:controlsPerRoute(),premiumItineraries:state.draft.itineraries||{},updatedAtLocal:new Date().toISOString()};try{localStorage.setItem(META_PREFIX+eventId,JSON.stringify(meta))}catch(_){ }if(!navigator.onLine)return false;try{const auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!auth?.uid)return false;const {firestore}=await globalThis.MILITOPO_V2.firebase();if(!isCurrent()||!navigator.onLine)return false;await setDoc(doc(firestore,"events",eventId),{...meta,ownerUid:String(auth.uid),updatedAt:serverTimestamp()},{merge:true});return true}catch(error){console.warn("[MILITOPO Premium Builder] metadata",error);if(attempt<2){await new Promise(r=>setTimeout(r,800*(attempt+1)));return syncMetadata(eventId,attempt+1,isCurrent)}return false}}
 function applyLegacyBasics(){applyPrintSettings();const name=document.getElementById("eventName"),count=document.getElementById("participantCount"),controls=document.getElementById("controlCount"),per=document.getElementById("controlsPerRoute"),routes=document.getElementById("maxUniqueRoutes");if(name){name.value=state.draft.name.trim();name.dispatchEvent(new Event("input",{bubbles:true}));name.dispatchEvent(new Event("change",{bubbles:true}))}if(count){count.value=String(Math.max(1,Math.min(100,Number(state.draft.participantCount)||1)));count.dispatchEvent(new Event("change",{bubbles:true}))}if(controls){controls.value=String(Math.max(1,Math.min(80,Number(state.draft.controlCount)||legacyControlCount())));controls.dispatchEvent(new Event("change",{bubbles:true}))}if(per)per.value=String(controlsPerRoute());if(routes)routes.value=String(routeTargetCount())}
 function applySelectedPlan(){applyPrintSettings();try{globalThis.MILITOPO_MAP_CONTROL?.switchLayer?.(state.draft.mapLayer)}catch(e){console.warn("[MILITOPO Premium Builder] capa",e)}}
 async function downloadOrganizerPackage(){
@@ -1031,10 +1093,11 @@ async function offerFieldHelp(token){
     {title:"CARRERA PUBLICADA",confirmText:"ABRIR MONTAJE Y RECOGIDA",cancelText:"AHORA NO",danger:false}
   );
   if(!open||!valid())return;
-  const {openField}=await import("./field-operations.js?v=2.1.33");
+  const {openField}=await import("./field-operations.js?v=2.1.34");
   if(valid())await openField({uid:token.uid,id:token.eventId,name:token.draft.name,phase:"published",valid});
 }
 async function publishRace(){
+  if(mixedMode()){notify("Mixta solo admite borradores hasta habilitar el fichaje por bloques.");return}
   if(state.publishing)return;
   if(!preflightReady()){notify("Completa el Preflight antes de publicar.");return}
   if(!navigator.onLine){notify("Necesitas conexión para publicar la carrera.");return}
@@ -1122,7 +1185,7 @@ async function publishRace(){
 function preservePendingEditor(){
   if(!state.draft||!state.selectedRouteId)return;
   const id=state.selectedRouteId;
-  if(state.step===6&&Array.isArray(state.routeDraftControls)){
+  if(!mixedMode()&&state.step===6&&Array.isArray(state.routeDraftControls)){
     const saved=routeDetails(id)?.controls||[];
     const drafts=state.draft.pendingRouteEditors||{};
     if(JSON.stringify(saved)!==JSON.stringify(state.routeDraftControls)){
@@ -1246,7 +1309,11 @@ async function onInput(event){
     state.blockerMessage=scoreProblem(state.step);saveDraft();footer();return;
   }
   if(target?.id==="mpbCourseFormat" && printEditable()){
-    state.draft.courseFormat=["free","score"].includes(target.value)?target.value:"linear";
+    const wasMixed=mixedMode();
+    state.draft.courseFormat=["free","score","mixed"].includes(target.value)?target.value:"linear";
+    if(wasMixed!==mixedMode()){
+      loadRouteDraft(state.selectedRouteId);
+    }
 
     saveDraft();render();return;
   }
@@ -1308,6 +1375,7 @@ async function onInput(event){
 }
 async function onClick(e){
   const t=e.target.closest("button,a");if(!t)return;
+  if(state.routeBusy&&state.step===6)return;
   if(t.matches("[data-score-workshop]")){openScoreWorkshop();return;}
   if(t.matches("[data-punch-workshop]")){
     const draft=state.draft;

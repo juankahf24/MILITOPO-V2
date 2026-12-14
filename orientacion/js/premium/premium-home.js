@@ -363,7 +363,7 @@ async function run(action){
     const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id&&operationAllowed("field").ok;
     if(!valid())return false;
     try{
-      const {openField}=await import("./field-operations.js?v=2.1.33");
+      const {openField}=await import("./field-operations.js?v=2.1.34");
       if(valid())await openField({uid,id,name:ctx.eventName,phase:status(ctx.status),valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir el montaje.");}
     return true;

@@ -31,7 +31,7 @@ function style(){
   if(document.querySelector("link[data-fo-css]"))return;
   const link=document.createElement("link");
   link.dataset.foCss="";link.rel="stylesheet";
-  link.href=new URL("../../css/field-operations.css?v=2.1.33",import.meta.url);
+  link.href=new URL("../../css/field-operations.css?v=2.1.34",import.meta.url);
   return new Promise((resolve,reject)=>{
     link.onload=resolve;
     link.onerror=()=>{link.remove();reject(Error("No se pudo cargar el diseño de montaje. Vuelve a abrir con conexión."));};
@@ -65,10 +65,15 @@ export async function openField({uid,id,name,phase,valid}){
     <small class="fo-locate" role="status"></small>
     <main><div class="fo-list"></div><div class="fo-mapview" hidden><div class="fo-layers"></div><div class="fo-mapbox">
       <div class="fo-map" aria-label="Mapa de montaje y recogida"></div>
-      <div class="fo-zoom">${button("zoomIn","+")}${button("zoomOut","−")}</div>
+      <button type="button" class="fo-float" data-act="follow" aria-label="Seguir mi posición GPS" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 1v5m0 12v5M1 12h5m12 0h5"/><circle cx="12" cy="12" r="2" fill="currentColor" stroke="none"/></svg>
+      </button>
+      <button type="button" class="fo-float" data-act="expand" aria-label="Ampliar plano" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="fo-out" d="M14 4h6v6m0-6-7 7M10 20H4v-6m0 6 7-7"/><path class="fo-in" d="M21 3l-7 7m0-6v6h6M3 21l7-7m0 6v-6H4"/></svg>
+      </button>
       <div class="fo-guide" hidden><button type="button" data-act="target"></button><button type="button" data-act="endGuide" aria-label="Quitar destino">×</button></div>
       </div>
-      <div class="fo-controls">${button("center","⌖ Mi ubicación")}${button("follow","Seguirme")}${button("expand","Ampliar")}</div></div></main>
+      <div class="fo-controls">${button("center","⌖ Mi ubicación")}</div></div></main>
     <dialog class="fo-sheet" aria-label="Ficha de material"></dialog>`;
   const $=s=>dialog.querySelector(s),sheet=$(".fo-sheet"),list=$(".fo-list"),mapView=$(".fo-mapview");
   const alive=()=>!dead&&valid()&&allowed(uid);
@@ -78,8 +83,6 @@ export async function openField({uid,id,name,phase,valid}){
   const tone=r=>r.issue?"issue":r.stage;
   const pickup=()=>tab==="pickup";
   const action=act=>$('[data-act="'+act+'"]');
-  action("zoomIn").setAttribute("aria-label","Acercar mapa");
-  action("zoomOut").setAttribute("aria-label","Alejar mapa");
   const gps=fieldGPS({
     geo:{watchPosition:(...args)=>navigator.geolocation.watchPosition(...args),clearWatch:id=>navigator.geolocation.clearWatch(id)},
     update(fix,message,on){
@@ -108,7 +111,7 @@ export async function openField({uid,id,name,phase,valid}){
     action("gps").textContent=gps.active?"Parar GPS":"Activar GPS";
     action("gps").setAttribute("aria-pressed",String(gps.active));
     action("follow").setAttribute("aria-pressed",String(follow));
-    action("follow").textContent=follow?"Siguiendo":"Seguirme";
+    action("follow").title=follow?"Dejar de seguir mi posición":"Seguir mi posición GPS";
   }
   function draw(){
     if(!alive()){close();return;}
@@ -157,7 +160,7 @@ export async function openField({uid,id,name,phase,valid}){
     if(!map){
       map=L.map($(".fo-map"),{maxZoom:22,zoomControl:false,attributionControl:true});
       markers=L.layerGroup().addTo(map);
-      map.on("dragstart",manual);
+      // El arrastre permite consultar el entorno. El siguiente cambio de posición vuelve a centrar el plano.
       const pane=map.createPane("foPosition");
       pane.style.zIndex="610";
       pane.style.pointerEvents="none";
@@ -203,7 +206,8 @@ export async function openField({uid,id,name,phase,valid}){
   }
   function expand(on){
     dialog.classList.toggle("fo-wide",on);
-    action("expand").textContent=on?"Reducir":"Ampliar";
+    action("expand").title=on?"Reducir plano":"Ampliar plano";
+    action("expand").setAttribute("aria-label",action("expand").title);
     action("expand").setAttribute("aria-pressed",String(on));
     if(on)dialog.scrollTop=0;
   }
@@ -242,7 +246,7 @@ export async function openField({uid,id,name,phase,valid}){
     }
     if(mode!=="map")return;
     if(focusNext==="both"&&located(target)){
-      map.fitBounds([here,coord(target)],{paddingTopLeft:[42,56],paddingBottomRight:[52,28],maxZoom:19,animate:false});
+      map.fitBounds([here,coord(target)],{paddingTopLeft:[52,62],paddingBottomRight:[52,60],maxZoom:19,animate:false});
     }else if(focusNext==="center")map.setView(here,Math.max(17,map.getZoom()),{animate:false});
     else if(follow)map.panTo(here,{animate:false});
     focusNext="";
@@ -348,7 +352,6 @@ export async function openField({uid,id,name,phase,valid}){
     if(act==="setup"||act==="pickup"){tab=act;filter="all";draw();return;}
     if(act==="list"||act==="map"){mode=act;draw();return;}
     if(act==="fit"){manual();fit();return;}
-    if(act==="zoomIn"||act==="zoomOut"){map.setZoom(map.getZoom()+(act==="zoomIn"?1:-1),{animate:false});return;}
     if(act==="expand"){expand(!dialog.classList.contains("fo-wide"));return;}
     if(act==="follow"){
       if(follow)manual();
@@ -357,10 +360,11 @@ export async function openField({uid,id,name,phase,valid}){
     }
     if(act==="center"){locate("center");return;}
     if(act==="target"&&goal){show(goal);return;}
-    if(act==="endGuide"){goal="";manual();draw();return;}
+    if(act==="endGuide"){goal="";focusNext="";draw();return;}
     if(act==="guide"){
       if(!located(point(selected)))return;
-      goal=selected;sheet.close();filter="all";mode="map";manual();draw();
+      goal=selected;sheet.close();filter="all";mode="map";focusNext="";draw();
+      if(follow){locate("center");return;}
       if(map){map.setView(coord(point(goal)),Math.max(17,map.getZoom()),{animate:false});locate("both");}
       return;
     }
@@ -409,7 +413,7 @@ export async function openField({uid,id,name,phase,valid}){
   }
   document.body.append(dialog);
   // Reajustar el mapa tras girar el móvil o cambiar la altura del resumen.
-  const resize=new ResizeObserver(()=>{if(map&&mode==="map")map.invalidateSize({pan:false});});
+  const resize=new ResizeObserver(()=>{if(map&&mode==="map")map.invalidateSize({pan:follow,animate:false});});
   resize.observe($(".fo-map"));
   abort.signal.addEventListener("abort",()=>resize.disconnect(),{once:true});
   dialog.addEventListener("cancel",e=>{if(e.target===dialog){e.preventDefault();close();}},opts);
