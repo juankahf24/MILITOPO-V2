@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.30";
+const BUILD_ID="2.1.31";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -7,6 +7,7 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 
 /* Rutas EXACTAS cargadas por orientacion/index.html y js/app.js. */
 const CORE_ASSETS=[
+  "../js/v2/data/punch-reviews.js?v=2.1.31",
   "../js/v2/data/result-labels.js?v=2.1.30",
   "./css/plan-mask.css?v=2.1.6",
   "./js/premium/plan-mask.js?v=2.1.2",
@@ -45,10 +46,10 @@ const CORE_ASSETS=[
   "./css/orientation-modes.css?v=2.1.26",
   "./css/premium-builder.css?v=2.1.18",
   "./js/results/gps-viewer.js?v=2.1.27",
-  "./js/results/race-report.js?v=2.1.30",
+  "./js/results/race-report.js?v=2.1.31",
   "./js/app.js?v=2.1.30",
   "./js/premium/package-flow.js?v=2.1.25",
-  "./js/ui/r1-shell.js?v=2.1.25",
+  "./js/ui/r1-shell.js?v=2.1.31",
   "./js/ui/r8-super-admin.js?v=2.1.8",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
@@ -107,7 +108,7 @@ const CORE_ASSETS=[
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.23",
   "../js/v2/live/organizer-live-map.js?v=2.1.18",
-  "../js/v2/data/event-results.js?v=2.1.30"
+  "../js/v2/data/event-results.js?v=2.1.31"
 ];
 
 const FIREBASE_SDK_ASSETS=[
