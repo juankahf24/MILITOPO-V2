@@ -1,69 +1,131 @@
-/* MILITOPO 2.0.41 · experience selector; actions and access rules are unchanged. */
+/* Selector común de Orientación. Las pantallas de destino conservan su propio tema. */
 body.mor-choice-open{overflow-x:clip}
 #militopoOrientationModes[hidden]{display:none!important}
-#militopoOrientationModes{position:relative;min-height:100vh;min-height:var(--mp-viewport-height,100dvh);z-index:101000;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:radial-gradient(ellipse at 95% 0,#cbb15d1d,transparent 46%),radial-gradient(ellipse at 0 100%,#367b4f3d,transparent 55%),repeating-radial-gradient(ellipse at 60% 130%,transparent 0 26px,#91ae8320 27px,transparent 28px 49px),#0a1d13;color:#f1f3e4;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;box-sizing:border-box}
-#militopoOrientationModes *{box-sizing:border-box}
-.mor-mode-panel{width:min(920px,100%);grid-template-columns:minmax(0,1fr);min-width:0;margin:auto;display:grid;gap:27px;padding:32px;border:1px solid #c0d3a929;border-radius:30px;background:linear-gradient(145deg,#20422fe8,#102d20ef);box-shadow:0 28px 90px #0005,inset 0 1px 0 #ffffff09}
-.mor-mode-brand{display:flex;align-items:center;gap:20px;min-width:0;padding:0 2px 2px}
-.mor-brand-mark{position:relative;flex:0 0 76px;width:76px;height:76px;padding:6px;border:1px solid #d4b96d77;border-radius:24px;background:#07160d;box-shadow:0 8px 24px #0004,inset 0 1px 0 #f5e2b619}
-.mor-brand-mark img{display:block;width:100%;height:100%;object-fit:contain;border-radius:18px}
-.mor-brand-mark>span{position:absolute;right:-7px;bottom:-6px;width:27px;height:27px;padding:3px;background:#173d2a;border:1px solid #9ab48477;border-radius:9px;transform:rotate(12deg)}
-.mor-brand-mark svg{display:block;width:100%;height:100%}
-.mor-brand-copy{min-width:0}
-.mor-brand-kicker{display:block;font-size:10px;font-weight:850;letter-spacing:.17em;color:#dfc579;line-height:1.5}
-.mor-brand-kicker i{font-style:normal;color:#79987c;margin:0 5px}
-.mor-mode-brand h1{margin:7px 0 7px;color:#f3f4e4;font-size:clamp(28px,4vw,40px);line-height:1.06;letter-spacing:-.045em;font-weight:850;text-shadow:none}
-.mor-mode-brand h1>span{color:#d5b86b}
-.mor-mode-brand p{margin:0;color:#baccb9;font-size:13px;line-height:1.5}
-.mor-mode-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px;min-width:0}
-#militopoOrientationModes .mor-mode-choice{appearance:none;position:relative;min-width:0;width:100%;padding:22px;display:grid;grid-template-columns:1fr;grid-template-rows:auto 1fr auto;align-items:start;gap:17px;overflow:hidden;border:1px solid #e4efdd;border-radius:23px;background:linear-gradient(140deg,#f7faed,#e6efde);color:#183e2a;font:inherit;text-align:left;cursor:pointer;touch-action:manipulation;box-shadow:0 9px 28px #03170d29,inset 0 1px 0 #fff;transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
-#militopoOrientationModes .mor-mode-choice::before,#militopoOrientationModes .mor-mode-choice::after{content:none!important}
-#militopoOrientationModes .mor-mode-choice.is-organizer{background:radial-gradient(circle at 100% 0,#8596532b,transparent 64%),linear-gradient(140deg,#214e37,#183d2b);border-color:#d8b96799;color:#f3f1d8;box-shadow:0 9px 28px #03170d29,inset 0 1px 0 #ffffff12}
-.mor-choice-symbol{display:block;justify-self:start;align-self:center;width:126px;height:126px;line-height:0;filter:drop-shadow(0 5px 6px #0a2e1a10)}
-.mor-choice-symbol .mor-illustration{display:block;width:100%;height:100%;overflow:visible;stroke:none}
-.mor-choice-copy{display:grid;gap:8px;align-content:start;min-width:0}
-.mor-choice-kicker{display:block;color:#668068;font-size:9px;line-height:1.4;letter-spacing:.12em;font-weight:850}
-.is-organizer .mor-choice-kicker{color:#e1c67f}
-.mor-choice-copy strong{display:block;font-size:32px;font-weight:850;line-height:1.05;letter-spacing:-.045em;color:inherit;text-shadow:none}
-.mor-choice-copy>span:not(.mor-choice-tags){display:block;max-width:29ch;font-size:13px;line-height:1.5;color:#57725b;font-weight:450;letter-spacing:0}
-.is-organizer .mor-choice-copy>span:not(.mor-choice-tags){color:#c1d1ba}
-.mor-choice-tags{display:flex;gap:6px;flex-wrap:wrap;padding-top:2px}
-.mor-choice-tags em{display:block;font-style:normal;font-size:8px;font-weight:800;letter-spacing:.07em;color:#4b7255;border:1px solid #6a916b33;background:#e2ecd8;padding:5px 7px;border-radius:7px}
-.is-organizer .mor-choice-tags em{color:#dfcb91;border-color:#d5b66d33;background:#b7bb7720}
-#militopoOrientationModes .mor-mode-choice>b{display:flex;align-items:center;justify-content:space-between;gap:12px;align-self:end;width:100%;min-height:44px;margin:0;padding:13px 0 0;border-top:1px solid #52784f26;font-size:10px;line-height:1.4;font-weight:850;letter-spacing:.045em;color:#284e32}
-#militopoOrientationModes .mor-mode-choice.is-organizer>b{border-color:#b7c99529;color:#f1d68e}
-.mor-mode-choice>b i{display:grid;place-items:center;flex:0 0 31px;width:31px;height:31px;background:#173e2c;color:#eaf1dd;border-radius:50%;font-style:normal}
-.mor-mode-choice.is-organizer>b i{background:#e0bd69;color:#183d2b}
-.mor-mode-choice>b svg{display:block;width:19px;height:19px}
-.mor-mode-foot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:0 2px;color:#a5bfa5;font-size:10px;line-height:1.5}
-.mor-mode-foot>span{display:flex;align-items:center;gap:7px}
-.mor-mode-foot>span>i{display:grid;place-items:center;flex:0 0 17px;width:17px;height:17px;border:1px solid #85ab6a55;border-radius:50%;color:#d5dc9d;font-style:normal;font-size:10px}
-.mor-mode-foot small{font-size:10px;color:#dac690;max-width:45%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-#militopoOrientationModes .mor-mode-choice:focus-visible{outline:3px solid #ecd38d;outline-offset:4px}
-@media(hover:hover){#militopoOrientationModes .mor-mode-choice:hover{transform:translateY(-3px);box-shadow:0 15px 32px #0004;border-color:#eff4c9}}
-#militopoOrientationModes .mor-mode-choice:active{box-shadow:inset 0 2px 8px #0002}
-@media(max-width:640px){
- #militopoOrientationModes{padding:max(22px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
- .mor-mode-panel{width:100%;padding:23px 19px;gap:23px;border-radius:27px}
- .mor-mode-brand{gap:15px;align-items:center}
- .mor-brand-mark{width:62px;height:62px;flex-basis:62px;border-radius:20px;padding:4px}
- .mor-brand-mark img{border-radius:16px}.mor-brand-mark>span{width:24px;height:24px;right:-5px;bottom:-5px}
- .mor-brand-kicker{font-size:8px;letter-spacing:.11em}.mor-brand-kicker i{margin:0 2px}
- .mor-mode-brand h1{max-width:11ch;font-size:31px;line-height:1.05;margin:7px 0 8px}
- .mor-mode-brand p{font-size:11px;line-height:1.5;max-width:28ch}
- .mor-mode-choices{grid-template-columns:minmax(0,1fr);gap:13px}
- #militopoOrientationModes .mor-mode-choice{grid-template-columns:94px minmax(0,1fr);grid-template-rows:auto auto;padding:17px 16px 13px;gap:12px 13px;border-radius:21px}
- .mor-choice-symbol{grid-column:1;grid-row:1;width:94px;height:94px;align-self:center}
- .mor-choice-copy{grid-column:2;grid-row:1;gap:6px}
- .mor-choice-copy strong{font-size:28px}.mor-choice-kicker{font-size:7px;letter-spacing:.085em}
- .mor-choice-copy>span:not(.mor-choice-tags){font-size:11px;line-height:1.45}
- .mor-choice-tags{gap:4px;padding-top:0}.mor-choice-tags em{font-size:6px;padding:4px 5px}
- #militopoOrientationModes .mor-mode-choice>b{grid-column:1/-1;grid-row:2;padding-top:10px;font-size:9px;min-height:42px}
- .mor-mode-foot{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;font-size:9px}.mor-mode-foot small{max-width:100%;font-size:9px;padding-left:24px}
+#militopoOrientationModes,#militopoOrientationModes *{box-sizing:border-box}
+#militopoOrientationModes{
+  --mor-edge:clamp(16px,5.6vw,48px);
+  --mor-gold:#efd08b;
+  --mor-surface:radial-gradient(ellipse at 82% 13%,#16281c40,#08120ce3 79%),url("../../assets/tactical-gold/field-contours.webp") 70% top / 620px auto repeat,#09140d;
+  position:relative;isolation:isolate;z-index:101000;width:100%;min-width:0;
+  min-height:100vh;min-height:var(--mp-viewport-height,100dvh);
+  display:flex;flex-direction:column;margin:0;
+  background:var(--mor-surface);color:#faf7ed;
+  font:400 16px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif;text-align:left;
+  -webkit-text-size-adjust:100%;
 }
-@media(max-width:350px){.mor-mode-panel{padding:19px 13px}.mor-mode-brand{gap:12px}.mor-brand-mark{width:52px;height:52px;flex-basis:52px;border-radius:17px}.mor-brand-kicker{font-size:7px}.mor-choice-tags{display:none}}
-@media(max-height:680px) and (min-width:641px){#militopoOrientationModes{place-items:start center}.mor-mode-panel{padding:23px;gap:18px}.mor-choice-symbol{width:90px;height:90px}#militopoOrientationModes .mor-mode-choice{gap:12px;padding:17px}}
-@media(prefers-reduced-motion:reduce){#militopoOrientationModes .mor-mode-choice{transition:none;transform:none}}
+/* El tema general se carga en distinto orden en Corredor y Organizador. */
+@layer fieldFinish{
+  html[data-militopo-theme] body #militopoOrientationModes.mor-mode-gate{
+    background:var(--mor-surface)!important;padding:0!important;
+  }
+}
+#militopoOrientationModes .mor-deck{
+  flex:none;margin:auto;width:100%;max-width:1070px;
+  padding:max(26px,env(safe-area-inset-top)) max(var(--mor-edge),env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(var(--mor-edge),env(safe-area-inset-left));
+}
+#militopoOrientationModes svg{display:block;flex:none}
+.mor-mast,.mor-wordmark,.mor-account,.mor-action,.mor-switch-hint{display:flex;align-items:center}
+.mor-mast,.mor-action{justify-content:space-between;gap:14px}
+.mor-wordmark{flex:none;gap:9px;color:#fff4d8;font-size:17px;font-weight:840;letter-spacing:.11em;line-height:1.15}
+/* El PNG lleva margen transparente. Compensarlo sin recortar el dibujo. */
+.mor-wordmark .mor-logo{display:block;flex:none;width:72px;height:72px;max-width:none;object-fit:contain;margin:-7px -5px -7px -10px}
+.mor-wordmark small{display:block;margin-top:4px;color:var(--mor-gold);font:700 9px/1.2 system-ui;letter-spacing:.25em}
+.mor-account{min-width:0;gap:7px;max-width:46%;font-size:13px;font-weight:540;color:#e4e6d9}
+.mor-account svg{width:18px;height:18px;color:var(--mor-gold)}
+.mor-account:has([data-mor-user]:empty){display:none}
+.mor-account [data-mor-user]{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#militopoOrientationModes #morModeHeading{
+  margin:clamp(24px,4.6vh,52px) 0 clamp(22px,3.8vh,38px);
+  font:750 clamp(38px,11.8vw,58px)/1.02 system-ui,-apple-system,sans-serif;
+  letter-spacing:-.05em;text-transform:none;text-shadow:none;text-align:left;color:#f8f5e9;
+}
+#morModeHeading span{display:block;color:var(--mor-gold)}
+.mor-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+#militopoOrientationModes .mor-tile{
+  -webkit-appearance:none;appearance:none;position:relative;isolation:isolate;overflow:hidden;
+  width:100%;height:auto;min-width:0;min-height:clamp(260px,41vh,390px);
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:16px;
+  padding:clamp(18px,3.2vw,30px);margin:0;border:1px solid #e8c37388;border-radius:26px;
+  color:#fff9eb;background:#14291c;box-shadow:0 12px 26px #0004;
+  font:inherit;text-transform:none;letter-spacing:normal;text-align:left;white-space:normal;
+  cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  transition:transform .19s ease,border-color .2s ease;
+}
+#militopoOrientationModes .mor-tile::before,#militopoOrientationModes .mor-tile::after{content:none!important}
+#militopoOrientationModes .mor-scenery,.mor-shade{
+  position:absolute;inset:0;z-index:-3;display:block;width:100%;height:100%;
+  border:0;border-radius:0;max-width:none;object-fit:cover;pointer-events:none;
+}
+#militopoOrientationModes .mor-scenery{object-position:90% 50%;transition:transform .55s ease}
+#militopoOrientationModes [data-mor-choice="organizer"] .mor-scenery{object-position:65% 50%}
+.mor-shade{z-index:-2;background:linear-gradient(0deg,#060e0afc,#07100cb8 25%,#07100c08 72%),linear-gradient(100deg,#08160e70,transparent 70%)}
+[data-mor-choice="organizer"] .mor-shade{background:linear-gradient(0deg,#070e09fc,#0a120cad 32%,#0b160e33 78%),linear-gradient(110deg,#161b0c50,#10190821)}
+.mor-trace{position:absolute;z-index:-1;right:5%;top:9%;width:41%;max-height:47%;filter:drop-shadow(0 1px 3px #211b0d)}
+.mor-medal{display:block;width:62px;aspect-ratio:1;filter:drop-shadow(0 3px 6px #0004)}
+.mor-medal svg{width:100%;height:auto}
+.mor-action{width:100%;min-width:0;gap:10px}
+.mor-copy{display:block;min-width:0;overflow-wrap:anywhere}
+#militopoOrientationModes .mor-copy strong{display:block;font:740 clamp(31px,4.6vw,44px)/1.08 system-ui,sans-serif;letter-spacing:-.04em;color:#fffbef}
+.mor-copy>span{display:block;margin-top:6px;color:#e1e5d9;font-size:15px;line-height:1.36;letter-spacing:-.01em}
+.mor-enter{display:grid;place-items:center;flex:none;width:47px;height:47px;background:linear-gradient(135deg,#ffe4a3,#e5b35c);border-radius:50%;color:#142115;box-shadow:0 3px 14px #0003}
+.mor-enter svg{height:23px;width:23px}
+#militopoOrientationModes .mor-tile:focus-visible{outline:3px solid #ffde91;outline-offset:4px}
+#militopoOrientationModes .mor-tile:active{transform:scale(.982)}
+#militopoOrientationModes .mor-tile[aria-busy="true"]{opacity:1;cursor:progress;border-color:#ffe19d}
+.mor-tile[aria-busy="true"] .mor-enter svg{display:none!important}
+.mor-tile[aria-busy="true"] .mor-enter::after{content:"";width:18px;height:18px;border:2px solid #14211544;border-top-color:#142115;border-radius:50%;animation:morWait .75s linear infinite}
+#militopoOrientationModes [data-mor-error]{margin:14px 0 0;color:#ffcfb4;font-size:14px;overflow-wrap:anywhere}
+#militopoOrientationModes [data-mor-error]:empty{display:none}
+.mor-switch-hint{justify-content:center;gap:8px;margin-top:clamp(18px,3vh,30px);font-size:13px;color:#c5cec0;text-align:center;text-wrap:balance}
+.mor-switch-hint svg{width:18px;height:18px;color:var(--mor-gold)}
+@keyframes morWait{to{transform:rotate(1turn)}}
+@keyframes morIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+@media(min-width:721px){
+  #morModeHeading span{display:inline}
+  #militopoOrientationModes #morModeHeading{font-size:clamp(46px,6.6vw,68px)}
+}
+@media(max-width:720px) and (orientation:portrait),(max-width:560px){
+  .mor-deck{max-width:550px!important}
+  .mor-tiles{grid-template-columns:minmax(0,1fr);gap:16px}
+  #militopoOrientationModes .mor-tile{min-height:clamp(163px,26vh,265px);min-height:clamp(163px,26svh,265px);padding:19px;border-radius:23px}
+  .mor-medal{width:54px}
+  #militopoOrientationModes .mor-copy strong{font-size:clamp(29px,8.5vw,39px)}
+  .mor-copy>span{font-size:clamp(13px,3.65vw,16px)}
+  .mor-enter{width:44px;height:44px}
+}
+@media(max-width:365px),(max-height:690px){
+  #militopoOrientationModes .mor-deck{padding-top:max(14px,env(safe-area-inset-top));padding-bottom:max(14px,env(safe-area-inset-bottom))}
+  #militopoOrientationModes #morModeHeading{font-size:36px;margin:17px 0}
+  .mor-wordmark .mor-logo{width:58px;height:58px;margin:-6px -4px -6px -8px}
+  .mor-wordmark{font-size:15px}
+  .mor-account{font-size:12px}
+  .mor-tiles{gap:12px}
+  #militopoOrientationModes .mor-tile{padding:14px;min-height:clamp(148px,26vh,200px);border-radius:19px}
+  .mor-medal{width:45px}
+  .mor-enter{width:38px;height:38px}
+  #militopoOrientationModes .mor-copy strong{font-size:28px}
+  .mor-copy>span{font-size:13px;margin-top:4px}
+  .mor-switch-hint{font-size:11px;margin-top:14px}
+}
+@media(orientation:landscape) and (max-height:540px) and (min-width:561px){
+  #morModeHeading span{display:inline}
+  #militopoOrientationModes #morModeHeading{font-size:30px;margin:12px 0}
+  #militopoOrientationModes .mor-tile{min-height:clamp(136px,49vh,244px);gap:8px}
+  .mor-switch-hint{display:none}
+}
+@media(hover:hover){
+  #militopoOrientationModes .mor-tile:hover{border-color:var(--mor-gold)}
+  #militopoOrientationModes .mor-tile:hover .mor-scenery{transform:scale(1.035)}
+}
+@media(prefers-reduced-motion:no-preference){
+  .mor-tiles .mor-tile{animation:morIn .4s ease-out backwards}
+  .mor-tiles .mor-tile:nth-child(2){animation-delay:.06s}
+}
+@media(prefers-reduced-motion:reduce){
+  #militopoOrientationModes .mor-tile,#militopoOrientationModes .mor-scenery{transition:none;transform:none!important}
+  .mor-tile[aria-busy="true"] .mor-enter::after{animation:none;border-color:transparent;content:"…";line-height:8px;font-size:20px}
+}
+
 /* The existing organizer workspace remains mounted and isolated. */
 body.mor-organizer-shell{padding-top:0!important}
 body.mor-organizer-shell:not(.militopo-premium-home-open,.mor-choice-open){overflow:hidden!important}
@@ -75,19 +137,3 @@ body.mor-organizer-shell > #r2MapStage,
 body:has(> #militopoV2AuthOverlay:not([hidden])) > #r2MapStage{visibility:hidden;opacity:0;pointer-events:none}
 body.mor-organizer-shell #militopoR1Topbar,body.mor-organizer-shell .r1-compass,body.mor-organizer-shell .r1-map-dock,body.mor-organizer-shell .r1-layer-pop,body.mor-organizer-shell #r1More{display:none!important}
 
-/* Misma geometría al entrar desde Correr o desde Organizar. */
-#militopoOrientationModes {width:100%;min-width:0;max-width:100%;grid-template-columns:minmax(0,1fr)}
-#militopoOrientationModes :is(.mor-mode-brand,.mor-mode-choices,.mor-mode-foot,[data-mor-error]) {min-width:0;width:100%;max-width:920px;margin-inline:auto;overflow-wrap:anywhere}
-#militopoOrientationModes :is(.mor-choice-copy,.mor-mode-choice>b) {white-space:normal;overflow-wrap:anywhere}
-#militopoOrientationModes .mor-choice-copy {grid-template-columns:minmax(0,1fr)}
-@media(max-width:640px){
- #militopoOrientationModes :is(.mor-mode-brand,.mor-mode-choices,.mor-mode-foot,[data-mor-error]) {max-width:540px}
- #militopoOrientationModes .mor-mode-choice {max-width:100%!important;margin-inline:auto!important}
- #militopoOrientationModes .mor-mode-foot small {min-width:0}
-}
-@media(max-width:350px){
- #militopoOrientationModes .mor-mode-choice {grid-template-columns:clamp(52px,21vw,74px) minmax(0,1fr);padding-inline:10px;gap:9px}
- #militopoOrientationModes .mor-choice-symbol {width:100%;height:auto;aspect-ratio:1}
- #militopoOrientationModes .mor-choice-copy strong {font-size:clamp(20px,7vw,24px)}
- #militopoOrientationModes .mor-mode-brand h1 {font-size:clamp(23px,8vw,27px)}
-}
