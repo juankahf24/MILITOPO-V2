@@ -375,7 +375,7 @@
       clearTimeout(activationTimer);
       if(reloading)return;
       reloading=true;
-      const wait=reducedMotion()?0:Math.max(0,1150-(Date.now()-startedAt));
+      const wait=reducedMotion()?0:Math.max(0,3000-(Date.now()-startedAt));
       setTimeout(()=>{
         try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname}));}catch(_){}
         location.reload();
