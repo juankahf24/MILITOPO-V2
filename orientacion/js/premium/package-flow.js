@@ -41,6 +41,9 @@ async function download(){
   if(header?.courseFormat==="free"&&result.courseFormat!=="free")throw new Error("Actualiza getOrientationPackageRoster antes de imprimir el orden libre.");
   if((header?.courseFormat==="score"||result.courseFormat==="score")&&(!result.scoreRules||result.courseFormat!=="score"))throw new Error("Actualiza getOrientationPackageRoster antes de imprimir Score.");
   if(result.punchMethod==="classic"&&!Number.isInteger(result.scheduleVersion))throw Error("Actualiza getOrientationPackageRoster en Firebase para imprimir los turnos.");
+  if((header?.courseFormat==="mixed"||result.courseFormat==="mixed")&&
+      (result.courseFormat!=="mixed"||result.participants?.some(m=>!m.mixedBlocks?.length)))
+    throw Error("Faltan bloques mixtos. Comprueba el despliegue de getOrientationPackageRoster.");
   publishedDesign=result;
   roster=result.participants||[];if(!roster.length)throw new Error('No hay participantes confirmados.');
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;

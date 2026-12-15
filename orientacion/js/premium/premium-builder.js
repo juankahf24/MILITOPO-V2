@@ -255,7 +255,7 @@ function itineraryDesignProblem(id,s=snapshot()){
 function routesComplete(){const s=snapshot();return !pointDesignProblem(s)&&Array.from({length:routeTargetCount()},(_,i)=>routeDesignProblem(routeId(i+1),s)).every(x=>!x)}
 function lifecycleStatus(){return String(globalThis.MILITOPO_V2_EVENT_STATUS?.status||bridge()?.shell?.current?.().status||"draft").toLowerCase()}
 function lifecycleLabel(value=lifecycleStatus()){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA"})[String(value||"draft").toLowerCase()]||String(value||"").toUpperCase()}
-function preflightReady(){return !mixedMode()&&preflightItems().every(x=>x.ok)}
+function preflightReady(){return preflightItems().every(x=>x.ok)}
 
 function haversineMeters(a,b){const R=6371000,toRad=x=>x*Math.PI/180,la1=toRad(Number(a.lat)),la2=toRad(Number(b.lat)),dLa=toRad(Number(b.lat)-Number(a.lat)),dLo=toRad(Number(b.lon)-Number(a.lon));const h=Math.sin(dLa/2)**2+Math.cos(la1)*Math.cos(la2)*Math.sin(dLo/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(h)))}
 function pathMeters(points=[]){let total=0;for(let i=1;i<points.length;i++)total+=haversineMeters(points[i-1],points[i]);return total}
@@ -359,7 +359,7 @@ function footer(){
     else existing.insertAdjacentHTML("beforeend",`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`);
     return;
   }
-  body.insertAdjacentHTML("beforeend",`<div class="mpb-flow-actions" aria-label="Navegación del asistente">${back}${last&&mixedMode()?"":next}${save}${msg?`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`:""}</div>`);
+  body.insertAdjacentHTML("beforeend",`<div class="mpb-flow-actions" aria-label="Navegación del asistente">${back}${next}${save}${msg?`<div class="mpb-flow-blocker"><strong>FALTA PARA CONTINUAR</strong><span>${esc(msg)}</span></div>`:""}</div>`);
 }
 
 function field(id,label,type="text",value="",extra=""){return `<label class="mpb-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`}
@@ -373,9 +373,9 @@ function renderType(){return `<section class="mpb-step">${stepHead(1,"Competici�
       <option value="score" ${scoreMode()?"selected":""}>Score · por puntos</option>
       <option value="mixed" ${mixedMode()?"selected":""}>Mixta · por bloques</option>
     </select>
-    <small>${mixedMode()?"Combina tramos lineales y libres en cada recorrido. Todas las balizas son obligatorias. Solo diseño y guardado de borradores.":scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura el tiempo en el paso 4 y los puntos en el 6.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Visita las balizas en el orden asignado."}</small>
+    <small>${mixedMode()?"Combina tramos lineales y libres en cada recorrido. Todas las balizas son obligatorias. Fichaje con móvil por GPS o QR. Las pinzas estarán disponibles en la fase 8C.":scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura el tiempo en el paso 4 y los puntos en el 6.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Visita las balizas en el orden asignado."}</small>
   </label>
-  <label class="mpb-field"><span>MÉTODO DE FICHAJE</span><select id="mpbPunchMethod" ${printEditable()?"":"disabled"}><option value="mobile">Móvil · GPS o QR</option><option value="classic" ${state.draft.punchMethod==="classic"?"selected":""}>Clásico · pinzas y tarjeta</option></select><small>Con móvil, el GPS registra la proximidad y el QR sirve de respaldo. Con pinzas, el corredor perfora una tarjeta en cada baliza. Tras publicar, invita a los corredores y cierra las inscripciones. El paquete del organizador incluirá sus tarjetas. En Control de meta podrás registrar las horas y corregir las tarjetas impresas.</small></label>${state.mode==="create"&&hasRecoverableDraft()?`<button type="button" class="mpb-restore-local" data-mpb-restore-local>RECUPERAR BORRADOR LOCAL GUARDADO</button>`:""}</section>`}
+  <label class="mpb-field"><span>MÉTODO DE FICHAJE</span><select id="mpbPunchMethod" ${printEditable()?"":"disabled"}><option value="mobile">Móvil · GPS o QR</option><option value="classic" ${mixedMode()?"disabled":""} ${state.draft.punchMethod==="classic"?"selected":""}>Clásico · pinzas y tarjeta</option></select><small>Con móvil, el GPS registra la proximidad y el QR sirve de respaldo. Con pinzas, el corredor perfora una tarjeta en cada baliza. Tras publicar, invita a los corredores y cierra las inscripciones. El paquete del organizador incluirá sus tarjetas. En Control de meta podrás registrar las horas y corregir las tarjetas impresas.</small></label>${state.mode==="create"&&hasRecoverableDraft()?`<button type="button" class="mpb-restore-local" data-mpb-restore-local>RECUPERAR BORRADOR LOCAL GUARDADO</button>`:""}</section>`}
 function renderData(){return `<section class="mpb-step">${stepHead(2,"Dale identidad a la carrera","Nombre, descripción y capacidad prevista. Esta información acompañará al evento durante todo su ciclo.")}
   <div class="mpb-card mpb-form-card"><div class="mpb-form">${field("mpbName","NOMBRE DE LA CARRERA","text",state.draft.name,'maxlength="140" autocomplete="off" placeholder="Ej. Sierra Norte · Jornada 1"')}<label class="mpb-field mpb-field-wide"><span>DESCRIPCIÓN <em>OPCIONAL</em></span><textarea id="mpbDescription" maxlength="500" placeholder="Información breve para los participantes">${esc(state.draft.description)}</textarea></label>${field("mpbParticipants","PLAZAS PREVISTAS","number",state.draft.participantCount,'min="1" max="100" inputmode="numeric"')}</div></div>
   <div class="mpb-insight"><span>CONFIGURACIÓN ACTIVA</span><strong>${esc(formatLabel(state.draft))} · ${esc(punchLabel(state.draft))}</strong></div></section>`}
@@ -621,7 +621,7 @@ function routeOrderHtml(){
   if(freeOrder())return `<div class="mpb-route-order"><span class="is-fixed">${scoreMode()?scoreMax(state.routeDraftControls)+" pts":"ORDEN LIBRE"}</span>${state.routeDraftControls.slice().sort().map(id=>`<button type="button" data-mpb-route-control="${esc(id)}">${esc(id)}<i>×</i></button>`).join("")}</div>`;
   const per=controlsPerRoute();return `<div class="mpb-route-order"><span class="is-fixed">SALIDA</span>${Array.from({length:per},(_,i)=>{const id=state.routeDraftControls[i];return id?`<button type="button" data-mpb-route-control="${esc(id)}"><b>${i+1}</b>${esc(id)}<i>×</i></button>`:`<span class="is-empty"><b>${i+1}</b>CONTROL</span>`}).join("")}<span class="is-fixed ${state.routeDraftControls.length===per?"is-connected":"is-waiting"}">${state.routeDraftControls.length===per?"✓ LLEGADA":"○ LLEGADA PENDIENTE"}</span></div>`}
 function routeControlsHtml(){const controls=(snapshot()?.controls||[]).filter(pointPlaced).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));return `<div class="mpb-route-control-grid">${controls.map(p=>{const idx=state.routeDraftControls.indexOf(p.id);return `<button type="button" data-mpb-route-control="${esc(p.id)}" class="${idx>=0?"is-selected":""}"><span>${idx>=0?(freeOrder()?"✓":idx+1):"+"}</span><strong>${esc(p.id)}${scoreMode()?" · "+Number(scoreConfig().points[p.id])+" pts":""}</strong></button>`}).join("")}</div>`}
-function renderRoutesStep(){ensureRouteSelection();refreshMixed();const target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",mixedMode()?"Selecciona un bloque y toca sus balizas en el mapa o en la lista. Completa cada bloque antes de pasar al siguiente.":scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
+function renderRoutesStep(){ensureRouteSelection();refreshMixed();const target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",mixedMode()?"Selecciona un bloque y toca sus balizas en el mapa o en la lista. La línea discontinua une solo los tramos lineales.":scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
   <div class="mpb-route-layout"><aside class="mpb-route-panel mpb-card">
     <div class="mpb-route-config"><label><span>Nº DE RECORRIDOS</span><input id="mpbRouteCount" type="number" min="1" max="${Math.max(1,Math.min(30,Number(state.draft.participantCount)||1))}" value="${target}"></label><label><span>BALIZAS / RECORRIDO</span><input id="mpbControlsPerRoute" type="number" min="1" max="${Math.max(1,state.draft.controlCount)}" value="${per}"></label></div>
     <div class="mpb-section-label"><span>RECORRIDOS</span><small>${complete}/${target} completos</small></div>${routeListHtml()}
@@ -706,17 +706,11 @@ function refreshPublicationAvailability(){
   const note=state.root.querySelector("#mpbPublishAvailability");if(note)note.textContent=publicationAvailability(ready,editable);
 }
 function renderReview(){
-  if(mixedMode()){
-    const items=preflightItems();
-    return `<section class="mpb-step mpb-step-preflight">
-      ${stepHead(9,"Revisión de la carrera mixta","Puedes guardar el diseño como borrador. La publicación estará disponible cuando se habiliten los fichajes por bloques.","SOLO DISEÑO")}
-      <div class="mpb-preflight-list">${items.map(item=>`<article class="${item.ok?"is-ok":"is-pending"}"><span>${item.ok?"✓":"!"}</span><div><strong>${esc(item.label)}</strong><small>${esc(item.detail)}</small></div><button type="button" data-mpb-jump="${item.step}">REVISAR</button></article>`).join("")}</div>
-      ${mixedPreview()}</section>`;
-  }
   const printing=printPreflight(),items=preflightItems(),done=items.filter(x=>x.ok).length,pct=Math.round(done/items.length*100),all=done===items.length,status=lifecycleStatus(),published=status==="published",registrationClosed=Boolean(globalThis.MILITOPO_PACKAGE?.ready()),canPublish=["draft","prepared"].includes(status);return `<section class="mpb-step mpb-step-preflight">${stepHead(9,"Revisión final y publicación","MILITOPO comprueba el diseño completo. Publica la carrera cuando el diseño esté completo. El material se descarga desde Gestionar carrera después de cerrar participantes.","PREFLIGHT")}
   <div class="mpb-preflight-hero ${all?"is-ready":"is-pending"}"><div><span>PREPARACIÓN DE LA CARRERA</span><strong>${pct}% ${all?"LISTA":"COMPLETA"}</strong><p>${all?"El diseño está completo. Puedes publicar la carrera. El ZIP se habilitará en Gestionar carrera al cerrar participantes.":`${items.length-done} requisitos pendientes antes de publicar.`}</p></div><b>${pct}%</b></div>
   <div class="mpb-preflight-list">${items.map(x=>`<article class="${x.ok?"is-ok":"is-pending"}"><span>${x.ok?"✓":"!"}</span><div><strong>${esc(x.label)}</strong><small>${esc(x.detail)}</small></div>${x.ok?`<b>COMPLETO</b>`:`<button type="button" data-mpb-jump="${x.step}">CORREGIR →</button>`}</article>`).join("")}</div>
   <div class="mpb-card mpb-print-settings"><strong>IMPRESIÓN DEL PLANO</strong><p>${esc(printing.detail)}</p><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-print-review>${printing.ok?"REVISAR ENCUADRE":"AJUSTAR ENCUADRE"}</button></div>
+  ${mixedMode()?mixedPreview():""}
   <div class="mpb-preflight-actions">
     <article class="mpb-preflight-action-card is-publish"><div><small>ESTADO · ${esc(lifecycleLabel(status))}</small><strong>${published?"CARRERA PUBLICADA":"PUBLICAR CARRERA"}</strong><p>${published?(registrationClosed?(state.draft.punchMethod==="classic"?"Descarga las tarjetas de los participantes confirmados.":"Participantes cerrados. Descarga el ZIP y abre LIVE para iniciar la carrera."):"Las invitaciones ya están habilitadas."):"MILITOPO gestiona PREPARADO internamente; tú solo confirmas PUBLICAR una vez."}</p></div>${published?`<button type="button" data-mpb-registration-cta ${registrationClosed&&state.draft.punchMethod==="classic"?'data-mpb-download-package':registrationClosed?'data-mpb-open-live class="mpb-registration-start"':"data-mpb-open-participants"}>${registrationClosed?(state.draft.punchMethod==="classic"?"DESCARGAR TARJETAS":"▶ INICIAR CARRERA"):"INVITAR PARTICIPANTES →"}</button>`:`<button type="button" data-mpb-publish aria-disabled="${!all||!canPublish||state.publishing||!navigator.onLine}" aria-describedby="mpbPublishAvailability" ${all&&canPublish&&!state.publishing&&navigator.onLine?"":"disabled"}>${state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA"}</button><p id="mpbPublishAvailability" role="status" aria-live="polite">${esc(publicationAvailability(all,canPublish))}</p>`}</article>
   </div>
@@ -742,6 +736,7 @@ function syncInputs(){
 function validateStep(step=state.step){
   syncInputs();
 
+  if(step===0&&mixedMode()&&state.draft.punchMethod!=="mobile")return "Selecciona Móvil · GPS o QR para la carrera mixta.";
   if(scoreMode()&&(step===3||step===5)){const issue=scoreProblem(step);if(issue)return issue;}
   if(step===1&&state.draft.name.trim().length<3)return "Pon un nombre de al menos 3 caracteres.";
   if(step===2){if(printEditable() && (state.printAdjust || !state.draft.pdfPlanCenterManual))return "Guarda el encuadre del PDF en este paso.";if(!["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer))return "Selecciona el plano de la carrera.";if(state.draft.mapLayer==="custom"&&!activeCustomMap())return "Carga o selecciona un plano propio antes de continuar.";if(!state.draft.mapAreaConfirmed||!validWorkCenter())return "Fija la zona de trabajo tocando el mapa o usando tu ubicación."}
@@ -916,7 +911,17 @@ function renderRouteMapContent(){
   const snap=snapshot(),points=snap?.points||[],byId=new Map(points.map(p=>[p.id,p]));
   const ordered=["START",...state.routeDraftControls,...(state.routeDraftControls.length===controlsPerRoute()?["FINISH"]:[])].map(id=>byId.get(id)).filter(pointPlaced);
   const latlngs=ordered.map(p=>[Number(p.lat),Number(p.lon)]);
-  if(!freeOrder()&&latlngs.length>1){
+  if(mixedMode()){
+    const edges=globalThis.MilitopoMixed.edges(mixedEditor().blocks,state.routeDraftControls.length===controlsPerRoute());
+    const segments=edges.map(pair=>pair.map(id=>byId.get(id))).filter(pair=>pair.every(pointPlaced))
+      .map(pair=>pair.map(p=>[Number(p.lat),Number(p.lon)]));
+    if(segments.length){
+      state.routeLine=L.layerGroup().addTo(state.routeMap);
+      const opts={interactive:false,dashArray:"12 7",lineCap:"round"};
+      L.polyline(segments,{...opts,color:"#fff",weight:7,opacity:.88}).addTo(state.routeLine);
+      L.polyline(segments,{...opts,color:"#96126c",weight:4,opacity:1}).addTo(state.routeLine);
+    }
+  }else if(!freeOrder()&&latlngs.length>1){
     state.routeLine=L.polyline(latlngs,{weight:5,opacity:.96,color:"#d69b24",dashArray:"12 7",lineCap:"round",lineJoin:"round"}).addTo(state.routeMap);
   }
   (snap?.controls||[]).filter(pointPlaced).forEach(p=>{
@@ -1097,7 +1102,7 @@ async function offerFieldHelp(token){
   if(valid())await openField({uid:token.uid,id:token.eventId,name:token.draft.name,phase:"published",valid});
 }
 async function publishRace(){
-  if(mixedMode()){notify("Mixta solo admite borradores hasta habilitar el fichaje por bloques.");return}
+  if(mixedMode()&&state.draft.punchMethod!=="mobile"){notify("Elige GPS o QR para Mixta.");return}
   if(state.publishing)return;
   if(!preflightReady()){notify("Completa el Preflight antes de publicar.");return}
   if(!navigator.onLine){notify("Necesitas conexión para publicar la carrera.");return}
@@ -1311,6 +1316,7 @@ async function onInput(event){
   if(target?.id==="mpbCourseFormat" && printEditable()){
     const wasMixed=mixedMode();
     state.draft.courseFormat=["free","score","mixed"].includes(target.value)?target.value:"linear";
+    if(mixedMode())state.draft.punchMethod="mobile";
     if(wasMixed!==mixedMode()){
       loadRouteDraft(state.selectedRouteId);
     }
