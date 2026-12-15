@@ -117,13 +117,14 @@ function raceInvitation(event,url,info={}){
         "🕘 Inicio previsto · "+new Intl.DateTimeFormat("es-ES",{timeZone,timeStyle:"short"}).format(ms)+" h");
     }catch{}
   }
-  const free=["score","free"].includes(event.courseFormat);
+  const free=["score","free","mixed"].includes(event.courseFormat);
   const km=info.distance>0?Number(info.distance).toLocaleString("es-ES",{maximumFractionDigits:2})+" km":"";
-  lines.push("🗺️ "+(event.courseFormat==="score"?"Score":free?"Orden libre":"Recorrido lineal"),
+  lines.push("🗺️ "+(event.courseFormat==="mixed"?"Mixta por bloques":event.courseFormat==="score"?"Score":free?"Orden libre":"Recorrido lineal"),
     event.punchMethod==="classic"?"🎟️ Fichaje con pinzas clásicas":"📱 Fichaje por GPS o QR",
     "📏 Distancia media · "+(km|| (free?"Variable según el itinerario":"Sin datos")),
     "⛰️ Dificultad media · "+(info.level||(free?"Variable según el itinerario":"Sin datos")));
-  if(free&&(km||info.level))lines.push("Valores orientativos. Tú eliges el orden de las balizas.");
+  if(event.courseFormat==="mixed")lines.push("Completa los bloques en orden. Dentro de cada bloque libre, elige el orden de las balizas.");
+  else if(free&&(km||info.level))lines.push("Valores orientativos. Tú eliges el orden de las balizas.");
   const pdf=planUrl(event.eventId,info.plan);
   if(pdf)lines.push("","📄 *Descargar plano sin balizas y simbología general*",pdf);
   lines.push("","👉 *Inscríbete en MILITOPO*","Inicia sesión o crea tu cuenta y acepta la invitación.",url,"","¡Nos vemos en la salida!");
@@ -141,6 +142,7 @@ function statusLabel(row) {
   const status = String(row.status || "pending");
   if (status === "accepted") return "ACEPTADA";
   if (status === "revoked") return "REVOCADA";
+  if (status === "withdrawn") return "PLAZA CANCELADA POR EL CORREDOR";
   if (status === "declined") return "RECHAZADA POR EL CORREDOR";
   return "PENDIENTE";
 }
@@ -541,7 +543,7 @@ function renderList(rows) {
   }
   state.list.innerHTML = visible.map(row => {
     const status = String(row.status || "pending"), revoked = status === "revoked", accepted = status === "accepted", declined = status === "declined", url = invitationUrl(row.id);
-    const statusAt = declined ? row.declinedAt : accepted ? row.acceptedAt : revoked ? row.revokedAt : row.createdAt;
+    const statusAt = status==="withdrawn"?row.withdrawnAt:declined ? row.declinedAt : accepted ? row.acceptedAt : revoked ? row.revokedAt : row.createdAt;
     const pendingActions = status === "pending" ? `<div class="m2-invite-actions"><button type="button" data-whatsapp="${esc(row.id)}">WHATSAPP</button><button type="button" data-share="${esc(row.id)}">COMPARTIR</button><button type="button" data-copy-link="${esc(row.id)}">COPIAR ENLACE</button>${row.targetEmail ? `<button type="button" data-email="${esc(row.id)}">EMAIL</button>` : ""}<button type="button" data-revoke="${esc(row.id)}">REVOCAR</button></div>` : "";
     return `<article class="m2-invite-item ${revoked ? "m2-invite-revoked" : ""} ${accepted ? "m2-invite-accepted" : ""} ${declined ? "m2-invite-declined" : ""}">
       <div><div class="m2-invite-email">${esc(targetLabel(row))}</div><div class="m2-invite-meta"><span class="m2-invite-state" data-invitation-state="${esc(status)}">${esc(statusLabel(row))}</span><span>${esc(formatDate(statusAt))}</span></div>${status === "pending" ? `<div class="m2-invite-link">${esc(url)}</div>` : ""}</div>
