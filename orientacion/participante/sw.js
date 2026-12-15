@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.37";
+const BUILD_ID="2.1.38";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -24,8 +24,9 @@ const APP_SHELL=[
   "../../assets/transition/militopo-landscape.webp",
   // URL dinámica exacta utilizada por runner-history-v2.js.
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
-  "../css/orientation-modes.css?v=2.1.26",
-  "../js/premium/experience-picker.js?v=2.1.37",
+  "../css/orientation-modes.css?v=2.1.38",
+  "../js/premium/experience-picker.js?v=2.1.38",
+  "../assets/militopo-logo.png",
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
@@ -224,10 +225,9 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.37"?[
-    "Nuevos iconos para elegir entre Correr y Organizar.",
-    "Vista previa de cada recorrido antes de publicar.",
-    "Avisos de actualización con las novedades de cada versión."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.38"?[
+    "Nuevo diseño de «Elige tu experiencia» con el logo de MILITOPO y accesos a Correr y Organizar.",
+    "Paso 9 más sencillo, sin la vista previa del corredor."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
