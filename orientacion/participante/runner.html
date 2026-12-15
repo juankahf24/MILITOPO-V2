@@ -1,5 +1,40 @@
 <!DOCTYPE html><html data-militopo-theme="tactical-gold" lang="es"><head>
-<link rel="preload" as="style" href="../../css/tactical-gold.css?v=2.0.78" media="screen" fetchpriority="high"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"><title>MILITOPO</title><meta name="apple-mobile-web-app-capable" content="yes">
+<meta charset="UTF-8">
+<script>
+/* Mantén la misma pantalla durante la recarga solicitada por el usuario. */
+(()=>{
+  try{
+    const key="militopo.update.resume",mark=JSON.parse(sessionStorage.getItem(key));
+    if(!mark||mark.path!==location.pathname)return;
+    sessionStorage.removeItem(key);
+    const age=Date.now()-mark.time;
+    if(age<0||age>30000)return;
+    const html=document.documentElement,style=document.createElement("style");
+    style.textContent=`html.mp-update-hold{background:#07110b!important}
+    html.mp-update-hold::after{content:"Actualizando MILITOPO"!important;display:grid!important;place-items:center;position:fixed!important;inset:0!important;z-index:2147483647!important;
+    color:#f7eac8!important;font:650 19px system-ui!important;background:linear-gradient(#e8c674,#e8c674) center calc(50% + 34px)/148px 3px no-repeat #07110b!important;transition:opacity .42s ease}
+    html.mp-update-hold.mp-update-done::after{opacity:0!important;pointer-events:none}
+    @media(prefers-reduced-motion:reduce){html.mp-update-hold::after{transition:none}}`;
+    document.head.appendChild(style);html.classList.add("mp-update-hold");
+    let done=false;
+    const release=()=>{
+      if(done)return;
+      done=true;html.classList.add("mp-update-done");
+      setTimeout(()=>{html.classList.remove("mp-update-hold","mp-update-done");style.remove();},460);
+    };
+    const ready=()=>{
+      if(done)return;
+      if(globalThis.MILITOPO_TRANSITION?.active?.()||html.classList.contains("mp-cross-hold"))setTimeout(ready,100);
+      else requestAnimationFrame(()=>requestAnimationFrame(release));
+    };
+    addEventListener("load",()=>setTimeout(ready,260),{once:true});
+    addEventListener("pageshow",e=>{if(e.persisted)release();},{once:true});
+    setTimeout(release,9000);
+  }catch(_){}
+})();
+</script>
+
+<link rel="preload" as="style" href="../../css/tactical-gold.css?v=2.0.78" media="screen" fetchpriority="high"><meta name="viewport" content="width=device-width,initial-scale=1.0,viewport-fit=cover"><title>MILITOPO</title><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="MILITOPO"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png"><link rel="apple-touch-icon" href="icons/apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="icons/participante-192.png"><link rel="icon" type="image/png" sizes="512x512" href="icons/participante-512.png">
 <link rel="stylesheet" href="../../css/premium-transition.css?v=2.1.18">
 <script src="../../js/v2/ui/premium-transition.js?v=2.0.83"></script>
@@ -3581,5 +3616,5 @@ init();
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bind,{once:true});else bind();
 })();
 </script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.16" data-release="2.1.36" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.37" data-release="2.1.37" data-sw="./sw.js"></script>
 </body></html>

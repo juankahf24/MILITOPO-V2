@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.36";
+const BUILD_ID="2.1.37";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -25,7 +25,7 @@ const APP_SHELL=[
   // URL dinámica exacta utilizada por runner-history-v2.js.
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.1.26",
-  "../js/premium/experience-picker.js?v=2.0.82",
+  "../js/premium/experience-picker.js?v=2.1.37",
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
@@ -37,7 +37,7 @@ const APP_SHELL=[
   "../../js/v2/bootstrap.js?v=v2-f3a-runner-sessionfix-20260923",
   "../../js/v2/auth/roles.js",
 
-  "../../js/v2/ui/pwa-update.js?v=2.1.16",
+  "../../js/v2/ui/pwa-update.js?v=2.1.37",
   "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.24","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.1.28",
   "./runner-mode-switch.css?v=2.0.42",
@@ -224,7 +224,11 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,scope:"participante"});
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.37"?[
+    "Nuevos iconos para elegir entre Correr y Organizar.",
+    "Vista previa de cada recorrido antes de publicar.",
+    "Avisos de actualización con las novedades de cada versión."
+  ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
   }
