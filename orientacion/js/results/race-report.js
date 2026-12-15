@@ -96,6 +96,7 @@ function aggregate(rows,design,official,config){
       planned:format==="linear"?(meta?.routeDistanceKm??r.routeDistanceKm??def?.metrics.distanceKm):null,
       ascent:format==="linear"?(meta?.routePositiveM??r.routePositiveM??def?.metrics.positiveM):null});
     const course=courses.get(route);
+    if(format==="mixed"&&!course.blocks&&r.mixedBlocks?.length)course.blocks=r.mixedBlocks;
     course.people.push(person);
     const {marks,times}=evidence(r,ids,paper,score,outcome);
     for(const id of ids){
@@ -187,7 +188,7 @@ function routeList(d){
       ${!d.paper?metric("GPS medio",km(c.distance),c.gps+" con GPS"):metric("Tarjetas incorrectas",c.invalid)}
       ${d.score?metric("Puntos medios",scores.length?number(avg(scores)):"—"):""}
       ${metric("Incompletos",c.withdrawn+c.incomplete,c.withdrawn+" abandonos confirmados")}${metric("Sin salida",c.absent)}${metric("Incidencias",c.issues)}
-      </div>${diff}${note([...c.points].join(" · ")||"Sin balizas identificadas")}
+      </div>${diff}${c.blocks?.length?c.blocks.map((b,k)=>note("Bloque "+(k+1)+(b.type==="linear"?" · Lineal · "+b.controls.join(" → "):" · Libre · "+b.controls.join(", ")))).join(""):note([...c.points].join(" · ")||"Sin balizas identificadas")}
       ${c.people.map(p=>line(p.name,({finished:"Finalizado",invalid:"Tarjeta incorrecta",...labels})[p.outcome])).join("")}</div></details>`;
     }).join("");
 }
@@ -301,9 +302,10 @@ function detail(el,p,ctx){
 function draw(panel,tab,ctx){
   release();
   const d=aggregate(ctx.rows,ctx.design,ctx.official,ctx.config);
-  const mode=({score:"Score",free:"Orden libre",linear:"Lineal"})[d.format]||"Orientación";
+  const mode=({mixed:"Mixta",score:"Score",free:"Orden libre",linear:"Lineal"})[d.format]||"Orientación";
   const title=ctx.design.eventName||ctx.rows[0]?.eventName||"Carrera";
   panel.innerHTML=`<section class="a6"><header><small>${mode} · ${d.paper?"Pinzas":"Móvil"} · ${d.courses.length} recorridos</small><h2>${esc(title)}</h2></header>
+  ${d.format==="mixed"?note(d.paper?"Las marcas de la tarjeta no acreditan el orden de paso.":"Los parciales siguen los fichajes registrados. En los bloques libres el orden puede variar."):""}
   ${!d.total?note(ctx.error||"Sin resultados disponibles. Comprueba la conexión y la carrera seleccionada."):
     tab==="summary"?overview(d):tab==="controls"?pointList(d):tab==="courses"?routeList(d):comparisons(d,tab)}</section>`;
   if(d.total&&(tab==="segments"||tab==="splits"))return bindComparisons(panel,d,tab,ctx);
