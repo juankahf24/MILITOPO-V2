@@ -229,7 +229,7 @@
   <link rel="stylesheet" href="./runner-mode-switch.css?v=2.0.42">
 <link rel="stylesheet" href="../../css/tactical-gold.css?v=2.0.78" media="screen">
 <script defer src="../../js/v2/ui/tactical-gold.js?v=2.0.50"></script>
-<link rel="stylesheet" href="../css/orientation-modes.css?v=2.1.38">
+<link rel="stylesheet" href="../css/orientation-modes.css?v=2.1.39">
 <style>
 body.runner-choosing {padding:0}
 body.runner-organizing {overflow:hidden}
@@ -237,10 +237,73 @@ body.runner-organizing {overflow:hidden}
 #runnerOrganizerFrame[aria-hidden="true"] {opacity:0;pointer-events:none}
 body.runner-choosing > .runner-home {display:none}
 </style>
-<script src="../js/premium/experience-picker.js?v=2.1.38"></script>
+<script src="../js/premium/experience-picker.js?v=2.1.39"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.0.107">
 <link rel="stylesheet" href="../css/private-support.css?v=2.1.9">
+
+<style>
+@media(prefers-reduced-motion:no-preference){
+  html::view-transition-old(root){animation-duration:480ms;animation-timing-function:ease-in-out}
+}
+@layer fieldFinish{
+ html[data-militopo-theme] body .runner-home{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
+ html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs){
+   --cols:3;--accent:#f4d184;isolation:isolate;position:relative;
+   display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;
+   gap:0!important;padding:0!important;background:#101d15!important;
+   border:0!important;box-shadow:none!important;border-radius:15px!important;
+ }
+ html[data-militopo-theme] .runner-home nav.profile-tabs{--cols:2}
+ html[data-militopo-theme] .runner-home nav.runner-tabs{
+   position:fixed!important;inset:auto 0 0;z-index:90;width:min(100%,780px);box-sizing:border-box;margin:0 auto!important;
+   background:#0b160ff7!important;backdrop-filter:blur(16px);
+   padding:5px 0 calc(5px + env(safe-area-inset-bottom))!important;
+   border-radius:0!important;border-top:1px solid #e8cd8438!important;
+   box-shadow:0 -6px 24px #02090644!important;
+ }
+ html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button{
+   display:flex!important;align-items:center;justify-content:center;min-width:0!important;
+   min-height:46px!important;gap:4px!important;border:none!important;border-radius:14px!important;
+   background:transparent!important;box-shadow:none!important;color:#c1cbc0!important;
+   font:600 clamp(11px,3.2vw,14px)/1.2 system-ui,sans-serif!important;letter-spacing:0!important;
+   text-transform:none!important;padding:4px 1px!important;touch-action:manipulation;
+   transition:color .22s ease,transform .15s ease!important;-webkit-tap-highlight-color:transparent;
+ }
+ html[data-militopo-theme] .runner-home nav.runner-tabs>button{
+   flex-direction:column;min-height:56px!important;gap:6px!important;font-size:12px!important;
+ }
+ html[data-militopo-theme] .runner-home nav.runner-tabs button svg.runner-nav-art{
+   width:23px!important;height:23px!important;filter:none!important;stroke:currentColor!important;stroke-width:1.85!important;
+ }
+ html[data-militopo-theme] .runner-home nav.runner-tabs button .runner-tab-notice{top:3px;right:calc(50% - 23px)}
+ html[data-militopo-theme] .runner-home nav.race-tabs button span{
+   min-width:17px!important;padding:2px 3px!important;font-size:10px!important;
+   border-radius:12px!important;color:inherit!important;background:#f8eabd18!important;
+ }
+ html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button.is-active{color:var(--accent)!important}
+ html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)::before{
+   content:"";position:absolute;inset:0 auto 0 0;z-index:-1;pointer-events:none;
+   width:calc(100% / var(--cols));transform:translateX(calc(100% * var(--tab-index,0)));
+   transition:transform .32s cubic-bezier(.2,.8,.2,1);
+   background:linear-gradient(var(--accent),var(--accent)) center bottom / 60% 3px no-repeat;
+ }
+ html[data-militopo-theme] .runner-home nav.runner-tabs::before{
+   top:8px;height:31px;background:radial-gradient(circle at center, #f3cb7036,#f3cb7021) center/62px 31px no-repeat;
+   clip-path:inset(0 calc(50% - 31px) round 18px);
+ }
+ html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button:active{transform:scale(.93)!important}
+ html[data-militopo-theme] .runner-home nav button:focus-visible{outline:2px solid #ffdf97!important;outline-offset:-3px}
+ @media(max-width:390px){
+   html[data-militopo-theme] .runner-home nav.race-tabs button{flex-direction:column;gap:2px!important;min-height:54px!important}
+ }
+ @media(prefers-reduced-motion:reduce){
+   html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)::before,
+   html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button{transition:none!important}
+   html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button:active{transform:none!important}
+ }
+}
+</style>
 </head>
 <body>
 <script>window.MILITOPO_TRANSITION?.bootEntry("runner");</script>
@@ -258,15 +321,15 @@ body.runner-choosing > .runner-home {display:none}
 
     <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" id="rhHelp"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#659cf4"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1.25" fill="#fff"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry id="rhMessages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <nav class="runner-tabs" aria-label="MILITOPO">
-      <button type="button" class="is-active" data-runner-tab="home" aria-label="Inicio">
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></svg><span>INICIO</span>
+      <button type="button" class="is-active" data-runner-tab="home" aria-label="Inicio" aria-pressed="true">
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></svg><span>Inicio</span>
       </button>
-      <button type="button" data-runner-tab="races" aria-label="Mis carreras">
+      <button type="button" data-runner-tab="races" aria-label="Mis carreras" aria-pressed="false">
         <i class="runner-tab-notice" id="rhRaceNotice" hidden aria-label="Invitación nueva"></i>
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3m0 1c5-4 10 4 16 0v11c-6 4-11-4-16 0M9 4v5m5-3v5m5-5v5M5 10c5-4 9 4 14 0"/></svg><span>CARRERAS</span>
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3m0 1c5-4 10 4 16 0v11c-6 4-11-4-16 0M9 4v5m5-3v5m5-5v5M5 10c5-4 9 4 14 0"/></svg><span>Carreras</span>
       </button>
-      <button type="button" data-runner-tab="profile" aria-label="Mi perfil">
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></svg><span>PERFIL</span>
+      <button type="button" data-runner-tab="profile" aria-label="Mi perfil" aria-pressed="false">
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></svg><span>Perfil</span>
       </button>
     </nav>
 
@@ -297,9 +360,9 @@ body.runner-choosing > .runner-home {display:none}
         <div class="status" id="rhStatus" role="status">Preparando tus carreras…</div>
         <button class="btn primary" id="rhResumeRace" type="button" hidden>REANUDAR CARRERA</button>
         <nav class="race-tabs" aria-label="Carreras del corredor">
-          <button type="button" class="is-active" data-race-tab="active">ACTIVAS <span id="rhActiveCount">0</span></button>
-          <button type="button" data-race-tab="invites">INVITACIONES <span id="rhInviteCount">0</span></button>
-          <button type="button" data-race-tab="history">HISTÓRICO <span id="rhHistoryCount">0</span></button>
+          <button type="button" class="is-active" data-race-tab="active" aria-pressed="true">Activas <span id="rhActiveCount">0</span></button>
+          <button type="button" data-race-tab="invites" aria-pressed="false">Invitaciones <span id="rhInviteCount">0</span></button>
+          <button type="button" data-race-tab="history" aria-pressed="false">Histórico <span id="rhHistoryCount">0</span></button>
         </nav>
         <div class="race-panel is-active" data-race-panel="active"><div class="events" id="rhActiveEvents"></div></div>
         <div class="race-panel" data-race-panel="invites"><div class="events" id="rhInviteEvents"><div class="empty-card"><strong>Comprobando invitaciones…</strong><span>Sincronizando en tiempo real.</span></div></div></div>
@@ -333,8 +396,8 @@ body.runner-choosing > .runner-home {display:none}
         <div id="rhPersonalProfile"></div>
         <div class="profile-photo-status" id="rhPhotoStatus" role="status"></div>
         <nav class="profile-tabs" aria-label="Perfil del corredor">
-          <button type="button" class="is-active" data-profile-tab="summary">RESUMEN</button>
-          <button type="button" data-profile-tab="performance">RENDIMIENTO</button>
+          <button type="button" class="is-active" data-profile-tab="summary" aria-pressed="true">Resumen</button>
+          <button type="button" data-profile-tab="performance" aria-pressed="false">Rendimiento</button>
         </nav>
         <div class="profile-panel is-active" data-profile-panel="summary">
           <div class="profile-stats">
@@ -413,8 +476,8 @@ body.runner-choosing > .runner-home {display:none}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.36"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.39"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.37" data-release="2.1.38" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.39" data-sw="./sw.js"></script>
 </body>
 </html>

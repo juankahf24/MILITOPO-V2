@@ -181,6 +181,7 @@ function clearPickerRequest() {
 }
 
 function closeRunnerPicker() {
+  picker?.resetChoice();
   picker?.remove();
   picker = null;
   document.body.classList.remove("runner-choosing");
@@ -189,12 +190,13 @@ function closeRunnerPicker() {
 function openRunnerPicker(user = auth?.currentUser) {
   if (picker || !organizerUid || organizerUid !== auth?.currentUser?.uid || accountClosing) return;
   picker = window.createMilitopoExperiencePicker(mode => {
-    if (accountClosing) return;
+    if (accountClosing) return false;
     if (organizerUid !== auth?.currentUser?.uid) {
       location.replace("../");
       return;
     }
     if (mode === "runner") {
+      const source = picker;
       const reveal = async signal => {
         if (!runnerStarted) {
           const ready = await boot();
@@ -203,12 +205,19 @@ function openRunnerPicker(user = auth?.currentUser) {
             throw new Error("No se pudo preparar Correr. Vuelve a intentarlo.");
           runnerStarted = true;
         }
+        if (source !== picker || user.uid !== auth?.currentUser?.uid) return;
+        const shown = await source.revealChoice(signal, () => {
+          if (source !== picker || user.uid !== auth?.currentUser?.uid) return false;
+          document.body.classList.remove("runner-choosing");
+          window.scrollTo({top:0,behavior:"instant"});
+        });
+        if (!shown || source !== picker) return;
         closeRunnerPicker();
         clearPickerRequest();
         switchExperience.focus({preventScroll:true});
       };
       const button = picker.querySelector('[data-mor-choice="runner"]');
-      void globalThis.MILITOPO_TRANSITION.runInline(button, reveal).catch(reportPickerError);
+      void globalThis.MILITOPO_TRANSITION.runInline(button, reveal).then(ok=>{if(!ok)source.resetChoice()}).catch(reportPickerError);
     } else if (mode === "organizer") {
       openOrganizerFrame();
     }
@@ -229,6 +238,7 @@ function returnFromOrganizer() {
   organizerFrame = null;
   document.body.classList.remove("runner-organizing");
   if (picker) {
+    picker.resetChoice();
     picker.hidden = false;
     picker.inert = false;
     picker.querySelector('[data-mor-choice="organizer"]').focus({preventScroll:true});
@@ -261,11 +271,18 @@ function openOrganizerFrame(addHistory = true) {
         location.replace("../");
         return;
       }
+      const source=picker;
+      const shown=await source.revealChoice(null,()=>{
+        if (frame !== organizerFrame || source !== picker || auth?.currentUser?.uid !== organizerUid) return false;
+        frame.removeAttribute("aria-hidden");
+      });
+      if(frame !== organizerFrame)return;
+      if(!shown || source !== picker || auth?.currentUser?.uid !== organizerUid){fail();return}
       if (addHistory) history.pushState({...history.state, organizerFrame:true}, "");
       document.body.classList.add("runner-organizing");
       picker.hidden = true;
+      picker.resetChoice();
       frame.inert = false;
-      frame.removeAttribute("aria-hidden");
       frame.focus({preventScroll:true});
     } catch { fail(); }
     finally { clearTimeout(timer); }
@@ -288,6 +305,8 @@ window.MILITOPO_ORGANIZER_HOST = {
 };
 
 function reportPickerError(error) {
+  picker?.resetChoice();
+  if(picker)document.body.classList.add("runner-choosing");
   if (picker) picker.querySelector("[data-mor-error]").textContent = error.message;
 }
 
@@ -415,9 +434,14 @@ function updateInviteNotifications(){
  if(inviteTab)inviteTab.setAttribute("aria-label",inviteRows.length?`Invitaciones, ${inviteRows.length} pendiente${inviteRows.length===1?"":"s"}${unseen?`, ${unseen} nueva${unseen===1?"":"s"}`:""}`:"Invitaciones");
 }
 
+function markTab(button,selected){
+  button.classList.toggle("is-active",selected);
+  button.setAttribute("aria-pressed",String(selected));
+  if(selected)button.parentElement.style.setProperty("--tab-index",Array.prototype.indexOf.call(button.parentElement.children,button));
+}
 function setMainTab(tab){
   currentMainTab=["home","races","profile"].includes(tab)?tab:"home";
-  document.querySelectorAll("[data-runner-tab]").forEach(btn=>btn.classList.toggle("is-active",btn.dataset.runnerTab===currentMainTab));
+  document.querySelectorAll("[data-runner-tab]").forEach(btn=>markTab(btn,btn.dataset.runnerTab===currentMainTab));
   document.querySelectorAll("[data-runner-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.runnerPanel===currentMainTab));
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
   if(currentMainTab==="races"){markVisibleInvitesSeen();updateInviteNotifications();}
@@ -427,7 +451,7 @@ function setMainTab(tab){
 }
 function setRaceTab(tab){
   currentRaceTab=["active","invites","history"].includes(tab)?tab:"active";
-  document.querySelectorAll("[data-race-tab]").forEach(btn=>btn.classList.toggle("is-active",btn.dataset.raceTab===currentRaceTab));
+  document.querySelectorAll("[data-race-tab]").forEach(btn=>markTab(btn,btn.dataset.raceTab===currentRaceTab));
   document.querySelectorAll("[data-race-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.racePanel===currentRaceTab));
   if(currentRaceTab==="history")hydrateVisibleRanks();
   if(currentMainTab==="races"&&currentRaceTab==="invites"){markVisibleInvitesSeen();updateInviteNotifications();}
@@ -1360,7 +1384,7 @@ document.querySelectorAll("[data-runner-tab]").forEach(button=>button.addEventLi
 document.querySelectorAll("[data-go-tab]").forEach(button=>button.addEventListener("click",()=>setMainTab(button.dataset.goTab||"home")));
 document.querySelectorAll("[data-race-tab]").forEach(button=>button.addEventListener("click",()=>setRaceTab(button.dataset.raceTab)));
 els.profileHistoryBtn?.addEventListener("click",()=>{setMainTab("races");setRaceTab("history");});
-document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.profileTab||"summary";document.querySelectorAll("[data-profile-tab]").forEach(b=>b.classList.toggle("is-active",b===button));document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));if(tab==="performance")renderPerformance();else void refreshOrganizerSummary();}));
+document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.profileTab||"summary";document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b===button));document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));if(tab==="performance")renderPerformance();else void refreshOrganizerSummary();}));
 window.addEventListener("militopo:v2-race-participant",event=>{const detail=event?.detail||{},status=String(detail.status||detail.participant?.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);});
 window.addEventListener("militopo:v2-runner-race-closed",event=>{const detail=event?.detail||{},status=String(detail.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);setMainTab("home");});
 window.addEventListener("militopo:v2-runner-postrace-nav",event=>{const detail=event?.detail||{},eventId=String(detail.eventId||detail.event?.eventId||"");if(eventId)schedulePostRaceRefresh(eventId);setMainTab("races");setRaceTab("history");});
