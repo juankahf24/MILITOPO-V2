@@ -11,11 +11,16 @@ function proposal(h,r,ctx,control,input,check){
   const decision={mode,reason,at:null};
   if(mode==="reject")return {decision,patch:null};
   const ids=ctx.controls,i=ids.indexOf(control),format=h.courseFormat||"linear",score=format==="score";
-  check(i>=0&&["linear","score","free"].includes(format)&&format===(r.courseFormat||"linear"),"Comprueba la modalidad y el recorrido.");
+  check(i>=0&&["linear","score","free","mixed"].includes(format)&&format===(r.courseFormat||"linear"),"Comprueba la modalidad y el recorrido.");
   check(known(r.startedAtMs)&&known(r.finishedAtMs)&&r.finishedAtMs>r.startedAtMs&&
     r.durationMs===r.finishedAtMs-r.startedAtMs,"Falta un intervalo de tiempo verificable. Deja la solicitud abierta.");
   check(!r.trackReconcileLease?.until||r.trackReconcileLease.until<=Date.now(),"Hay una sincronización en curso. Reintenta más tarde.");
   const patch={resultRevision:(r.resultRevision||0)+1};
+  if(format==="mixed"){
+    patch.mixedBlocks=require("./mixed-course").resultBlocks(h,{...r,punchMethod:ctx.paper?"classic":"mobile"},ids);
+    check(patch.mixedBlocks,"Los bloques publicados no coinciden con el resultado. Revisa la asignación.");
+    if(ctx.paper)patch.orderVerified=false;
+  }
   let hits;
   if(ctx.paper){
     check(["ok","missing","wrong"].includes(mode),"Selecciona la marca observada en la tarjeta.","invalid-argument");
@@ -40,6 +45,19 @@ function proposal(h,r,ctx,control,input,check){
     check(at===null||known(at),"La hora no es válida.","invalid-argument");
     check(mode!=="time"||at&&at!==prev.passedAtMs,"Indica una hora corregida distinta de la anterior.");
     check(mode!=="missing"||at===null,"Una baliza sin fichaje no puede tener hora.");
+    if(format==="mixed"&&mode!=="missing"){
+      check(known(at),"En Mixta indica una hora verificable para comprobar el orden de paso.");
+      const index=new Map();
+      patch.mixedBlocks.forEach((b,k)=>b.controls.forEach((id,j)=>index.set(id,{k,n:b.type==="linear"?j:0})));
+      const here=index.get(control);
+      for(const p of passes){
+        if(p.checkpointId===control||!p.detected)continue;
+        const other=index.get(p.checkpointId);
+        const delta=other.k-here.k||other.n-here.n;
+        if(delta)check(known(p.passedAtMs)&&(delta<0?p.passedAtMs<at:p.passedAtMs>at),
+          "La hora no respeta el orden de los bloques o el tramo lineal. Comprueba "+p.checkpointId+".");
+      }
+    }
     if(at!==null){
       check(at>=r.startedAtMs&&at<=r.finishedAtMs,"La hora queda fuera de la carrera.");
       if(format==="linear")check(passes.every((p,j)=>j===i||!known(p.passedAtMs)||

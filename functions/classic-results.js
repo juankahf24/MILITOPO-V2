@@ -31,6 +31,7 @@ function officialResult(eventId,header,row,at){
     displayName:row.displayName,username:row.username,participantId:row.slot,routeId:row.route,
     courseFormat:row.courseFormat||"linear",score:row.courseFormat==="score"?require("./score").calculateScore(header.scoreRules,row.points,row.points.filter((_,i)=>row.marks[i]==="ok"),duration):null,
     routePoints:row.points,routeControlCount:row.points.length,punchMethod:"classic",classicOutcome:outcome,
+    ...(row.courseFormat==="mixed"?{mixedBlocks:row.mixedBlocks,orderVerified:false}:{}),
     classicMarks:row.marks,classicCardVersion:row.version,status,
     startedAtMs:row.start==null?null:row.start*1000,finishedAtMs:row.finish==null?null:row.finish*1000,
     durationMs:duration,officialDurationMs:outcome==="valid"?duration:null,penaltyMs:0,penalizedControlCount:0,

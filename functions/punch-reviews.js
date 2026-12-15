@@ -44,6 +44,11 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
     const pos=ctx.controls.indexOf(control),current=rows[pos];
     const ordered=(r.courseFormat||"linear")==="linear";
     const view={current,ordered,start:number(r.startedAtMs),finish:number(r.finishedAtMs),sync:r.syncWarning===true};
+    if(r.courseFormat==="mixed"){
+      const blocks=require("./mixed-course").resultBlocks(h,r,ctx.controls);
+      const k=blocks?.findIndex(b=>b.controls.includes(control));
+      if(k>=0)view.block={number:k+1,type:blocks[k].type,controls:blocks[k].controls};
+    }
     if(ctx.paper){
       const pin=list(h.classicPunchAssignments).find(a=>code(a.control)===control)?.pin;
       view.pin=pin?{id:String(pin.id||""),sample:!!pin.sample,holes:list(pin.holes).filter(p=>

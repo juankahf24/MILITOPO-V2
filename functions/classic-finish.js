@@ -17,15 +17,17 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
   function participant(member,header) {
     const courseFormat=header.courseFormat||"linear";
     const points=member.points.filter(id=>!["START","FINISH"].includes(id));
-    if(["score","free"].includes(courseFormat)){
+    const mixedBlocks=courseFormat==="mixed"?require("./mixed-course").blocksFor(header,member.routeId,points):null;
+    if(courseFormat==="mixed"&&!mixedBlocks)fail("failed-precondition","Los bloques no coinciden con la tarjeta de "+member.routeId+".");
+    if(["score","free","mixed"].includes(courseFormat)){
       const assigned=new Set((header.classicPunchAssignments||[]).map(item=>item.control));
       if(!points.length||points.length!==new Set(points).size||points.some(id=>!assigned.has(id))){
         fail("failed-precondition","Revisa las balizas y pinzas de "+member.routeId+".");
       }
-      points.sort();
+      if(!mixedBlocks)points.sort();
     }
     return {uid:member.uid, username:member.username, displayName:member.displayName, slot:member.participantId,
-      route:member.routeId, courseFormat,points,scoreRules:courseFormat==="score"?require("./score").routeRules(header.scoreRules,points):null};
+      route:member.routeId, courseFormat,points,...(mixedBlocks?{mixedBlocks}:{}),scoreRules:courseFormat==="score"?require("./score").routeRules(header.scoreRules,points):null};
   }
   function provisional(runner,record){
     if(runner.courseFormat!=="score"||record.start==null||record.finish==null||

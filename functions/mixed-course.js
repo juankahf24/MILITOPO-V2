@@ -42,7 +42,19 @@
     return {mixedBlock:s.index,mixedBlockCount:s.total,mixedType:finished?"done":s.type,
       nextControlId:finished||s.type==="free"?null:s.available[0]};
   }
-  const api=Object.freeze({blocksFor,edges,stage,summary});
+  // El diario móvil usa el orden de paso. En papel cada casilla conserva su índice.
+  function resultBlocks(header,result,ids){
+    const id=result.routeId||result.courseId;
+    const courses=header.publishedMixedCourses??header.mixedCourses??[{id,blocks:result.mixedBlocks}];
+    const raw=Array.isArray(courses)&&courses.find(c=>c?.id===id)?.blocks;
+    if(!Array.isArray(raw))return null;
+    const flat=raw.flatMap(b=>b?.controls);
+    const blocks=blocksFor({mixedCourses:courses},id,flat);
+    if(!blocks||!Array.isArray(ids)||ids.length!==flat.length||new Set(ids).size!==ids.length||
+      !ids.every((key,i)=>result.punchMethod==="classic"?flat[i]===key:flat.includes(key)))return null;
+    return blocks;
+  }
+  const api=Object.freeze({blocksFor,edges,stage,summary,resultBlocks});
   if(typeof module!=="undefined"&&module.exports)module.exports=api;
   else scope.MilitopoMixed=api;
 })(globalThis);

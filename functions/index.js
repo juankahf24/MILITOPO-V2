@@ -98,7 +98,6 @@ function publicationStructureVersion(value) {
 function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
   const errors = [];
   if(header?.courseFormat==="mixed"){
-    if(header.punchMethod!=="mobile")errors.push("Mixta requiere fichaje con móvil por GPS o QR.");
     if(!Array.isArray(header.mixedCourses)||header.mixedCourses.length!==courseSnaps.length)
       errors.push("El número de recorridos mixtos no coincide.");
   }
@@ -129,6 +128,23 @@ function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
   if (!points.has("START") || !points.has("FINISH") ||
       points.get("START")?.type !== "SALIDA" || points.get("FINISH")?.type !== "LLEGADA") {
     errors.push("Faltan START/FINISH o sus tipos son incorrectos.");
+  }
+  if(header?.courseFormat==="mixed"&&header.punchMethod==="classic"){
+    const assignments=Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[];
+    const pending=new Set([...points.keys()].filter(id=>id!=="START"&&id!=="FINISH"));
+    const marks=new Set();
+    for(const entry of assignments){
+      const holes=entry?.pin?.holes;
+      if(!pending.delete(entry?.control)||!entry.pin?.id||!Array.isArray(holes)||!holes.length||holes.length>100||
+        holes.some(h=>!Number.isFinite(h?.x)||!Number.isFinite(h?.y)||Math.abs(h.x)>12||Math.abs(h.y)>6)){
+        errors.push("Revisa las asignaciones de pinzas de Mixta.");break;
+      }
+      const x=Math.min(...holes.map(h=>h.x)),y=Math.min(...holes.map(h=>h.y));
+      const mark=holes.map(h=>[h.x-x,h.y-y].join(",")).sort().join(";");
+      if(marks.has(mark)){errors.push("Dos balizas comparten marca de pinza.");break;}
+      marks.add(mark);
+    }
+    if(pending.size)errors.push("Asigna una pinza a cada baliza de Mixta.");
   }
   const configuredControls = Number(header?.controlCount);
   if (Number.isSafeInteger(configuredControls) && configuredControls > 0 && points.size !== configuredControls + 2) {
@@ -1632,7 +1648,7 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
     routeNegativeM: normalizeRouteMetric(member.routeNegativeM ?? row.routeNegativeM),
     routeDifficulty: String(member.routeDifficulty || row.routeDifficulty || "").slice(0, 40) || null,
     routeControlCount: Math.max(0, Number(member.routeControlCount ?? row.routeControlCount ?? 0)),
-    courseFormat:eventData.courseFormat||"linear",routePoints:actualRoute,score:eventData.courseFormat==="score"?calculateScore(eventData.scoreRules,routePoints,visited,durationMs):null,
+    courseFormat:eventData.courseFormat||"linear",routePoints:actualRoute,...(eventData.courseFormat==="mixed"?{mixedBlocks:Mixed.resultBlocks(eventData,member,routePoints.filter(id=>!["START","FINISH"].includes(id)))}:{}),score:eventData.courseFormat==="score"?calculateScore(eventData.scoreRules,routePoints,visited,durationMs):null,
     controlAnalysisVersion: controlAnalysis.version,
     controlDetectionMethod: controlAnalysis.method,
     controlExpectedCount: controlAnalysis.expectedCount,
@@ -3133,10 +3149,12 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
       throw new HttpsError("permission-denied", "Este resultado no pertenece a tu cuenta.");
     }
 
+    const blocks=result.courseFormat==="mixed"?Mixed.resultBlocks(eventData,result,
+      (result.routePoints||[]).filter(id=>!["START","FINISH"].includes(id))):null;
     if(result.punchMethod==="classic"){
       const points=Array.isArray(result.routePoints)?result.routePoints:[];
       return {ok:true,event:{eventId,eventName:result.eventName,description:eventData.description||"",status:eventData.status},
-        result:{resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null,classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
+        result:{mixedBlocks:blocks,resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null,classicOutcome:result.classicOutcome,status:result.status,courseId:result.routeId,participantId:result.participantId,
           durationMs:result.durationMs,officialDurationMs:result.officialDurationMs,startedAtMs:result.startedAtMs,finishedAtMs:result.finishedAtMs,
           controlExpectedCount:points.length,controlDetectedCount:result.controlDetectedCount},
         controlPasses:points.map((checkpointId,i)=>({checkpointId,order:i+1,mark:result.classicMarks?.[i]||"pending"})),track:[]};
@@ -3318,7 +3336,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         participantCount: Math.max(0, Number(eventData.participantCount || 0))
       },
       result: {
-        resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null, runnerUid: uid,
+        mixedBlocks:blocks,resultRevision:result.resultRevision||0,courseFormat:result.courseFormat||"linear",score:result.score||null, runnerUid: uid,
         runId: String(result.runId || "").slice(0, 180),
         status: ["finished", "incomplete", "not_started"].includes(String(result.status || "")) ? String(result.status) : "not_started",
         startedAtMs: startedAtMs || null,
@@ -3539,7 +3557,7 @@ exports.getEventClassification = onCall({ enforceAppCheck: false, timeoutSeconds
         eventId,
         eventName: String(eventData.eventName || "Carrera de orientación").slice(0, 140),
         status: String(eventData.status || "").toLowerCase(),
-        courseFormat:eventData.courseFormat||"linear",provisional: !["finished","archived"].includes(eventData.status),
+        punchMethod:eventData.punchMethod||"mobile",courseFormat:eventData.courseFormat||"linear",provisional: !["finished","archived"].includes(eventData.status),
         resultsRevision:eventData.resultsRevision||0,legacyRanking:built.legacy,byRouteOnly:built.byRouteOnly
       },
       summary: counts,
@@ -3701,8 +3719,9 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
       const courseFormat=header.courseFormat||"linear";
       const grid=await paperGrid(tx,ref,header,confirmed,HttpsError);
       const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat,...grid.byUid.get(uid),
+        ...(courseFormat==="mixed"?{mixedBlocks:mixedBlocks(header,{routeId:material.routeId,routePoints:material.points})}:{}),
         scheduleZone:grid.zone,scheduleVersion:grid.version}));
-      return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+      return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="mixed"?5:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
     }
     const members=await tx.get(ref.collection("members"));
     return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,mixedBlocks:mixedBlocks(header,m),displayName:String(m.displayName||m.username||"")}})};
