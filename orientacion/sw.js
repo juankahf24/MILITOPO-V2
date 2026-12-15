@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.34";
+const BUILD_ID="2.1.35";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -7,6 +7,7 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 
 /* Rutas EXACTAS cargadas por orientacion/index.html y js/app.js. */
 const CORE_ASSETS=[
+  "./js/mixed-course.js?v=2.1.35",
   "../js/v2/data/punch-reviews.js?v=2.1.32",
   "../js/v2/data/result-labels.js?v=2.1.30",
   "./css/plan-mask.css?v=2.1.6",
@@ -47,15 +48,15 @@ const CORE_ASSETS=[
   "./css/premium-builder.css?v=2.1.18",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.31",
-  "./js/app.js?v=2.1.34",
-  "./js/premium/package-flow.js?v=2.1.25",
+  "./js/app.js?v=2.1.35",
+  "./js/premium/package-flow.js?v=2.1.35",
   "./js/ui/r1-shell.js?v=2.1.31",
   "./js/ui/r8-super-admin.js?v=2.1.8",
   "./js/ui/r2-map-workspace.js?v=2.0.78",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.34",
+  "./js/premium/premium-builder.js?v=2.1.35",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.24",
   "./css/classic-finish.css?v=2.1.11",
@@ -74,7 +75,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.34",
+  "./js/core/app-main.js?v=2.1.35",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.34",
   "./js/premium/field-store.js?v=2.1.19",
@@ -99,7 +100,7 @@ const CORE_ASSETS=[
   "../js/v2/auth/end-session.js",
   "../js/v2/auth/auth-ui.js?v=2.1.24",
   "../js/v2/auth/organizer-guard.js?v=v2-r5a1-runner-routing-20261005",
-  "../js/v2/data/invitations.js?v=2.1.24",
+  "../js/v2/data/invitations.js?v=2.1.35",
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=v2-f246-recuperacion-20261103",
@@ -108,7 +109,7 @@ const CORE_ASSETS=[
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/ui/observe-visible.js?v=2.0.86",
-  "../js/v2/live/organizer-monitor.js?v=2.1.23",
+  "../js/v2/live/organizer-monitor.js?v=2.1.35",
   "../js/v2/live/organizer-live-map.js?v=2.1.18",
   "../js/v2/data/event-results.js?v=2.1.32"
 ];
