@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.38";
+const BUILD_ID="2.1.39";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "../js/v2/ui/pwa-update.js?v=2.1.37",
+  "../js/v2/ui/pwa-update.js?v=2.1.39",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
   "./css/r1-shell.css?v=2.1.27",
@@ -44,8 +44,8 @@ const CORE_ASSETS=[
   "./css/r9o-final-polish.css?v=r9o-final-20261011",
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.1.26",
-  "./css/orientation-modes.css?v=2.1.38",
-  "./css/premium-builder.css?v=2.1.18",
+  "./css/orientation-modes.css?v=2.1.39",
+  "./css/premium-builder.css?v=2.1.39",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
   "./js/app.js?v=2.1.36",
@@ -56,7 +56,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.38",
+  "./js/premium/premium-builder.js?v=2.1.39",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
@@ -69,9 +69,9 @@ const CORE_ASSETS=[
   "./js/premium/premium-home.js?v=2.1.34",
   "./js/premium/start-grid.js?v=2.1.23",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
-  "./js/premium/experience-picker.js?v=2.1.38",
+  "./js/premium/experience-picker.js?v=2.1.39",
   "./assets/militopo-logo.png",
-  "./js/premium/orientation-modes.js?v=2.0.82",
+  "./js/premium/orientation-modes.js?v=2.1.39",
   "./assets/r1/militopo-compass-r2k.png?v=r2k-direct-logo-20261003",
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
@@ -231,9 +231,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.38"?[
-    "Nuevo diseño de «Elige tu experiencia» con el logo de MILITOPO y accesos a Correr y Organizar.",
-    "Paso 9 más sencillo, sin la vista previa del corredor."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.39"?[
+    "Transiciones más suaves al entrar en Correr y Organizar.",
+    "Nueva barra inferior y pestañas renovadas en Carreras y Perfil.",
+    "Asistente de nueve pasos con avisos que señalan qué falta para continuar."
   ]:[],scope:"orientacion"});
 });
 
