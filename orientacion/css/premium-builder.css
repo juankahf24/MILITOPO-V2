@@ -566,20 +566,23 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
  #militopoPremiumBuilder [data-mpb-next].is-locked b{color:#f5dc9b!important}
  #militopoPremiumBuilder [data-mpb-next].is-locked:active{border-color:#ffdc91!important}
  #militopoPremiumBuilder .mpb-progress{
-   display:flex!important;gap:5px!important;min-width:0!important;padding:4px!important;
-   background:#09160eab!important;border-radius:19px!important;scrollbar-width:none;
+   display:flex!important;gap:3px!important;min-width:0!important;padding:1px 3px!important;
+   background:linear-gradient(118deg,#383521d9,#122819da 53%,#122931df),
+     url("../../assets/tactical-gold/field-contours.webp") 46% 55%/380px auto,#0b1710!important;
+   border-radius:15px!important;scrollbar-width:none;
+   box-shadow:inset 0 1px #f4d18450,inset 0 -1px #f4d18428!important;
  }
  #militopoPremiumBuilder .mpb-progress button{
    flex:none!important;display:flex!important;align-items:center!important;gap:9px!important;
-   min-height:46px!important;min-width:0!important;border-radius:16px!important;
+   min-height:44px!important;min-width:0!important;border-radius:14px!important;position:relative;
    background:transparent!important;border:0!important;box-shadow:none!important;padding:7px 12px!important;
    transition:transform .15s ease,background-color .2s ease!important;touch-action:manipulation;
  }
- #militopoPremiumBuilder .mpb-progress button .mpb-progress-index{
-   flex:none;display:grid;place-items:center;width:26px!important;height:26px!important;
-   background:#28382a!important;color:#efe9d4!important;border:0!important;border-radius:50%!important;font-size:11px!important;
- }
- #militopoPremiumBuilder .mpb-progress button.is-done .mpb-progress-index{background:#234735!important;color:#bcf5c5!important}
+ #militopoPremiumBuilder .mpb-tab-art{width:21px!important;height:21px!important;flex:none;display:block;filter:drop-shadow(0 1px 2px #03090299)}
+ #militopoPremiumBuilder .mpb-progress .mpb-number{font-variant-numeric:tabular-nums;color:#c5ccbe!important;font-weight:550!important}
+ #militopoPremiumBuilder .mpb-progress .is-active .mpb-number{color:#ffe09a!important}
+ #militopoPremiumBuilder .mpb-progress .is-done .mpb-number{color:#94e5b3!important}
+ #militopoPremiumBuilder .mpb-progress .is-done .mpb-number::after{content:"✓";font-size:10px;padding-left:1px}
  #militopoPremiumBuilder .mpb-progress button.is-active{background:#f1d29321!important;box-shadow:inset 0 0 0 1px #e6bb6d70!important}
  #militopoPremiumBuilder .mpb-progress button.is-active .mpb-progress-index{background:#f2ce80!important;color:#142118!important}
  #militopoPremiumBuilder .mpb-progress button .mpb-progress-copy b{font:650 12px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;color:#d4dece!important;white-space:nowrap!important}
@@ -596,8 +599,12 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
  #militopoPremiumBuilder .mpb-guide strong{color:#ffd388!important;font-size:12px!important}
  @media(max-width:780px) and (orientation:portrait), (max-width:780px) and (min-height:651px){
    #militopoPremiumBuilder .mpb-shell{grid-template-columns:minmax(0,1fr)!important}
+   #militopoPremiumBuilder .mpb-rail{
+     grid-template-rows:auto!important;gap:0!important;
+     padding:max(4px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) 4px max(8px,env(safe-area-inset-left))!important;
+   }
    #militopoPremiumBuilder .mpb-progress{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;max-width:100%;width:100%;box-sizing:border-box}
-   #militopoPremiumBuilder .mpb-progress button{width:auto!important;gap:7px!important;padding:7px 10px!important}
+   #militopoPremiumBuilder .mpb-progress button{width:auto!important;gap:5px!important;padding:3px 9px!important}
    #militopoPremiumBuilder .mpb-progress button .mpb-progress-copy small{display:none!important}
  }
  @media(prefers-reduced-motion:reduce){
