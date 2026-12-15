@@ -110,7 +110,7 @@
         ? `${pageName} · activa${orientation?" ↻":""}`
         : `${pageName} · caché ${versionName(buildId)} · recarga pendiente`);
     } else if (event.source === registration?.waiting && notice && !requested) {
-      notice.firstElementChild.textContent = `Disponible MILITOPO ${versionName(buildId)}`;
+      if(notice.worker===event.source)notice.details(buildId,event.data.news);
     }
   });
   const root = location.pathname.includes("/MILITOPO-V2/")
@@ -137,6 +137,7 @@
     return node.getClientRects().length>0;
   }
   function accountScreenReady() {
+    if(document.visibilityState==="hidden"||document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]'))return false;
     if(manual&&orientation)return true;
     if(!globalThis.MILITOPO_V2_AUTH?.uid)return false;
     if(visible(document.getElementById("militopoV2AuthOverlay"))||visible(document.getElementById("militopoOrientationModes")))return false;
@@ -147,7 +148,12 @@
     const organizer=document.getElementById("militopoPremiumHome");
     return Boolean(organizer?.classList.contains("is-open")&&visible(organizer.querySelector("header")));
   }
-  function clearNotice() { manual=false;notice?.remove(); notice = null; }
+  function clearNotice(animated=false) {
+    if(requested)return;
+    manual=false;
+    const old=notice;notice=null;
+    old?.close(animated===true);
+  }
   async function checkManually(){
     if(checking||requested)return;
     checking=true;
@@ -182,8 +188,8 @@
     finally{checking=false;manualTimeout=setTimeout(requestActiveVersion,6500);if(!notice)manual=false;}
   }
   function refreshNotice(){
-    if(noticeFrame || (!notice && !hasWaitingUpdate()))return;
-    noticeFrame=requestAnimationFrame(()=>{noticeFrame=0;if(!accountScreenReady())clearNotice();else void showIfWaiting();});
+    if(requested || noticeFrame || (!notice && !hasWaitingUpdate()))return;
+    noticeFrame=requestAnimationFrame(()=>{noticeFrame=0;if(!accountScreenReady()||notice&&notice.worker!==registration?.waiting)clearNotice();else void showIfWaiting();});
   }
   const accountObserver=new MutationObserver(refreshNotice);
   function hasWaitingUpdate() {
@@ -200,39 +206,148 @@
   window.addEventListener("militopo:v2-auth-ready",refreshNotice);
   window.addEventListener("militopo:account-screen-ready",refreshNotice);
   window.addEventListener("militopo:v2-auth-signed-out",clearNotice);
+  function createUpdatePanel(){
+    const node=document.createElement("dialog");
+    node.id="militopo-version-notice";
+    node.setAttribute("aria-label","Actualización de MILITOPO");
+    const shell=document.createElement("div");
+    node.appendChild(shell);
+    const ui=shell.attachShadow({mode:"open"});
+    ui.innerHTML=`<style>
+      :host{display:block;color-scheme:dark;font:400 16px/1.45 system-ui,-apple-system,sans-serif;letter-spacing:normal;text-transform:none;text-align:left;color:#faf6e9}
+      *{box-sizing:border-box}
+      .veil{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;overscroll-behavior:contain;
+        padding:max(16px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+        background:#020904bc;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);animation:veil .32s ease;transition:opacity .24s,background .45s}
+      .card{position:relative;isolation:isolate;overflow:hidden;width:min(100%,428px);margin:auto;
+        border:1px solid #cfb57177;border-radius:28px;background:linear-gradient(148deg,#223626,#101c14 62%);
+        box-shadow:0 22px 80px #0009,inset 0 1px #fff1;padding:clamp(20px,6.4vw,32px);
+        animation:arrive .56s cubic-bezier(.16,.88,.25,1);transition:opacity .25s,transform .33s}
+      .terrain{position:absolute;z-index:-1;top:-44px;right:-78px;width:284px;opacity:.22;mask-image:linear-gradient(225deg,#000 20%,transparent 72%)}
+      .top{display:flex;align-items:center;gap:12px;color:#edce82;font-weight:800;font-size:11px;letter-spacing:1.9px}
+      .top svg{width:44px;height:44px;flex:none}
+      .version{font-weight:600;letter-spacing:.3px;color:#f6dfa6;font-size:12px}
+      h2{color:#fff9eb;margin:22px 0 8px;line-height:1.11;font-weight:730;font-size:clamp(26px,7vw,34px);letter-spacing:-1px;text-wrap:balance}
+      p{margin:0;color:#cbd6c7;font-size:15px}
+      ul{list-style:none;padding:0;margin:20px 0 22px;border-top:1px solid #ffffff20}
+      li{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #ffffff18;font-size:14px;color:#f2f2e7}
+      li:before{content:"";flex:none;width:7px;height:7px;border:1.5px solid #e6c273;transform:rotate(45deg);margin:0 3px;background:#d6ad501f}
+      button{font:680 16px system-ui;cursor:pointer;width:100%;border:0;border-radius:15px;min-height:51px;display:flex;justify-content:center;align-items:center;gap:10px;transition:transform .16s}
+      button:active{transform:scale(.977)}button:focus-visible{outline:3px solid ivory;outline-offset:3px}
+      button:disabled{cursor:wait}#install{background:linear-gradient(110deg,#f6dfa6,#e7b750);color:#152014;box-shadow:inset 0 1px #fff6}
+      #later{margin-top:9px;color:#e3e7dd;background:#ffffff06;border:1px solid #cad7b935;font-size:15px}
+      #problem:not(:empty){font-size:14px;color:#ffce94;margin:0 0 16px}
+      .progress{position:fixed;inset:0;display:grid;place-items:center;opacity:0;pointer-events:none;transition:opacity .32s}
+      .progress b{font:650 19px system-ui;color:#f7eac8}
+      .bar{position:absolute;top:calc(50% + 33px);width:148px;height:3px;border-radius:4px;overflow:hidden;background:#d5b86b33}
+      .bar:after{content:"";display:block;width:50%;height:100%;background:#e8c674;border-radius:4px;animation:sweep 1.15s ease-in-out infinite alternate}
+      .busy{background:#07110b;overflow:hidden}
+      .busy .card,.leaving .card{animation:none;opacity:0;transform:translateY(-15px) scale(.98);pointer-events:none}
+      .busy .progress{opacity:1;transition-delay:.21s}
+      .leaving{animation:none;opacity:0}
+      @keyframes veil{from{opacity:0}}
+      @keyframes arrive{from{opacity:0;transform:translateY(-54px) scale(.975)}to{opacity:1;transform:none}}
+      @keyframes sweep{from{transform:translateX(0)}to{transform:translateX(100%)}}
+      @media(max-height:560px){.card{padding:18px}h2{font-size:24px;margin-top:12px}ul{margin:12px 0}li{padding:8px 0}}
+      @media(prefers-reduced-motion:reduce){*,.busy .progress,.bar:after{transition:none!important;animation:none!important;transform:none!important}.bar:after{width:100%}}
+    </style>
+    <div class="veil">
+      <section class="card">
+        <svg class="terrain" viewBox="0 0 260 240" fill="none" stroke="#dcbe71" aria-hidden="true">
+          ${Array.from({length:15},(_,i)=>`<path transform="translate(${i*6} ${-i*6})" d="M-20 142C45 174 32 68 111 74S163 169 210 166 232 106 284 96"/>`).join("")}
+        </svg>
+        <div class="top">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="24" cy="24" r="22" fill="#141f14" stroke-width="1"/><path d="M24 32V13m-8 8 8-8 8 8M15 35h18"/>
+          </svg>
+          <div>MILITOPO<div class="version">Nueva versión</div></div>
+        </div>
+        <h2>Actualización disponible</h2>
+        <p>Estas son las novedades que te esperan.</p>
+        <ul></ul>
+        <p id="problem" role="alert"></p>
+        <button type="button" id="install">Actualizar <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg></button>
+        <button type="button" id="later">Más tarde</button>
+      </section>
+      <div class="progress" role="status" aria-live="polite"><b></b><span class="bar"></span></div>
+    </div>`;
+    const find=q=>ui.querySelector(q);
+    const veil=find(".veil"),button=find("#install"),later=find("#later"),err=find("#problem");
+    const details=(version,news)=>{
+      find(".version").textContent=version?"Nueva versión · "+versionName(version):"Nueva versión";
+      const items=Array.isArray(news)?news.filter(v=>typeof v==="string"&&v.trim()).slice(0,3):[];
+      find("ul").replaceChildren(...(items.length?items:["La nueva versión ya se ha descargado. Puedes activarla ahora o continuar y hacerlo más tarde."]).map(value=>{
+        const item=document.createElement("li");item.textContent=value;return item;
+      }));
+      find("p").textContent=items.length?"Estas son las novedades que te esperan.":"Hay una nueva versión de MILITOPO.";
+    };
+    details();
+    node.style.cssText="position:fixed;inset:0;margin:auto;padding:0;border:0;width:100%;height:100%;max-width:none;max-height:none;background:transparent;color:inherit;overflow:hidden;z-index:2147483647";
+    const style=document.createElement("style");
+    style.textContent="#militopo-version-notice::backdrop{background:transparent}html:has(#militopo-version-notice[open]){overflow:hidden}";
+    node.appendChild(style);
+    const previous=document.activeElement;
+    const panel={node,button,later,details,open(){
+      document.body.appendChild(node);
+      if(node.showModal)node.showModal();else node.setAttribute("open","");
+      later.focus({preventScroll:true});
+    },busy(value,message=""){
+      button.disabled=later.disabled=value;
+      if(value)veil.scrollTop=0;
+      veil.classList.toggle("busy",value);
+      find(".card").inert=value;
+      find(".progress b").textContent=value?"Actualizando MILITOPO":"";
+      err.textContent=message;
+      if(!value)later.focus({preventScroll:true});
+    },close(animated){
+      const finish=()=>{node.close?.();node.remove();if(previous?.isConnected)previous.focus?.({preventScroll:true});};
+      if(!animated||reducedMotion())return finish();
+      veil.classList.add("leaving");
+      setTimeout(finish,260);
+    }};
+    return panel;
+  }
+  function reducedMotion(){return window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;}
+  let reloading=false,startedAt=0;
   async function showIfWaiting() {
-    if (!hasWaitingUpdate() || requested || notice || !navigator.onLine || !accountScreenReady()) return;
-    if (await hasActiveRace() || !accountScreenReady() || !registration?.waiting || registration.waiting===dismissedWorker || requested || notice || !navigator.onLine) return;
-    notice = document.createElement("aside");
-    notice.id = "militopo-version-notice";
-    notice.setAttribute("role", "status");
-    notice.setAttribute("aria-label", "Actualización de MILITOPO disponible");
-    Object.assign(notice.style, {position:"fixed",left:"12px",right:"12px",bottom:"calc(14px + env(safe-area-inset-bottom, 0px))",zIndex:"2147483646",maxWidth:"460px",margin:"0 auto",background:"#14241b",color:"#f4f3e9",border:"1px solid #72866c",borderRadius:"14px",boxShadow:"0 8px 32px #0008",padding:"12px",font:"600 13px system-ui,sans-serif",display:"flex",alignItems:"center",gap:"10px"});
-    const label = document.createElement("span"); label.textContent = "Nueva versión disponible"; label.style.flex = "1";
-    const button = document.createElement("button"); button.type = "button"; button.textContent = "Actualizar";
-    Object.assign(button.style, {background:"#eaf1d9",color:"#102015",border:0,borderRadius:"9px",padding:"10px",font:"700 13px system-ui"});
-    const later = document.createElement("button"); later.type = "button"; later.textContent = "Ahora no";
-    Object.assign(later.style, {background:"transparent",color:"#cbd7c7",border:0,font:"12px system-ui"});
-    later.addEventListener("click",()=>{dismissedWorker=registration?.waiting;clearNotice();watchAccountIfUpdating();});
-    button.addEventListener("click", async () => {
-      button.disabled = true;
-      if (await hasActiveRace()) { label.textContent = "Actualización aplazada hasta terminar la carrera"; button.disabled = false; return; }
-      const worker = registration?.waiting;
-      if (!worker) { clearNotice(); return; }
-      requested = true;
-      label.textContent = "Activando nueva versión…";
-      function restoreButton() {
-        requested = false;
-        label.textContent = "Actualización pendiente. Vuelve a intentarlo.";
-        button.disabled = false;
+    if(!hasWaitingUpdate()||requested||notice||!navigator.onLine||!accountScreenReady())return;
+    if(!manual&&document.querySelector("dialog[open]"))return;
+    if(await hasActiveRace()||!accountScreenReady()||!hasWaitingUpdate()||requested||notice||!navigator.onLine)return;
+    const worker=registration.waiting;
+    const panel=notice=createUpdatePanel();
+    panel.worker=worker;
+    function later(){
+      if(requested||panel!==notice)return;
+      dismissedWorker=worker;
+      clearNotice(true);
+      watchAccountIfUpdating();
+    }
+    panel.node.addEventListener("cancel",e=>{e.preventDefault();later();});
+    panel.later.addEventListener("click",later);
+    panel.button.addEventListener("click",async()=>{
+      if(requested||notice!==panel||panel.button.disabled)return;
+      panel.button.disabled=true;
+      const active=await hasActiveRace();
+      if(notice!==panel)return;
+      if(active||!accountScreenReady()){clearNotice();showVersion("Actualización aplazada");return;}
+      if(!navigator.onLine){panel.busy(false,"Sin conexión. Vuelve a intentarlo cuando tengas cobertura.");return;}
+      if(registration.waiting!==worker){clearNotice();void showIfWaiting();return;}
+      requested=true;
+      startedAt=Date.now();
+      panel.busy(true);
+      function retry(){
+        if(reloading||notice!==panel)return;
+        requested=false;
+        panel.busy(false,"La actualización sigue pendiente. Puedes volver a intentarlo.");
       }
-      try {
+      try{
+        activationTimer=setTimeout(retry,12000);
         worker.postMessage({type:"MILITOPO_ACTIVATE_UPDATE"});
-        activationTimer = setTimeout(restoreButton, 12000);
-      } catch (_) { restoreButton(); }
+      }catch(_){clearTimeout(activationTimer);retry();}
     });
-    notice.append(label,button,later); document.body.appendChild(notice);
-    try { registration.waiting.postMessage({type:"MILITOPO_GET_SW_VERSION"}); } catch (_) {}
+    // Pedir primero los textos al SW en espera. Si es antiguo, conservar el aviso genérico.
+    try{worker.postMessage({type:"MILITOPO_GET_SW_VERSION"});}catch(_){}
+    panel.open();
   }
   function watch(reg) {
     if (!reg) return;
@@ -258,7 +373,13 @@
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (requested && navigator.serviceWorker.controller?.scriptURL === workerUrl) {
       clearTimeout(activationTimer);
-      location.reload();
+      if(reloading)return;
+      reloading=true;
+      const wait=reducedMotion()?0:Math.max(0,1150-(Date.now()-startedAt));
+      setTimeout(()=>{
+        try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname}));}catch(_){}
+        location.reload();
+      },wait);
       return;
     }
     if (!registration?.waiting) clearNotice();
@@ -272,6 +393,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState !== "visible") return;
     requestActiveVersion();
+    refreshNotice();
     if (!navigator.onLine || Date.now() - lastForegroundCheck < 60000) return;
     lastForegroundCheck = Date.now();
     hasActiveRace().then(active => {
