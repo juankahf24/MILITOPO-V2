@@ -219,7 +219,7 @@ function openRunnerPicker(user = auth?.currentUser) {
       const button = picker.querySelector('[data-mor-choice="runner"]');
       void globalThis.MILITOPO_TRANSITION.runInline(button, reveal).then(ok=>{if(!ok)source.resetChoice()}).catch(reportPickerError);
     } else if (mode === "organizer") {
-      openOrganizerFrame();
+      void enterOrganizer(picker, user.uid).catch(reportPickerError);
     }
   });
   picker.querySelector("[data-mor-user]").textContent = profile?.displayName || user?.displayName || "";
@@ -230,79 +230,43 @@ function openRunnerPicker(user = auth?.currentUser) {
   picker.querySelector("[data-mor-choice]").focus({preventScroll:true});
 }
 
-// Keep the outer PWA viewport stationary while the independent organizer app boots.
-let organizerFrame = null;
-function returnFromOrganizer() {
-  if (!organizerFrame) return;
-  organizerFrame.remove();
-  organizerFrame = null;
-  document.body.classList.remove("runner-organizing");
-  if (picker) {
-    picker.resetChoice();
-    picker.hidden = false;
-    picker.inert = false;
-    picker.querySelector('[data-mor-choice="organizer"]').focus({preventScroll:true});
+// Usar la misma navegación de primer nivel que en el regreso a Corredor.
+// El centro comprueba la sesión y el rol en su propio documento.
+async function enterOrganizer(source, uid) {
+  if (!await source.waitForChoice() || source !== picker) return;
+  if (accountClosing || !uid || uid !== auth?.currentUser?.uid || uid !== organizerUid) {
+    source.resetChoice();
+    if (!accountClosing) location.replace("../");
+    return;
   }
-}
-
-function openOrganizerFrame(addHistory = true) {
-  if (organizerFrame || !picker) return;
-  const frame = document.createElement("iframe");
-  organizerFrame = frame;
-  frame.id = "runnerOrganizerFrame";
-  frame.title = "Centro de carreras";
-  frame.inert = true;
-  frame.setAttribute("aria-hidden", "true");
-  picker.inert = true;
-  const fail = () => {
-    if (organizerFrame !== frame) return;
-    returnFromOrganizer();
-    reportPickerError(new Error("No se pudo abrir Organizar. Vuelve a intentarlo."));
-  };
-  const timer = setTimeout(fail, 35000);
-  frame.addEventListener("load", async () => {
-    try {
-      const entry = frame.contentWindow.MILITOPO_ORGANIZER_ENTRY;
-      if (!entry) throw new Error();
-      const result = await entry;
-      if (frame !== organizerFrame) return;
-      if (!result?.ok) throw new Error();
-      if (auth?.currentUser?.uid !== organizerUid) {
-        location.replace("../");
-        return;
-      }
-      const source=picker;
-      const shown=await source.revealChoice(null,()=>{
-        if (frame !== organizerFrame || source !== picker || auth?.currentUser?.uid !== organizerUid) return false;
-        frame.removeAttribute("aria-hidden");
-      });
-      if(frame !== organizerFrame)return;
-      if(!shown || source !== picker || auth?.currentUser?.uid !== organizerUid){fail();return}
-      if (addHistory) history.pushState({...history.state, organizerFrame:true}, "");
-      document.body.classList.add("runner-organizing");
-      picker.hidden = true;
-      picker.resetChoice();
-      frame.inert = false;
-      frame.focus({preventScroll:true});
-    } catch { fail(); }
-    finally { clearTimeout(timer); }
-  }, {once:true});
-  frame.src = "../?militopo_mode=organizer";
-  document.body.append(frame);
-}
-
-window.addEventListener("popstate", () => {
-  if (organizerFrame && !history.state?.organizerFrame) returnFromOrganizer();
-  else if (!organizerFrame && picker && history.state?.organizerFrame) openOrganizerFrame(false);
-});
-window.MILITOPO_ORGANIZER_HOST = {
-  leave(source) {
-    if (!organizerFrame || source !== organizerFrame.contentWindow) return false;
-    returnFromOrganizer();
-    if (history.state?.organizerFrame) history.back();
-    return true;
+  if (document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']")) {
+    throw new Error("Finaliza tu carrera antes de cambiar de modo para mantener el seguimiento GPS.");
   }
-};
+  const button = source.querySelector('[data-mor-choice="organizer"]');
+  const target = new URL("../?militopo_mode=organizer", location.href);
+  const transition = globalThis.MILITOPO_TRANSITION;
+  if (!transition?.navigate) {
+    location.assign(target.href);
+    return;
+  }
+  const started = await transition.navigate(target.href, {button});
+  if (!started) throw new Error("Hay otra transición en curso. Espera un momento y vuelve a pulsar Organizar.");
+  // Si el navegador cancela la navegación, el controlador desbloquea el botón.
+  // Restablecer también el indicador «Preparando…» en ese caso.
+  const watcher = new MutationObserver(() => {
+    if (button.disabled) return;
+    disconnect();
+    if (picker === source && source.dataset.entering === "organizer") {
+      reportPickerError(new Error("La carga se ha interrumpido. Comprueba la conexión y pulsa Organizar de nuevo."));
+    }
+  });
+  function disconnect() {
+    watcher.disconnect();
+    window.removeEventListener("pagehide",disconnect);
+  }
+  watcher.observe(button,{attributes:true,attributeFilter:["disabled"]});
+  window.addEventListener("pagehide",disconnect,{once:true});
+}
 
 function reportPickerError(error) {
   picker?.resetChoice();

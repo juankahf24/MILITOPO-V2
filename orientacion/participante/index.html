@@ -232,12 +232,10 @@
 <link rel="stylesheet" href="../css/orientation-modes.css?v=2.1.39">
 <style>
 body.runner-choosing {padding:0}
-body.runner-organizing {overflow:hidden}
-#runnerOrganizerFrame {position:fixed;inset:0;width:100%;height:var(--mp-viewport-height,100%);border:0;margin:0;background:#07110b;z-index:1000001}
-#runnerOrganizerFrame[aria-hidden="true"] {opacity:0;pointer-events:none}
 body.runner-choosing > .runner-home {display:none}
 </style>
 <script src="../js/premium/experience-picker.js?v=2.1.39"></script>
+<script defer src="../js/premium/navigation-feedback.js?v=2.1.40"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.0.107">
 <link rel="stylesheet" href="../css/private-support.css?v=2.1.9">
@@ -247,7 +245,7 @@ body.runner-choosing > .runner-home {display:none}
   html::view-transition-old(root){animation-duration:480ms;animation-timing-function:ease-in-out}
 }
 @layer fieldFinish{
- html[data-militopo-theme] body .runner-home{padding-bottom:calc(80px + env(safe-area-inset-bottom))!important}
+ html[data-militopo-theme] body .runner-home{padding-bottom:calc(59px + env(safe-area-inset-bottom))!important}
  html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs){
    --cols:3;--accent:#f4d184;isolation:isolate;position:relative;
    display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;
@@ -257,13 +255,15 @@ body.runner-choosing > .runner-home {display:none}
  html[data-militopo-theme] .runner-home nav.profile-tabs{--cols:2}
  html[data-militopo-theme] .runner-home nav.runner-tabs{
    position:fixed!important;inset:auto 0 0;z-index:90;width:min(100%,780px);box-sizing:border-box;margin:0 auto!important;
-   background:#0b160ff7!important;backdrop-filter:blur(16px);
-   padding:5px 0 calc(5px + env(safe-area-inset-bottom))!important;
-   border-radius:0!important;border-top:1px solid #e8cd8438!important;
-   box-shadow:0 -6px 24px #02090644!important;
+   padding:1px 5px calc(1px + env(safe-area-inset-bottom))!important;
+   border-radius:19px 19px 0 0!important;border-top:1px solid #efd49575!important;
+   background:linear-gradient(180deg,#07110c12,#08110ddd 84%),
+     linear-gradient(110deg,#3b361fcc,#13271ec9 50%,#142e34cf),
+     url("../../assets/tactical-gold/field-contours.webp") 50% 49%/390px auto,#0e2018!important;
+   box-shadow:inset 0 1px 0 #fff1bd16,0 -6px 20px #02090644!important;
  }
  html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button{
-   display:flex!important;align-items:center;justify-content:center;min-width:0!important;
+   position:relative;display:flex!important;align-items:center;justify-content:center;min-width:0!important;
    min-height:46px!important;gap:4px!important;border:none!important;border-radius:14px!important;
    background:transparent!important;box-shadow:none!important;color:#c1cbc0!important;
    font:600 clamp(11px,3.2vw,14px)/1.2 system-ui,sans-serif!important;letter-spacing:0!important;
@@ -271,12 +271,14 @@ body.runner-choosing > .runner-home {display:none}
    transition:color .22s ease,transform .15s ease!important;-webkit-tap-highlight-color:transparent;
  }
  html[data-militopo-theme] .runner-home nav.runner-tabs>button{
-   flex-direction:column;min-height:56px!important;gap:6px!important;font-size:12px!important;
+   flex-direction:row;min-height:44px!important;gap:6px!important;font-size:clamp(11px,3.2vw,13px)!important;
+   position:relative;font-weight:650!important;color:#e5ebe2!important;
  }
  html[data-militopo-theme] .runner-home nav.runner-tabs button svg.runner-nav-art{
-   width:23px!important;height:23px!important;filter:none!important;stroke:currentColor!important;stroke-width:1.85!important;
+   flex:none;width:23px!important;height:23px!important;filter:drop-shadow(0 2px 3px #01070380)!important;
+   stroke:currentColor!important;stroke-width:1.65!important;color:var(--ink-tab)!important;
  }
- html[data-militopo-theme] .runner-home nav.runner-tabs button .runner-tab-notice{top:3px;right:calc(50% - 23px)}
+ html[data-militopo-theme] .runner-home nav.runner-tabs button .runner-tab-notice{top:6px;right:5px;width:7px;height:7px;z-index:2}
  html[data-militopo-theme] .runner-home nav.race-tabs button span{
    min-width:17px!important;padding:2px 3px!important;font-size:10px!important;
    border-radius:12px!important;color:inherit!important;background:#f8eabd18!important;
@@ -289,8 +291,18 @@ body.runner-choosing > .runner-home {display:none}
    background:linear-gradient(var(--accent),var(--accent)) center bottom / 60% 3px no-repeat;
  }
  html[data-militopo-theme] .runner-home nav.runner-tabs::before{
-   top:8px;height:31px;background:radial-gradient(circle at center, #f3cb7036,#f3cb7021) center/62px 31px no-repeat;
-   clip-path:inset(0 calc(50% - 31px) round 18px);
+   top:5px;left:5px;height:36px;width:calc((100% - 10px) / 3);
+   border-radius:16px;background:linear-gradient(115deg,#ffd9952b,#ffe4a511)!important;
+   box-shadow:inset 0 0 0 1px #f4cf836b,inset 0 1px 5px #fff3cc0c;
+ }
+ html[data-militopo-theme] .runner-home [data-runner-tab="home"]{--ink-tab:#ffdb89}
+ html[data-militopo-theme] .runner-home [data-runner-tab="races"]{--ink-tab:#7fe8bd}
+ html[data-militopo-theme] .runner-home [data-runner-tab="profile"]{--ink-tab:#92cdff}
+ html[data-militopo-theme] .runner-home nav.runner-tabs>button.is-active{color:var(--ink-tab)!important}
+ @media(max-width:355px){
+   html[data-militopo-theme] .runner-home nav.runner-tabs>button{gap:3px!important;font-size:11px!important}
+   html[data-militopo-theme] .runner-home nav.runner-tabs button svg.runner-nav-art{width:20px!important;height:20px!important}
+   html[data-militopo-theme] .runner-home nav.runner-tabs button .runner-tab-notice{right:3px}
  }
  html[data-militopo-theme] .runner-home nav:is(.runner-tabs,.profile-tabs,.race-tabs)>button:active{transform:scale(.93)!important}
  html[data-militopo-theme] .runner-home nav button:focus-visible{outline:2px solid #ffdf97!important;outline-offset:-3px}
@@ -322,14 +334,14 @@ body.runner-choosing > .runner-home {display:none}
     <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" id="rhHelp"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#659cf4"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1.25" fill="#fff"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry id="rhMessages"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <nav class="runner-tabs" aria-label="MILITOPO">
       <button type="button" class="is-active" data-runner-tab="home" aria-label="Inicio" aria-pressed="true">
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-8 9 8M5 9v12h5v-7h4v7h5V9"/></svg><span>Inicio</span>
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 10.1 12 3.6l7.8 6.5v9a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8z" fill="#ecaa46" fill-opacity=".52"/><path d="m2 11 9-7.7q1-.9 2 0L22 11" stroke="#fff1bc" stroke-width="2.1"/><path d="M9.6 20.7v-7.2h4.8v7.2" fill="#273228"/></svg><span>Inicio</span>
       </button>
       <button type="button" data-runner-tab="races" aria-label="Mis carreras" aria-pressed="false">
         <i class="runner-tab-notice" id="rhRaceNotice" hidden aria-label="Invitación nueva"></i>
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3m0 1c5-4 10 4 16 0v11c-6 4-11-4-16 0M9 4v5m5-3v5m5-5v5M5 10c5-4 9 4 14 0"/></svg><span>Carreras</span>
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3" stroke="#eaf7eb" stroke-width="2.1"/><path d="M5 4c5-4 9 4 16 0v11c-6 4-11-4-16 0Z" fill="#2f8169"/><path d="M5 4q2-1.7 5.3-.5V9Q7 7.8 5 9.5Zm5.3 5 5.3 1.5V16l-5.3-1.5Zm5.3-4q3 .7 5.4-1v5.5q-2.4 1.6-5.4 1Z" stroke="none" fill="#acf8d9"/></svg><span>Carreras</span>
       </button>
       <button type="button" data-runner-tab="profile" aria-label="Mi perfil" aria-pressed="false">
-        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M3 22v-2a9 9 0 0 1 18 0v2"/></svg><span>Perfil</span>
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4.25" fill="#628fca" stroke="#bce1ff"/><path d="M3.3 20.2c0-4.1 3.7-6.7 8.7-6.7s8.7 2.6 8.7 6.7q0 .9-1.1.9H4.4q-1.1 0-1.1-.9Z" fill="#446fb0"/><path d="M6.5 18.1q1.6-2 5.5-2" stroke="#c6e8ff"/></svg><span>Perfil</span>
       </button>
     </nav>
 
@@ -476,8 +488,8 @@ body.runner-choosing > .runner-home {display:none}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.39"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.40"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.39" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.40" data-sw="./sw.js"></script>
 </body>
 </html>

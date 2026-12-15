@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.39";
+const BUILD_ID="2.1.40";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -26,12 +26,13 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.1.39",
   "../js/premium/experience-picker.js?v=2.1.39",
+  "../js/premium/navigation-feedback.js?v=2.1.40",
   "../assets/militopo-logo.png",
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.39","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.40","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -225,10 +226,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.39"?[
-    "Transiciones más suaves al entrar en Correr y Organizar.",
-    "Nueva barra inferior y pestañas renovadas en Carreras y Perfil.",
-    "Asistente de nueve pasos con avisos que señalan qué falta para continuar."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.40"?[
+    "Acceso directo a Organizar desde el selector de experiencia.",
+    "Barras más compactas con iconos en color y respuesta al volver a tocar una pestaña.",
+    "Puedes reintentar la consulta de carreras desde el Centro de carreras."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
