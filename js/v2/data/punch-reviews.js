@@ -142,6 +142,7 @@ const metres=n=>Number.isFinite(n)?Math.round(n)+" m":"sin dato";
 function evidenceHtml(q){
   const v=q.evidence,c=v.current;
   let html=note("Salida · "+date(v.start)+" · "+(v.finish?"Fin del registro · "+date(v.finish):"Sin llegada"));
+  if(v.block)html+=note("Mixta · Bloque "+v.block.number+(v.block.type==="linear"?" · Lineal · "+v.block.controls.join(" → "):" · Libre · "+v.block.controls.join(", "))+(q.paper?" · La tarjeta no acredita el orden.":" · Valida solo con hora acreditada."));
   if(!v.ordered)html+=note(q.paper?"Orden de la tarjeta, sin horas de paso.":c.at?"Orden de visita registrado.":"Sin hora de paso. No se puede determinar el orden de visita.");
   html+=auditLine("Anterior",v.before)+'<div class="pr-box">'+auditLine("Baliza solicitada",c)+'</div>'+auditLine("Posterior",v.after);
   if(q.paper){
@@ -227,7 +228,7 @@ function bindDecision(box,q,send,alive,done){
       note("Si faltan pruebas, deja la solicitud en revisión.")+'<p role="alert"></p>'+button("calculate","Ver efecto de la decisión",true);
     const select=box.querySelector("select"),clock=box.querySelector("[data-pr-clock]");
     function updateClock(){
-      const time=select.value==="time";
+      const time=select.value==="time"||(select.value==="validate"&&!!q.evidence.block);
       clock.innerHTML=time||select.value==="validate"?'<label>Tiempo desde la salida '+(time?"· obligatorio":"· opcional")+
         '<input type="text" autocomplete="off" placeholder="HH:MM:SS" maxlength="13" value="'+esc(draft.elapsed)+'"></label>'+
         note("Salida · "+date(q.evidence.start)+". Ejemplo 00:25:10 equivale a 25 min y 10 s desde la salida."+(time?"":" Si lo desconoces, déjalo vacío.")):"";
@@ -240,7 +241,7 @@ function bindDecision(box,q,send,alive,done){
       const {mode,reason,elapsed}=draft,error=box.querySelector("[role=alert]");
       if(!mode||!reason||reason.length>500){error.textContent="Selecciona la decisión y escribe el motivo.";return;}
       let at=null;
-      if(elapsed||mode==="time"){
+      if(elapsed||mode==="time"||(mode==="validate"&&q.evidence.block)){
         const m=/^(\d{1,3}):([0-5]\d):([0-5]\d)(?:[.,](\d{1,3}))?$/.exec(elapsed);
         if(!m){error.textContent="Usa HH:MM:SS desde la salida. Puedes añadir milésimas.";return;}
         at=q.evidence.start+(Number(m[1])*3600+Number(m[2])*60+Number(m[3]))*1000+Number((m[4]||"").padEnd(3,"0"));

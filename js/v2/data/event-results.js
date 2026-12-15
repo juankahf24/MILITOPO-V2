@@ -1,6 +1,6 @@
-import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.32";
-import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.30";
-import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.14";
+import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.36";
+import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.36";
+import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.36";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
    Fuente exclusiva: Firestore events/{eventId}/results. No depende del Live RTDB. */
 import "../bootstrap.js";
@@ -394,9 +394,12 @@ async function downloadClassification(format){
   const selected=classRows();
   const classic=selected.every(row=>row.classicOutcome);
   const score=data.event?.courseFormat==="score";
-  const headers=score?["Puesto","Nombre","Usuario","Recorrido","Aciertos","Brutos","Descuento","Netos","Tiempo","Estado"]:classic?["Puesto","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
+  const mixed=data.event?.courseFormat==="mixed";
+  const headers=mixed?["Puesto","Nombre","Plaza","Recorrido","Mixta","Aciertos","Tiempo real","Penalización","Oficial","Estado"]:score?["Puesto","Nombre","Usuario","Recorrido","Aciertos","Brutos","Descuento","Netos","Tiempo","Estado"]:classic?["Puesto","Nombre","Usuario","Recorrido","Plaza","Correctas","Balizas","Tiempo real","Oficial","Estado"]:undefined;
 
-  const rows=score?selected.map(row=>[row.rank??"—",row.displayName||"—",row.username?"@"+row.username:"—",
+  const rows=mixed?selected.map(row=>[row.rank??"—",row.displayName||row.username||"—",row.participantId||"—",row.routeId,
+    classic?"Pinzas · orden sin verificar":"GPS o QR",String(row.controlDetectedCount??0)+" / "+String(row.controlExpectedCount??0),
+    formatDuration(row.durationMs),classic?"—":formatDuration(row.penaltyMs),formatDuration(row.officialDurationMs),resultLabel(row)]):score?selected.map(row=>[row.rank??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.score?.hits??"—",row.score?.gross??"—",row.score?.deduction??"—",row.score?.net??"—",formatDuration(row.durationMs),
     resultLabel(row)]):classic?selected.map(row=>[row.rank??"—",row.displayName||"—",row.username?"@"+row.username:"—",
     row.routeId,row.participantId,row.controlDetectedCount,row.controlExpectedCount,formatDuration(row.durationMs),

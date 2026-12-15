@@ -15,6 +15,7 @@ export function rankExplanation(event={},general=true){
   if(event.legacyRanking)return "Regla anterior de Lineal · Se conservan los puestos originales de finalizados e incompletos con tiempo.";
   const scope=general&&event.byRouteOnly?"General sin puesto común. Elige un recorrido para ver sus puestos. ":"";
   if(event.courseFormat==="score")return scope+"Score · Puntos netos tras el descuento por demora. Se requiere llegada y tiempo.";
+  if(event.courseFormat==="mixed")return scope+"Mixta · Completa los bloques en orden. "+(event.punchMethod==="classic"?"La tarjeta acredita marcas, sin verificar el orden.":"En cada bloque libre eliges el orden de visita.");
   if(event.courseFormat==="free")return scope+"Orden libre · Todas las balizas y llegada. Los empates comparten puesto.";
   return scope+"Lineal · Solo finalizados válidos con tiempo. Las penalizaciones se incluyen en el tiempo oficial.";
 }
