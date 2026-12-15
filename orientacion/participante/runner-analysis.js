@@ -1,6 +1,6 @@
 // Histórico personal. Se usan exclusivamente los datos del resultado devuelto al titular.
-import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.32";
-import "../js/results/race-report.js?v=2.1.31";
+import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.36";
+import "../js/results/race-report.js?v=2.1.36";
 import "../js/results/gps-viewer.js?v=2.1.27";
 
 const code=v=>String(v||"").trim().toUpperCase();
@@ -19,7 +19,7 @@ function distance(a,b){
 
 export function personalAnalysis(data){
   const r=data.result;
-  const paper=!!r.classicOutcome,started=r.status!=="not_started",linear=!["free","score"].includes(r.courseFormat);
+  const paper=!!r.classicOutcome,started=r.status!=="not_started",linear=!["free","score","mixed"].includes(r.courseFormat);
   const passes=(data.controlPasses||[]).filter(p=>p?.checkpointId).sort((a,b)=>{
     if(!linear&&!paper){
       const time=p=>positive(p.passedAtMs)?p.passedAtMs:Infinity;
@@ -90,7 +90,9 @@ export function mountPersonalAnalysis(root,model,ui){
   const {esc,time,summary,classification,play}=ui;
   const {r,controls,legs,full,paper,started,linear,reduced}=model;
   const score=r.score;
-  const format=r.courseFormat==="score"?"Score":linear?"Lineal":"Orden libre";
+  const blockLabel=new Map();
+  r.mixedBlocks?.forEach((b,k)=>b.controls.forEach((id,j)=>blockLabel.set(id,"Bloque "+(k+1)+(b.type==="linear"?" · Lineal "+(j+1):" · Libre"))));
+  const format=r.courseFormat==="mixed"?"Mixta"+(r.mixedBlocks?.length?" · "+r.mixedBlocks.length+" bloques":""):r.courseFormat==="score"?"Score":linear?"Lineal":"Orden libre";
   const tabs=[["summary","Resumen"]];
   if(started&&!paper)tabs.push(["legs","Tramos"]);
   if(started)tabs.push(["controls",paper?"Tarjeta":"Balizas"]);
@@ -113,12 +115,12 @@ export function mountPersonalAnalysis(root,model,ui){
       }).join("");
   }
   function evidence(){
-    const heading=paper?"Marcas de la tarjeta revisada.":linear?"Controles de tu recorrido.":"Visitas registradas y controles sin visitar.";
+    const heading=paper&&r.courseFormat==="mixed"?"Las perforaciones acreditan las marcas, sin demostrar el orden de paso.":paper?"Marcas de la tarjeta revisada.":linear?"Controles de tu recorrido.":"Visitas registradas y controles sin visitar.";
     return note(heading)+(ui.reviews?'<div class="pr7" role="status" data-pr-info></div>':"")+controls.map(p=>{
       const hit=p.kind==="hit";
       const label=paper&&hit?"Correcta":labels[p.kind]||"Sin verificar";
       const info=paper?"":[hit?source[p.source]:"",positive(p.passedAtMs)?"Hora "+new Date(p.passedAtMs).toLocaleTimeString("es-ES",{hour12:false}):"",hit&&positive(p.passedAtMs)&&positive(r.startedAtMs)&&p.passedAtMs>=r.startedAtMs?"Acumulado "+time(p.passedAtMs-r.startedAtMs):"",positive(p.penaltyMs)?"Penalización +"+time(p.penaltyMs):""].filter(Boolean).join(" · ");
-      return '<article class="pa-row"><div><strong>'+esc(p.checkpointId)+'</strong><b class="'+(hit?"pa-ok":"")+'">'+esc(label)+'</b></div>'+(info?note(info):"")+
+      return '<article class="pa-row"><div><strong>'+esc(p.checkpointId)+(blockLabel.has(p.checkpointId)?'<br><small>'+esc(blockLabel.get(p.checkpointId))+'</small>':'')+'</strong><b class="'+(hit?"pa-ok":"")+'">'+esc(label)+'</b></div>'+(info?note(info):"")+
         (ui.reviews?'<div class="pr7" data-pr-control="'+esc(p.checkpointId)+'"></div>':"")+'</article>';
     }).join("");
   }
