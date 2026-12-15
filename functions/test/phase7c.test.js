@@ -11,6 +11,8 @@ async function setup(format="linear",paper=false){
     publishedAt:{seconds:60},scoreRules:{minutes:1,penalty:5,tie:"controls",points:{B1:10,B2:20,B3:30}},
     ...(paper?{classicResultsVersion:1,punchMethod:"classic"}:{liveRunId:"run"})};
   const ids=["B1","B2","B3"],score=format==="score",penaltyMs=paper||score?0:900000;
+  if(format==="mixed")event.publishedMixedCourses=[{id:"R1",blocks:[
+    {type:"linear",controls:["B1","B2"]},{type:"free",controls:["B3"]}]}];
   const r={eventId:"E",ownerUid:"org",runnerUid:"a",participantId:"P1",routeId:"R1",courseFormat:format,
     startedAtMs:100000,finishedAtMs:200000,durationMs:100000,classificationVersion:2,
     status:paper&&!score?"incomplete":"finished",officialDurationMs:paper&&!score?null:100000+penaltyMs,
@@ -159,4 +161,35 @@ test("En libre se reordena por la hora comprobada y al invalidar se restaura la 
 test("Score sin reglas conservadas no acepta una rectificación",async()=>{
  const {event,preview}=await setup("score");delete event.scoreRules;
  await assert.rejects(preview(),{code:"failed-precondition"});
+});
+
+test("Mixta exige hora acreditada y respeta tanto la secuencia lineal como la frontera del bloque",async()=>{
+  const {preview,apply,read,call}=await setup("mixed");
+  assert.equal((await call("detail")).evidence.block.number,1);
+  await assert.rejects(preview(),/hora verificable/);
+  for(const at of [105000,110000,180000,190000])await assert.rejects(preview({...valid,at}),/orden de los bloques/);
+  await apply(await preview({...valid,at:140000}));
+  assert.equal(read().mixedBlocks.length,2);
+  assert.equal(read().penaltyMs,0);
+  assert.equal(read().controlPasses[2].splitMs,40000);
+});
+test("Mixta permite invertir visitas dentro del mismo bloque libre sin adelantar el bloque",async()=>{
+  const {preview,apply,read,event}=await setup("mixed");
+  event.publishedMixedCourses[0].blocks=[{type:"linear",controls:["B1"]},{type:"free",controls:["B2","B3"]}];
+  await assert.rejects(preview({...valid,at:105000}),/orden de los bloques/);
+  await apply(await preview({...valid,at:190000}));
+  assert.deepEqual(read().routePoints,["START","B1","B3","B2","FINISH"]);
+});
+test("Mixta con pinzas rectifica la casilla sin crear hora ni acreditar el orden",async()=>{
+  const {preview,apply,read,event}=await setup("mixed",true);
+  const mark={...valid,mode:"ok"};
+  const blocks=event.publishedMixedCourses[0].blocks;
+  blocks[0].controls.reverse();
+  await assert.rejects(preview(mark),/bloques publicados/);
+  blocks[0].controls.reverse();
+  await apply(await preview(mark));
+  assert.equal(read().classicOutcome,"valid");
+  assert.deepEqual(read().classicMarks,["ok","ok","ok"]);
+  assert.equal(read().orderVerified,false);
+  assert.equal(read().controlPasses,undefined);
 });
