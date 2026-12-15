@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.36";
+const BUILD_ID="2.1.37";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -59,7 +59,7 @@ const APP_SHELL=[
 
   "./",
   "./index.html",
-  "./js/v2/ui/pwa-update.js?v=2.0.78",
+  "./js/v2/ui/pwa-update.js?v=2.1.37",
   "./styles.css?v=2.0.78",
   "./app.js?v=2.1.30",
   "./manifest.webmanifest",
@@ -200,7 +200,11 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,scope:"root"});
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.37"?[
+    "Nuevos iconos para elegir entre Correr y Organizar.",
+    "Vista previa de cada recorrido antes de publicar.",
+    "Avisos de actualización con las novedades de cada versión."
+  ]:[],scope:"root"});
 });
 
 // Lote 1: el almacenamiento es opcional al servir red; nunca cachear errores HTTP.
