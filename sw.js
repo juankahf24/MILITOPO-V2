@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.39";
+const BUILD_ID="2.1.40";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -200,10 +200,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.39"?[
-    "Transiciones más suaves al entrar en Correr y Organizar.",
-    "Nueva barra inferior y pestañas renovadas en Carreras y Perfil.",
-    "Asistente de nueve pasos con avisos que señalan qué falta para continuar."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.40"?[
+    "Acceso directo a Organizar desde el selector de experiencia.",
+    "Barras más compactas con iconos en color y respuesta al volver a tocar una pestaña.",
+    "Puedes reintentar la consulta de carreras desde el Centro de carreras."
   ]:[],scope:"root"});
 });
 
