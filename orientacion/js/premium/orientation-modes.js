@@ -18,21 +18,22 @@
   const directed=()=>new URLSearchParams(location.search).get("militopo_mode")==="organizer";
 
   async function openOrganizer(signal) {
+    const uid=auth?.uid;
     const transition=globalThis.MILITOPO_TRANSITION;
     const home=getHome() || await transition?.waitFor(getHome,signal);
     if(!eligible() || !home)throw new Error("No se pudo abrir el Centro de Carreras.");
     try {
       const view=await home.prepare();
-      if(signal && transition?.settleView)await transition.settleView(view,signal);
+      if(root?.dataset.entering && signal && transition?.settleView)await transition.settleView(view,signal);
       if(signal?.aborted)throw signal.reason;
-      if(!eligible())throw new Error("La sesión ha cambiado.");
+      if(!eligible()||auth.uid!==uid)throw new Error("La sesión ha cambiado.");
       if(directed()){
         const url=new URL(location.href);
         url.searchParams.delete("militopo_mode");
         history.replaceState(history.state,"",url);
       }
       if(root?.dataset.entering && !await root.revealChoice(signal))return view;
-      if(!eligible())throw new Error("La sesión ha cambiado.");
+      if(!eligible()||auth.uid!==uid)throw new Error("La sesión ha cambiado.");
       close();
       window.scrollTo({top:0,behavior:"instant"});
       return view;

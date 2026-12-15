@@ -323,9 +323,32 @@ function destroyMaps(){
   state.printLayer=null;
   state.planMap=null;state.planBase=null;state.planMarker=null;state.locationMap=null;state.locationBase=null;state.locationMarker=null;state.controlMap=null;state.controlBase=null;state.controlMarkers=null;state.routeMap=null;state.routeBase=null;state.routeMarkers=null;state.routeLine=null;try{state.itineraryMap?.remove?.()}catch(_){ }state.itineraryMap=null;state.itineraryBase=null;state.itineraryLayer=null;state.itineraryMarkers=null;
 }
+const stepArt=[
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#f8cf78" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2" fill="currentColor"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2" fill="currentColor" fill-opacity=".4"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#92ccff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="3" fill="currentColor" fill-opacity=".16"/><path d="M9 8h6m-6 4h6m-6 4h4"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#7de7be" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3Z" fill="currentColor" fill-opacity=".2"/><path d="M8 3v15m8-12v15"/><path d="m3 14 4-4 5 3 8-5" stroke="#ffe0a2" stroke-dasharray="2 3"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#f9b883" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".18"/><path d="M12 6v6l4 2" stroke="#fff0cb"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#ff9d90" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 0 1 16 0Z" fill="currentColor" fill-opacity=".25"/><circle cx="12" cy="10" r="2.8" fill="currentColor"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#ffc878" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18v16H3z" fill="#ff9e43" fill-opacity=".78"/><path d="M4 5h16L4 19Z" fill="#fff5df" stroke="none"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#7be3d3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6h11a4 4 0 0 1 0 8H8a3 3 0 0 0 0 6h10"/><circle cx="5" cy="6" r="3" fill="#19372e"/><circle cx="19" cy="20" r="2" fill="currentColor"/></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#c3b0ff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 19 5-12 6 8 5-10"/><g fill="#282842"><circle cx="4" cy="19" r="2.2"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="15" r="2.2"/><circle cx="20" cy="5" r="2.2"/></g></svg>',
+  '<svg aria-hidden="true" class="mpb-tab-art" style="color:#91e4aa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5Z" fill="currentColor" fill-opacity=".2"/><path d="m8 12 3 3 5-6" stroke="#cdffdd"/></svg>'
+];
 function progress(){
   const target=$("[data-mpb-progress]",ensure());
-  target.innerHTML=steps.map((label,i)=>`<button type="button" data-mpb-jump="${i}" ${i===state.step?'aria-current="step"':""} aria-label="Paso ${i+1} de 9 · ${i===7&&freeOrder()?"Revisión":esc(label)}" class="${i===state.step?"is-active":""} ${i<state.step?"is-done":""}"><span class="mpb-progress-index">${i<state.step?"✓":String(i+1).padStart(2,"0")}</span><span class="mpb-progress-copy"><small>${i===7&&mixedMode()?"Bloques":i===7&&freeOrder()?"Balizas":esc(stepHints[i])}</small><b>${i===7&&freeOrder()?"REVISIÓN":esc(label)}</b></span></button>`).join("");
+  const names=["Tipo","Datos","Plano","Horario","Ubicación","Controles + IOF","Recorridos",freeOrder()?"Revisión":"Itinerario","Preflight"];
+  const buttons=steps.map((label,i)=>{
+    const active=i===state.step,done=i<state.step;
+    const hint=i===7&&mixedMode()?"Bloques":i===7&&freeOrder()?"Balizas":stepHints[i];
+    return `<button type="button" data-mpb-jump="${i}" ${active?'aria-current="step"':""} aria-label="Paso ${i+1} de 9 · ${esc(names[i])}" class="${active?"is-active":done?"is-done":""}">
+      ${stepArt[i]}<span class="mpb-progress-copy"><small>${esc(hint)}</small><b><span class="mpb-number">${i+1}</span> ${esc(names[i])}</b></span>
+    </button>`;
+  }).join("");
+  const key=`${state.step}/${state.draft.courseFormat}`;
+  if(target.dataset?.view!==key){
+    target.innerHTML=buttons;
+    if(target.dataset)target.dataset.view=key;
+  }
   requestAnimationFrame(()=>{
     const active=target.querySelector('[aria-current="step"]');
     if(!active||!target.isConnected)return;
@@ -334,7 +357,7 @@ function progress(){
     target.scrollBy({left:horizontal?a.left-b.left+(a.width-b.width)/2:0,
       top:horizontal?0:a.top-b.top+(a.height-b.height)/2,behavior:guideMotion()});
   });
-  const pct=Math.round((state.step)/(steps.length-1)*100),current=state.step===7&&mixedMode()?"BLOQUES":steps[state.step];
+  const pct=Math.round((state.step)/(steps.length-1)*100),current=names[state.step].toUpperCase();
   const p=$("[data-mpb-rail-percent]",state.root),c=$("[data-mpb-rail-current]",state.root),st=$("[data-mpb-stage-title]",state.root);if(p)p.textContent=`${pct}%`;if(c)c.textContent=current;if(st)st.textContent=current;
 }
 function continueIssue(){
@@ -960,7 +983,7 @@ async function next(){
 function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase==="iof"){state.controlsPhase="placement";state.blockerMessage="";render();return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);render()}
 async function jump(n,category=""){
   preservePendingEditor();syncInputs();n=Number(n);
-  if(!Number.isInteger(n)||n<0||n>=steps.length)return;
+  if(!Number.isInteger(n)||n<0||n>=steps.length||n===state.step)return;
   if(category){
     const item=preflightItems().find(item=>item.step===n&&item.label===category&&!item.ok);
     const reason=validateStep(n);
@@ -1717,7 +1740,7 @@ async function onClick(e){
     const publish=state.root.querySelector("[data-mpb-publish]");
     publish?.focus({preventScroll:true});
     publish?.scrollIntoView?.({behavior:guideMotion(),block:"center"});return
-  }if(t.matches("[data-mpb-next]")){await next();return}if(t.matches("[data-mpb-back]")){back();return}if(t.matches("[data-mpb-jump]")){await jump(t.dataset.mpbJump,t.dataset.mpbCorrect);return}
+  }if(t.matches("[data-mpb-next]")){await next();return}if(t.matches("[data-mpb-back]")){back();return}if(t.matches("[data-mpb-jump]")){if(t.getAttribute("aria-current")!=="step")await jump(t.dataset.mpbJump,t.dataset.mpbCorrect);return}
   if(t.matches("[data-mpb-precision-open]")){openPrecisionPicker();return}if(t.matches("[data-mpb-precision-cancel]")){closePrecisionPicker();return}if(t.matches("[data-mpb-precision-confirm]")){confirmPrecisionPicker();return}
   if(t.matches("[data-mpb-restore-local]")){state.draft=readDraft();state.blockerMessage="";render();notify("Borrador local recuperado.");return}if(t.matches("[data-mpb-layer]")){chooseLayer(t.dataset.mpbLayer);return}if(t.matches("[data-mpb-import-plan]")){importPlan();return}if(t.matches("[data-mpb-map-geolocate]")){geolocateWorkArea();return}if(t.matches("[data-mpb-location-search]")){await searchLocation();return}if(t.matches("[data-mpb-location-result]")){selectLocationResult(t.dataset.mpbLocationResult);return}if(t.matches("[data-mpb-geolocate]")){geolocate();return}if(t.matches("[data-mpb-use-work-center]")){useWorkCenter();return}
   if(t.matches("[data-mpb-control-method]")){state.controlMethod=t.dataset.mpbControlMethod;state.atakPreview=null;state.atakFileName="";renderKeepScroll();return}
