@@ -11,7 +11,7 @@
     }
     return root;
   }
-  function close(){if(root)root.hidden=true;document.body.classList.remove("mor-choice-open");opened=false}
+  function close(){if(root){root.hidden=true;root.resetChoice();}document.body.classList.remove("mor-choice-open");opened=false}
   function show(){if(!eligible())return false;document.body.classList.add("mor-organizer-shell");ensure();root.querySelector("[data-mor-user]").textContent=auth.displayName||"";
     globalThis.MILITOPO_PREMIUM?.get?.("organizer-home")?.close?.();root.hidden=false;document.body.classList.add("mor-choice-open");opened=true;window.scrollTo({top:0,behavior:"instant"});return true}
   const getHome=()=>globalThis.MILITOPO_PREMIUM?.get?.("organizer-home");
@@ -31,6 +31,8 @@
         url.searchParams.delete("militopo_mode");
         history.replaceState(history.state,"",url);
       }
+      if(root?.dataset.entering && !await root.revealChoice(signal))return view;
+      if(!eligible())throw new Error("La sesión ha cambiado.");
       close();
       window.scrollTo({top:0,behavior:"instant"});
       return view;
@@ -47,8 +49,20 @@
     const status=root?.querySelector("[data-mor-error]");
     if(status)status.textContent="";
     if(mode==="runner"){
-      if(transition)void transition.navigate("./participante/", {button}).catch(reportSelectionError);
-      else location.assign("./participante/");
+      const uid=auth.uid, source=root;
+      const enter=async()=>{
+        if(source&&!await source.waitForChoice())return;
+        if(!eligible()||auth.uid!==uid){source?.resetChoice();return}
+        if(!transition){location.assign("./participante/");return}
+        const ok=await transition.navigate("./participante/",{button});
+        if(!ok||!button?.disabled){source?.resetChoice();return}
+        // También liberar la tarjeta si vence el plazo de navegación.
+        const unlock=new MutationObserver(()=>{
+          if(!button.disabled){unlock.disconnect();source?.resetChoice();}
+        });
+        unlock.observe(button,{attributes:true,attributeFilter:["disabled"]});
+      };
+      void enter().catch(reportSelectionError);
       return true;
     }
     if(mode!=="organizer")return false;
@@ -57,12 +71,13 @@
       transition?.soft(view?.querySelector(".mpp-r3-header"));
       return view;
     };
-    if(button && transition?.runInline)void transition.runInline(button,prepare).catch(reportSelectionError);
+    if(button && transition?.runInline)void transition.runInline(button,prepare).then(ok=>{if(!ok)root?.resetChoice()}).catch(reportSelectionError);
     else void prepare().catch(reportSelectionError);
     return true;
   }
 
   function reportSelectionError(error) {
+    root?.resetChoice();
     const status=root?.querySelector("[data-mor-error]");
     if(status)status.textContent=error?.message || "No se pudo abrir la pantalla. Vuelve a intentarlo.";
   }

@@ -31,21 +31,20 @@ window.createMilitopoExperiencePicker = (() => {
       <circle cx="93" cy="51" r="8" stroke="${gold}"/><circle cx="93" cy="51" r="3.7" stroke="${gold}"/>
     </g>
   `);
-  const arrow=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>`;
   const brandLogo=new URL("../../assets/militopo-logo.png",document.currentScript.src).href;
   const course=`<svg class="mor-trace" viewBox="0 0 160 94" fill="none" stroke="#ffdf91" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
     <path d="M11 68 23 78 8 83Z"/><path d="M16 72 46 38m10-4 35 13m10-3 32-24" stroke-dasharray="4 4"/>
     <circle cx="51" cy="33" r="5.5"/><circle cx="96" cy="48" r="5.5"/><circle cx="141" cy="15" r="9"/><circle cx="141" cy="15" r="5"/>
   </svg>`;
-  function choice(mode,title,description,icon,art){
+  function choiceCard(mode,title,description,icon,art){
     return `<button type="button" class="mor-tile" data-mor-choice="${mode}">
       <img class="mor-scenery" alt="" src="${new URL(art,artBase).href}" fetchpriority="high">
       <span class="mor-shade" aria-hidden="true"></span>
       ${mode==="organizer"?course:""}
       <span class="mor-medal" aria-hidden="true">${icon}</span>
       <span class="mor-action">
-        <span class="mor-copy"><strong>${title}</strong><span>${description}</span></span>
-        <span class="mor-enter" aria-hidden="true">${arrow}</span>
+        <span class="mor-copy"><strong>${title}</strong><span class="mor-description">${description}</span><span class="mor-preparing" role="status">Preparando…</span></span>
+        <span class="mor-load" aria-hidden="true"></span>
       </span>
     </button>`;
   }
@@ -63,18 +62,54 @@ window.createMilitopoExperiencePicker = (() => {
       </div>
       <h1 id="morModeHeading">Elige tu <span>experiencia.</span></h1>
       <div class="mor-tiles" role="group" aria-labelledby="morModeHeading">
-        ${choice("runner","Correr","Mis carreras y resultados",runnerSvg,"terrain-orienteer.webp")}
-        ${choice("organizer","Organizar","Crear y gestionar carreras",organizerSvg,"race-ridgeline.webp")}
+        ${choiceCard("runner","Correr","Mis carreras y resultados",runnerSvg,"terrain-orienteer.webp")}
+        ${choiceCard("organizer","Organizar","Crear y gestionar carreras",organizerSvg,"race-ridgeline.webp")}
       </div>
       <p data-mor-error role="status"></p>
       <div class="mor-switch-hint">
-        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>
         Puedes cambiar de modo cuando quieras
       </div>
     </div>`;
+    let choice=null;
+    const reduced=()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    root.resetChoice=()=>{
+      if(!choice)return;
+      choice.fade?.cancel();
+      choice.button.classList.remove("mor-selected");
+      delete root.dataset.entering;
+      choice=null;
+      window.removeEventListener("pagehide",root.resetChoice);
+    };
+    // Preparar el destino en paralelo. Solo se espera el tiempo restante.
+    root.waitForChoice=async()=>{
+      const current=choice;
+      if(!current)return true;
+      const remaining=current.until-performance.now();
+      if(remaining>0)await new Promise(resolve=>setTimeout(resolve,remaining));
+      return current===choice&&root.isConnected&&!root.hidden;
+    };
+    root.revealChoice=async(signal,show)=>{
+      if(!await root.waitForChoice()||signal?.aborted)return false;
+      if(show?.()===false)return false;
+      const current=choice;
+      if(current&&!reduced()&&root.animate){
+        current.fade=root.animate([{opacity:1},{opacity:0}],{duration:480,easing:"ease-in-out",fill:"forwards"});
+        await current.fade.finished.catch(()=>{});
+      }
+      return choice===current&&!signal?.aborted;
+    };
     root.addEventListener("click",e=>{
       const button=e.target.closest("[data-mor-choice]");
-      if(button&&!button.disabled&&button.getAttribute("aria-busy")!=="true")select(button.dataset.morChoice);
+      if(!button||button.disabled||choice||button.getAttribute("aria-busy")==="true"||globalThis.MILITOPO_TRANSITION?.active?.())return;
+      root.querySelector("[data-mor-error]").textContent="";
+      const offset=Math.max(0,-root.getBoundingClientRect().top);
+      choice={button,until:performance.now()+(reduced()?0:2100)};
+      root.dataset.entering=button.dataset.morChoice;
+      button.classList.add("mor-selected");
+      root.scrollTop=offset;
+      window.addEventListener("pagehide",root.resetChoice,{once:true});
+      try{if(select(button.dataset.morChoice)===false)root.resetChoice();}
+      catch(error){root.resetChoice();throw error}
     });
     return root;
   }
