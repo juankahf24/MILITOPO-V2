@@ -556,3 +556,52 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
 .mp-punch.mpb-score-dialog [data-close]{min-width:44px;min-height:44px}
 .mp-punch.mpb-score-dialog [role=status]{color:#ffdc94}
 .mp-punch button[data-fill]{max-width:100%;margin-bottom:.75rem}
+
+/* Navegación del asistente. En vertical queda más espacio para el plano. */
+@layer fieldFinish{
+ #militopoPremiumBuilder .mpb-rail{min-width:0!important}
+ #militopoPremiumBuilder [data-mpb-next]:not(.is-locked):not(:disabled){background:linear-gradient(125deg,#f3d996,#dfa947)!important;color:#142118!important}
+ #militopoPremiumBuilder [data-mpb-next]:not(.is-locked) b{color:#142118!important}
+ #militopoPremiumBuilder [data-mpb-next].is-locked{background:#242d20!important;border-color:#967c47!important;cursor:pointer!important}
+ #militopoPremiumBuilder [data-mpb-next].is-locked b{color:#f5dc9b!important}
+ #militopoPremiumBuilder [data-mpb-next].is-locked:active{border-color:#ffdc91!important}
+ #militopoPremiumBuilder .mpb-progress{
+   display:flex!important;gap:5px!important;min-width:0!important;padding:4px!important;
+   background:#09160eab!important;border-radius:19px!important;scrollbar-width:none;
+ }
+ #militopoPremiumBuilder .mpb-progress button{
+   flex:none!important;display:flex!important;align-items:center!important;gap:9px!important;
+   min-height:46px!important;min-width:0!important;border-radius:16px!important;
+   background:transparent!important;border:0!important;box-shadow:none!important;padding:7px 12px!important;
+   transition:transform .15s ease,background-color .2s ease!important;touch-action:manipulation;
+ }
+ #militopoPremiumBuilder .mpb-progress button .mpb-progress-index{
+   flex:none;display:grid;place-items:center;width:26px!important;height:26px!important;
+   background:#28382a!important;color:#efe9d4!important;border:0!important;border-radius:50%!important;font-size:11px!important;
+ }
+ #militopoPremiumBuilder .mpb-progress button.is-done .mpb-progress-index{background:#234735!important;color:#bcf5c5!important}
+ #militopoPremiumBuilder .mpb-progress button.is-active{background:#f1d29321!important;box-shadow:inset 0 0 0 1px #e6bb6d70!important}
+ #militopoPremiumBuilder .mpb-progress button.is-active .mpb-progress-index{background:#f2ce80!important;color:#142118!important}
+ #militopoPremiumBuilder .mpb-progress button .mpb-progress-copy b{font:650 12px/1.2 system-ui,sans-serif!important;letter-spacing:0!important;color:#d4dece!important;white-space:nowrap!important}
+ #militopoPremiumBuilder .mpb-progress button.is-active .mpb-progress-copy b{color:#ffdc91!important}
+ #militopoPremiumBuilder .mpb-progress button:focus-visible{outline:2px solid #ffdc91!important;outline-offset:-2px}
+ #militopoPremiumBuilder .mpb-progress button:active{transform:scale(.94)!important}
+ #militopoPremiumBuilder .mpb-missing{outline:2px solid #ffc464!important;outline-offset:3px!important;scroll-margin-block:80px}
+ #militopoPremiumBuilder .mpb-guide{
+   grid-column:1/-1;display:grid!important;gap:4px!important;margin:10px 0 14px!important;flex-shrink:0;scroll-margin-block-start:12px;
+   border:1px solid #efbb647a!important;border-left:4px solid #efbb64!important;border-radius:13px!important;
+   padding:12px 14px!important;background:#332818!important;color:#fff4db!important;
+   font:550 14px/1.4 system-ui,sans-serif!important;text-align:left!important;overflow-wrap:anywhere;
+ }
+ #militopoPremiumBuilder .mpb-guide strong{color:#ffd388!important;font-size:12px!important}
+ @media(max-width:780px) and (orientation:portrait), (max-width:780px) and (min-height:651px){
+   #militopoPremiumBuilder .mpb-shell{grid-template-columns:minmax(0,1fr)!important}
+   #militopoPremiumBuilder .mpb-progress{flex-direction:row!important;overflow-x:auto!important;overflow-y:hidden!important;overscroll-behavior-x:contain;max-width:100%;width:100%;box-sizing:border-box}
+   #militopoPremiumBuilder .mpb-progress button{width:auto!important;gap:7px!important;padding:7px 10px!important}
+   #militopoPremiumBuilder .mpb-progress button .mpb-progress-copy small{display:none!important}
+ }
+ @media(prefers-reduced-motion:reduce){
+   #militopoPremiumBuilder .mpb-progress button{transition:none!important}
+   #militopoPremiumBuilder .mpb-progress button:active{transform:none!important}
+ }
+}
