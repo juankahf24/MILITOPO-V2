@@ -37,7 +37,7 @@ async function download(){
   const result=await call('getOrientationPackageRoster',{eventId:id});
   if(id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
   if(!result.punchMethod && header?.punchMethod==="classic")throw new Error("Actualiza la función getOrientationPackageRoster antes de descargar las tarjetas.");
-  if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="score"?4:result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
+  if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="mixed"?5:result.courseFormat==="score"?4:result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
   if(header?.courseFormat==="free"&&result.courseFormat!=="free")throw new Error("Actualiza getOrientationPackageRoster antes de imprimir el orden libre.");
   if((header?.courseFormat==="score"||result.courseFormat==="score")&&(!result.scoreRules||result.courseFormat!=="score"))throw new Error("Actualiza getOrientationPackageRoster antes de imprimir Score.");
   if(result.punchMethod==="classic"&&!Number.isInteger(result.scheduleVersion))throw Error("Actualiza getOrientationPackageRoster en Firebase para imprimir los turnos.");
@@ -161,7 +161,7 @@ async function openFinish(id){
  const uid=globalThis.MILITOPO_V2_AUTH?.uid;
  const isCurrent=()=>Boolean(uid&&globalThis.MILITOPO_V2_AUTH?.uid===uid&&isClassic(id)&&ready());
  if(!isCurrent())throw new Error("Selecciona una carrera clásica publicada con inscripciones cerradas.");
- const {openClassicFinish}=await import("./classic-finish.js?v=2.1.24");
+ const {openClassicFinish}=await import("./classic-finish.js?v=2.1.36");
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
 function checkPrintedGrid(design){

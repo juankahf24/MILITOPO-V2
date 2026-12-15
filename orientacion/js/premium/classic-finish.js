@@ -116,11 +116,15 @@ export function openClassicFinish({eventId,call,isCurrent}){
     finally{busy=false;}
   }
   function card(row){
+    const blocks=new Map();
+    row.mixedBlocks?.forEach((b,k)=>b.controls.forEach((id,j)=>blocks.set(id,{
+      heading:j?"":'<h4 style="color:#f3d787">Bloque '+(k+1)+(b.type==="linear"?' · Lineal desde '+escape(id):' · Libre, cualquier inicio')+'</h4>',
+      position:b.type==="linear"?(j+1)+' · ':""})));
     editing=row;dirty=false;note.textContent="";
     const timeField=(key,label)=>'<label>'+label+'<span class="mcf-time"><input type="datetime-local" step="1" data-time="'+key+'" value="'+localValue(row[key])+'"><button type="button" data-now="'+key+'">Ahora</button></span></label>';
     main.innerHTML='<button data-back>Volver a participantes</button><h3>'+identity(row)+'</h3><p>'+escape(row.slot)+' · '+escape(row.route)+'</p><p style="color:#f3d787">'+scheduling(row,zone)+'</p><small>La previsión usa '+escape(zone)+'. Registra las horas reales en la hora local del dispositivo. Solo estas cuentan para el resultado.</small><form>'+
-      timeField("start","Salida real")+timeField("finish","Llegada real")+'<fieldset><legend>'+(row.courseFormat==="score"?"Score · solo las correctas suman. Revisa también las vacías.":row.courseFormat==="free"?"Orden libre · revisa por código":"Corrección por orden de recorrido")+'</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
-      row.points.map((id,i)=>'<label class="mcf-mark"><span>'+(["score","free"].includes(row.courseFormat)?"":String(i+1)+' · ')+escape(id)+(row.scoreRules?' · '+Number(row.scoreRules.points[id])+' pts':'')+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Baliza '+escape(id)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
+      timeField("start","Salida real")+timeField("finish","Llegada real")+'<fieldset><legend>'+(row.courseFormat==="mixed"?"Mixta · las marcas no acreditan el orden de paso":row.courseFormat==="score"?"Score · solo las correctas suman. Revisa también las vacías.":row.courseFormat==="free"?"Orden libre · revisa por código":"Corrección por orden de recorrido")+'</legend><p>Al registrar la llegada, compara cada perforación con el dibujo de su baliza.</p>'+
+      row.points.map((id,i)=>(blocks.get(id)?.heading||"")+'<label class="mcf-mark"><span>'+(blocks.has(id)?blocks.get(id).position:["score","free"].includes(row.courseFormat)?"":String(i+1)+' · ')+escape(id)+(row.scoreRules?' · '+Number(row.scoreRules.points[id])+' pts':'')+'</span>'+markDrawing(pins.get(id))+'<select aria-label="Baliza '+escape(id)+'" data-mark>'+Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+((row.marks[i]||"pending")===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>').join("")+
       '</fieldset><button type="submit" class="mcf-save">Guardar tarjeta</button></form>';
     const form=main.querySelector("form");
     const toggle=()=>form.querySelector("fieldset").disabled=!form.querySelector('[data-time="finish"]').value;
