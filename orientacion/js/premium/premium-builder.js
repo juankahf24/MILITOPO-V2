@@ -767,12 +767,48 @@ function refreshPublicationAvailability(){
   button.textContent=state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA";
   const note=state.root.querySelector("#mpbPublishAvailability");if(note)note.textContent=publicationAvailability(ready,editable);
 }
+// Lectura del recorrido guardado. Cambiar la vista previa nunca modifica el borrador.
+function runnerBrief(id){
+  const issue=routeDesignProblem(id)||(scoreMode()&&(scoreProblem(3)||scoreProblem(5)));
+  if(issue)return `<p>${esc(issue)}</p>`;
+  const ids=routeDetails(id).controls.slice(),paper=state.draft.punchMethod==="classic";
+  const method=paper?"Tarjeta y pinzas":"GPS o QR";
+  const format=mixedMode()?"Mixta":scoreMode()?"Score":freeOrder()?"Orden libre":"Lineal";
+  let rule="Ficha todas las balizas en el orden indicado y termina en meta.";
+  if(mixedMode())rule="Completa todas las balizas de cada bloque antes de pasar al siguiente. Termina en meta.";
+  else if(scoreMode()){
+    const cfg=scoreConfig();
+    rule=`Elige qué balizas visitar. Tienes ${cfg.minutes} min y puedes sumar ${scoreMax(ids)} puntos. ${cfg.penalty?"Se descuentan "+cfg.penalty+" puntos por cada minuto de retraso iniciado. ":""}La llegada a meta es obligatoria.`;
+  }else if(freeOrder())rule="Ficha todas las balizas en el orden que prefieras y termina en meta.";
+  const blocks=mixedMode()?state.draft.mixedCourses[id]:[{type:freeOrder()?"free":"linear",controls:ids}];
+  const sequence=blocks.map((b,k)=>{
+    const linear=b.type==="linear";
+    const codes=linear?b.controls:b.controls.slice().sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
+    return `<div style="padding:12px 0;border-top:1px solid #d8b45f45">
+      <b>${mixedMode()?"Bloque "+(k+1)+" · ":""}${linear?"En orden":"En cualquier orden"}</b>
+      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px">
+      ${codes.map((code,i)=>`<span style="display:inline-flex;align-items:center;gap:6px">${linear&&i?"→ ":""}<b style="background:#0b1811;color:#f4d184;border:1px solid #b397555e;font-size:14px;border-radius:9px;padding:7px 10px">${esc(code)}${scoreMode()?" · "+Number(scoreConfig().points[code])+" pts":""}</b></span>`).join("")}</div></div>`;
+  }).join("");
+  return `<p><b>${esc(id)} · ${format} · ${method}</b></p><p>${esc(rule)}</p>
+    <div style="display:grid;gap:9px;color:#f7f0dc;font-size:14px"><b style="color:#9fe2b1">△ Salida</b>${sequence}<b style="color:#ffb6a3">◎ Meta</b></div>
+    ${paper&&mixedMode()?"<p>Las marcas de la tarjeta no acreditan el orden de paso.</p>":""}`;
+}
+function runnerBriefPanel(){
+  const ids=Array.from({length:routeTargetCount()},(_,i)=>routeId(i+1));
+  if(!ids.length)return "";
+  const current=ids.includes(state.selectedRouteId)?state.selectedRouteId:ids[0];
+  return `<section class="mpb-card" style="min-width:0;padding:16px">
+    <strong>VISTA DEL CORREDOR</strong>
+    <label class="mpb-field" style="margin-top:12px"><span>Recorrido guardado</span>
+      <select data-brief-route>${ids.map(id=>`<option value="${esc(id)}" ${id===current?"selected":""}>${esc(id)}</option>`).join("")}</select>
+    </label><div data-brief-output aria-live="polite">${runnerBrief(current)}</div></section>`;
+}
 function renderReview(){
   const printing=printPreflight(),items=preflightItems(),done=items.filter(x=>x.ok).length,pct=Math.round(done/items.length*100),all=done===items.length,status=lifecycleStatus(),published=status==="published",registrationClosed=Boolean(globalThis.MILITOPO_PACKAGE?.ready()),canPublish=["draft","prepared"].includes(status);return `<section class="mpb-step mpb-step-preflight">${stepHead(9,"Revisión final y publicación","MILITOPO comprueba el diseño completo. Publica la carrera cuando el diseño esté completo. El material se descarga desde Gestionar carrera después de cerrar participantes.","PREFLIGHT")}
   <div class="mpb-preflight-hero ${all?"is-ready":"is-pending"}"><div><span>PREPARACIÓN DE LA CARRERA</span><strong>${pct}% ${all?"LISTA":"COMPLETA"}</strong><p>${all?"El diseño está completo. Puedes publicar la carrera. El ZIP se habilitará en Gestionar carrera al cerrar participantes.":`${items.length-done} requisitos pendientes antes de publicar.`}</p></div><b>${pct}%</b></div>
   <div class="mpb-preflight-list">${items.map(x=>`<article class="${x.ok?"is-ok":"is-pending"}"><span>${x.ok?"✓":"!"}</span><div><strong>${esc(x.label)}</strong><small>${esc(x.detail)}</small></div>${x.ok?`<b>COMPLETO</b>`:`<button type="button" data-mpb-jump="${x.step}">CORREGIR →</button>`}</article>`).join("")}</div>
   <div class="mpb-card mpb-print-settings"><strong>IMPRESIÓN DEL PLANO</strong><p>${esc(printing.detail)}</p><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-print-review>${printing.ok?"REVISAR ENCUADRE":"AJUSTAR ENCUADRE"}</button></div>
-  ${mixedMode()?mixedPreview():""}
+  ${runnerBriefPanel()}
   <div class="mpb-preflight-actions">
     <article class="mpb-preflight-action-card is-publish"><div><small>ESTADO · ${esc(lifecycleLabel(status))}</small><strong>${published?"CARRERA PUBLICADA":"PUBLICAR CARRERA"}</strong><p>${published?(registrationClosed?(state.draft.punchMethod==="classic"?"Descarga las tarjetas de los participantes confirmados.":"Participantes cerrados. Descarga el ZIP y abre LIVE para iniciar la carrera."):"Las invitaciones ya están habilitadas."):"MILITOPO gestiona PREPARADO internamente; tú solo confirmas PUBLICAR una vez."}</p></div>${published?`<button type="button" data-mpb-registration-cta ${registrationClosed&&state.draft.punchMethod==="classic"?'data-mpb-download-package':registrationClosed?'data-mpb-open-live class="mpb-registration-start"':"data-mpb-open-participants"}>${registrationClosed?(state.draft.punchMethod==="classic"?"DESCARGAR TARJETAS":"▶ INICIAR CARRERA"):"INVITAR PARTICIPANTES →"}</button>`:`<button type="button" data-mpb-publish aria-disabled="${!all||!canPublish||state.publishing||!navigator.onLine}" aria-describedby="mpbPublishAvailability" ${all&&canPublish&&!state.publishing&&navigator.onLine?"":"disabled"}>${state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA"}</button><p id="mpbPublishAvailability" role="status" aria-live="polite">${esc(publicationAvailability(all,canPublish))}</p>`}</article>
   </div>
@@ -1376,6 +1412,13 @@ async function finishBase(){for(let i=0;i<8;i++){const err=validateStep(i);if(er
 
 async function onInput(event){
   const target=event?.target;
+  if(target?.matches?.("[data-brief-route]")){
+    if(event.type==="change"&&state.step===8){
+      const out=state.root.querySelector("[data-brief-output]");
+      if(out)out.innerHTML=runnerBrief(target.value);
+    }
+    return;
+  }
   if(target)state.freshPristine=false;
   if(target?.dataset?.score){
     if(!printEditable())return;
