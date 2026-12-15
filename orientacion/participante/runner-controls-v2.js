@@ -52,7 +52,11 @@
   function finishTarget(){const f=state.plan?.finish;if(f&&typeof f==="object")return {...f,kind:"finish",checkpointId:"FINISH"};return null;}
   let gpsFinish=false;
   function scoreMode(){return state.plan?.courseFormat==="score";}
-  function freeOrder(){return scoreMode()||state.plan?.courseFormat==="free";}
+  function mixedMode(){return state.plan?.courseFormat==="mixed"}
+  function mixedStage(){
+    return globalThis.MilitopoMixed.stage(state.plan.mixedBlocks,state.passes.map(p=>canonical(p.checkpointId)));
+  }
+  function freeOrder(){return mixedMode()||scoreMode()||state.plan?.courseFormat==="free";}
   function toggleScoreFinish(){
     if(!scoreMode()||state.finishValidated)return;
     gpsFinish=!gpsFinish;
@@ -66,9 +70,18 @@
     if(state.finishValidated)return "La llegada ya está registrada.";
     if(id==="FINISH")return !scoreMode()&&pendingControls().length?"Completa todas las balizas antes de llegar a meta.":finishTarget()?"":"Falta la llegada.";
     if(!controlList().some(p=>canonical(p.checkpointId)===id))return "Esta baliza no pertenece a tu recorrido.";
-    return pendingControls().some(p=>canonical(p.checkpointId)===id)?"":"Baliza ya registrada.";
+    if(!pendingControls().some(p=>canonical(p.checkpointId)===id))return "Baliza ya registrada.";
+    if(mixedMode()&&!mixedStage().available.includes(id))return "Fuera del bloque activo. Ahora toca "+mixedStage().available.join(" · ")+".";
+    return "";
   }
-  function nextTarget(){if(scoreMode()&&gpsFinish&&!state.finishValidated)return finishTarget();if(freeOrder()&&state.completedCount<expectedCount()&&!state.finishValidated)return {kind:"free"};if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
+  function nextTarget(){
+    if(mixedMode()&&!state.finishValidated){
+      const stage=mixedStage();
+      if(stage.type==="finish")return finishTarget();
+      return stage.type==="free"?{kind:"free",stage}:
+        {...controlList().find(c=>canonical(c.checkpointId)===stage.available[0]),kind:"control",stage};
+    }
+    if(scoreMode()&&gpsFinish&&!state.finishValidated)return finishTarget();if(freeOrder()&&state.completedCount<expectedCount()&&!state.finishValidated)return {kind:"free"};if(state.finishValidated)return null;if(state.completedCount<expectedCount())return {...controlList()[state.completedCount],kind:"control"};return finishTarget();}
   function makeAttemptId(){try{return crypto.randomUUID().replace(/-/g,"");}catch(_){return `a_${Date.now()}_${Math.random().toString(36).slice(2,10)}`;}}
   function contextKey(ctx=state.context){if(!ctx?.uid||!ctx?.eventId||!ctx?.runId)return "";return `militopo_v2_controls_${ctx.uid}_${ctx.eventId}_${ctx.runId}`;}
   function courseStats(){
@@ -149,6 +162,11 @@
         if(assigned.has(id)&&!byId.has(id))byId.set(id,{...row,order:byId.size+1});
       }
       state.passes=[...byId.values()];
+      if(mixedMode()){
+        // Reenviar en el orden reconciliado, sin intentos locales sustituidos por el servidor.
+        state.journal=state.passes.map(p=>({...p}));
+        if(state.finishPass)state.journal.push({...state.finishPass});
+      }
       state.queue=[];
     }else{
     const localByOrder=new Map((state.passes||[]).map(row=>[Number(row.order||0),{...row}]));
@@ -246,6 +264,10 @@
     state.epoch+=1;state.runConflict=false;closeScanner({silent:true});clearRetry();
     state.context=context?{...context}:null;
     state.plan=plan&&typeof plan==="object"?JSON.parse(JSON.stringify(plan)):null;
+    if(mixedMode()){
+      const blocks=globalThis.MilitopoMixed.blocksFor({mixedCourses:[{id:"route",blocks:state.plan.mixedBlocks}]},"route",controlList().map(c=>c.checkpointId));
+      if(!blocks){state.plan=null;throw Error("Faltan los bloques de tu recorrido. Actualiza la carrera con conexión.");}
+    }
     state.raceStatus=String(status||"ready").toLowerCase();
     state.completedCount=0;state.serverCompletedCount=0;state.queue=[];state.passes=[];state.journal=[];state.lastFix=null;state.lastAutoAt=0;state.finishValidated=false;state.serverFinishValidated=false;state.finishPass=null;state.serverAttemptIds=new Set();state.flushing=false;state.flushAgain=false;state.localHydrated=false;state.lastSyncError="";state.syncFailureCount=0;state.localStorageError="";
     state.storageKey=contextKey();
@@ -264,7 +286,7 @@
     const t=token();
     try{
       const svc=await services();if(!current(t))return false;
-      const result=await svc.callable("runnerJoinLive",{eventId:t.context.eventId,expectedRunId:t.context.runId,clientVersion:VERSION});
+      const result=await svc.callable("runnerJoinLive",{mixedVersion:1,eventId:t.context.eventId,expectedRunId:t.context.runId,clientVersion:VERSION});
       if(!current(t))return false;const data=result?.data||{};checkRun(data,t);
       if(data.controlPlan)state.plan=data.controlPlan;progressFromServer(data.controlProgress||null);reconcile();emit("reconciled");return true;
     }catch(error){if(current(t)&&error?.details?.reason==="RUN_CHANGED")state.runConflict=true;return false;}
@@ -414,8 +436,9 @@
     state.lastFix={lat,lng,accuracy,updatedAt:Number(fix.updatedAt||Date.now())};
     let next=nextTarget();
     if(next?.kind==="free"){
-      let best=Infinity;next=null;
+      const available=next.stage?.available;let best=Infinity;next=null;
       for(const point of pendingControls()){
+        if(available&&!available.includes(canonical(point.checkpointId)))continue;
         if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng))continue;
         const distance=haversine({lat,lng},point);
         if(distance<best){best=distance;next=point;}

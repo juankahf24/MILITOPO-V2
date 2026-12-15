@@ -66,7 +66,7 @@ export async function showRaceLink({fragment, user, call, current, openRace}) {
         if (!valid()) return;
         if (data.eventId !== eventId) throw new Error("La carrera no coincide con la invitación.");
         title.textContent = data.eventName;
-        const mode = data.courseFormat === "score" ? "Score" : data.courseFormat === "free" ? "Orden libre" : "Lineal";
+        const mode = data.courseFormat === "mixed" ? "Mixta por bloques" : data.courseFormat === "score" ? "Score" : data.courseFormat === "free" ? "Orden libre" : "Lineal";
         facts.textContent = mode + "  ·  " + (data.punchMethod === "classic" ? "Pinzas clásicas" : "Móvil · GPS o QR");
         facts.hidden = false;
         if (!data.joined) {

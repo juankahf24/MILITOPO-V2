@@ -7,7 +7,7 @@ import {bindPowerMenu} from "../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/race-info-ui.js?v=2.0.78";
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
-import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.30";
+import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.35";
 import "./runner-history-v2.js?v=2.1.30";
 import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.32";
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
@@ -443,7 +443,7 @@ async function enterRace(eventId){
     setStatus(`Conectando con ${ev.eventName||"la carrera"}…`);
     functions=functions||getFunctions(currentApp||findApp(),REGION);
     const join=httpsCallable(functions,"runnerJoinLive");
-    const response=await withTimeout(join({eventId:id,clientVersion:VERSION}),12000,"No se pudo abrir la sesión Live V2.");
+    const response=await withTimeout(join({mixedVersion:1,eventId:id,clientVersion:VERSION}),12000,"No se pudo abrir la sesión Live V2.");
     const data=response?.data||{};const runId=String(data.runId||ev.liveRunId||"").trim();
     if(!runId)throw new Error("La sesión Live todavía no está preparada. Inténtalo de nuevo en unos segundos.");
     ev={...ev,...data,status:"live",liveRunId:runId};
@@ -460,9 +460,9 @@ function activeRaceDetails(ev){
   const distance=Number(ev.routeDistanceKm),positive=Number(ev.routePositiveM),controls=Math.max(0,Number(ev.routeControlCount||0));
   return [
     routeMetric(ev,"PLAZA",ev.participantId||"—"),routeMetric(ev,"RECORRIDO",ev.routeId||"—"),
-    ev.scoreRules?routeMetric(ev,"SCORE",ev.scoreRules.maximum+" pts · "+ev.scoreRules.minutes+" min"):ev.courseFormat==="free"?routeMetric(ev,"MODALIDAD","Orden libre"):routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2)} km`:""),
-    ["score","free"].includes(ev.courseFormat)?"":routeMetric(ev,"DESNIVEL +",Number.isFinite(positive)&&positive>=0?`${Math.round(positive)} m`:""),
-    routeMetric(ev,"CONTROLES",controls?String(controls):""),["score","free"].includes(ev.courseFormat)?"":routeMetric(ev,"DIFICULTAD",ev.routeDifficulty||"")
+    ev.scoreRules?routeMetric(ev,"SCORE",ev.scoreRules.maximum+" pts · "+ev.scoreRules.minutes+" min"):ev.courseFormat==="mixed"?routeMetric(ev,"MODALIDAD","Mixta"):ev.courseFormat==="free"?routeMetric(ev,"MODALIDAD","Orden libre"):routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2)} km`:""),
+    ["score","free","mixed"].includes(ev.courseFormat)?"":routeMetric(ev,"DESNIVEL +",Number.isFinite(positive)&&positive>=0?`${Math.round(positive)} m`:""),
+    routeMetric(ev,"CONTROLES",controls?String(controls):""),["score","free","mixed"].includes(ev.courseFormat)?"":routeMetric(ev,"DIFICULTAD",ev.routeDifficulty||"")
   ].join("");
 }
 function openRaceDetail(ev){
@@ -471,10 +471,47 @@ function openRaceDetail(ev){
   const free=["free","score"].includes(ev.courseFormat);
   const points=Array.isArray(ev.routePoints)?ev.routePoints.filter(id=>id&&(!free||(id!=="START"&&id!=="FINISH"))):[];
   if(free)points.sort();
-  els.raceBody.innerHTML=`${slotLine(ev.eventId)}<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${points.length?`<div class="route-sequence"><small>${ev.scoreRules?`SCORE · −${Number(ev.scoreRules.penalty)} pts/min iniciado · Desempate por ${ev.scoreRules.tie==="controls"?"aciertos y tiempo":"tiempo"}`:free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}${ev.scoreRules?" · "+Number(ev.scoreRules.points[p])+" pts":""}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
+  els.raceBody.innerHTML=`${slotLine(ev.eventId)}<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${ev.courseFormat==="mixed"?(ev.mixedBlocks||[]).map((b,i)=>`<div class="route-sequence"><small>BLOQUE ${i+1} · ${b.type==="free"?"LIBRE · TODAS OBLIGATORIAS":"LINEAL"}</small><div>${b.controls.map(c=>`<span>${esc(c)}</span>`).join(b.type==="free"?"":" → ")}</div></div>`).join(""):points.length?`<div class="route-sequence"><small>${ev.scoreRules?`SCORE · −${Number(ev.scoreRules.penalty)} pts/min iniciado · Desempate por ${ev.scoreRules.tie==="controls"?"aciertos y tiempo":"tiempo"}`:free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}${ev.scoreRules?" · "+Number(ev.scoreRules.points[p])+" pts":""}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
+  if(state==="published"&&ev.invitationId){
+    const row=document.createElement("div");
+    row.className="race-detail-action";
+    row.innerHTML=ev.registrationClosed?'<div class="waiting">Inscripciones cerradas. Para comunicar una baja, contacta con la organización.</div>':
+      '<button class="btn secondary" type="button" style="border-color:#c68070;color:#ffc6b4">CANCELAR MI PLAZA</button>';
+    row.querySelector("button")?.addEventListener("click",()=>withdrawEntry(ev,row));
+    els.raceBody.appendChild(row);
+  }
   refreshOwnSlots();
   els.raceModal.classList.add("is-open");els.raceModal.setAttribute("aria-hidden","false");
   els.raceBody.querySelector("[data-modal-enter]")?.addEventListener("click",()=>enterRace(ev.eventId));
+}
+async function withdrawEntry(ev,row){
+  if(inviteBusy||!currentUser?.uid||!functions)return;
+  const uid=currentUser.uid,button=row.querySelector("button");
+  const question=`¿Quieres salir de ${ev.eventName||"esta carrera"}? Liberarás tu plaza ${ev.participantId} y tu asignación ${ev.routeId}. Para volver tendrás que inscribirte de nuevo si quedan plazas.`;
+  inviteBusy=true;button.disabled=true;
+  try{
+    const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(question,{title:"CANCELAR MI PLAZA",confirmText:"SÍ, SALIR",danger:true}):confirm(question);
+    if(!ok||currentUser?.uid!==uid||!row.isConnected)return;
+    const {data}=await httpsCallable(functions,"withdrawOrientationEntry")({eventId:ev.eventId,invitationId:ev.invitationId,participantId:ev.participantId});
+    if(currentUser?.uid!==uid)return;
+    if(!data?.ok||data.eventId!==ev.eventId)throw Error("Actualiza tus carreras para confirmar la baja.");
+    if(row.isConnected)closeRaceModal();
+    ownSlots.delete(ev.eventId);
+    activeRows=activeRows.filter(r=>r.invitationId!==ev.invitationId);
+    renderActiveEvents(activeRows);renderDashboard();
+    setStatus("Plaza cancelada. El recorrido vuelve a estar disponible.","ok");
+    try{
+      if(activeRefreshRequest)await activeRefreshRequest.promise;
+      if(currentUser?.uid===uid&&currentApp)await loadEvents(currentApp);
+    }catch(_){if(currentUser?.uid===uid)setStatus("Plaza cancelada. Actualiza la lista cuando recuperes conexión.","ok");}
+  }catch(error){
+    if(currentUser?.uid===uid){
+      const msg=String(error?.message||"No se pudo confirmar la baja. Comprueba tu conexión.");
+      let note=row.querySelector("[role=alert]");
+      if(!note){note=document.createElement("p");note.setAttribute("role","alert");row.appendChild(note)}
+      note.textContent=msg;setStatus(msg,"err");
+    }
+  }finally{inviteBusy=false;button.disabled=false}
 }
 function closeRaceModal(){els.raceModal?.classList.remove("is-open");els.raceModal?.setAttribute("aria-hidden","true");}
 
@@ -486,7 +523,7 @@ function renderActiveEvents(events){
     const assignment=[ev.participantId,ev.routeId].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
     const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2)} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
     const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}">VER DETALLES</button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}">ENTRAR</button>`:""}</div>`;
-    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}<span class="event-date">${ev.courseFormat==="score"?(ev.punchMethod==="classic"?"Score · Pinzas":"Score · GPS o QR"):ev.punchMethod==="classic"?(ev.courseFormat==="free"?"Orden libre · Pinzas clásicas":"Pinzas clásicas · Tarjeta de papel"):ev.courseFormat==="free"?"Orden libre · GPS o QR":state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
+    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}<span class="event-date">${ev.courseFormat==="mixed"?"Mixta · GPS o QR":ev.courseFormat==="score"?(ev.punchMethod==="classic"?"Score · Pinzas":"Score · GPS o QR"):ev.punchMethod==="classic"?(ev.courseFormat==="free"?"Orden libre · Pinzas clásicas":"Pinzas clásicas · Tarjeta de papel"):ev.courseFormat==="free"?"Orden libre · GPS o QR":state==="live"?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
   }).join("");
   refreshOwnSlots();
   list.querySelectorAll("[data-enter-event]").forEach(btn=>btn.addEventListener("click",()=>enterRace(btn.dataset.enterEvent)));
@@ -575,7 +612,7 @@ function bindActiveEventRealtime(app){
       const idx=activeRows.findIndex(row=>String(row.eventId)===eventId);if(idx<0)return;
       const prevStatus=String(activeRows[idx].status||"").toLowerCase(),changed=prevStatus!==nextStatus;
       if(["published","live"].includes(nextStatus)){
-        activeRows[idx]={...activeRows[idx],raceDesign:{participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute},status:nextStatus,eventName:String(data.eventName||activeRows[idx].eventName||"Carrera"),description:String(data.description??activeRows[idx].description??"").trim().slice(0,500)};
+        activeRows[idx]={...activeRows[idx],registrationClosed:data.registrationClosed===true,raceDesign:{participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute},status:nextStatus,eventName:String(data.eventName||activeRows[idx].eventName||"Carrera"),description:String(data.description??activeRows[idx].description??"").trim().slice(0,500)};
         renderActiveEvents(activeRows);renderDashboard();
         if(changed){setStatus(nextStatus==="live"?`${activeRows[idx].eventName} está EN DIRECTO.`:`${activeRows[idx].eventName} está PUBLICADA.`,"ok");}
         if(nextStatus==="live")scheduleActiveRefresh(app,180);
@@ -1169,7 +1206,7 @@ async function receiveRaceLink(user,app) {
   }
   showingRaceLink = true;
   try {
-    const {showRaceLink} = await import("./race-link.js?v=2.1.21");
+    const {showRaceLink} = await import("./race-link.js?v=2.1.35");
     if (!isRunnerAccount(user.uid) || location.hash !== fragment) return;
     const call = httpsCallable(getFunctions(app, REGION),"orientationRaceLink");
     await showRaceLink({fragment,user,call,current:()=>isRunnerAccount(user.uid),

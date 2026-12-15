@@ -42,7 +42,7 @@
     const request=(async()=>{
       const svc=await services();
       if(expired||!isCurrent(token))return null;
-      return svc.callable("runnerJoinLive",{eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION});
+      return svc.callable("runnerJoinLive",{mixedVersion:1,eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION});
     })();
     try{return await Promise.race([request,deadline]);}
     finally{clearTimeout(timer);}
@@ -578,8 +578,10 @@
     const started=["racing","started","finished"].includes(active);
     const snap=controlsApi()?.snapshot?.()||{};
     const passes=Array.isArray(detail?.progressPasses)?detail.progressPasses:(Array.isArray(snap.progressPasses)?snap.progressPasses:[]);
-    const free=["score","free"].includes(state.controlPlan?.courseFormat);
-    if(free)controls.sort();
+    const mixed=state.controlPlan?.courseFormat==="mixed";
+    const free=mixed||["score","free"].includes(state.controlPlan?.courseFormat);
+    const available=mixed?globalThis.MilitopoMixed.stage(state.controlPlan.mixedBlocks,passes.map(p=>p.checkpointId))?.available:[];
+    if(free&&!mixed)controls.sort();
     const passByOrder=new Map();
     const passById=new Map();
     for(const row of passes){
@@ -592,7 +594,7 @@
     controls.forEach((id,index)=>{
       const row=(!free&&passByOrder.get(index+1))||passById.get(String(id).toUpperCase())||null;
       const discarded=Boolean(row&&(row.discarded||String(row.source||"").toLowerCase()==="discard"));
-      const cls=free?(row?"done":""):discarded?"discarded":index<completed?"done":(!finished&&index===completed?"current":"");
+      const cls=free?(row?"done":started&&!finished&&available?.includes(id)?"current":""):discarded?"discarded":index<completed?"done":(!finished&&index===completed?"current":"");
       const label=discarded?`${id} descartada`:cls==="done"?`${id} completada`:cls==="current"?`${id} siguiente`:`${id} pendiente`;
       nodes.push(`<span class="m2race-progress-node ${cls}" data-progress-node="${esc(id)}" aria-label="${esc(label)}">${esc(id)}${state.controlPlan?.scoreRules?" · "+Number(state.controlPlan.scoreRules.points[id]):""}</span>`);
     });
@@ -623,7 +625,11 @@
     const isFinish=String(next.checkpointId||"").toUpperCase()==="FINISH"||String(next.kind||"")==="finish";
     const free=next.kind==="free";
     if(kicker)kicker.textContent=free&&state.controlPlan?.scoreRules?"SCORE · BALIZAS OPCIONALES":free?"TODAS OBLIGATORIAS":isFinish?"LLEGADA":"SIGUIENTE BALIZA";nextEl.classList.toggle("complete",isFinish);nextEl.textContent=free&&state.controlPlan?.scoreRules?"SCORE":free?"ORDEN LIBRE":isFinish?"LLEGADA":String(next.checkpointId||"—");
-    qrBtn.hidden=false;if(discardBtn){discardBtn.hidden=isFinish||free;discardBtn.querySelector("span").textContent="DESCARTAR · 5s";}if(isFinish&&discardConfirm)discardConfirm.hidden=true;qrBtn.textContent=isFinish?"QR LLEGADA":"ESCANEAR QR";
+    if(next.stage){
+      if(kicker)kicker.textContent=`BLOQUE ${next.stage.index}/${next.stage.total} · ${free?"LIBRE":"LINEAL"}`;
+      if(free)nextEl.textContent=next.stage.available.length<=3?next.stage.available.join(" · "):next.stage.pending+" LIBRES";
+    }
+    qrBtn.hidden=false;if(discardBtn){discardBtn.hidden=isFinish||free||state.controlPlan?.courseFormat==="mixed";discardBtn.querySelector("span").textContent="DESCARTAR · 5s";}if(isFinish&&discardConfirm)discardConfirm.hidden=true;qrBtn.textContent=isFinish?"QR LLEGADA":"ESCANEAR QR";
     if(status==="discarded"){const pass=detail.pass||{};statusEl.className="m2race-control-status warn";statusEl.textContent=`${pass.checkpointId||"Baliza"} descartada · +15:00 al TIEMPO OFICIAL.`;}
     else if(status==="passed"||status==="qr_passed"){const pass=detail.pass||{};statusEl.className="m2race-control-status ok";statusEl.textContent=`✓ ${pass.checkpointId||"Baliza"} validada por ${String(pass.source||"").toUpperCase()==="QR"?"QR":"GPS"}.`;
     }else if(status==="arrival_local"||status==="arrival_qr"||status==="arrival_synced"){statusEl.className="m2race-control-status ok";statusEl.textContent="🏁 LLEGADA registrada · sincronizando resultado…";
@@ -664,7 +670,7 @@
     pill.textContent=label;pill.className="m2race-state"+(st==="racing"||st==="started"?" racing":st==="finished"?" finished":"");
     el("m2raceStartAt").textContent=fmtTime(row.startedAt);el("m2raceFinishAt").textContent=fmtTime(row.finishedAt||state.localArrivalAt);
     el("m2raceRouteId").textContent=row.participantId&&row.routeId?`${row.participantId} · ${row.routeId}`:(row.routeId||"—");
-    const unordered=["score","free"].includes(state.controlPlan?.courseFormat);
+    const unordered=["score","free","mixed"].includes(state.controlPlan?.courseFormat);
     el("m2raceRouteDistance").textContent=unordered?"—":fmtKm(row.routeDistanceKm);el("m2raceRouteControls").textContent=Number.isFinite(Number(row.routeControlCount))?String(Number(row.routeControlCount)):"—";el("m2raceRouteClimb").textContent=unordered||row.routePositiveM==null?"—":`${Number(row.routePositiveM)} m`;el("m2raceRouteDifficulty").textContent=unordered?"Libre":String(row.routeDifficulty||"—");el("m2raceRouteSequence").textContent=unordered?"Orden libre · "+state.controlPlan.controls.map(p=>p.checkpointId).sort().join(" · "):routeSequence(row.routePoints)||"Recorrido asignado. Secuencia no disponible.";
     const start=el("m2raceStart"),finish=el("m2raceFinish");const pendingResult=st==="finished"&&!state.finishConfirmed;
     start.hidden=!["ready","not_started"].includes(st);finish.hidden=!["racing","started"].includes(st)&&!pendingResult;
@@ -859,7 +865,7 @@
       if(storageReady!==true)throw new Error("No se puede iniciar: almacenamiento GPS local no disponible. La salida oficial NO se ha solicitado.");
       const svc=await services();if(!isCurrent(token))return;
       requested=true;
-      const startResult=await svc.callable("runnerStartRace",{eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION});
+      const startResult=await svc.callable("runnerStartRace",{mixedVersion:1,eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION});
       if(!isCurrent(token))return;const startData=startResult?.data||{};assertRun(startData,token);
       const startedAt=Number(startData.startedAt);
       if(!Number.isSafeInteger(startedAt)||startedAt<=0)throw new Error("Falta confirmar la hora oficial de salida. Se consultará el estado de la carrera.");
