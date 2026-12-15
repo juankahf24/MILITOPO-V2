@@ -1,6 +1,6 @@
 /* One experience picker for the organizer and runner views. */
 window.createMilitopoExperiencePicker = (() => {
-  const iconUrl = new URL('../../../icons/militopo-512.png', document.currentScript.src).href;
+  const artBase=new URL('../../../assets/tactical-gold/',document.currentScript.src);
   // Símbolos de señalética deportiva. Geometría propia, sin fuentes ni imágenes externas.
   function badge(id,shape){
     const gold="url(#mor-"+id+")";
@@ -31,17 +31,51 @@ window.createMilitopoExperiencePicker = (() => {
       <circle cx="93" cy="51" r="8" stroke="${gold}"/><circle cx="93" cy="51" r="3.7" stroke="${gold}"/>
     </g>
   `);
+  const arrow=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>`;
+  const brandLogo=new URL("../../assets/militopo-logo.png",document.currentScript.src).href;
+  const course=`<svg class="mor-trace" viewBox="0 0 160 94" fill="none" stroke="#ffdf91" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+    <path d="M11 68 23 78 8 83Z"/><path d="M16 72 46 38m10-4 35 13m10-3 32-24" stroke-dasharray="4 4"/>
+    <circle cx="51" cy="33" r="5.5"/><circle cx="96" cy="48" r="5.5"/><circle cx="141" cy="15" r="9"/><circle cx="141" cy="15" r="5"/>
+  </svg>`;
+  function choice(mode,title,description,icon,art){
+    return `<button type="button" class="mor-tile" data-mor-choice="${mode}">
+      <img class="mor-scenery" alt="" src="${new URL(art,artBase).href}" fetchpriority="high">
+      <span class="mor-shade" aria-hidden="true"></span>
+      ${mode==="organizer"?course:""}
+      <span class="mor-medal" aria-hidden="true">${icon}</span>
+      <span class="mor-action">
+        <span class="mor-copy"><strong>${title}</strong><span>${description}</span></span>
+        <span class="mor-enter" aria-hidden="true">${arrow}</span>
+      </span>
+    </button>`;
+  }
   return function createExperiencePicker(select){
-    const root=document.createElement("section");root.id="militopoOrientationModes";root.className="mor-mode-gate";root.hidden=true;
+    const root=document.createElement("section");
+    root.id="militopoOrientationModes";root.className="mor-mode-gate";root.hidden=true;
     root.setAttribute("role","dialog");root.setAttribute("aria-modal","true");root.setAttribute("aria-labelledby","morModeHeading");
-    root.innerHTML=`<div class="mor-mode-panel">
-      <div class="mor-mode-brand"><div class="mor-brand-mark"><img src="${iconUrl}" alt="" width="64" height="64"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="m12 3 4 9-4 9-4-9Z" fill="#d9b96a"/><path d="m12 3 4 9h-8Z" fill="#fff3c6"/></svg></span></div><div class="mor-brand-copy"><span class="mor-brand-kicker">MILITOPO <i aria-hidden="true">/</i> ORIENTACIÓN</span><h1 id="morModeHeading">Elige tu experiencia<span aria-hidden="true">.</span></h1><p>Un perfil. Dos formas de vivir cada carrera.</p></div></div>
-      <div class="mor-mode-choices" role="group" aria-label="Seleccionar modo">
-        <button type="button" class="mor-mode-choice" data-mor-choice="runner"><span class="mor-choice-symbol" style="border-radius:50%;background:transparent!important" aria-hidden="true">${runnerSvg}</span><span class="mor-choice-copy"><small class="mor-choice-kicker">TU PRÓXIMO RETO</small><strong>Correr</strong><span>Mis carreras, GPS, clasificación y rendimiento.</span><span class="mor-choice-tags" aria-hidden="true"><em>GPS</em><em>RESULTADOS</em></span></span><b>ENTRAR COMO CORREDOR <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></i></b></button>
-        <button type="button" class="mor-mode-choice is-organizer" data-mor-choice="organizer"><span class="mor-choice-symbol" style="border-radius:50%;background:transparent!important" aria-hidden="true">${organizerSvg}</span><span class="mor-choice-copy"><small class="mor-choice-kicker">DE LA IDEA A LA META</small><strong>Organizar</strong><span>Diseñar, gestionar y seguir una carrera paso a paso.</span><span class="mor-choice-tags" aria-hidden="true"><em>RECORRIDOS</em><em>GESTIÓN</em></span></span><b>ABRIR CENTRO DE CARRERAS <i aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></svg></i></b></button>
-      </div><p data-mor-error role="status"></p><div class="mor-mode-foot"><span><i aria-hidden="true">✓</i> Una cuenta. Tu actividad siempre contigo.</span><small data-mor-user></small></div>
+    root.innerHTML=`<div class="mor-deck">
+      <div class="mor-mast">
+        <div class="mor-wordmark"><img class="mor-logo" src="${brandLogo}" alt="" width="72" height="72" fetchpriority="high"><span>MILITOPO<small>ORIENTACIÓN</small></span></div>
+        <div class="mor-account">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+          <span data-mor-user></span>
+        </div>
+      </div>
+      <h1 id="morModeHeading">Elige tu <span>experiencia.</span></h1>
+      <div class="mor-tiles" role="group" aria-labelledby="morModeHeading">
+        ${choice("runner","Correr","Mis carreras y resultados",runnerSvg,"terrain-orienteer.webp")}
+        ${choice("organizer","Organizar","Crear y gestionar carreras",organizerSvg,"race-ridgeline.webp")}
+      </div>
+      <p data-mor-error role="status"></p>
+      <div class="mor-switch-hint">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h17l-4-4M21 16H4l4 4"/></svg>
+        Puedes cambiar de modo cuando quieras
+      </div>
     </div>`;
-    root.addEventListener("click",e=>{const action=e.target.closest("[data-mor-choice]")?.dataset.morChoice;if(action)select(action)});
+    root.addEventListener("click",e=>{
+      const button=e.target.closest("[data-mor-choice]");
+      if(button&&!button.disabled&&button.getAttribute("aria-busy")!=="true")select(button.dataset.morChoice);
+    });
     return root;
   }
 })();
