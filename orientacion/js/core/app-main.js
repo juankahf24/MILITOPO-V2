@@ -7324,6 +7324,48 @@ function assertPlanPhysicalLayout(frame){
     return {widthMm:actualW,heightMm:actualH,scale:Number(bounds.scale)};
 }
 
+// Conserva las filas IOF completas, sin reducir el plano ni desplazar la leyenda del reverso.
+function paginateMixedIof(sheet){
+    const box=sheet.querySelector(".iof"),body=box?.querySelector("tbody"),title=box?.querySelector(".iof-desc-title");
+    if(!body?.rows.length||!title)throw Error("Falta la tabla de la carrera mixta.");
+    const pending=Array.from(body.rows),pages=[];
+    const limit=sheet.querySelector(".map-wrap").getBoundingClientRect().bottom-3;
+    const caption=title.textContent;
+    const heading=r=>r.classList.contains("mixed-heading");
+    let group=null;
+    while(pending.length){
+        body.replaceChildren(...pending);
+        const cut=pending.findIndex(row=>row.getBoundingClientRect().bottom>limit);
+        let count=cut<0?pending.length:cut;
+        if(count&&heading(pending[count-1]))count--;
+        if(!count)throw Error("No hay espacio suficiente para la tabla IOF.");
+        const part=pending.splice(0,count);
+        pages.push(part);
+        for(const row of part)if(heading(row))group=row;
+        if(group&&pending.length&&!heading(pending[0])&&pending[0].querySelector(".code")?.textContent!=="META")
+            pending.unshift(group.cloneNode(true));
+    }
+    const show=i=>{
+        body.replaceChildren(...pages[i]);
+        title.textContent=pages.length===1?caption:"IOF "+(i+1)+" / "+pages.length+(i===0?" · SIGUE EN PÁG. 3":"");
+    };
+    show(0);
+    return async(pdf,capture,routeId)=>{
+        for(let i=1;i<pages.length;i++){
+            const col=(i-1)%4;
+            if(!col){
+                pdf.addPage([297,210],"landscape");
+                pdf.setFontSize(12);
+                pdf.text("Mixta · "+routeId+" · Continuación de la tabla IOF",15,14);
+            }
+            show(i);
+            const c=await capture(box,{scale:3,backgroundColor:"#ffffff",logging:false,useCORS:true});
+            const width=Math.min(54,174*c.width/c.height);
+            pdf.addImage(c.toDataURL("image/png"),"PNG",15+col*66,20,width,width*c.height/c.width,undefined,"FAST");
+        }
+    };
+}
+
 async function participantPlanPdfBlob(route,member,appendCard){
     const geometry=getPlanPdfPreviewGeometry();
     if(geometry?.outside.length && !geometry.pdfPlanCenterManual)throw new Error("Hay puntos fuera del PDF. Guarda el encuadre en el paso 3.");
@@ -7367,6 +7409,7 @@ async function participantPlanPdfBlob(route,member,appendCard){
         makePlanFrameSafeForHtml2Canvas(frame,!!docEl.getElementById("militopoPdfSelectedBackground"));
 
         assertPlanPhysicalLayout(frame);
+        const moreIof=member?.courseFormat==="mixed"?paginateMixedIof(sheet):null;
         const canvas=await html2canvas(sheet,{
             scale:3,
             useCORS:true,
@@ -7398,8 +7441,9 @@ async function participantPlanPdfBlob(route,member,appendCard){
             pdf.setFontSize(10);
             const identity=[member.displayName,"@"+member.username,member.participantId+" / "+member.routeId];
             pdf.text(identity.flatMap(line=>pdf.splitTextToSize(line,width)),x,margin+6);
-            appendCard(pdf,member);
         }
+        if(moreIof)await moreIof(pdf,html2canvas,route.routeId);
+        if(member&&appendCard)appendCard(pdf,member);
 
         return pdf.output("blob");
     }catch(e){
@@ -8313,7 +8357,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let appendCard;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.24");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.36");
             appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments);
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
@@ -9830,7 +9874,7 @@ function participantPlanHtml(route,member=null,format=member?.courseFormat,rules
 html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-serif;color:#111}
 .toolbar{position:sticky;top:0;z-index:1000;background:rgba(255,255,255,.94);padding:8px;border-bottom:1px solid #ddd}
 .toolbar button{border:0;border-radius:999px;background:#e45ac8;color:white;font-weight:900;padding:10px 16px}
-.sheet{--iof-row-height:${Math.min(17,Math.max(9,(mapPaperHeightMm*96/25.4-90-groupHeight)/Math.max(1,routePoints.length)-3)).toFixed(2)}px;--iof-icon-size:${Math.min(18.8,Math.max(8,(mapPaperHeightMm*96/25.4-90-groupHeight)/Math.max(1,routePoints.length)-6)).toFixed(2)}px;width:297mm;height:210mm;background:#ebe3c8;margin:0 auto;position:relative;overflow:hidden;box-sizing:border-box;border:0;padding:${printMarginMm}mm}
+.sheet{--iof-row-height:${Math.min(17,Math.max(mixed?13:9,(mapPaperHeightMm*96/25.4-90-groupHeight)/Math.max(1,routePoints.length)-3)).toFixed(2)}px;--iof-icon-size:${Math.min(18.8,Math.max(mixed?11:8,(mapPaperHeightMm*96/25.4-90-groupHeight)/Math.max(1,routePoints.length)-6)).toFixed(2)}px;width:297mm;height:210mm;background:#ebe3c8;margin:0 auto;position:relative;overflow:hidden;box-sizing:border-box;border:0;padding:${printMarginMm}mm}
 .header{height:18mm;background:#3f4a2c;color:#efe6c8;display:grid;grid-template-columns:20mm 1fr 54mm;align-items:center;gap:4mm;padding:0 7mm;box-sizing:border-box}
 .title{text-align:center}.title h1{margin:0;font-size:28px;letter-spacing:5px;font-weight:900}.title h2{margin:4px 0 0;font-size:18px;letter-spacing:3px;font-weight:900}
 .scale{text-align:right;font-weight:900;font-size:20px}.scale small{display:block;font-size:13px}.crestBox{width:18mm;height:15mm;display:flex;align-items:center;justify-content:center;background:#f7efd7;border-radius:3px;overflow:hidden;padding:0}.crestBox img{width:100%;height:100%;object-fit:contain;display:block}.crestFallback{font-size:16px;font-weight:900;color:#3f4a2c}.northBox{width:18mm;height:15mm;display:flex;align-items:center;justify-content:center}.northSvg{width:16mm;height:16mm}.headerBrand{display:flex;align-items:center;justify-content:flex-end;gap:3mm;height:18mm;overflow:hidden}.headerBrandText{font-size:14px;letter-spacing:2.5px;font-weight:900;color:#efe6c8;white-space:nowrap}.headerMascot{width:16mm;height:16mm;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:3mm;background:rgba(0,0,0,.22);flex:0 0 auto}.headerMascot img{width:16mm;height:16mm;object-fit:cover;display:block}
@@ -13288,7 +13332,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
       return new Map(ranked.map(x=>[String(x.participantId),x.rank]));
     }
     if(rs.some(r=>r._v2Cloud))return new Map();
-    if(rs.some(r=>r.courseFormat==="score"||r.courseFormat==="free"))return new Map();
+    if(rs.some(r=>["score","free","mixed"].includes(r.courseFormat)))return new Map();
     return new Map(resultRankedRows(rs,discardPenaltyMs()/60000).filter(x=>x.rank!==null).map(x=>[String(x.row.participantId||""),x.rank]))}
   function fitAnalysisTrackParticipant(pid){const m=ensureAnalysisTrackMap();if(!m)return false;const r=analysisResults().find(x=>String(x.participantId||'')===String(pid||''));const pts=r?normalizedTrack(r):[];if(pts.length<2)return false;const b=L.latLngBounds(pts.map(q=>[q.lat,q.lng]));if(!b.isValid())return false;requestAnimationFrame(()=>setTimeout(()=>{m.invalidateSize();m.fitBounds(b.pad(.14),{padding:[24,24],maxZoom:19,animate:true})},60));return true}
   function renderAnalysisTracks(){
