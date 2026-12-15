@@ -1,4 +1,12 @@
 "use strict";
+const Mixed=require("./mixed-course");
+function mixedBlocks(event,member){
+  if(event?.courseFormat!=="mixed")return null;
+  const ids=(member.routePoints||[]).filter(id=>id!=="START"&&id!=="FINISH");
+  const blocks=Mixed.blocksFor(event,member.routeId||member.courseId,ids);
+  if(!blocks)throw new HttpsError("failed-precondition","Los bloques mixtos no coinciden con el recorrido asignado.");
+  return blocks;
+}
 const {scoreIssue,routeRules,calculateScore}=require("./score");
 const {participantOrder,h5ResultStatus,h5Duration,resultReason,classify}=require("./classification-policy");
 const {trackEvidence,sampleForMap}=require("./track-evidence");
@@ -88,10 +96,13 @@ function publicationStructureVersion(value) {
 }
 
 function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
-  // 8A solo permite editar borradores. Evitar que una versión anterior trate Mixta como Lineal.
-  if (header?.courseFormat === "mixed") return ["Mixta solo admite borradores hasta habilitar el fichaje por bloques."];
   const errors = [];
-  if(["free","score"].includes(header?.courseFormat) && !["mobile","classic"].includes(header.punchMethod))errors.push("Elige un método de fichaje válido.");
+  if(header?.courseFormat==="mixed"){
+    if(header.punchMethod!=="mobile")errors.push("Mixta requiere fichaje con móvil por GPS o QR.");
+    if(!Array.isArray(header.mixedCourses)||header.mixedCourses.length!==courseSnaps.length)
+      errors.push("El número de recorridos mixtos no coincide.");
+  }
+  if(["free","score","mixed"].includes(header?.courseFormat) && !["mobile","classic"].includes(header.punchMethod))errors.push("Elige un método de fichaje válido.");
   const pointCount = Number(header?.checkpointSyncedCount);
   const routeCount = Number(header?.courseSyncedCount);
   const points = new Map();
@@ -133,6 +144,8 @@ function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
       continue;
     }
     routes.add(id);
+    if(header.courseFormat==="mixed"&&!Mixed.blocksFor({mixedCourses:header.mixedCourses},id,ids.slice(1,-1)))
+      errors.push("Revisa los bloques y el orden del recorrido "+id+".");
     if (ids.length < 3 || ids[0] !== "START" || ids[ids.length - 1] !== "FINISH" ||
         new Set(ids).size !== ids.length || ids.some(pointId => !points.has(pointId))) {
       errors.push(`Referencias u orden incorrectos en recorrido ${id}.`);
@@ -181,6 +194,7 @@ exports.publishPreparedEvent = onCall({ enforceAppCheck: false }, async request 
       }
       transaction.update(eventRef, {
         status: "published", cloudStage: "F2B", lifecycleVersion: 2,
+        publishedMixedCourses:header.courseFormat==="mixed"?header.mixedCourses:null,
         publishedAt: FieldValue.serverTimestamp(), updatedAt: FieldValue.serverTimestamp()
       });
       return { ok: true, status: "published", alreadyPublished: false };
@@ -469,10 +483,10 @@ async function syncLiveAccessForEvent(identity, eventId, suppliedEventSnap = nul
       participantId: member.participantId || null,
       routeId: member.routeId || null,
       routeDesignIndex: Number(member.routeDesignIndex || 0),
-      routeDistanceKm: member.routeDistanceKm ?? null,
-      routePositiveM: member.routePositiveM ?? null,
-      routeNegativeM: member.routeNegativeM ?? null,
-      routeDifficulty: member.routeDifficulty || null,
+      routeDistanceKm: eventData.courseFormat==="mixed"?null:member.routeDistanceKm ?? null,
+      routePositiveM: eventData.courseFormat==="mixed"?null:member.routePositiveM ?? null,
+      routeNegativeM: eventData.courseFormat==="mixed"?null:member.routeNegativeM ?? null,
+      routeDifficulty: eventData.courseFormat==="mixed"?null:member.routeDifficulty || null,
       routeControlCount: Number(member.routeControlCount || 0),
       routePoints: Array.isArray(member.routePoints) ? member.routePoints : [],
       updatedAt: Date.now()
@@ -780,6 +794,9 @@ exports.orientationRaceLink = onCall({ enforceAppCheck: false }, createRaceLink(
   db, FieldValue, HttpsError, requireVerified, cleanEventId, assertManagerForEvent,
   loadRouteCatalog, assignInvitedRunner, appendInvitationAudit, removePlan:racePlans.remove
 }));
+
+exports.withdrawOrientationEntry=onCall({enforceAppCheck:false},
+  require("./withdraw")({db,requireVerified,cleanEventId,HttpsError,FieldValue}));
 
 exports.acceptInvitationV2 = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
@@ -1096,6 +1113,7 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
     }
     if(savedGrid && !slots.has(member.uid))throw new HttpsError("failed-precondition","Falta un turno. Revisa la parrilla.");
     participants[member.uid] = {
+      ...(eventData.courseFormat==="mixed"?{courseFormat:"mixed",...Mixed.summary(mixedBlocks(eventData,member),[])}:{}),
       ...(slots.has(member.uid)?{startSlot:slots.get(member.uid)}:{}),
       uid: member.uid,
       username: member.username || null,
@@ -1104,10 +1122,10 @@ exports.startLiveRun = onCall({ enforceAppCheck: false }, async request => {
       participantId: member.participantId,
       routeId: member.routeId,
       routeDesignIndex: Number(member.routeDesignIndex || 0),
-      routeDistanceKm: member.routeDistanceKm ?? null,
-      routePositiveM: member.routePositiveM ?? null,
-      routeNegativeM: member.routeNegativeM ?? null,
-      routeDifficulty: member.routeDifficulty || null,
+      routeDistanceKm: eventData.courseFormat==="mixed"?null:member.routeDistanceKm ?? null,
+      routePositiveM: eventData.courseFormat==="mixed"?null:member.routePositiveM ?? null,
+      routeNegativeM: eventData.courseFormat==="mixed"?null:member.routeNegativeM ?? null,
+      routeDifficulty: eventData.courseFormat==="mixed"?null:member.routeDifficulty || null,
       routeControlCount: Number(member.routeControlCount || 0),
       routePoints: Array.isArray(member.routePoints) ? member.routePoints : [],
       status: "not_started",
@@ -1426,7 +1444,7 @@ async function buildRunnerControlPlan(eventRef, member, eventId, eventData = nul
     });
   });
   const finishCp = checkpointMap.get("FINISH") || {};
-  const courseFormat=["free","score"].includes(eventData?.courseFormat)?eventData.courseFormat:"linear";
+  const courseFormat=["free","score","mixed"].includes(eventData?.courseFormat)?eventData.courseFormat:"linear";
   if(courseFormat!=="linear" && (!expectedIds.length || new Set(expectedIds).size!==expectedIds.length ||
     !checkpointMap.has("FINISH") || expectedIds.some(id=>!checkpointMap.has(id)))){
     throw new HttpsError("failed-precondition","Revisa las balizas asignadas antes de iniciar.");
@@ -1435,7 +1453,7 @@ async function buildRunnerControlPlan(eventRef, member, eventId, eventData = nul
     eventId,
     routeId: String(member?.routeId || member?.courseId || "").slice(0, 80) || null,
     participantId: String(member?.participantId || member?.webParticipantId || "").slice(0, 80) || null,
-    courseFormat, scoreRules:courseFormat==="score"?routeRules(eventData.scoreRules,expectedIds):null, expectedCount: expectedIds.length,
+    mixedBlocks:mixedBlocks(eventData,member), courseFormat, scoreRules:courseFormat==="score"?routeRules(eventData.scoreRules,expectedIds):null, expectedCount: expectedIds.length,
     ...(eventData?.planMask ? {
       planMask: eventData.planMask,
       mapLayer: eventData.mapSelection?.layer || "mapant",
@@ -1567,7 +1585,7 @@ async function persistRunnerResult({ eventRef, eventData, ownerUid, eventId, bas
   if (!finishedAtMs && finalStatus === "incomplete" && cutoffAt) finishedAtMs = Math.max(0, Number(cutoffAt || 0)) || null;
   const durationMs = startedAtMs && finishedAtMs ? Math.max(0, finishedAtMs - startedAtMs) : null;
   const routePoints = Array.isArray(member.routePoints) ? member.routePoints.map(x => String(x || "").slice(0, 80)).filter(Boolean).slice(0, 120) : [];
-  const free=["free","score"].includes(eventData.courseFormat);
+  const free=["free","score","mixed"].includes(eventData.courseFormat);
   // En orden libre el diario confirmado determina los parciales. Un track cercano
   // a una baliza pendiente no equivale a un fichaje.
   const visited=free?normalizeLiveControlPasses(controlProgressSnap.val()?.passes).map(p=>p.checkpointId):[];
@@ -2011,10 +2029,13 @@ exports.runnerJoinLive = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
   const eventId = cleanEventId(request.data?.eventId);
   const ctx = await resolveRunnerLiveContext(identity, eventId, request.data?.expectedRunId);
+  if(ctx.eventData.courseFormat==="mixed"&&request.data?.mixedVersion!==1)
+    throw new HttpsError("failed-precondition","Actualiza MILITOPO antes de entrar en una carrera mixta.");
   const profileSnap = await db.collection("users").doc(ctx.uid).get();
   const profile = profileSnap.exists ? (profileSnap.data() || {}) : {};
   const now = Date.now();
   const route = memberRouteSummary(ctx.member);
+  if(ctx.eventData.courseFormat==="mixed")Object.assign(route,{routeDistanceKm:null,routePositiveM:null,routeNegativeM:null,routeDifficulty:null});
   const [controlPlan, controlProgressSnap] = await Promise.all([
     buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData),
     ctx.baseRef.child(`runs/${ctx.runId}/controlProgress/${ctx.uid}`).get()
@@ -2108,6 +2129,8 @@ exports.runnerStartRace = onCall({ enforceAppCheck: false }, async request => {
   const identity = requireVerified(request);
   const eventId = cleanEventId(request.data?.eventId);
   const ctx = await resolveRunnerLiveContext(identity, eventId, request.data?.expectedRunId);
+  if(ctx.eventData.courseFormat==="mixed"&&request.data?.mixedVersion!==1)
+    throw new HttpsError("failed-precondition","Actualiza MILITOPO antes de entrar en una carrera mixta.");
   if (!ctx.member?.participantId || !ctx.member?.routeId) throw new HttpsError("failed-precondition", "No puedes iniciar sin un recorrido asignado.");
   // Even an apparently active participation must be re-read transactionally:
   // it might have finished between the context lookup and this request.
@@ -2142,7 +2165,7 @@ exports.runnerStartRace = onCall({ enforceAppCheck: false }, async request => {
       eventId, runId: ctx.runId, uid: ctx.uid,
       routeId: controlPlan.routeId, participantId: controlPlan.participantId,
       expectedCount: controlPlan.expectedCount, completedCount: 0,
-      nextControlId: ["free","score"].includes(controlPlan.courseFormat)?null:controlPlan.controls[0]?.checkpointId || "FINISH",
+      nextControlId: controlPlan.mixedBlocks?Mixed.summary(controlPlan.mixedBlocks,[]).nextControlId:["free","score"].includes(controlPlan.courseFormat)?null:controlPlan.controls[0]?.checkpointId || "FINISH",
       lastControlId: null, lastControlAt: null,
       finishValidated: false, finishPass: null, arrivalAt: null,
       passes: {}, createdAt: now, updatedAt: now
@@ -2192,6 +2215,8 @@ async function updateRunningParticipantControlSummary(ctx, fields) {
   const tx = await transactExistingParticipant(ctx.participantRef, current => {
     if (typeof current !== "object" ||
         !["racing", "started"].includes(String(current.status || "").toLowerCase())) return;
+    if(fields.courseFormat==="mixed"&&(Number(current.controlCompletedCount||0)>fields.controlCompletedCount||
+        (current.arrivalValidated&&!fields.arrivalValidated)))return current;
     return { ...current, ...fields };
   });
   if ((!tx.committed || !tx.snapshot.exists()) && String(tx.snapshot.val()?.status || "").toLowerCase() !== "finished") {
@@ -2205,7 +2230,8 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
   if (!["racing", "started"].includes(current)) throw new HttpsError("failed-precondition", "Debes estar EN CARRERA para validar balizas.");
 
   const plan = loadedPlan || await buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData);
-  const free = ["free","score"].includes(plan.courseFormat);
+  const free = ["free","score","mixed"].includes(plan.courseFormat);
+  const mixed=plan.courseFormat==="mixed";
   const batch = Array.isArray(rawPasses) ? rawPasses.slice(0, 200).map(row => ({ ...(row || {}) })).sort((a,b) => Number(a?.order || 9999) - Number(b?.order || 9999)) : [];
   const now = Date.now();
   const startedAt = Math.max(0, Number(ctx.participant.startedAt || 0));
@@ -2247,6 +2273,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       const checkpointId = canonicalControlId(raw?.checkpointId);
       if (!checkpointId || checkpointId === "START") { transactionError = "Control no válido."; return; }
       const attemptId = String(raw?.attemptId || "").replace(/[^A-Za-z0-9_-]/g, "").slice(0, 100) || randomUUID().replace(/-/g, "");
+      if (mixed && source==="discard"){transactionError="En Mixta no hay descartes.";return;}
       if (free && source==="discard") {transactionError=plan.courseFormat==="score"?"En Score puedes omitir balizas sin descartarlas.":"Todas las balizas son obligatorias en orden libre.";return;}
       if (seenAttempts.has(attemptId)) {
         const saved = [...Object.values(passes), finishPass].filter(Boolean)
@@ -2260,6 +2287,15 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       }
 
       const isFinish = checkpointId === "FINISH";
+      let stage;
+      if(mixed){
+        stage=Mixed.stage(plan.mixedBlocks,Object.values(passes).map(p=>p.checkpointId));
+        if(finishValidated||!stage||!stage.available.includes(checkpointId)){
+          transactionError=finishValidated?"La llegada ya está registrada.":isFinish?"Completa todos los bloques antes de la meta.":
+            "Baliza repetida o fuera del bloque activo. Pendientes: "+(stage?.available||[]).join(", ");
+          return;
+        }
+      }
       let expected = null;
       if (isFinish) {
         if (finishValidated) { seenAttempts.add(attemptId); continue; }
@@ -2295,6 +2331,9 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
 
       let passedAtMs = Math.max(0, Number(raw?.passedAtMs || now));
       if (!passedAtMs || passedAtMs > now + 60000 || (startedAt && passedAtMs < startedAt - 60000)) passedAtMs = now;
+      if(mixed&&(!Number.isFinite(passedAtMs)||passedAtMs<Math.max(startedAt,lastControlAt||0))){
+        transactionError="La hora del fichaje es anterior a la salida o a la última baliza.";return;
+      }
       if(plan.courseFormat==="score" && (passedAtMs<startedAt || (isFinish&&Object.values(passes).some(p=>p.passedAtMs>passedAtMs)))){
         transactionError="Hora de fichaje incompatible con la salida o la llegada.";return;
       }
@@ -2332,6 +2371,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       const previous = completedCount > 0 ? passes[`c${String(completedCount).padStart(3, "0")}`] : null;
       const previousAt = Math.max(0, Number(previous?.passedAtMs || startedAt || passedAtMs));
       const commonPass = {
+        ...(stage?{block:stage.index,blockType:stage.type}:{}),
         order: isFinish ? plan.expectedCount + 1 : completedCount + 1,
         checkpointId,
         source,
@@ -2372,7 +2412,7 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
       routeId: plan.routeId, participantId: plan.participantId,
       expectedCount: plan.expectedCount,
       completedCount,
-      nextControlId: finishValidated ? null : (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+      nextControlId: mixed?Mixed.summary(plan.mixedBlocks,Object.values(passes).map(p=>p.checkpointId),finishValidated).nextControlId:finishValidated ? null : (completedCount < plan.expectedCount ? (["free","score","mixed"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
       lastControlId,
       lastControlAt,
       finishValidated,
@@ -2401,12 +2441,13 @@ async function syncRunnerControlPassBatchInternal(identity, eventId, rawPasses, 
     discardedControlCount,
     discardedControls: discardedControlIds,
     controlPenaltyMs,
-    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score","mixed"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
     lastControlId: progress.lastControlId || null,
     lastControlAt: progress.lastControlAt || null,
     updatedAt: now,
     lastSeen: now
   };
+  if(mixed)Object.assign(commonUpdate,Mixed.summary(plan.mixedBlocks,progressPasses.map(p=>p.checkpointId),progress.finishValidated));
   if (progress.finishValidated) {
     commonUpdate.arrivalValidated = true;
     commonUpdate.arrivalValidatedAt = Math.max(0, Number(progress.arrivalAt || progress.finishPass?.passedAtMs || now));
@@ -2471,7 +2512,7 @@ exports.runnerRegisterControlPass = onCall({ enforceAppCheck: false }, async req
   if (!checkpointId || checkpointId === "START") throw new HttpsError("invalid-argument", "Control no válido.");
 
   const plan = await buildRunnerControlPlan(ctx.eventRef, ctx.member, eventId, ctx.eventData);
-  if(["free","score"].includes(plan.courseFormat)){
+  if(["free","score","mixed"].includes(plan.courseFormat)){
     const response=await syncRunnerControlPassBatchInternal(identity,eventId,[request.data],ctx,undefined,plan);
     const saved=checkpointId==="FINISH"?response.progress.finishPass:Object.values(response.progress.passes||{}).find(p=>p.checkpointId===checkpointId);
     return {...response,checkpointId,order:saved.order,pass:saved};
@@ -2651,7 +2692,7 @@ exports.runnerRegisterControlPass = onCall({ enforceAppCheck: false }, async req
   const commonUpdate = {
     courseFormat:plan.courseFormat,controlExpectedCount: plan.expectedCount,
     controlCompletedCount: completedCount,
-    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
+    nextControlId: progress.nextControlId ?? (completedCount < plan.expectedCount ? (["free","score","mixed"].includes(plan.courseFormat)?null:plan.controls[completedCount]?.checkpointId) : "FINISH"),
     lastControlId: progress.lastControlId || checkpointId,
     lastControlAt: progress.lastControlAt || passedAtMs,
     lastControlSource: accepted?.source || source,
@@ -2929,13 +2970,17 @@ exports.getRunnerLiveEvents = onCall({ enforceAppCheck: false }, async request =
         description: String((data.description) || "").trim().slice(0, 500),
         raceDesign: raceDesignCounts(data),
         punchMethod: data.punchMethod || "mobile",
+        registrationClosed:data.registrationClosed===true,
+        invitationId:memberData.invitationId||null,
+        mixedBlocks:mixedBlocks(data,memberData),
         courseFormat:data.courseFormat||"linear",scoreRules:data.courseFormat==="score"&&memberData.routePoints?.length?routeRules(data.scoreRules,memberData.routePoints):null,
         ownerUid,
         status,
         liveRunId: String(activeRun.runId || data.liveRunId || ""),
         liveStatus: String(activeRun.status || ""),
         participantCount: Math.max(0, Number(activeRun.participantCount || 0)),
-        ...memberRouteSummary(memberData)
+        ...memberRouteSummary(memberData),
+        ...(data.courseFormat==="mixed"?{routeDistanceKm:null,routePositiveM:null,routeNegativeM:null,routeDifficulty:null}:{})
       };
     }));
 
@@ -3229,7 +3274,7 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         : (Array.isArray(selectedCourse?.points) ? selectedCourse.points : []);
     // Si hay fichajes originales, la lectura del histórico no los reconstruye desde el GPS.
     const hasStoredLiveValidation = Array.isArray(result.controlPasses) &&
-      (result.controlPasses.length>0 || ["free","score"].includes(result.courseFormat) || String(result.controlDetectionMethod || "").includes("live_gps_qr"));
+      (result.controlPasses.length>0 || ["free","score","mixed"].includes(result.courseFormat) || String(result.controlDetectionMethod || "").includes("live_gps_qr"));
     const controlAnalysis = hasStoredLiveValidation
       ? {
           method: String(result.controlDetectionMethod || "live_gps_qr_with_track_recovery_v1"),
@@ -3240,14 +3285,14 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
           validation: String(result.controlValidation || "unavailable"),
           passes: result.controlPasses
         }
-      : analyzeControlPasses(["free","score"].includes(result.courseFormat)?[]:track, effectiveRoutePoints, checkpoints, startedAtMs, finishedAtMs);
+      : analyzeControlPasses(["free","score","mixed"].includes(result.courseFormat)?[]:track, effectiveRoutePoints, checkpoints, startedAtMs, finishedAtMs);
     // Consultar el histórico no modifica el documento de resultados.
     const gpsEvidence=trackEvidence(track,startedAtMs,finishedAtMs);
     const hours = durationMs && durationMs > 0 ? durationMs / 3600000 : 0;
     const avgSpeedKmh = hours > 0 && gpsEvidence.segments && !gpsEvidence.missingMs ? Math.round(((distanceM / 1000) / hours) * 100) / 100 : null;
     const paceMinKm = durationMs && distanceM > 0 && gpsEvidence.segments && !gpsEvidence.missingMs ? Math.round(((durationMs / 60000) / (distanceM / 1000)) * 100) / 100 : null;
 
-    const itineraryAnalysis = ["free","score"].includes(result.courseFormat)?{version:1,available:false,reason:"Orden libre · no hay un itinerario de referencia."}:["finished", "archived"].includes(String(eventData.status || "").toLowerCase())
+    const itineraryAnalysis = ["free","score","mixed"].includes(result.courseFormat)?{version:1,available:false,reason:result.courseFormat==="mixed"?"Mixta · sin itinerario único de referencia.":"Orden libre · no hay un itinerario de referencia."}:["finished", "archived"].includes(String(eventData.status || "").toLowerCase())
       ? (selectedCourse && (!explicitCourseId || explicitCourseId === selectedCourse.courseId)
         ? analyzeItinerary({
             itinerary: eventData.premiumItineraries?.[selectedCourse.courseId],
@@ -3287,10 +3332,10 @@ exports.getRunnerResultDetail = onCall({ enforceAppCheck: false, timeoutSeconds:
         penalizedControlCount: Math.max(0, Number(result.penalizedControlCount ?? ((Number(result.pendingControlCount ?? result.controlMissingCount ?? controlAnalysis.missingCount)||0)+(Number(result.discardedControlCount)||0)))),
         discardedControls: Array.isArray(result.discardedControls) ? result.discardedControls.slice(0,120) : [],
         trackDistanceM: distanceM,
-        reducedDistanceKm:["free","score"].includes(result.courseFormat)?null:reducedDistanceKm,
+        reducedDistanceKm:["free","score","mixed"].includes(result.courseFormat)?null:reducedDistanceKm,
         courseId: selectedCourse?.courseId || explicitCourseId || null,
-        courseDifficulty: ["free","score"].includes(result.courseFormat)?null:String(selectedCourse?.metrics?.difficulty || "").slice(0, 40) || null,
-        coursePositiveM: ["free","score"].includes(result.courseFormat)?null:Number.isFinite(Number(selectedCourse?.metrics?.positiveM)) ? Number(selectedCourse.metrics.positiveM) : null,
+        courseDifficulty: ["free","score","mixed"].includes(result.courseFormat)?null:String(selectedCourse?.metrics?.difficulty || "").slice(0, 40) || null,
+        coursePositiveM: ["free","score","mixed"].includes(result.courseFormat)?null:Number.isFinite(Number(selectedCourse?.metrics?.positiveM)) ? Number(selectedCourse.metrics.positiveM) : null,
         courseMatch: courseMatch || null,
         trackPointCount: Math.max(0, Number(result.trackPointCount || track.length)),
         trackChunkCount: Math.max(0, Number(result.trackChunkCount || chunks.length)),
@@ -3373,10 +3418,10 @@ async function buildEventClassification(eventRef, eventData) {
     const metrics = row.metrics && typeof row.metrics === "object" ? row.metrics : {};
     courseById.set(routeId, {
       routeId,
-      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.distanceKm),
-      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.positiveM),
-      routeNegativeM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.negativeM),
-      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(metrics.difficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.distanceKm),
+      routePositiveM: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.positiveM),
+      routeNegativeM: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(metrics.negativeM),
+      routeDifficulty: ["free","score","mixed"].includes(eventData.courseFormat)?null:String(metrics.difficulty || "").slice(0, 40) || null,
       routeControlCount: routeControlCount(row.points)
     });
   });
@@ -3425,10 +3470,10 @@ async function buildEventClassification(eventRef, eventData) {
       startedAtMs: hasResult ? (Math.max(0, Number(result.startedAtMs || 0)) || null) : null,
       finishedAtMs: hasResult ? (Math.max(0, Number(result.finishedAtMs || 0)) || null) : null,
       trackDistanceM: hasResult ? Math.max(0, Number(result.trackDistanceM || 0)) : 0,
-      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeDistanceKm ?? member.routeDistanceKm ?? course.routeDistanceKm),
-      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routePositiveM ?? member.routePositiveM ?? course.routePositiveM),
-      routeNegativeM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeNegativeM ?? member.routeNegativeM ?? course.routeNegativeM),
-      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(result.routeDifficulty || member.routeDifficulty || course.routeDifficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeDistanceKm ?? member.routeDistanceKm ?? course.routeDistanceKm),
+      routePositiveM: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routePositiveM ?? member.routePositiveM ?? course.routePositiveM),
+      routeNegativeM: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(result.routeNegativeM ?? member.routeNegativeM ?? course.routeNegativeM),
+      routeDifficulty: ["free","score","mixed"].includes(eventData.courseFormat)?null:String(result.routeDifficulty || member.routeDifficulty || course.routeDifficulty || "").slice(0, 40) || null,
       routeControlCount: Math.max(0, Number(result.routeControlCount ?? member.routeControlCount ?? course.routeControlCount ?? 0)),
       controlExpectedCount: Math.max(0, Number(result.controlExpectedCount || 0)),
       controlDetectedCount: Math.max(0, Number(result.controlDetectedCount || 0)),
@@ -3445,9 +3490,9 @@ async function buildEventClassification(eventRef, eventData) {
       routeId,
       participantCount: ranked.length,
       finishedCount: ranked.filter(row => row.status === "finished").length,
-      routeDistanceKm: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routeDistanceKm ?? ranked[0]?.routeDistanceKm),
-      routePositiveM: ["free","score"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routePositiveM ?? ranked[0]?.routePositiveM),
-      routeDifficulty: ["free","score"].includes(eventData.courseFormat)?null:String(course.routeDifficulty || ranked[0]?.routeDifficulty || "").slice(0, 40) || null,
+      routeDistanceKm: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routeDistanceKm ?? ranked[0]?.routeDistanceKm),
+      routePositiveM: ["free","score","mixed"].includes(eventData.courseFormat)?null:normalizeRouteMetric(course.routePositiveM ?? ranked[0]?.routePositiveM),
+      routeDifficulty: ["free","score","mixed"].includes(eventData.courseFormat)?null:String(course.routeDifficulty || ranked[0]?.routeDifficulty || "").slice(0, 40) || null,
       routeControlCount: Math.max(0, Number(course.routeControlCount ?? ranked[0]?.routeControlCount ?? 0))
     });
   }
@@ -3660,7 +3705,7 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
       return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
     }
     const members=await tx.get(ref.collection("members"));
-    return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,displayName:String(m.displayName||m.username||"")}})};
+    return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,mixedBlocks:mixedBlocks(header,m),displayName:String(m.displayName||m.username||"")}})};
   });
 });
 
