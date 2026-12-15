@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.40";
+const BUILD_ID="2.1.41";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,6 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
+  "./centro.html?v=2.1.41&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.39",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -72,7 +73,7 @@ const CORE_ASSETS=[
   "./js/premium/experience-picker.js?v=2.1.39",
   "./js/premium/navigation-feedback.js?v=2.1.40",
   "./assets/militopo-logo.png",
-  "./js/premium/orientation-modes.js?v=2.1.40",
+  "./js/premium/orientation-modes.js?v=2.1.41",
   "./assets/r1/militopo-compass-r2k.png?v=r2k-direct-logo-20261003",
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
@@ -167,7 +168,7 @@ async function installShell(cache,paths){
           const url=new URL(path,self.registration.scope);
           const response=await fetch(url.href,{cache:"no-store"});
           if(!response.ok||response.status===206)throw Error(path);
-          if(path==="./"||path==="./index.html"||path==="./runner.html"){
+          if(path==="./"||path==="./index.html"||path.startsWith("./centro.html?")||path==="./runner.html"){
             if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
           }
           if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
@@ -232,10 +233,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.40"?[
-    "Acceso directo a Organizar desde el selector de experiencia.",
-    "Barras más compactas con iconos en color y respuesta al volver a tocar una pestaña.",
-    "Puedes reintentar la consulta de carreras desde el Centro de carreras."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.41"?[
+    "Organizar se abre dentro de MILITOPO desde el selector de Corredor.",
+    "Acceso al Centro de carreras sin mostrar el editor antiguo del mapa."
   ]:[],scope:"orientacion"});
 });
 
