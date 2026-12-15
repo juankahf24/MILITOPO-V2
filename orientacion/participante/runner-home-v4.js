@@ -181,6 +181,7 @@ function clearPickerRequest() {
 }
 
 function closeRunnerPicker() {
+  closeOrganizerFrame();
   picker?.resetChoice();
   picker?.remove();
   picker = null;
@@ -192,8 +193,8 @@ function openRunnerPicker(user = auth?.currentUser) {
   picker = window.createMilitopoExperiencePicker(mode => {
     if (accountClosing) return false;
     if (organizerUid !== auth?.currentUser?.uid) {
-      location.replace("../");
-      return;
+      reportPickerError(new Error("La sesión ha cambiado. Vuelve a iniciar sesión."));
+      return false;
     }
     if (mode === "runner") {
       const source = picker;
@@ -230,43 +231,122 @@ function openRunnerPicker(user = auth?.currentUser) {
   picker.querySelector("[data-mor-choice]").focus({preventScroll:true});
 }
 
-// Usar la misma navegación de primer nivel que en el regreso a Corredor.
-// El centro comprueba la sesión y el rol en su propio documento.
-async function enterOrganizer(source, uid) {
-  if (!await source.waitForChoice() || source !== picker) return;
-  if (accountClosing || !uid || uid !== auth?.currentUser?.uid || uid !== organizerUid) {
-    source.resetChoice();
-    if (!accountClosing) location.replace("../");
-    return;
+// La PWA de corredor tiene su propio ámbito. Su documento superior no cambia.
+let center = null;
+function closeOrganizerFrame() {
+  const active = center;
+  if (!active) return;
+  center = null;
+  clearTimeout(active.timeout);
+  active.controller.abort();
+  active.frame.remove();
+  active.cancel.remove();
+  document.body.classList.remove("runner-organizing");
+  if (picker === active.source) {
+    picker.hidden = false;
+    picker.resetChoice();
+    picker.querySelector('[data-mor-choice="organizer"]')?.focus({preventScroll:true});
   }
-  if (document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']")) {
-    throw new Error("Finaliza tu carrera antes de cambiar de modo para mantener el seguimiento GPS.");
-  }
-  const button = source.querySelector('[data-mor-choice="organizer"]');
-  const target = new URL("../?militopo_mode=organizer", location.href);
-  const transition = globalThis.MILITOPO_TRANSITION;
-  if (!transition?.navigate) {
-    location.assign(target.href);
-    return;
-  }
-  const started = await transition.navigate(target.href, {button});
-  if (!started) throw new Error("Hay otra transición en curso. Espera un momento y vuelve a pulsar Organizar.");
-  // Si el navegador cancela la navegación, el controlador desbloquea el botón.
-  // Restablecer también el indicador «Preparando…» en ese caso.
-  const watcher = new MutationObserver(() => {
-    if (button.disabled) return;
-    disconnect();
-    if (picker === source && source.dataset.entering === "organizer") {
-      reportPickerError(new Error("La carga se ha interrumpido. Comprueba la conexión y pulsa Organizar de nuevo."));
-    }
-  });
-  function disconnect() {
-    watcher.disconnect();
-    window.removeEventListener("pagehide",disconnect);
-  }
-  watcher.observe(button,{attributes:true,attributeFilter:["disabled"]});
-  window.addEventListener("pagehide",disconnect,{once:true});
 }
+
+function checkOrganizerSession(uid) {
+  if (accountClosing || !uid || uid !== auth?.currentUser?.uid || uid !== organizerUid)
+    throw new Error("La sesión ha cambiado. Vuelve a iniciar sesión.");
+  if (document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']"))
+    throw new Error("Finaliza tu carrera antes de cambiar de modo para mantener el seguimiento GPS.");
+}
+
+async function enterOrganizer(source, uid) {
+  if (center || !source || source !== picker) return;
+  checkOrganizerSession(uid);
+  const frame = document.createElement("iframe");
+  frame.id = "runnerOrganizerFrame";
+  frame.title = "Centro de carreras";
+  frame.tabIndex = -1;
+  frame.setAttribute("aria-hidden", "true");
+  frame.src = new URL("../centro.html?v=2.1.41&militopo_mode=organizer", location.href).href;
+  const controller = new AbortController();
+  const {signal} = controller;
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.textContent = "Cancelar";
+  cancel.className = "rh-cancel-center";
+  const active = center = {frame, source, controller, cancel};
+  const fail = message => {
+    if (center !== active) return;
+    closeOrganizerFrame();
+    if (source === picker) reportPickerError(new Error(message));
+  };
+  cancel.onclick = () => { if (center === active) closeOrganizerFrame(); };
+  source.querySelector("[data-mor-error]").append(cancel);
+  const incomplete = "No se ha cargado el Centro de carreras. Comprueba la conexión y vuelve a pulsar Organizar.";
+  active.timeout = setTimeout(() => fail(incomplete), 32000);
+  frame.onerror = () => fail(incomplete);
+  try {
+    document.body.append(frame);
+    // No esperar a load, a las teselas del mapa ni a una segunda animación.
+    const child = await window.MILITOPO_TRANSITION.waitFor(() => {
+      checkOrganizerSession(uid);
+      const win = frame.contentWindow;
+      if (!win?.MILITOPO_EMBEDDED_CENTER || !win.MILITOPO_ENTRY_AUTH_READY) return false;
+      const session = win.MILITOPO_V2_AUTH;
+      if (!session?.emailVerified || session.uid !== uid)
+        throw new Error("No se pudo confirmar tu sesión de organizador. Comprueba tu conexión y vuelve a entrar.");
+      if (!["organizer","super_admin"].includes(session.role))
+        throw new Error("Esta cuenta no tiene permiso para organizar carreras.");
+      return win.MILITOPO_ORIENTATION_MODES?.canOrganize() &&
+        win.MILITOPO_PREMIUM?.get("organizer-home") && win.MILITOPO_PREMIUM.get("event-builder") && win;
+    }, signal);
+    if (signal.aborted) return;
+    const home = await child.MILITOPO_ORIENTATION_MODES.prepareEntry(signal);
+    const ready = () => {
+      if (signal.aborted || source !== picker || center !== active) return false;
+      checkOrganizerSession(uid);
+      return child.MILITOPO_V2_AUTH?.uid === uid && child.MILITOPO_ORIENTATION_MODES?.canOrganize() &&
+        home && child.document.getElementById("militopoPremiumHome") === home &&
+        home.classList.contains("is-open") && home.getBoundingClientRect().width > 0 &&
+        ["create","races","profile"].every(action =>
+          home.querySelector('.mpp-r3-actions [data-mpp-action="' + action + '"]'));
+    };
+    if (!ready()) return fail(incomplete);
+    const shown = await source.revealChoice(signal, () => {
+      if (!ready()) return false;
+      document.body.classList.add("runner-organizing");
+      frame.removeAttribute("aria-hidden");
+    });
+    if (!shown || !ready()) return fail(incomplete);
+    clearTimeout(active.timeout);
+    cancel.remove();
+    source.hidden = true;
+    source.resetChoice();
+    frame.tabIndex = 0;
+    frame.focus({preventScroll:true});
+  } catch (error) {
+    if (!signal.aborted) {
+      console.warn("[MILITOPO] Centro de carreras", error);
+      fail(/^(La sesión|Finaliza tu|No se pudo confirmar|Esta cuenta)/.test(error?.message) ? error.message : incomplete);
+    }
+  }
+}
+
+window.MILITOPO_ORGANIZER_HOST = Object.freeze({
+  accepts(child) {
+    if (!center || child !== center.frame.contentWindow) return false;
+    // Una recarga del centro (actualización) no debe mostrar el editor de base.
+    if (center.document && center.document !== child.document) {
+      closeOrganizerFrame();
+      return true;
+    }
+    center.document = child.document;
+    return true;
+  },
+  leave(child) {
+    if (!center || child !== center.frame.contentWindow) return false;
+    closeOrganizerFrame();
+    return true;
+  }
+});
+window.addEventListener("pagehide", closeOrganizerFrame);
 
 function reportPickerError(error) {
   picker?.resetChoice();
