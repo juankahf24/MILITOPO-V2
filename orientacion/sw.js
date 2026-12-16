@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.42";
+const BUILD_ID="2.1.43";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -21,8 +21,8 @@ const CORE_ASSETS=[
   "../assets/tactical-gold/terrain-orienteer.webp",
   "../assets/tactical-gold/race-ridgeline.webp",
   "../assets/tactical-gold/field-contours.webp",
-  "../css/premium-transition.css?v=2.1.42",
-  "../js/v2/ui/premium-transition.js?v=2.1.42",
+  "../css/premium-transition.css?v=2.1.43",
+  "../js/v2/ui/premium-transition.js?v=2.1.43",
   "../js/v2/ui/power-menu.js?v=2.0.42",
   "../assets/transition/militopo-portrait.webp",
   "../assets/transition/militopo-landscape.webp",
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.42&militopo_mode=organizer",
+  "./centro.html?v=2.1.43&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.39",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -49,7 +49,7 @@ const CORE_ASSETS=[
   "./css/premium-builder.css?v=2.1.42",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
-  "./js/app.js?v=2.1.36",
+  "./js/app.js?v=2.1.43",
   "./js/premium/package-flow.js?v=2.1.36",
   "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -77,7 +77,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
-  "./js/core/app-main.js?v=2.1.36",
+  "./js/core/app-main.js?v=2.1.43",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.34",
   "./js/premium/field-store.js?v=2.1.19",
@@ -232,10 +232,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.42"?[
-    "Pasos del asistente más legibles y separados de la barra del iPhone.",
-    "Cambios de pantalla con una brújula animada y acceso a Organizar sin el botón Cancelar.",
-    "Centro de carreras más despejado, con las estadísticas en Mi perfil."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.43"?[
+    "El logo de MILITOPO y el texto de carga ahora se ven más grandes.",
+    "Los informes se cargan al consultarlos. Se mantiene disponible el plano de carrera.",
+    "Limpieza de los controles antiguos de Orientación."
   ]:[],scope:"orientacion"});
 });
 
