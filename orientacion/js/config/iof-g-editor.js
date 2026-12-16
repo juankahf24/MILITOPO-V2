@@ -117,7 +117,7 @@ window.MilitopoIofEditor = (() => {
       originals[id]=iofSymbol(group,id)||symbols[id]||"";
     }
     for (const entry of window.MILITOPO_IOF_PUBLISHED?.[group] || []) {
-      published.set(entry.id, {...entry, svg:geometry(entry)});
+      published.set(entry.id, {...entry, svg:undefined});
       apply(entry);
     }
     try {
@@ -126,12 +126,17 @@ window.MilitopoIofEditor = (() => {
       for(const entry of entries){
         // Un borrador anterior puede conservar el nombre publicado y tener trazos propios.
         if(group==="d" && entry.id==="monticulo" && entry.name==="Montículo" && !entry.labelRevision)entry.name="Cota";
-        entry.svg=geometry(entry);drafts.set(entry.id,entry);apply(entry);
+        delete entry.svg;drafts.set(entry.id,entry);apply(entry);
       }
     } catch {readError=true;}
   }
   function savedEntry(id){return drafts.get(id) || published.get(id);}
-  function symbol(id){return savedEntry(id)?.svg;}
+  function symbol(id){
+    // Generar el dibujo al primer uso. Al guardar se sustituye la entrada completa.
+    const entry=savedEntry(id);
+    if(!entry)return;
+    return entry.svg??=geometry(entry);
+  }
   function entries(){return [...new Map([...published, ...drafts]).values()].map(({svg,...rest})=>structuredClone(rest));}
   function open(selected,onClose) {
     if(!options||document.querySelector("#iofGWorkshop"))return;
