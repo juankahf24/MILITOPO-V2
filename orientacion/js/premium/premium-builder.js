@@ -192,6 +192,16 @@ function pointPlaced(p){if(!p||p.lat===null||p.lon===null||p.lat===""||p.lon==="
 function controlOrder(s=snapshot()){if(!s)return [];const controls=[...(s.controls||[])].sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));return [s.points?.find?.(p=>p.id==="START"),...controls,s.points?.find?.(p=>p.id==="FINISH")].filter(Boolean)}
 function controlsComplete(s=snapshot()){const list=controlOrder(s);return Boolean(list.length&&list.every(pointPlaced))}
 function iofSummary(){try{return r2()?.getIofSummary?.()||{total:0,complete:0,pending:[],allComplete:false}}catch(_){return {total:0,complete:0,pending:[],allComplete:false}}}
+// El resumen mantiene el orden de trabajo sin abrir una ficha por baliza.
+function firstPendingIofPoint(points){
+  const summary=iofSummary();
+  const pending=new Set(summary.pending);
+  const first=points.find(p=>pending.has(p.id));
+  if(first)return first.id;
+  if(summary.allComplete&&summary.total===points.length)return "START";
+  // Compatibilidad si el puente todavía no tiene un resumen para esta carrera.
+  return points.find(p=>!r2()?.getIofModel?.(p.id)?.complete)?.id||"START";
+}
 function routeId(index){return `R${String(index).padStart(2,"0")}`}
 function routeTargetCount(){const participants=Math.max(1,Math.min(30,Math.trunc(Number(state.draft?.participantCount)||1)));return Math.max(1,Math.min(participants,Math.trunc(Number(state.draft?.routeCount)||1)))}
 function controlsPerRoute(){const available=snapshot()?.controls?.filter(pointPlaced).length||state.draft?.controlCount||1;return Math.max(1,Math.min(Math.max(1,available),Math.trunc(Number(state.draft?.controlsPerRoute)||1)))}
@@ -912,9 +922,8 @@ function missingTarget(step,category=""){
       state.selectedControlId=missing?.id||points[0]?.id||"START";
       return "[data-mpb-point].is-selected";
     }
-    const io=iofSummary();
     state.controlsPhase="iof";
-    state.selectedControlId=points.find(p=>io.pending.includes(p.id))?.id||points.find(p=>!r2()?.getIofModel?.(p.id)?.complete)?.id||"START";
+    state.selectedControlId=firstPendingIofPoint(points);
     return ".mpb-iof-card";
   }
   if(step===6&&mixedMode()&&controlsPerRoute()<2)return "#mpbControlsPerRoute";
@@ -976,7 +985,7 @@ async function next(){
   state.blockerMessage="";
   if(state.step===5&&state.controlsPhase==="placement"){
     state.controlsPhase="iof";
-    state.selectedControlId=controlOrder().find(p=>!r2()?.getIofModel?.(p.id)?.complete)?.id||"START";
+    state.selectedControlId=firstPendingIofPoint(controlOrder());
     render();return;
   }
   if(state.step===4){if(!await ensureEventForControls())return}state.step=Math.min(steps.length-1,state.step+1);if(state.step===5)state.controlsPhase="placement";if(state.step===6){state.draft.controlsPerRoute=Math.min(state.draft.controlCount,controlsPerRoute());ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);saveDraft();render()}
