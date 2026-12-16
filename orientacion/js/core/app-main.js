@@ -199,7 +199,6 @@ function init(){
         renderIofDescriptionsEditor();
         updateParticipantSelect();
         updateRouteCountInfo();
-        bindStepTabs();
         bindStrongAutosave();
         cleanupStep2ImportAndTableUi();
         goStep(restoredStep,{silent:true,noScroll:true});
@@ -241,7 +240,7 @@ function initMapWhenReady(attempt=0){
 function fillSelect(id,min,max,selected,labelFn){const sel=document.getElementById(id);sel.innerHTML="";for(let i=min;i<=max;i++){const opt=document.createElement("option");opt.value=i;opt.textContent=labelFn?labelFn(i):i;if(i===selected)opt.selected=true;sel.appendChild(opt)}}
 function syncConfigFromUi(){state.eventName=document.getElementById("eventName").value.trim()||"ENTRENAMIENTO ORIENTACIÓN";state.participantCount=parseInt(document.getElementById("participantCount").value,10);const uniqueSel=document.getElementById("maxUniqueRoutes");state.maxUniqueRoutes=Math.max(1,parseInt(uniqueSel?uniqueSel.value:state.maxUniqueRoutes||15,10)||15);state.controlCount=parseInt(document.getElementById("controlCount").value,10);state.controlsPerRoute=parseInt(document.getElementById("controlsPerRoute").value,10);state.maxControlReuse=parseInt(document.getElementById("maxControlReuse").value,10)}function syncConfigToUi(){document.getElementById("eventName").value=state.eventName;document.getElementById("eventId").value=state.eventId;document.getElementById("participantCount").value=state.participantCount;const uniqueSel=document.getElementById("maxUniqueRoutes");if(uniqueSel)uniqueSel.value=Math.min(30,Math.max(1,state.maxUniqueRoutes||15));document.getElementById("controlCount").value=state.controlCount;document.getElementById("controlsPerRoute").value=state.controlsPerRoute;document.getElementById("maxControlReuse").value=state.maxControlReuse}
 function rebuildPointsFromConfig(preserve=true){syncConfigFromUi();const next={};next.START=preserve&&state.points.START?state.points.START:makePoint("START","SALIDA");next.FINISH=preserve&&state.points.FINISH?state.points.FINISH:makePoint("FINISH","LLEGADA");for(let i=1;i<=state.controlCount;i++){const id="B"+String(i).padStart(2,"0");next[id]=preserve&&state.points[id]?state.points[id]:makePoint(id,"BALIZA")}state.points=next}function makePoint(id,type){return{id,type,utm:"",desc:type==="BALIZA"?id:type,lat:null,lon:null,elevation:null}}
-function bindStepTabs(){document.querySelectorAll(".step-tab").forEach(btn=>btn.addEventListener("click",()=>goStep(Number(btn.dataset.step))))}function goStep(n,opts={}){
+function goStep(n,opts={}){
     if(typeof hideZipProgress==='function')hideZipProgress();
 
     const previousAppStep=currentAppStep;
@@ -255,30 +254,6 @@ function bindStepTabs(){document.querySelectorAll(".step-tab").forEach(btn=>btn.
         target.classList.remove("ori-step-fluent-enter");
         requestAnimationFrame(()=>target.classList.add("ori-step-fluent-enter"));
     }
-
-    document.querySelectorAll(".step-tab").forEach(btn=>{
-        const step=Number(btn.dataset.step);
-
-        // FIX V2: limpieza fuerte de estados visuales al cambiar/retroceder pasos.
-        btn.classList.remove("active","done","future");
-        btn.removeAttribute("data-step-state");
-        btn.style.removeProperty("background");
-        btn.style.removeProperty("background-image");
-        btn.style.removeProperty("color");
-        btn.style.removeProperty("box-shadow");
-        btn.style.removeProperty("opacity");
-
-        if(step===currentAppStep){
-            btn.classList.add("active");
-            btn.setAttribute("data-step-state","active");
-        }else if(step<currentAppStep){
-            btn.classList.add("done");
-            btn.setAttribute("data-step-state","done");
-        }else{
-            btn.classList.add("future");
-            btn.setAttribute("data-step-state","future");
-        }
-    });
 
     if(currentAppStep===2){
         cleanupStep2ImportAndTableUi();
@@ -7039,8 +7014,14 @@ async function loadScriptOnce(url,globalCheck){
         }
         const s=document.createElement("script");
         s.src=url;
-        s.onload=resolve;
-        s.onerror=()=>reject(new Error("No se pudo cargar "+url));
+        // Un script fallido no se puede volver a esperar: su evento ya pasó.
+        s.onload=()=>{
+            if(globalCheck&&!globalCheck()){
+                s.remove();
+                reject(new Error("Recurso incompleto: "+url));
+            }else resolve();
+        };
+        s.onerror=()=>{s.remove();reject(new Error("No se pudo cargar "+url));};
         document.head.appendChild(s);
     });
 }
@@ -12898,6 +12879,44 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     return track;
   }
   let reportGeneration=0,reportEvent="",activeReport="summary",reportOpen=false;
+  // El reproductor GPS también se usa para trazados. Sólo el informe visual
+  // se difiere hasta abrir una pestaña que necesite dibujarlo.
+  let reportLoad=null, reportViewId=0;
+  function resetReportNotice(){
+    ++reportViewId;
+    document.getElementById("mpReportLoad")?.remove();
+  }
+  async function loadReportView(name,panel){
+    const viewId=reportViewId, eventId=reportEvent;
+    const valid=()=>viewId===reportViewId && reportOpen && activeReport===name &&
+      eventId===String(state.eventId) && reportEvent===eventId;
+    const notice=document.createElement("div");
+    notice.id="mpReportLoad";
+    notice.className="status";
+    notice.setAttribute("role","status");
+    notice.textContent="Cargando análisis…";
+    panel.prepend(notice);
+    try{
+      if(!reportLoad){
+        const url=new URL("js/results/race-report.js?v=2.1.36",location.href).href;
+        reportLoad=loadScriptOnce(url,()=>window.MilitopoRaceReport?.draw)
+          .finally(()=>{reportLoad=null});
+      }
+      await reportLoad;
+    }catch(error){
+      if(!valid()){notice.remove();return}
+      console.warn("[MILITOPO] Informe de carrera",error);
+      notice.textContent="No se pudo cargar el análisis. Comprueba tu conexión. ";
+      const retry=document.createElement("button");
+      retry.type="button";retry.textContent="Reintentar";
+      retry.onclick=()=>{if(valid())window.openRaceAnalysisTab(name)};
+      notice.append(retry);
+      return;
+    }
+    notice.remove();
+    // Consultar de nuevo los datos actuales si llegan resultados durante la carga.
+    if(valid())window.openRaceAnalysisTab(name);
+  }
   function analysisCloudBridge(){const bridge=globalThis.MILITOPO_V2_ORGANIZER_RESULTS;return bridge&&String(bridge.eventId||"")===String(state.eventId||"")?bridge:null}
   function analysisCloudResult(row,detail=null){
     if(!row||typeof row!=="object")return null;
@@ -12965,7 +12984,8 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     reportGeneration++;
     activeReport="summary";
     window.MilitopoGpsViewer.close();
-    window.MilitopoRaceReport.release();
+    resetReportNotice();
+    window.MilitopoRaceReport?.release();
     analysisTrackSelected.clear();
     clearAnalysisTrackView();
     analysisTrackGroup?.clearLayers();
@@ -13011,7 +13031,8 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
     if(!panel)return;
     if(activeReport==="tracks"&&name!=="tracks")stopAnalysisPlayback(false);
     window.MilitopoGpsViewer.close();
-    window.MilitopoRaceReport.release();
+    resetReportNotice();
+    window.MilitopoRaceReport?.release();
     activeReport=name;
     for(const button of tabs){
       const key=button.dataset.analysisTab;
@@ -13030,6 +13051,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orien
       renderLiveRaceLeader();
       return;
     }
+    if(!window.MilitopoRaceReport?.draw)return loadReportView(name,panel);
     const ctx={rows,config,play:playReportGps,design:state,official:globalThis.MILITOPO_REPORT_CLASSIFICATION?.(reportEvent),error:source?.error,iof:reportDescription};
     if(name==="segments"||name==="splits"){
       ensureRaceAnalysisState();
