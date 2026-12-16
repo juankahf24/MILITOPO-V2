@@ -252,7 +252,7 @@ if (!window.MILITOPO_EMBEDDED_CENTER)
   <div class="layer-pills layer-pills-main"><button class="layer-btn active" data-layer="mapant" onclick="switchLayer('mapant')">🧭 Orientación MAPANT</button><button class="layer-btn" data-layer="ign" onclick="switchLayer('ign')">🗺️ Topográfico IGN</button><button class="layer-btn" data-layer="pnoa" onclick="switchLayer('pnoa')">🛰️ Aérea PNOA</button></div>
 </div>
 <div class="block autofill-test-panel" style="margin-top:16px"><label>Herramientas rápidas de prueba</label><div class="btn-row"><button class="btn green" onclick="autofillOrientationPoints()">✨ AUTORRELLENAR TODOS LOS PUNTOS</button><button class="btn red" onclick="clearAllOrientationPoints()">🧹 LIMPIAR TODOS LOS PUNTOS</button></div><div class="help">Solo para pruebas: rellena salida, llegada y balizas alrededor de una zona base para generar recorridos rápidamente.</div></div>
-<div id="map"></div>
+<div id="map" data-map-engine="geometry"></div>
 <div class="block" style="margin-top:16px"><label>BALIZA A EDITAR SOBRE EL PLANO</label><div class="grid two"><div><label>Baliza</label><select id="selectedPoint"></select><div class="btn-row"><button class="btn" onclick="useMyLocation()">📍 MI UBICACIÓN</button></div></div><div><label>Coordenada UTM de la selección</label><input id="selectedUtm" placeholder="30T 451520 4780100"></div></div><div class="btn-row"><button class="btn green" onclick="saveSelectedPoint()">💾 GUARDAR PUNTO</button><button class="btn red" onclick="clearSelectedPoint()">🧹 LIMPIAR PUNTO</button></div></div>
 <div class="block" style="margin-top:16px"><label>Importar coordenadas</label><textarea id="importText" rows="6" placeholder="CSV o texto: ID,UTM&#10;B01,30T 451520 4780100&#10;B02,30T 451700 4780200"></textarea><div class="btn-row"><button class="btn" onclick="importTextPoints()">📥 IMPORTAR TEXTO / EXCEL CSV</button><button class="btn secondary" onclick="exportPointsCsv()">📤 EXPORTAR CSV</button><button class="btn green" onclick="document.getElementById('atakGpxFile').click()">📡 IMPORTAR GPX ATAK POR ID</button></div><input type="file" id="atakGpxFile" onchange="importAtakGpxById(event)" style="display:none"><input type="file" id="gpxFile" accept=".gpx,.kml,.xml,.txt" onchange="importGpxKmlFile(event)" style="margin-top:12px"><div class="help">ATAK GPX: el nombre/descripción del waypoint debe ser START, FINISH o B01, B02, etc. Solo actualiza el punto cuyo ID coincida.</div></div>
 <div class="block" style="margin-top:16px"><label>Tabla editable de salida, llegada y balizas</label><div class="table-wrap points-table-wrap"><table class="points-base-table"><thead><tr><th>ID</th><th>Tipo</th><th>Coordenada UTM</th><th>Estado</th></tr></thead><tbody id="pointsTable"></tbody></table></div></div>
@@ -770,12 +770,12 @@ if (!window.MILITOPO_EMBEDDED_CENTER)
 <link rel="stylesheet" href="css/plan-mask.css?v=2.1.6">
 <script src="js/premium/plan-mask.js?v=2.1.2"></script>
 <script src="js/results/gps-viewer.js?v=2.1.27"></script>
-<script src="js/app.js?v=2.1.43"></script>
+<script src="js/app.js?v=2.1.44"></script>
 <script src="js/ui/r1-shell.js?v=2.1.42"></script>
 <script src="js/ui/r2-map-workspace.js?v=2.1.42"></script>
 <script src="js/premium/premium-core.js?v=premium-p0a-20261011"></script>
 <script src="js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019"></script>
-<script type="module" src="js/premium/premium-builder.js?v=2.1.40"></script>
+<script type="module" src="js/premium/premium-builder.js?v=2.1.44"></script>
 <script type="module" src="js/premium/premium-home.js?v=2.1.42"></script>
 <script src="js/premium/experience-picker.js?v=2.1.39"></script>
 <script defer src="js/premium/navigation-feedback.js?v=2.1.40"></script>
@@ -796,7 +796,7 @@ if (!window.MILITOPO_EMBEDDED_CENTER)
 </script>
 
 
-<script defer src="../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.43" data-sw="./sw.js"></script>
+<script defer src="../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.44" data-sw="./sw.js"></script>
 <script type="module" src="js/premium/package-flow.js?v=2.1.36"></script>
 </body>
 </html>
