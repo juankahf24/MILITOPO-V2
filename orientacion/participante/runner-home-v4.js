@@ -249,6 +249,7 @@ function closeOrganizerFrame() {
   active.controller.abort();
   active.frame.remove();
   document.body.classList.remove("runner-organizing");
+  if(typeof refreshOwnSlots==="function")refreshOwnSlots();
   if (picker === active.source) {
     picker.hidden = false;
     picker.resetChoice();
@@ -271,7 +272,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.44&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.45&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -323,6 +324,7 @@ async function enterOrganizer(source, uid) {
     const shown = await source.revealChoice(signal, () => {
       if (!ready()) return false;
       document.body.classList.add("runner-organizing");
+      if(typeof refreshOwnSlots==="function")refreshOwnSlots();
       frame.removeAttribute("aria-hidden");
     });
     if (!shown || !ready()) return fail(incomplete);
@@ -616,6 +618,7 @@ function slotLine(id){
 }
 function refreshOwnSlots(){
   clearTimeout(homeTick);homeTick=0;
+  if(document.hidden||document.body.classList.contains("runner-organizing"))return;
   let ticking=false;
   for(const node of document.querySelectorAll("[data-own-slot]")){
     const slot=ownSlots.get(node.dataset.ownSlot);
@@ -682,7 +685,18 @@ function bindActiveEventRealtime(app){
   for(const ev of activeRows){
     const eventId=String(ev.eventId||"");if(!eventId||activeEventUnsubs.has(eventId))continue;
     const slot=followSlot(eventId,uid);
-    const unsub=onSnapshot(doc(db,"events",eventId),snap=>{
+    // Una respuesta encolada antes de cambiar de carrera no debe revivir el turno.
+    let unsub,stopped=false;
+    const stop=()=>{
+      if(stopped)return;
+      stopped=true;
+      if(activeEventUnsubs.get(eventId)===stop)activeEventUnsubs.delete(eventId);
+      try{unsub?.()}finally{slot.stop()}
+    };
+    activeEventUnsubs.set(eventId,stop);
+    try{
+      unsub=onSnapshot(doc(db,"events",eventId),snap=>{
+      if(stopped)return;
       if(!isRunnerAccount(uid)||!snap.exists())return;
       const data=snap.data()||{},nextStatus=String(data.status||"").toLowerCase();
       slot.update(data);
@@ -695,10 +709,15 @@ function bindActiveEventRealtime(app){
         if(changed){setStatus(nextStatus==="live"?`${activeRows[idx].eventName} está EN DIRECTO.`:`${activeRows[idx].eventName} está PUBLICADA.`,"ok");}
         if(nextStatus==="live")scheduleActiveRefresh(app,180);
       }else if(["finished","archived"].includes(nextStatus)){
-        activeRows=activeRows.filter(row=>String(row.eventId)!==eventId);renderActiveEvents(activeRows);renderDashboard();scheduleActiveRefresh(app,250);
+        stop();activeRows=activeRows.filter(row=>String(row.eventId)!==eventId);renderActiveEvents(activeRows);renderDashboard();scheduleActiveRefresh(app,250);
       }
-    },error=>console.warn("[MILITOPO runner event realtime]",eventId,error));
-    activeEventUnsubs.set(eventId,()=>{slot.stop();unsub()});
+    },error=>{
+      if(stopped)return;
+      stop();
+      console.warn("[MILITOPO runner event realtime]",eventId,error);
+    });
+    }catch(error){stop();console.warn("[MILITOPO runner event realtime]",eventId,error)}
+    if(stopped)unsub?.();
   }
 }
 function isRunnerAccount(uid){
