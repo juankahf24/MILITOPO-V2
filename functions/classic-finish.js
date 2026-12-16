@@ -44,7 +44,8 @@ function createClassicFinish({db, FieldValue, HttpsError, requireVerified, clean
   return async request=>{
     const actor=requireVerified(request),data=request.data||{},ref=db.collection("events").doc(cleanEventId(data.eventId));
     return db.runTransaction(async tx=>{
-      const header=context(await tx.get(ref),actor),members=ref.collection("members"),cards=ref.collection("classicCards");
+      const authorized=context(await tx.get(ref),actor);
+      const header=await require("./private-punches").managerDesign(tx,ref,authorized),members=ref.collection("members"),cards=ref.collection("classicCards");
       if(header.status==="finished"){
         if(data.action==="finalize")return {official:true};
         fail("failed-precondition","La carrera ya tiene resultados oficiales. Consúltalos en Resultados.");

@@ -175,12 +175,14 @@ function createPunchReviews({db,HttpsError,requireVerified,cleanEventId,assertMa
         tx.update(doc,record);
         return {ok:true,status,resolution};
       }
+      // Solo para el detalle del gestor, antes de cualquier escritura.
+      const design=await require("./private-punches").managerDesign(tx,ref,h);
       if(d.action==="review"&&q.status==="pending"){
         const update={status:"reviewing",reviewedAt:Date.now(),reviewerUid:actor.uid};
         tx.update(doc,update);
         Object.assign(q,update);
       }
-      const view=evidence(h,r,ctx,q.control);
+      const view=evidence(design,r,ctx,q.control);
       let original=null;
       if(q.status==="accepted"){
         const saved=(await tx.get(doc.collection("history").doc("original"))).data();

@@ -1,5 +1,6 @@
 "use strict";
 const Mixed=require("./mixed-course");
+const {managerDesign}=require("./private-punches");
 function mixedBlocks(event,member){
   if(event?.courseFormat!=="mixed")return null;
   const ids=(member.routePoints||[]).filter(id=>id!=="START"&&id!=="FINISH");
@@ -129,7 +130,7 @@ function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
       points.get("START")?.type !== "SALIDA" || points.get("FINISH")?.type !== "LLEGADA") {
     errors.push("Faltan START/FINISH o sus tipos son incorrectos.");
   }
-  if(header?.courseFormat==="mixed"&&header.punchMethod==="classic"){
+  if(header?.punchMethod==="classic"){
     const assignments=Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[];
     const pending=new Set([...points.keys()].filter(id=>id!=="START"&&id!=="FINISH"));
     const marks=new Set();
@@ -137,14 +138,14 @@ function validatePublishableDesign(header, checkpointSnaps, courseSnaps) {
       const holes=entry?.pin?.holes;
       if(!pending.delete(entry?.control)||!entry.pin?.id||!Array.isArray(holes)||!holes.length||holes.length>100||
         holes.some(h=>!Number.isFinite(h?.x)||!Number.isFinite(h?.y)||Math.abs(h.x)>12||Math.abs(h.y)>6)){
-        errors.push("Revisa las asignaciones de pinzas de Mixta.");break;
+        errors.push("Revisa las asignaciones de pinzas de la carrera.");break;
       }
       const x=Math.min(...holes.map(h=>h.x)),y=Math.min(...holes.map(h=>h.y));
       const mark=holes.map(h=>[h.x-x,h.y-y].join(",")).sort().join(";");
       if(marks.has(mark)){errors.push("Dos balizas comparten marca de pinza.");break;}
       marks.add(mark);
     }
-    if(pending.size)errors.push("Asigna una pinza a cada baliza de Mixta.");
+    if(pending.size)errors.push("Asigna una pinza a cada baliza de la carrera.");
   }
   const configuredControls = Number(header?.controlCount);
   if (Number.isSafeInteger(configuredControls) && configuredControls > 0 && points.size !== configuredControls + 2) {
@@ -204,7 +205,8 @@ exports.publishPreparedEvent = onCall({ enforceAppCheck: false }, async request 
         transaction.get(eventRef.collection("checkpoints")),
         transaction.get(eventRef.collection("courses"))
       ]);
-      const errors = validatePublishableDesign(header, pointSnap.docs, routeSnap.docs);
+      const design = await managerDesign(transaction,eventRef,header);
+      const errors = validatePublishableDesign(design, pointSnap.docs, routeSnap.docs);
       if (errors.length) {
         throw new HttpsError("failed-precondition", `Diseño inválido: ${errors.slice(0, 3).join(" ")} Revisa pasos 6–9.`);
       }
@@ -1023,7 +1025,8 @@ async function readLiveStartReadiness(identity, eventId, transaction = null) {
     const issues = [];
     const add = (code, message) => issues.push({ code, message });
     if (header.status !== "published") add("status", "La carrera debe estar PUBLICADA para iniciar.");
-    for (const message of validatePublishableDesign(header, pointsSnap.docs, coursesSnap.docs)) add("design", message);
+    const design = await managerDesign(tx,eventRef,header);
+    for (const message of validatePublishableDesign(design, pointsSnap.docs, coursesSnap.docs)) add("design", message);
     const members = membersSnap.docs.map(snap => ({ ...snap.data(), documentUid: snap.id }));
     const active = members.filter(row => String(row.status || "active").toLowerCase() === "active");
     if (!active.length) add("empty", "No hay participantes activos. Revisa las invitaciones antes de iniciar.");
@@ -3721,10 +3724,10 @@ exports.getOrientationPackageRoster = onCall({ enforceAppCheck: false }, async r
       const participants = confirmed.map(({uid,...material}) => ({...material,courseFormat,...grid.byUid.get(uid),
         ...(courseFormat==="mixed"?{mixedBlocks:mixedBlocks(header,{routeId:material.routeId,routePoints:material.points})}:{}),
         scheduleZone:grid.zone,scheduleVersion:grid.version}));
-      return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="mixed"?5:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:header.classicPunchAssignments || [],participants};
+      return {ok:true,eventId,scheduleVersion:grid.version,punchMethod:"classic",courseFormat,scoreRules:header.scoreRules||null,rosterVersion:courseFormat==="mixed"?5:courseFormat==="score"?4:courseFormat==="free"?3:2,classicPunchAssignments:(await managerDesign(tx,ref,header)).classicPunchAssignments,participants};
     }
     const members=await tx.get(ref.collection("members"));
-    return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",classicPunchAssignments:header.punchMethod==="classic"?(header.classicPunchAssignments||[]):[],participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,mixedBlocks:mixedBlocks(header,m),displayName:String(m.displayName||m.username||"")}})};
+    return {ok:true,eventId,scoreRules:header.scoreRules||null,courseFormat:header.courseFormat||"linear",punchMethod:header.punchMethod||"mobile",participants:members.docs.filter(d=>String(d.data().status||"active")==="active").map(d=>{const m=d.data();return {participantId:String(m.participantId||m.webParticipantId||""),routeId:String(m.routeId||m.courseId||""),points:m.routePoints,mixedBlocks:mixedBlocks(header,m),displayName:String(m.displayName||m.username||"")}})};
   });
 });
 

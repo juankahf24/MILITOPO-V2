@@ -40,7 +40,7 @@ function createFieldOperations({db,HttpsError,requireVerified,cleanEventId,asser
       if(data.action==="read"){
         if(data.generation!==generation){
           const [points,courses]=await Promise.all([tx.get(ref.collection("checkpoints")),tx.get(ref.collection("courses"))]);
-          response.design=design(header,points,courses);
+          response.design=design(await require("./private-punches").managerDesign(tx,ref,header),points,courses);
         }
         return response;
       }
