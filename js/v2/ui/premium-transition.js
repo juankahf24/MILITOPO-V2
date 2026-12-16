@@ -122,18 +122,8 @@
  const letters=word=>[...word].map((letter,index)=>`<span style="--letter:${index}" aria-hidden="true">${letter}</span>`).join('');
  const logo='<svg class="mp-mountain-mark" viewBox="0 0 440 150" aria-hidden="true"><defs><linearGradient id="mpMountainLight" x1="0" y1="0" x2="0.6" y2="1"><stop stop-color="#F3D787"/><stop offset="1" stop-color="#D8B45F"/></linearGradient></defs><path d="M3 145 111 52l37 30L223 3l94 94 25-18 95 66-98-35-22 10-94-91-72 79-41-32-72 61Z" fill="url(#mpMountainLight)"/><path d="m223 29-19 58 16-9-30 50 39-24-8 26 72 13-47-55 7 27-30-61 7 12ZM111 76l-14 41 20-12-8 24 37-21-23-13ZM342 101l-7 14 26 20-9-18 38 22Z" fill="#283525"/></svg>';
 
-  const compass = `<svg class="mp-wayfinder" aria-hidden="true" viewBox="0 0 96 96" fill="none">
-    <circle cx="48" cy="48" r="44" stroke="#dac07c" stroke-opacity=".22"/>
-    <circle cx="48" cy="48" r="37" pathLength="48" stroke="#c6d9bb" stroke-opacity=".62" stroke-width="3" stroke-dasharray=".22 .78"/>
-    <path d="M48 8v9m0 62v9M8 48h9m62 0h9" stroke="#edcd7e" stroke-width="2"/>
-    <circle class="mp-orbit" cx="48" cy="48" r="44" stroke="#f4d184" stroke-linecap="round" stroke-width="2" stroke-dasharray="65 212"/>
-    <g class="mp-needle">
-      <path d="M48 18 58 48 48 44 38 48Z" fill="#f3d787"/>
-      <path d="M48 18v26l10 4Z" fill="#c9953e"/>
-      <path d="M38 48 48 52 58 48 48 78Z" fill="#a2cbb7"/>
-      <circle cx="48" cy="48" r="3" fill="#fff5db"/>
-    </g>
-  </svg>`;
+  // Reutilizar el PNG transparente del selector en todas las rutas de entrada.
+  const brandUrl = new URL("orientacion/assets/militopo-logo.png", base).href;
 
   function mount({kind, splash=false, entering=false, welcome=null, modeEntry=false}) {
     const root = document.createElement('dialog');
@@ -149,8 +139,18 @@
     const content = document.createElement('div');
     content.className = 'mp-transition-content';
     content.innerHTML = splash ? `${logo}<div class="mp-loader-copy"><div class="mp-loader-brackets"><div class="mp-loader-word" aria-label="MILITOPO">${letters('MILITOPO')}</div><div class="mp-loader-line"></div><div class="mp-loader-word is-loading" aria-label="CARGANDO">${letters('CARGANDO')}</div></div><div class="mp-loader-progress" role="progressbar" aria-label="Cargando MILITOPO"></div><p class="mp-loader-status" role="status" aria-live="polite"></p><div class="mp-loader-actions"></div></div>` :
-      `<div class="mp-loader-copy">${welcome ? "" : compass}<p class="mp-loader-status" role="status" aria-live="polite"></p><div class="mp-loader-actions"></div></div>`;
-    if (!splash && !welcome) root.classList.add('mp-screen-change');
+      `<div class="mp-loader-copy"><p class="mp-loader-status" role="status" aria-live="polite"></p><div class="mp-loader-actions"></div></div>`;
+    if (!splash && !welcome) {
+      root.classList.add('mp-screen-change');
+      const badge = document.createElement('img');
+      badge.className = 'mp-loading-logo';
+      badge.alt = '';
+      badge.width = badge.height = 1254;
+      badge.fetchPriority = 'high';
+      badge.onerror = () => badge.remove();
+      badge.src = brandUrl;
+      content.querySelector('.mp-loader-copy').prepend(badge);
+    }
     if (splash) { scene.style.opacity = '1'; root.append(scene); }
     if (welcome) {
       root.classList.add('mp-welcome');
@@ -280,7 +280,13 @@
     state.timer = setTimeout(() => controller.abort(new Error('La carga está tardando más de lo esperado. Puedes reintentar o volver.')), CONFIG.timeoutMs);
     state.root.classList.remove('has-error');
     state.root.querySelector('.mp-loader-actions').replaceChildren();
-    state.root.querySelector('.mp-loader-status').textContent = state.splash || state.welcome ? '' : 'Cargando MILITOPO';
+    const status = state.root.querySelector('.mp-loader-status');
+    if (state.splash || state.welcome) status.replaceChildren();
+    else {
+      const name = document.createElement('strong');
+      name.textContent = 'MILITOPO';
+      status.replaceChildren('Cargando ', name);
+    }
     return controller.signal;
   }
 
