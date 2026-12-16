@@ -459,10 +459,10 @@ html.mp-cross-hold::view-transition-old(root) {
 /* Transición breve de navegación. La bienvenida y el arranque conservan su propia escena. */
 #mpPremiumTransition .mp-loader-actions:empty,
 #mpPremiumTransition .mp-loader-status:empty,
-#mpPremiumTransition.has-error .mp-wayfinder {display:none}
+#mpPremiumTransition.has-error .mp-loading-logo {display:none}
 #mpPremiumTransition.mp-screen-change {
-  background:radial-gradient(ellipse at 50% 45%,#29452e80,transparent 58%),
-    linear-gradient(160deg,#091710ed,#08150ffa),url("../assets/tactical-gold/field-contours.webp") center/610px,#07110b;
+  background:radial-gradient(ellipse at 50% 42%,#c6a45f26,transparent 55%),
+    linear-gradient(160deg,#081810c9,#07140fef),url("../assets/tactical-gold/field-contours.webp") center/610px,#07110b;
 }
 #mpPremiumTransition.mp-screen-change .mp-transition-content {
   position:relative;inset:auto;transform:none;width:min(88%,26rem);
@@ -471,19 +471,42 @@ html.mp-cross-hold::view-transition-old(root) {
 #mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-copy {
   animation:mp-course-enter .32s ease-out both;
 }
-#mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-status {
-  color:#f5f1e6!important;font:600 15px/1.4 system-ui,sans-serif;letter-spacing:.04em;margin:16px auto 0;
+#mpPremiumTransition .mp-loading-logo {
+  display:block;position:relative;right:min(2vw,1.2vh,10px);margin:0 auto max(-6vw,-24px);
+  width:min(86vw,48vh,382px);width:min(86vw,48dvh,382px);
+  height:auto;aspect-ratio:1;object-fit:contain;animation:mp-logo-breathe 3s ease-in-out infinite;
 }
-#mpPremiumTransition .mp-wayfinder {display:block;width:clamp(72px,21vw,94px);margin:auto}
-#mpPremiumTransition .mp-wayfinder :is(.mp-orbit,.mp-needle) {transform-origin:48px 48px}
-#mpPremiumTransition .mp-orbit {animation:mp-course-orbit 1.9s linear infinite}
-#mpPremiumTransition .mp-needle {animation:mp-course-point 2.8s ease-in-out infinite}
+#mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-status {
+  color:#efd393!important;font:550 clamp(19px,5.4vw,25px)/1.3 system-ui,sans-serif;
+  letter-spacing:.075em;max-width:100%;margin:clamp(8px,2vh,20px) auto 0;
+}
+#mpPremiumTransition .mp-loader-status strong {
+  display:block;color:#fff7e2;font:850 clamp(34px,10.8vw,54px)/1.15 system-ui,sans-serif;
+  letter-spacing:.055em;margin-top:3px;
+}
+#mpPremiumTransition .mp-loader-status strong::after {
+  content:"";display:block;width:min(52vw,210px);height:3px;margin:clamp(18px,3vh,30px) auto 0;
+  border-radius:4px;background:linear-gradient(90deg,transparent 25%,#d19c46 45%,#fff2bb 50%,#d19c46 55%,transparent 75%)
+    100% 50% / 260% 100% no-repeat,#d4bd7b30;
+  animation:mp-load-glint 1.65s ease-in-out infinite alternate;
+}
 @keyframes mp-course-enter {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
-@keyframes mp-course-orbit {to{transform:rotate(360deg)}}
-@keyframes mp-course-point {0%,100%{transform:rotate(24deg)}48%{transform:rotate(-18deg)}74%{transform:rotate(31deg)}}
+@keyframes mp-logo-breathe {0%,100%{transform:scale(.982)}50%{transform:scale(1)}}
+@keyframes mp-load-glint {to{background-position:0 50%}}
+@media (orientation:landscape) and (max-height:520px) {
+  #mpPremiumTransition.mp-screen-change .mp-transition-content {width:100%}
+  #mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-copy {
+    display:flex;align-items:center;justify-content:center;gap:4vw;
+  }
+  #mpPremiumTransition .mp-loading-logo {margin:0;right:auto;width:min(36vw,66vh,265px)}
+  #mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-status {margin:0;font-size:19px}
+  #mpPremiumTransition .mp-loader-status strong {font-size:clamp(25px,6vw,41px)}
+  #mpPremiumTransition .mp-loader-status strong::after {width:75%;margin-top:15px}
+}
 @media (prefers-reduced-motion:reduce) {
   #mpPremiumTransition.mp-screen-change .mp-loader-copy,
-  #mpPremiumTransition .mp-orbit,#mpPremiumTransition .mp-needle {animation:none!important}
+  #mpPremiumTransition .mp-loading-logo,#mpPremiumTransition .mp-loader-status strong::after {animation:none!important}
+  #mpPremiumTransition .mp-loader-status strong::after {background-position:50% 50%}
 }
 
 [data-mor-error]:empty {
