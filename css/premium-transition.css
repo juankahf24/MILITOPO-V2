@@ -456,17 +456,34 @@ html.mp-cross-hold::view-transition-old(root) {
   to { opacity: 0; }
 }
 
-#mpPremiumTransition[aria-label="Cambio de pantalla"] .mp-loader-copy {
-  visibility: visible;
-  opacity: 1;
+/* Transición breve de navegación. La bienvenida y el arranque conservan su propia escena. */
+#mpPremiumTransition .mp-loader-actions:empty,
+#mpPremiumTransition .mp-loader-status:empty,
+#mpPremiumTransition.has-error .mp-wayfinder {display:none}
+#mpPremiumTransition.mp-screen-change {
+  background:radial-gradient(ellipse at 50% 45%,#29452e80,transparent 58%),
+    linear-gradient(160deg,#091710ed,#08150ffa),url("../assets/tactical-gold/field-contours.webp") center/610px,#07110b;
 }
-
-#mpPremiumTransition[aria-label="Cambio de pantalla"]:not(.has-error) .mp-loader-status {
-  display: inline-block;
-  padding: .75rem 1rem;
-  border: 1px solid #aa975f;
-  border-radius: .8rem;
-  color: #fff0c0;
+#mpPremiumTransition.mp-screen-change .mp-transition-content {
+  position:relative;inset:auto;transform:none;width:min(88%,26rem);
+}
+#mpPremiumTransition.mp-screen-change .mp-loader-copy {visibility:visible;opacity:1}
+#mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-copy {
+  animation:mp-course-enter .32s ease-out both;
+}
+#mpPremiumTransition.mp-screen-change:not(.has-error) .mp-loader-status {
+  color:#f5f1e6!important;font:600 15px/1.4 system-ui,sans-serif;letter-spacing:.04em;margin:16px auto 0;
+}
+#mpPremiumTransition .mp-wayfinder {display:block;width:clamp(72px,21vw,94px);margin:auto}
+#mpPremiumTransition .mp-wayfinder :is(.mp-orbit,.mp-needle) {transform-origin:48px 48px}
+#mpPremiumTransition .mp-orbit {animation:mp-course-orbit 1.9s linear infinite}
+#mpPremiumTransition .mp-needle {animation:mp-course-point 2.8s ease-in-out infinite}
+@keyframes mp-course-enter {from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes mp-course-orbit {to{transform:rotate(360deg)}}
+@keyframes mp-course-point {0%,100%{transform:rotate(24deg)}48%{transform:rotate(-18deg)}74%{transform:rotate(31deg)}}
+@media (prefers-reduced-motion:reduce) {
+  #mpPremiumTransition.mp-screen-change .mp-loader-copy,
+  #mpPremiumTransition .mp-orbit,#mpPremiumTransition .mp-needle {animation:none!important}
 }
 
 [data-mor-error]:empty {
