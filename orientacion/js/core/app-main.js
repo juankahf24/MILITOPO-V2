@@ -1456,7 +1456,24 @@ function renderPlanPdfPreview(){
     });
 }
 
-function initMap(){if(map)return;const step2MaxZoom=25;map=L.map("map",{zoomControl:true,maxZoom:step2MaxZoom,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:34,doubleClickZoom:true,boxZoom:true,touchZoom:true,bounceAtZoomLimits:false}).setView([40.4168,-3.7038],7);layers.mapant=createMapantWmtsLayer({maxZoom:step2MaxZoom,maxNativeZoom:19});layers.ign=createIgnStableLayer("ign",{maxZoom:step2MaxZoom,maxNativeZoom:17});layers.pnoa=createIgnStableLayer("pnoa",{maxZoom:step2MaxZoom,maxNativeZoom:19});const initialLayer=["mapant","ign","pnoa"].includes(state.selectedMapLayer)?state.selectedMapLayer:"mapant";map.setMaxZoom(step2MaxZoom);currentLayer=layers[initialLayer].addTo(map);document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===state.selectedMapLayer));markersLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);map.on("click",e=>{if(window.__MILITOPO_R2_TRACE_MODE__===true)return;if(rejectProtectedRaceMutation("colocar o mover balizas"))return;const p=state.points[selectedPointId];if(!p)return;const utm=latLonToUtm(e.latlng.lat,e.latlng.lng);p.lat=e.latlng.lat;p.lon=e.latlng.lng;p.utm=utm;p.elevation=null;document.getElementById("selectedUtm").value=utm;militopoR2OnPointGeometryChanged(p.id);renderPointsTable();renderMapMarkers();saveState();toast(`${p.id} colocado en el mapa`)});renderMapMarkers();fitAllPoints()}
+// La proyección de Leaflet sigue disponible para encuadres, cotas y borradores.
+// Los planos visibles del asistente y de exportación tienen su propia capa.
+function orientationGeometryOnly(){
+    return document.getElementById("map")?.dataset?.mapEngine==="geometry";
+}
+function applyOrientationBaseLayer(name){
+    if(orientationGeometryOnly())return;
+    if(!layers[name]){
+        layers[name]=name==="mapant"
+            ?createMapantWmtsLayer({maxZoom:25,maxNativeZoom:19})
+            :createIgnStableLayer(name,{maxZoom:25,maxNativeZoom:name==="ign"?17:19});
+    }
+    const next=layers[name];
+    if(currentLayer&&currentLayer!==next&&map.hasLayer(currentLayer))map.removeLayer(currentLayer);
+    currentLayer=next;
+    if(!map.hasLayer(next))next.addTo(map);
+}
+function initMap(){if(map)return;const step2MaxZoom=25;map=L.map("map",{zoomControl:!orientationGeometryOnly(),maxZoom:step2MaxZoom,zoomSnap:.25,zoomDelta:.5,wheelPxPerZoomLevel:34,doubleClickZoom:true,boxZoom:true,touchZoom:true,bounceAtZoomLimits:false}).setView([40.4168,-3.7038],7);const initialLayer=["mapant","ign","pnoa"].includes(state.selectedMapLayer)?state.selectedMapLayer:"mapant";map.setMaxZoom(step2MaxZoom);applyOrientationBaseLayer(initialLayer);document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===state.selectedMapLayer));markersLayer=L.layerGroup().addTo(map);routeLayer=L.layerGroup().addTo(map);map.on("click",e=>{if(window.__MILITOPO_R2_TRACE_MODE__===true)return;if(rejectProtectedRaceMutation("colocar o mover balizas"))return;const p=state.points[selectedPointId];if(!p)return;const utm=latLonToUtm(e.latlng.lat,e.latlng.lng);p.lat=e.latlng.lat;p.lon=e.latlng.lng;p.utm=utm;p.elevation=null;document.getElementById("selectedUtm").value=utm;militopoR2OnPointGeometryChanged(p.id);renderPointsTable();renderMapMarkers();saveState();toast(`${p.id} colocado en el mapa`)});renderMapMarkers();fitAllPoints()}
 function bringPlanPreviewToFront(){
     try{
         if(pdfPlanPreviewRectangle&&typeof pdfPlanPreviewRectangle.bringToFront==="function")pdfPlanPreviewRectangle.bringToFront();
@@ -1464,7 +1481,7 @@ function bringPlanPreviewToFront(){
         if(pdfPlanCenterMarker&&typeof pdfPlanCenterMarker.setZIndexOffset==="function")pdfPlanCenterMarker.setZIndexOffset(1250);
     }catch(e){console.warn("No se pudo colocar el borde de impresión al frente",e)}
 }
-function switchLayer(name){if(!map){try{initMap()}catch(e){console.warn("No se pudo iniciar el mapa para cambiar de capa",e);return}}const normalMaxZoom=25;if(name==="custom"){if(!orientationGeoTiffRuntime.ready){toast("Importa primero un GeoTIFF o KMZ georreferenciado");updateOrientationCustomOpacityPanel();return}map.setMaxZoom(normalMaxZoom);showOrientationGeoTiffOverlay();state.selectedMapLayer="custom"}else{if(!layers[name])return;map.setMaxZoom(normalMaxZoom);hideOrientationGeoTiffOverlay();if(currentLayer&&map.hasLayer(currentLayer))map.removeLayer(currentLayer);currentLayer=layers[name];if(!map.hasLayer(currentLayer))currentLayer.addTo(map);state.selectedMapLayer=name}document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===name));updateOrientationCustomOpacityPanel();bringPlanPreviewToFront();saveState();setTimeout(()=>{try{map.invalidateSize();if(name==="custom"&&orientationGeoTiffRuntime.ready&&orientationGeoTiffRuntime.bounds){map.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[24,24],maxZoom:19,animate:true})}bringPlanPreviewToFront()}catch(e){console.warn("No se pudo refrescar la capa",e)}},80)}
+function switchLayer(name){if(!map){try{initMap()}catch(e){console.warn("No se pudo iniciar el mapa para cambiar de capa",e);return}}const normalMaxZoom=25;if(name==="custom"){if(!orientationGeoTiffRuntime.ready){toast("Importa primero un GeoTIFF o KMZ georreferenciado");updateOrientationCustomOpacityPanel();return}map.setMaxZoom(normalMaxZoom);showOrientationGeoTiffOverlay();state.selectedMapLayer="custom"}else{if(!["mapant","ign","pnoa"].includes(name))return;map.setMaxZoom(normalMaxZoom);hideOrientationGeoTiffOverlay();applyOrientationBaseLayer(name);state.selectedMapLayer=name}document.querySelectorAll(".layer-btn").forEach(b=>b.classList.toggle("active",b.dataset.layer===name));updateOrientationCustomOpacityPanel();bringPlanPreviewToFront();saveState();setTimeout(()=>{try{map.invalidateSize();if(name==="custom"&&orientationGeoTiffRuntime.ready&&orientationGeoTiffRuntime.bounds){map.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[24,24],maxZoom:19,animate:true})}bringPlanPreviewToFront()}catch(e){console.warn("No se pudo refrescar la capa",e)}},80)}
 window.MILITOPO_MAP_CONTROL={
   switchLayer(name){if(!map)try{initMap()}catch(e){console.warn(e)};switchLayer(name)},
   zoomIn(){if(!map)try{initMap()}catch(e){console.warn(e)};try{map?.zoomIn(1,{animate:true})}catch(e){console.warn(e)}},
@@ -6801,7 +6818,8 @@ function validateExercise(){
         missingElevation.length?[`No se inventan cotas: el ejercicio puede generarse igualmente y el desnivel queda marcado como no disponible.`]:[]
     );
 
-    const incompleteIof=pointIds.filter(id=>typeof isIofComplete==="function"?!isIofComplete(id):false);
+    ensureIofDescriptions();
+    const incompleteIof=pointIds.filter(id=>!iofCompleteAfterSync(id));
     addVerificationItem(
         items,
         "iof",
@@ -8986,7 +9004,8 @@ function iofOptionTextOnly(group,value){
 function iofSymbol(group,value){
     const g=String(group||"");
     const v=String(value||"");
-    if(window.MilitopoIofEditor?.symbol(g,v))return window.MilitopoIofEditor.symbol(g,v);
+    const edited=window.MilitopoIofEditor?.symbol(g,v);
+    if(edited)return edited;
     if(g!=="f"&&customIofSymbols&&customIofSymbols[g]&&customIofSymbols[g][v]) return customIofSymbols[g][v];
     return iofOfficialSymbol(g,v);
 }
@@ -9180,6 +9199,11 @@ function iofPointIds(){
 
 function isIofComplete(id){
     ensureIofDescriptions();
+    return iofCompleteAfterSync(id);
+}
+
+// En las consultas de grupo, normalizar la carrera una sola vez antes del bucle.
+function iofCompleteAfterSync(id){
     const base=pointBaseStatus(id);
     if(!base.ok)return false;
     const d=state.iofDescriptions[id]||{};
@@ -9189,9 +9213,14 @@ function isIofComplete(id){
 function iofDisplayStatus(id){
     const base=pointBaseStatus(id);
     if(!base.ok)return "⚠️ pendiente base";
-    return isIofComplete(id)?"✅ completo":"⚠️ pendiente IOF";
+    return iofCompleteAfterSync(id)?"✅ completo":"⚠️ pendiente IOF";
 }
 
+// En el Centro, el paso 6 ya tiene un editor propio. El editor previo
+// solo se pinta si se ha trasladado a una vista que lo utiliza.
+function iofEditorInHiddenShell(){
+    return !!document.getElementById("iofDescriptionsBlock")?.closest("body > .app");
+}
 function renderIofPointSelector(){
     const sel=document.getElementById("iofPointSelector");
     if(!sel)return;
@@ -9218,7 +9247,7 @@ function renderIofDescriptionsEditor(){
     if(!ids.length)return;
     if(!selectedIofPointId || !ids.includes(selectedIofPointId)) selectedIofPointId=ids[0];
 
-    renderIofPointSelector();
+    if(iofEditorInHiddenShell())return;
 
     const box=document.getElementById("iofDescriptionsEditor");
     if(!box) return;
@@ -9249,8 +9278,7 @@ function renderIofDescriptionsEditor(){
         </div>
     </div>`;
 
-    renderIofStatus();
-    if(typeof validateIofDescriptions==="function") validateIofDescriptions();
+    validateIofDescriptions();
 }
 
 function iofSelectHtml(id,field,label,value){
@@ -9279,11 +9307,9 @@ function closeIofFManualSvgEditor(){
 }
 
 
-function renderIofStatus(){
-    ensureIofDescriptions();
-    const ids=iofPointIds();
-    const complete=ids.filter(isIofComplete).length;
-    const total=ids.length;
+function renderIofStatus(counts){
+    if(iofEditorInHiddenShell())return;
+    const {complete,total}=counts||militopoPremiumIofSummary();
     const summary=document.getElementById("iofCompactSummary");
     if(summary){
         summary.className=complete===total?"iof-status-pill ok":"iof-status-pill warn";
@@ -9292,7 +9318,7 @@ function renderIofStatus(){
     const current=document.getElementById("iofCurrentStatus");
     if(current){
         const base=pointBaseStatus(selectedIofPointId);
-        const done=isIofComplete(selectedIofPointId);
+        const done=iofCompleteAfterSync(selectedIofPointId);
         current.className=done?"iof-status-pill ok":"iof-status-pill warn";
         current.textContent=done?`${selectedIofPointId}: completa`:`${selectedIofPointId}: pendiente${base.ok?" IOF":" · "+base.missing.join(", ")}`;
     }
@@ -9385,7 +9411,6 @@ function updateIofDescription(id,field,value){
         const preview=document.getElementById("iofPreview_"+id);
         if(preview)preview.innerHTML=iofPreviewCells(id);
         renderIofStatus();
-        renderIofPointSelector();
     }
     scheduleSaveState();
 }
@@ -9508,9 +9533,9 @@ function buildIofDescriptionText(id){
 }
 
 function validateIofDescriptions(){
-    ensureIofDescriptions();
-    const ids=iofPointIds();
-    const missing=ids.filter(id=>!isIofComplete(id));
+    const counts=militopoPremiumIofSummary();
+    const missing=counts.pending;
+    if(iofEditorInHiddenShell())return missing.length===0;
     const status=document.getElementById("iofValidationStatus");
     if(status){
         if(missing.length){
@@ -9521,7 +9546,7 @@ function validateIofDescriptions(){
             status.innerHTML=`✅ Todas las descripciones están completas.`;
         }
     }
-    renderIofStatus();
+    renderIofStatus(counts);
     return missing.length===0;
 }
 
@@ -12118,6 +12143,7 @@ function militopoPremiumIofModel(id){
     if(!point)return null;
     const desc=state.iofDescriptions[id]||{};
     const fValue=effectiveIofFValue(desc);
+    const options={};
     const optionModel=field=>{
         const source=field==="e"?iofEOptionsForPoint(id):(IOF_OPTIONS[field]||[]);
         const symbolGroup=field==="e"&&iofEUsesDOptions(desc)?"d":field;
@@ -12126,7 +12152,7 @@ function militopoPremiumIofModel(id){
             manual:field==="f" && !!readIofDimension(value),
             label:iofOptionLabel(symbolGroup,value),
             text:iofOptionTextOnly(symbolGroup,value),
-            symbol:iofSymbol(symbolGroup,value)
+            get symbol(){return iofSymbol(symbolGroup,value)}
         }));
     };
     const base=pointBaseStatus(id);
@@ -12137,7 +12163,7 @@ function militopoPremiumIofModel(id){
         placed:base.latLonOk===true,
         baseOk:base.ok===true,
         missing:[...(base.missing||[])],
-        complete:isIofComplete(id),
+        complete:base.ok&&desc.complete===true,
         dimension:readIofDimension(fValue)?.kind||"",
         description:{
             c:String(desc.c||""),d:String(desc.d||""),e:String(desc.e||""),
@@ -12146,14 +12172,21 @@ function militopoPremiumIofModel(id){
         },
         previewHtml:iofPreviewCells(id),
         readableText:buildIofDescriptionText(id),
-        options:{c:optionModel("c"),d:optionModel("d"),e:optionModel("e"),f:optionModel("f"),g:optionModel("g"),h:optionModel("h")}
+        options:{
+            get c(){return options.c??=optionModel("c")},
+            get d(){return options.d??=optionModel("d")},
+            get e(){return options.e??=optionModel("e")},
+            get f(){return options.f??=optionModel("f")},
+            get g(){return options.g??=optionModel("g")},
+            get h(){return options.h??=optionModel("h")}
+        }
     };
 }
 function militopoPremiumIofSummary(){
     ensureIofDescriptions();
     const ids=iofPointIds();
-    const complete=ids.filter(isIofComplete);
-    return {total:ids.length,complete:complete.length,pending:ids.filter(id=>!isIofComplete(id)),allComplete:ids.length>0&&complete.length===ids.length};
+    const pending=ids.filter(id=>!iofCompleteAfterSync(id));
+    return {total:ids.length,complete:ids.length-pending.length,pending,allComplete:ids.length>0&&pending.length===0};
 }
 function militopoPremiumUpdateIof(id,field,value){
     if(rejectProtectedRaceMutation("editar descripciones IOF"))return {ok:false,error:"Carrera bloqueada"};
