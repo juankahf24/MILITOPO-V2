@@ -125,3 +125,15 @@ test("La bandeja pagina sin repetir ni perder elementos",async()=>{
   assert.equal(first.rows.length,100);assert.equal(last.next,null);
   assert.equal(new Set([...first.rows,...last.rows].map(q=>q.id)).size,105);
 });
+
+test("9A.1 · la plantilla privada no viaja al corredor en las reclamaciones",async()=>{
+  const {header,docs,call,submit}=fixture(true);
+  docs.set("events/E/private/classicPunches",{version:1,assignments:header.classicPunchAssignments});
+  delete header.classicPunchAssignments;
+  const mine=await call("a","mine"),q=await submit(mine.key,{reason:"mark"});
+  await assert.rejects(call("a","detail",{id:q.id}),{code:"permission-denied"});
+  const view=await call("org","review",{id:q.id});
+  assert.equal(view.evidence.pin.id,"PIN-X");
+  assert(!JSON.stringify([mine,q,await call("a","mine")]).includes("PIN-X"));
+  assert.equal(header.classicPunchAssignments,undefined);
+});
