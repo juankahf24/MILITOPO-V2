@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.42";
+const BUILD_ID="2.1.43";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -16,8 +16,8 @@ const APP_SHELL=[
   "../../assets/tactical-gold/race-ridgeline.webp",
   "../../assets/tactical-gold/field-contours.webp",
 
-  "../../css/premium-transition.css?v=2.1.42",
-  "../../js/v2/ui/premium-transition.js?v=2.1.42",
+  "../../css/premium-transition.css?v=2.1.43",
+  "../../js/v2/ui/premium-transition.js?v=2.1.43",
   "../../js/v2/ui/power-menu.js?v=2.0.42",
   "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42",
   "../../assets/transition/militopo-portrait.webp",
@@ -32,7 +32,7 @@ const APP_SHELL=[
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
   "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.42","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.43","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -226,10 +226,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.42"?[
-    "Pasos del asistente más legibles y separados de la barra del iPhone.",
-    "Cambios de pantalla con una brújula animada y acceso a Organizar sin el botón Cancelar.",
-    "Centro de carreras más despejado, con las estadísticas en Mi perfil."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.43"?[
+    "El logo de MILITOPO y el texto de carga ahora se ven más grandes.",
+    "Los informes se cargan al consultarlos. Se mantiene disponible el plano de carrera.",
+    "Limpieza de los controles antiguos de Orientación."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));

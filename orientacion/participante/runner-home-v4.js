@@ -9,7 +9,15 @@ import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
 import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.35";
 import "./runner-history-v2.js?v=2.1.36";
-import {personalAnalysis,mountPersonalAnalysis} from "./runner-analysis.js?v=2.1.36";
+// El historial también muestra el plano en carrera y debe estar disponible al iniciar.
+// El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
+async function loadPersonalAnalysis() {
+  try { return await import("./runner-analysis.js?v=2.1.36"); }
+  catch (error) {
+    console.warn("[MILITOPO] Análisis individual", error);
+    throw new Error("No se pudo cargar el análisis. Comprueba la conexión y vuelve a abrir el resultado.");
+  }
+}
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js";
 import {
   initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,
@@ -263,7 +271,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.42&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.43&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -969,9 +977,10 @@ function closeResultModal(){
 }
 async function loadPersonalResult(eventId,uid){
   const detailCall=httpsCallable(functions,"getRunnerResultDetail");
-  const [detailRes,classification]=await Promise.all([
+  const [detailRes,classification,{personalAnalysis,mountPersonalAnalysis}]=await Promise.all([
     detailCall({eventId,clientVersion:VERSION}),
-    getClassification(eventId,{force:true}).catch(()=>null)
+    getClassification(eventId,{force:true}).catch(()=>null),
+    loadPersonalAnalysis()
   ]);
   const detail=detailRes?.data,r=detail?.result;
   if(!isRunnerAccount(uid)||detail?.event?.eventId!==eventId||!r||
@@ -983,7 +992,7 @@ async function loadPersonalResult(eventId,uid){
   if(ranked&&(ranked.resultRevision||0)!==(r.resultRevision||0)){
     classificationCache.delete(eventId);throw new Error("El resultado ha cambiado. Vuelve a abrirlo para ver la última revisión.");
   }
-  return {detail,classification,model:personalAnalysis(detail)};
+  return {detail,classification,model:personalAnalysis(detail),mountPersonalAnalysis};
 }
 async function openHistoryAnalysis(eventId,eventName){
   const uid=currentUser?.uid;
@@ -1052,7 +1061,7 @@ async function openResultDetail(eventId,eventName){
   els.resultModal.classList.add("is-open");
   els.resultModal.setAttribute("aria-hidden","false");
   try{
-    const {detail,classification,model}=await loadPersonalResult(eventId,uid);
+    const {detail,classification,model,mountPersonalAnalysis}=await loadPersonalResult(eventId,uid);
     if(!active())return;
     paintRaceDescription(els.resultDescription,detail.event);
     const my=classification?.my||{};
