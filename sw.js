@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.41";
+const BUILD_ID="2.1.42";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -48,8 +48,8 @@ const APP_SHELL=[
   "./assets/tactical-gold/race-ridgeline.webp",
   "./assets/tactical-gold/field-contours.webp",
 
-  "./css/premium-transition.css?v=2.0.81",
-  "./js/v2/ui/premium-transition.js?v=2.0.81",
+  "./css/premium-transition.css?v=2.1.42",
+  "./js/v2/ui/premium-transition.js?v=2.1.42",
   "./assets/transition/militopo-portrait.webp",
   "./assets/transition/militopo-landscape.webp",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
@@ -200,9 +200,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.41"?[
-    "Organizar se abre dentro de MILITOPO desde el selector de Corredor.",
-    "Acceso al Centro de carreras sin mostrar el editor antiguo del mapa."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.42"?[
+    "Pasos del asistente más legibles y separados de la barra del iPhone.",
+    "Cambios de pantalla con una brújula animada y acceso a Organizar sin el botón Cancelar.",
+    "Centro de carreras más despejado, con las estadísticas en Mi perfil."
   ]:[],scope:"root"});
 });
 
