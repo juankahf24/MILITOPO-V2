@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.41";
+const BUILD_ID="2.1.42";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -21,8 +21,8 @@ const CORE_ASSETS=[
   "../assets/tactical-gold/terrain-orienteer.webp",
   "../assets/tactical-gold/race-ridgeline.webp",
   "../assets/tactical-gold/field-contours.webp",
-  "../css/premium-transition.css?v=2.1.18",
-  "../js/v2/ui/premium-transition.js?v=2.0.83",
+  "../css/premium-transition.css?v=2.1.42",
+  "../js/v2/ui/premium-transition.js?v=2.1.42",
   "../js/v2/ui/power-menu.js?v=2.0.42",
   "../assets/transition/militopo-portrait.webp",
   "../assets/transition/militopo-landscape.webp",
@@ -36,24 +36,24 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.41&militopo_mode=organizer",
+  "./centro.html?v=2.1.42&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.39",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
   "./css/r1-shell.css?v=2.1.27",
-  "./css/r2-map-workspace.css?v=r2g-pwa-sharp-real-elevation-20261003",
+  "./css/r2-map-workspace.css?v=2.1.42",
   "./css/r9o-final-polish.css?v=r9o-final-20261011",
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.1.26",
   "./css/orientation-modes.css?v=2.1.39",
-  "./css/premium-builder.css?v=2.1.40",
+  "./css/premium-builder.css?v=2.1.42",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
   "./js/app.js?v=2.1.36",
   "./js/premium/package-flow.js?v=2.1.36",
-  "./js/ui/r1-shell.js?v=2.1.31",
+  "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
-  "./js/ui/r2-map-workspace.js?v=2.0.78",
+  "./js/ui/r2-map-workspace.js?v=2.1.42",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
@@ -67,14 +67,13 @@ const CORE_ASSETS=[
   "./css/private-support.css?v=2.1.9",
   "./js/core/race-facts.js?v=2.0.107",
   "./css/race-facts.css?v=2.0.107",
-  "./js/premium/premium-home.js?v=2.1.40",
+  "./js/premium/premium-home.js?v=2.1.42",
   "./js/premium/start-grid.js?v=2.1.23",
   "./js/premium/organizer-profile-data.js?v=militopo-r4-profile-20261019",
   "./js/premium/experience-picker.js?v=2.1.39",
   "./js/premium/navigation-feedback.js?v=2.1.40",
   "./assets/militopo-logo.png",
   "./js/premium/orientation-modes.js?v=2.1.41",
-  "./assets/r1/militopo-compass-r2k.png?v=r2k-direct-logo-20261003",
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.0.103",
@@ -233,9 +232,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.41"?[
-    "Organizar se abre dentro de MILITOPO desde el selector de Corredor.",
-    "Acceso al Centro de carreras sin mostrar el editor antiguo del mapa."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.42"?[
+    "Pasos del asistente más legibles y separados de la barra del iPhone.",
+    "Cambios de pantalla con una brújula animada y acceso a Organizar sin el botón Cancelar.",
+    "Centro de carreras más despejado, con las estadísticas en Mi perfil."
   ]:[],scope:"orientacion"});
 });
 
