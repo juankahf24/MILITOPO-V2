@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.42";
+const BUILD_ID="2.1.43";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -47,9 +47,10 @@ const APP_SHELL=[
   "./assets/tactical-gold/terrain-orienteer.webp",
   "./assets/tactical-gold/race-ridgeline.webp",
   "./assets/tactical-gold/field-contours.webp",
+  "./orientacion/assets/militopo-logo.png",
 
-  "./css/premium-transition.css?v=2.1.42",
-  "./js/v2/ui/premium-transition.js?v=2.1.42",
+  "./css/premium-transition.css?v=2.1.43",
+  "./js/v2/ui/premium-transition.js?v=2.1.43",
   "./assets/transition/militopo-portrait.webp",
   "./assets/transition/militopo-landscape.webp",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
@@ -200,10 +201,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.42"?[
-    "Pasos del asistente más legibles y separados de la barra del iPhone.",
-    "Cambios de pantalla con una brújula animada y acceso a Organizar sin el botón Cancelar.",
-    "Centro de carreras más despejado, con las estadísticas en Mi perfil."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.43"?[
+    "El logo de MILITOPO y el texto de carga ahora se ven más grandes.",
+    "Los informes se cargan al consultarlos. Se mantiene disponible el plano de carrera.",
+    "Limpieza de los controles antiguos de Orientación."
   ]:[],scope:"root"});
 });
 
@@ -229,7 +230,13 @@ self.addEventListener("fetch",event=>{
   /* CRÍTICO I1.3: no servir nunca la shell raíz dentro de /orientacion/.
      Si no hay todavía SW específico de Orientación, la petición irá a red.
      Cuando lo haya, el navegador elegirá automáticamente ese scope más específico. */
-  if(same&&url.pathname.startsWith(ORIENTATION_SCOPE_PATH))return;
+  if(same&&url.pathname.startsWith(ORIENTATION_SCOPE_PATH)){
+    // El logo también pertenece a la transición de la raíz. No interceptar
+    // páginas, scripts ni otros recursos de los ámbitos de Orientación.
+    if(req.mode!=="navigate" && url.pathname===ORIENTATION_SCOPE_PATH+"assets/militopo-logo.png" && !url.search)
+      event.respondWith(matchIn(CACHE_NAME,req).then(hit=>hit||fetch(req)));
+    return;
+  }
 
   event.respondWith((async()=>{
     const cacheName=same?CACHE_NAME:RUNTIME_CACHE;
