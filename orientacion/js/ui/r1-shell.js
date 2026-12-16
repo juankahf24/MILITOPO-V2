@@ -29,7 +29,6 @@
     return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name]||paths.more}</svg>`;
   };
   function safeCall(name,...args){try{const fn=window[name];if(typeof fn==="function")return fn(...args)}catch(e){console.warn("MILITOPO R1",name,e)}return null}
-  function roleLabel(role){return role==="super_admin"?"SÚPER ADMIN":role==="organizer"?"ORGANIZADOR":"CORREDOR"}
   function currentEventName(){return String($("#eventName")?.value||"MILITOPO ORIENTACIÓN").trim()||"MILITOPO ORIENTACIÓN"}
   function currentEventId(){return String($("#eventId")?.value||"").trim()}
 
@@ -37,14 +36,14 @@
      La pantalla principal de Organizer/Súper Admin conserva su diseño original SIN flechas.
      En módulos, pestañas y accesos que profundizan en otra vista sí mantenemos el chevron naranja. */
   const NAV_TARGET_SELECTOR=[
-    '[data-more-action]','[role="tab"]','button[aria-expanded]:not(.mp-power-trigger)',
+    '[role="tab"]','button[aria-expanded]:not(.mp-power-trigger)',
     '[data-r3-manager-action]','[data-r3-manager-tab]','[data-r3-back-manager]',
     '[data-r4-part-tab]','[data-r4-live-jump]','[data-r4-go-lifecycle]',
     '[data-r3-complete-routes]','[data-r2-route-choice]','[data-r5-race-choice]',
     '[data-r4-results-view]','[data-h5-view]','[data-roster-filter]','[data-live-layer]','[data-track-layer]',
     '#m2CloudRecoveryOpen','#m2OrganizerHistoryOpen','.m2-cloud-event-open','.m2-history-open-results',
     '.m2-life-live-link','.m2-r5-reuse','.m2-r5-new-main','.analysis-tab',
-    '.r1-layer-pop [data-layer]','.layer-btn[data-layer]','.r3-routes-layers button','#toggleFinishOrganizedBtn',
+    '.layer-btn[data-layer]','.r3-routes-layers button','#toggleFinishOrganizedBtn',
     '[data-r2-details="prev"]','[data-r2-details="next"]',
     '.nav-row button','.iof-nav-buttons button','.militopo-platform-choice','.militopo-platform-back'
   ].join(',');
@@ -60,51 +59,13 @@
   }
   function startNavigationDecorator(){
     decorateNavigationTargets(document);
-    document.querySelectorAll('.r1-map-btn[data-map-action="layers"],[data-r2-tools-toggle]').forEach(el=>el.classList.remove('militopo-nav-target'));
-    const observer=new MutationObserver(records=>{records.forEach(record=>record.addedNodes.forEach(node=>{if(node?.nodeType===1){decorateNavigationTargets(node);try{if(node.matches?.('.r1-map-btn[data-map-action="layers"],[data-r2-tools-toggle]'))node.classList.remove('militopo-nav-target');node.querySelectorAll?.('.r1-map-btn[data-map-action="layers"],[data-r2-tools-toggle]').forEach(el=>el.classList.remove('militopo-nav-target'))}catch(_){}}}))});
+    const observer=new MutationObserver(records=>records.forEach(record=>record.addedNodes.forEach(node=>{
+      if(node?.nodeType===1)decorateNavigationTargets(node);
+    })));
     observer.observe(document.body,{childList:true,subtree:true});
     state.navDecoratorObserver=observer;
   }
 
-  function buildTopbar(){
-    const compass=document.createElement("img");
-    compass.className="r1-compass";compass.dataset.r1Action="home";compass.setAttribute("role","button");compass.tabIndex=0;compass.setAttribute("aria-label","MILITOPO");
-    compass.src="assets/r1/militopo-compass-r2k.png?v=r2k-direct-logo-20261003";
-    compass.alt="Brújula MILITOPO";
-    compass.draggable=false;
-    const bar=document.createElement("header");bar.className="r1-topbar";bar.id="militopoR1Topbar";
-    bar.innerHTML=`
-      <div class="r1-event"><strong id="r1EventName">${currentEventName()}</strong><span id="r1EventMeta">${currentEventId()||"Sin carrera cargada"}</span></div>
-      <nav class="r1-nav" aria-label="Navegación principal MILITOPO">
-        <button class="r1-nav-btn" type="button" data-r1-action="profile" aria-label="Mi perfil"><span class="r1-profile-online" aria-label="Sesión iniciada"><i></i><em>EN LÍNEA</em></span>${icon("profile")}<span class="r1-label r1-label-profile"><span>MI</span><span>PERFIL</span></span></button>
-        <button class="r1-nav-btn is-primary" type="button" data-r1-action="races">${icon("plus")}<span class="r1-label r1-label-load"><span>CARGAR</span><span>CARRERA</span></span></button>
-        <button class="r1-nav-btn is-manager" type="button" data-r1-action="manager">${icon("settings")}<span class="r1-label r1-label-manager"><span>GESTIONAR</span><span>CARRERA</span></span></button>
-        <button class="r1-nav-btn" type="button" data-r1-action="participants">${icon("users")}<span>PARTICIPANTES</span></button>
-        <button class="r1-nav-btn is-live" type="button" data-r1-action="live" aria-label="LIVE">${icon("live")}<span>LIVE</span><i class="r1-live-pulse" aria-hidden="true"></i></button>
-        <button class="r1-nav-btn" type="button" data-r1-action="more">${icon("more")}<span>MÁS</span></button>
-      </nav>
-      <div class="r1-role-pill" id="r1RolePill" data-role="${state.role}"><i class="r1-role-dot"></i><span>${roleLabel(state.role)}</span></div>`;
-    document.body.append(compass,bar);
-    compass.addEventListener("click",onTopAction);
-    compass.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();onTopAction(event)}});
-    bar.addEventListener("click",onTopAction);
-  }
-  function activeCustomMapInfo(){
-    try{
-      const api=globalThis.MILITOPO_ORIENTATION_CUSTOM_MAP;
-      const active=api&&typeof api.getActive==="function"?api.getActive():null;
-      if(active&&active.id)return active;
-    }catch(_){}
-    const select=$("#orientationGeoTiffLibrary");
-    const id=String(select?.value||"").trim();
-    if(!id)return null;
-    const label=String(select?.selectedOptions?.[0]?.textContent||"MI PLANO").replace(/^✓\s*/,"").trim();
-    return {id,name:label||"MI PLANO"};
-  }
-  function closeCustomMapChoices(layers=$("#r1LayerPop")){
-    const choices=layers?.querySelector?.("[data-custom-map-choices]");
-    if(choices)choices.hidden=true;
-  }
   function ensureCustomMapNotice(){
     let node=$("#r1MapImportNotice");
     if(node)return node;
@@ -239,90 +200,12 @@
     input.value="";
     input.click();
   }
-  async function openCustomMapChoices(layers=$("#r1LayerPop")){
-    const active=activeCustomMapInfo();
-    if(!active){layers?.classList.remove("is-open");closeCustomMapChoices(layers);await requestNewCustomMap();return}
-    const choices=layers?.querySelector?.("[data-custom-map-choices]");
-    const name=layers?.querySelector?.("[data-custom-map-name]");
-    if(name)name.textContent=String(active.name||"MI PLANO").trim()||"MI PLANO";
-    if(choices)choices.hidden=false;
-  }
-  function activateShellLayer(name,layers){
-    layers?.classList.remove("is-open");closeCustomMapChoices(layers);
-    try{
-      const api=window.MILITOPO_MAP_CONTROL;
-      if(api&&typeof api.switchLayer==="function"){api.switchLayer(name);return true}
-      if(typeof window.switchLayer==="function"){window.switchLayer(name);return true}
-      const legacy=document.querySelector(`.layer-btn[data-layer="${name}"]`);
-      if(legacy){legacy.click();return true}
-      safeCall("toast","La capa del mapa todavía se está iniciando. Inténtalo de nuevo.");
-    }catch(error){console.error("MILITOPO R9H layer",name,error);safeCall("toast",`No se pudo activar ${String(name||"").toUpperCase()}`)}
-    return false;
-  }
-
-  function buildMapDock(){
-    const dock=document.createElement("aside");dock.className="r1-map-dock";dock.id="r1MapDock";dock.innerHTML=`
-      <button class="r1-map-btn" type="button" data-map-action="locate" aria-label="Mi ubicación" title="Mi ubicación">${icon("locate")}</button>
-      <button class="r1-map-btn" type="button" data-map-action="layers" aria-label="Capas" title="Capas">${icon("layers")}</button>
-      <div class="r1-map-separator"></div>
-      <button class="r1-map-btn" type="button" data-map-action="zoom-in" aria-label="Acercar" title="Acercar">${icon("zoomin")}</button>
-      <button class="r1-map-btn" type="button" data-map-action="zoom-out" aria-label="Alejar" title="Alejar">${icon("zoomout")}</button>`;
-    const layers=document.createElement("div");layers.className="r1-layer-pop";layers.id="r1LayerPop";layers.innerHTML=`
-      <button type="button" data-layer="mapant">MAPANT</button><button type="button" data-layer="ign">IGN</button>
-      <button type="button" data-layer="pnoa">AÉREO</button>
-      <button type="button" class="r1-custom-map-main" data-layer="custom"><span>MI PLANO</span><small>/ CARGAR PLANO</small></button>
-      <div class="r1-custom-map-choices" data-custom-map-choices hidden>
-        <div class="r1-custom-map-loaded"><small>PLANO CARGADO</small><strong data-custom-map-name>MI PLANO</strong></div>
-        <button type="button" class="r1-custom-map-use" data-custom-map-action="use">UTILIZAR PLANO</button>
-        <button type="button" class="r1-custom-map-new" data-custom-map-action="load">CARGAR NUEVO</button>
-      </div>`;
-    document.body.append(dock,layers);
-    dock.addEventListener("click",event=>{
-      const button=event.target.closest("[data-map-action]");
-      const a=button?.dataset.mapAction;if(!a)return;
-      if(a==="layers"){layers.classList.toggle("is-open");if(!layers.classList.contains("is-open"))closeCustomMapChoices(layers);return}
-      if(a==="locate"){safeCall("useMyLocation");return}
-      const api=window.MILITOPO_MAP_CONTROL;
-      if(api){if(a==="zoom-in"&&typeof api.zoomIn==="function"){api.zoomIn();return}if(a==="zoom-out"&&typeof api.zoomOut==="function"){api.zoomOut();return}}
-      const selector=a==="zoom-in"?".leaflet-control-zoom-in":".leaflet-control-zoom-out";
-      const control=$("#map")?.querySelector(selector)||document.querySelector(selector);
-      if(control){control.click();return}
-      safeCall("toast","El mapa todavía se está iniciando.");
-    });
-    layers.addEventListener("click",event=>{
-      const customAction=event.target.closest("[data-custom-map-action]")?.dataset.customMapAction;
-      if(customAction==="use"){activateShellLayer("custom",layers);setTimeout(()=>safeCall("fitOrientationGeoTiff"),100);return}
-      if(customAction==="load"){layers.classList.remove("is-open");closeCustomMapChoices(layers);requestNewCustomMap();return}
-      const b=event.target.closest("[data-layer]");if(!b)return;
-      const name=b.dataset.layer;
-      if(name==="custom"){openCustomMapChoices(layers);return}
-      activateShellLayer(name,layers);
-    });
-  }
-  function buildMore(){
-    const wrap=document.createElement("div");wrap.className="r1-more-backdrop";wrap.id="r1More";wrap.innerHTML=`<section class="r1-more-panel" role="dialog" aria-modal="true" aria-label="Más herramientas">
-      <div class="r1-more-head"><strong>MÁS HERRAMIENTAS</strong><button class="r1-close" type="button" data-more-close aria-label="Cerrar">×</button></div>
-      <div class="r1-more-grid">
-        <button class="r1-more-action r8-admin-launch" type="button" data-more-action="admin" hidden><strong>ADMINISTRACIÓN</strong><small>Usuarios, roles y supervisión global</small></button>
-        ${moreAction("CONFIGURACIÓN","Datos y reglas de la carrera","config")}
-        ${moreAction("PARTICIPANTES","Invitaciones, censo y asignaciones","participants")}
-        ${moreAction("RECORRIDOS","Crear y revisar recorridos manuales","routes")}
-        ${moreAction("AJUSTES DE MAPA","Importar, buscar, editar y revisar datos cartográficos","maptools")}
-        ${moreAction("MATERIAL QR","Planos, QR y exportaciones","material")}
-        ${moreAction("SECUENCIA","Salidas, llegadas y control","sequence")}
-        ${moreAction("RESULTADOS","Resultados y clasificación","results")}
-        ${moreAction("ANÁLISIS","Reproductor y análisis post-carrera","analysis")}
-        ${moreAction("HISTÓRICO","Carreras finalizadas","history")}
-        ${moreAction("AYUDA Y GUÍA","Centro visual de ayuda y flujo de trabajo","help")}
-      </div></section>`;
-    document.body.appendChild(wrap);wrap.addEventListener("click",event=>{if(event.target===wrap||event.target.closest("[data-more-close]")){closeMore();return}const a=event.target.closest("[data-more-action]")?.dataset.moreAction;if(a)runMoreAction(a)});
-  }
-  function moreAction(title,desc,action){return `<button class="r1-more-action" type="button" data-more-action="${action}"><strong>${title}</strong><small>${desc}</small></button>`}
   function buildWorkspace(){
     const o=document.createElement("div");o.className="r1-workspace";o.id="r1Workspace";o.innerHTML=`<div class="r1-workspace-shell"><header class="r1-workspace-head"><div class="r1-workspace-title"><small>MILITOPO · ORIENTACIÓN</small><strong id="r1WorkspaceTitle">MÓDULO</strong></div><button class="r1-close" type="button" data-r1-workspace-close aria-label="Cerrar">${icon("close")}</button></header><main class="r1-workspace-body" id="r1WorkspaceBody"></main></div>`;
     document.body.appendChild(o);state.workspace=o;o.addEventListener("click",e=>{if(e.target===o||e.target.closest("[data-r1-workspace-close]"))closeWorkspace()});
   }
   function hostNodes(nodes,title){
+    if(!state.workspace)buildWorkspace();
     closeWorkspace(false);const body=$("#r1WorkspaceBody"),titleEl=$("#r1WorkspaceTitle");if(!body)return;
     state.mapHome=false;document.body.classList.add("r1-workspace-open");
     try{state.participantsObserver?.disconnect?.()}catch(_){} state.participantsObserver=null;
@@ -352,20 +235,17 @@
     if(returnToMap&&document.body.classList.contains("mor-organizer-shell")){
       state.mapHome=false;
       setTimeout(()=>window.MILITOPO_PREMIUM?.get?.("organizer-home")?.open?.(),60);
-    }else if(returnToMap){safeCall("goStep",2,{noScroll:true,silent:true});state.currentStep=2;setTimeout(()=>window.MILITOPO_R2_MAP_HOME?.activate?.(),35)}
+    }else if(returnToMap){safeCall("goStep",2,{noScroll:true,silent:true});state.currentStep=2;setTimeout(()=>window.dispatchEvent(new Event("resize")),35)}
     setTimeout(()=>{window.dispatchEvent(new Event("resize"));refreshContext()},60);
   }
-  function showMapHome(){closeMore();closeWorkspace(true);window.scrollTo({top:0,behavior:"auto"});}
+  function showMapHome(){closeWorkspace(true);window.scrollTo({top:0,behavior:"auto"});}
   function openStep(step,title){
-    closeMore();
     if(Number(step)===4&&!materialQrUnlocked()){showMaterialLockedNotice();return false}
     closeWorkspace(false);safeCall("goStep",step,{noScroll:true});state.currentStep=step;
     setTimeout(()=>{const node=$(`#step${step}`);if(node){hostNodes([node],title);if(Number(step)===3)setTimeout(refreshRoutesProfessional,35)}},50);
     return true;
   }
-  function openInjected(ids,title,step=1){closeMore();closeWorkspace(false);safeCall("goStep",step,{noScroll:true});setTimeout(()=>{const nodes=ids.map(id=>document.getElementById(id)).filter(Boolean);if(nodes.length)hostNodes(nodes,title);else{safeCall("toast","Módulo todavía cargando. Inténtalo de nuevo en un instante.")}},90)}
-  function closeMore(){$("#r1More")?.classList.remove("is-open")}
-  function openMore(){refreshMaterialAccess();$("#r1More")?.classList.add("is-open")}
+  function openInjected(ids,title,step=1){closeWorkspace(false);safeCall("goStep",step,{noScroll:true});setTimeout(()=>{const nodes=ids.map(id=>document.getElementById(id)).filter(Boolean);if(nodes.length)hostNodes(nodes,title);else{safeCall("toast","Módulo todavía cargando. Inténtalo de nuevo en un instante.")}},90)}
   function openRaces(){
     const center=window.MILITOPO_V2_ORGANIZER_CENTER;
     if(center&&typeof center.open==="function"){center.open();return}
@@ -373,7 +253,6 @@
     safeCall("goStep",1);safeCall("toast","Mis carreras se está preparando");
   }
   async function startNewRace(){
-    closeMore();
     /* createNewRace devuelve false al pulsar CANCELAR. No cambiamos de pantalla
        ni cerramos MIS CARRERAS hasta que el usuario confirme de verdad. */
     const created=await safeCall("createNewRace");
@@ -635,41 +514,30 @@
   }
   function openHistory(){const btn=$("#m2OrganizerHistoryOpen");if(btn){btn.click();return}openInjected(["m2EventHistoricalResults"],"HISTÓRICO Y RESULTADOS",1)}
   function openProfile(){
-    closeMore();
     const btn=$("#m2AuthAccountBtn");
     if(btn){btn.click();return}
     safeCall("toast","El perfil todavía se está cargando. Inténtalo de nuevo en un instante.");
   }
-  function onTopAction(event){const a=event.target.closest("[data-r1-action]")?.dataset.r1Action;if(!a)return;closeMore();if(a==="home"){const premiumHome=window.MILITOPO_PREMIUM?.get?.("organizer-home");if(premiumHome?.open?.()!==false)return;showMapHome();return}if(a==="profile"){openProfile();return}if(a==="races"){closeWorkspace(true);openRaces();return}if(a==="manager"){openRaceManager();return}if(a==="participants"){openParticipantsModule(false);return}if(a==="live"){openLiveModule(false);return}if(a==="more"){openMore();return}}
   function openSuperAdmin(){
-    closeMore();
     if(state.role!=="super_admin"){safeCall("toast","Esta zona requiere SÚPER ADMINISTRADOR.");return false}
     if(window.MILITOPO_R8_SUPER_ADMIN?.open){window.MILITOPO_R8_SUPER_ADMIN.open();return true}
     globalThis.dispatchEvent(new CustomEvent("militopo:r8-open-admin"));
     return true;
   }
-  function runMoreAction(a){if(a==="admin")return openSuperAdmin();if(a==="manager")return openRaceManager();if(a==="config")return openStep(1,"CONFIGURACIÓN DE CARRERA");if(a==="participants")return openParticipantsModule(false);if(a==="routes")return openRoutesModule();if(a==="maptools")return openStep(2,"AJUSTES Y DATOS DEL MAPA");if(a==="material"){if(!materialQrUnlocked())return showMaterialLockedNotice();return openStep(4,"MATERIAL QR Y EXPORTACIÓN")}if(a==="sequence")return openStep(5,"SECUENCIA DE SALIDA Y LLEGADA");if(a==="results")return openResultsModule(false);if(a==="analysis")return openAnalysisModule(false);if(a==="history"){closeMore();return openHistory()}if(a==="help"){closeMore();if(typeof window.showOrientationGuide==="function")window.showOrientationGuide();return}}
   const R3_STATUS={draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADO",live:"EN DIRECTO",finished:"FINALIZADO",archived:"FINALIZADO"};
   const R3_ORDER=["draft","prepared","published","live","finished"];
   function currentLifecycleStatus(){const raw=String(window.MILITOPO_V2_EVENT_STATUS?.status||state.eventStatus?.status||state.managerEvent?.status||"draft");return raw==="archived"?"finished":raw}
   function refreshLiveNavState(){
     const active=currentLifecycleStatus()==="live";
-    const button=$("[data-r1-action='live']");
-    if(button){button.classList.toggle("is-live-active",active);button.setAttribute("aria-label",active?"LIVE · carrera en directo":"LIVE");button.title=active?"Carrera EN DIRECTO · abrir LIVE":"LIVE";}
+
     const card=$("[data-r3-manager-action='live']");if(card)card.classList.toggle("is-live-active",active);
     const operationTab=$("[data-r3-manager-tab='operation']");if(operationTab){operationTab.classList.toggle("is-live-mode",active);operationTab.setAttribute("aria-label",active?"OPERACIÓN Y POST CARRERA · carrera en directo":"OPERACIÓN Y POST CARRERA");}
   }
   function materialQrUnlocked(){return R3_ORDER.indexOf(currentLifecycleStatus())>=R3_ORDER.indexOf("prepared")}
   function showMaterialLockedNotice(){
-    closeMore();
     const message="MATERIAL QR está bloqueado mientras la carrera esté en BORRADOR. Estará disponible cuando la carrera pase a PREPARADO.";
     try{window.alert(message)}catch(_){safeCall("toast",message)}
     return false;
-  }
-  function refreshMaterialAccess(){
-    const locked=!materialQrUnlocked();
-    const more=$("[data-more-action='material']");
-    if(more){more.classList.toggle("is-locked",locked);more.setAttribute("aria-disabled",locked?"true":"false");const small=$("small",more);if(small)small.textContent=locked?"🔒 Disponible desde PREPARADO":"Planos, QR y exportaciones";}
   }
   function routePlanSnapshot(){
     const snap=window.MILITOPO_R2_BRIDGE?.getSnapshot?.();
@@ -696,11 +564,13 @@
       box.innerHTML=`<div><strong>RECORRIDOS COMPLETOS</strong><span>Ya están creados los ${plan.required} recorridos previstos para esta carrera.</span></div>`;
     }
   }
-  function openMapAndTrace(){
-    closeMore();closeWorkspace(true);
-    setTimeout(()=>{try{window.MILITOPO_R2_MAP_HOME?.activate?.();window.MILITOPO_R2_MAP_HOME?.refresh?.()}catch(_){}},25);
-    setTimeout(()=>{try{window.MILITOPO_R2_MAP_HOME?.openTracePicker?.()}catch(_){safeCall("toast","Pulsa TRAZAR para seleccionar el recorrido.")}},110);
+  // Los accesos de gestión vuelven al asistente que usa la carrera actual.
+  function openDesignStep(index){
+    if (!openPremiumBuilderFromManager(index)) return false;
+    closeWorkspace(false);
+    return true;
   }
+  function openMapAndTrace(){return openDesignStep(6)}
   function openRoutesModule(){const ok=openStep(3,"RECORRIDOS");if(ok!==false)setTimeout(refreshRoutesProfessional,120);return ok}
   function numValue(id,fallback=0){const n=Number($("#"+id)?.value);return Number.isFinite(n)?n:fallback}
   function routeCountFromUi(fallback=0){const text=String($("#routeCountInfo")?.textContent||"");const match=text.match(/·\s*(\d+)\s+recorrido/i);return match?Number(match[1]):Number(fallback)||0}
@@ -741,39 +611,8 @@
     ];
     return {items,ready:items.every(item=>item.ok),done:items.filter(item=>item.ok).length,total:items.length};
   }
-  function missingMapPlan(){
-    const snap=window.MILITOPO_R2_BRIDGE?.getSnapshot?.();
-    if(!snap)return {tool:"",message:""};
-    const points=Array.isArray(snap.points)?snap.points:[];
-    const start=points.find(p=>p.type==="SALIDA");
-    const finish=points.find(p=>p.type==="LLEGADA");
-    const hasStart=!!start&&start.lat!==null&&start.lon!==null;
-    const hasFinish=!!finish&&finish.lat!==null&&finish.lon!==null;
-    const total=Array.isArray(snap.controls)?snap.controls.length:0;
-    const placed=Number(snap.controlsPlaced)||0;
-    const missingControls=Math.max(0,total-placed);
-    const missing=[];
-    if(!hasStart)missing.push("SALIDA");
-    if(missingControls)missing.push(`${missingControls} ${missingControls===1?"BALIZA":"BALIZAS"}`);
-    if(!hasFinish)missing.push("LLEGADA");
-    const prefix=missing.length?`FALTA${missing.length>1?"N":""}: ${missing.join(" · ")}. `:"";
-    if(!hasStart)return {tool:"start",message:`${prefix}SALIDA activada · toca el mapa para colocarla.`};
-    if(missingControls)return {tool:"control",message:`${prefix}BALIZA activada · coloca las balizas pendientes una a una.`};
-    if(!hasFinish)return {tool:"finish",message:`${prefix}LLEGADA activada · toca el mapa para colocarla.`};
-    return {tool:"",message:"Mapa completo · SALIDA, todas las balizas y LLEGADA están colocadas."};
-  }
-  function openMapForMissing(){
-    const plan=missingMapPlan();
-    closeMore();closeWorkspace(true);
-    setTimeout(()=>{try{window.MILITOPO_R2_MAP_HOME?.activate?.();window.MILITOPO_R2_MAP_HOME?.refresh?.()}catch(_){}},25);
-    setTimeout(()=>{
-      try{
-        if(plan.tool)window.MILITOPO_R2_MAP_HOME?.activatePlacementTool?.(plan.tool,plan.message);
-        else safeCall("toast",plan.message);
-      }catch(_){safeCall("toast",plan.message||"Abre la herramienta correspondiente en el mapa.")}
-    },115);
-  }
-  function openMissingRoutes(){openMapAndTrace()}
+  function openMapForMissing(){return openDesignStep(5)}
+  function openMissingRoutes(){return openMapAndTrace()}
   function managerParticipantSnapshot(){
     const snap=participantsSnapshot();
     const capacity=Math.max(0,Number($("#participantCount")?.value)||Number(state.managerEvent?.participantCount)||0);
@@ -888,10 +727,10 @@
     }));
   }
   function openRaceManager(event={}){
-    closeMore();
     const ctx=currentManagerContext(event);
     if(!ctx.eventId){safeCall("toast","Carga primero una carrera desde CARGAR CARRERA.");openRaces();return}
     state.managerEvent=ctx;
+    if(!state.workspace)buildWorkspace();
     closeWorkspace(false);
     const titleEl=$("#r1WorkspaceTitle");if(titleEl)titleEl.textContent="GESTIÓN DE CARRERA";
     state.mapHome=false;document.body.classList.add("r1-workspace-open");
@@ -939,53 +778,40 @@
     const active=$$(".card.active")[0];const m=active?.id?.match(/^step(\d+)$/);state.currentStep=m?Number(m[1]):state.currentStep;
     const workspaceOpen=!!state.workspace?.classList.contains("is-open");state.mapHome=!workspaceOpen;
     document.body.classList.toggle("r1-map-context",!workspaceOpen);document.body.classList.toggle("r1-map-home",!workspaceOpen);
-    $$(".r1-nav-btn").forEach(b=>b.classList.remove("is-active"));
-    const name=$("#r1EventName"),meta=$("#r1EventMeta");if(name)name.textContent=currentEventName();if(meta)meta.textContent=currentEventId()||"Sin carrera cargada";
     refreshLiveNavState();
-  }
-  function setProfileOnline(online=true){
-    const button=$("[data-r1-action='profile']");if(!button)return;
-    const active=Boolean(online);button.classList.toggle("is-session-online",active);
-    const badge=$(".r1-profile-online",button);if(badge)badge.hidden=!active;
-    button.title=active?"Mi perfil · sesión iniciada":"Mi perfil";
   }
   function setRole(role){
     state.role=String(role||"organizer");
-    const pill=$("#r1RolePill");if(pill){pill.dataset.role=state.role;$("span",pill).textContent=roleLabel(state.role)}
-    const adminAction=$("[data-more-action='admin']");if(adminAction)adminAction.hidden=state.role!=="super_admin";
     if(state.role!=="super_admin")window.MILITOPO_R8_SUPER_ADMIN?.close?.();
     decorateNavigationTargets(document);
   }
   function bindEvents(){
-    window.addEventListener("militopo:v2-auth-ready",e=>{setRole(e.detail?.role);setProfileOnline(Boolean(e.detail?.uid))});
-    window.addEventListener("militopo:v2-orientation-header",e=>{const h=e.detail?.header||{};const name=$("#r1EventName"),meta=$("#r1EventMeta");if(name&&h.eventName)name.textContent=h.eventName;if(meta&&h.eventId)meta.textContent=h.eventId});
+    window.addEventListener("militopo:v2-auth-ready",e=>{setRole(e.detail?.role);});
     window.addEventListener("militopo:v2-cloud-event-applied",()=>setTimeout(refreshContext,100));
     window.addEventListener("militopo:r4-open-results-after-load",()=>setTimeout(()=>openResultsModule(false),120));
     window.addEventListener("militopo:r3-race-manager-open",event=>{const race=event?.detail?.event||{};setTimeout(()=>openRaceManager(race),80)});
     window.addEventListener("militopo:registration-state",()=>{refreshLiveHub();refreshParticipantsHub();});
-    window.addEventListener("militopo:v2-event-status",event=>{state.eventStatus=event?.detail||null;refreshMaterialAccess();refreshLiveHub();refreshLiveNavState();if(state.managerOpen&&state.workspace?.classList.contains("is-open"))renderRaceManager()});
-    window.addEventListener("militopo:v2-event-status-changed",event=>{const to=event?.detail?.to;if(to&&state.managerEvent)state.managerEvent={...state.managerEvent,status:to};refreshMaterialAccess();refreshParticipantsHub();refreshLiveHub();refreshLiveNavState();if(state.managerOpen&&state.workspace?.classList.contains("is-open"))setTimeout(renderRaceManager,120)});
-    window.addEventListener("militopo:r1-open-live",()=>{closeMore();openLiveModule(false);});
+    window.addEventListener("militopo:v2-event-status",event=>{state.eventStatus=event?.detail||null;refreshLiveHub();refreshLiveNavState();if(state.managerOpen&&state.workspace?.classList.contains("is-open"))renderRaceManager()});
+    window.addEventListener("militopo:v2-event-status-changed",event=>{const to=event?.detail?.to;if(to&&state.managerEvent)state.managerEvent={...state.managerEvent,status:to};refreshParticipantsHub();refreshLiveHub();refreshLiveNavState();if(state.managerOpen&&state.workspace?.classList.contains("is-open"))setTimeout(renderRaceManager,120)});
+    window.addEventListener("militopo:r1-open-live",()=>{openLiveModule(false);});
     window.addEventListener("militopo:v2-roster-changed",()=>setTimeout(()=>{refreshParticipantsHub();refreshAssignmentsHub();refreshManagerParticipantControl()},60));
     window.addEventListener("militopo:v2-roster-snapshot",()=>setTimeout(()=>{refreshParticipantsHub();refreshAssignmentsHub();refreshManagerParticipantControl()},60));
     window.addEventListener("militopo:r2-route-updated",()=>{if(state.currentStep===3)setTimeout(refreshRoutesProfessional,70);if(state.managerOpen&&state.workspace?.classList.contains("is-open"))setTimeout(renderRaceManager,90)});
     window.addEventListener("militopo:r2-config-updated",event=>{
       /* R2H · una sola pulsación en SINCRONIZAR aplica reglas y vuelve al mapa
          sin recargar ni cerrar la PWA. */
-      closeMore();
       closeWorkspace(true);
       setTimeout(()=>{
-        try{window.MILITOPO_R2_MAP_HOME?.activate?.();window.MILITOPO_R2_MAP_HOME?.refresh?.()}catch(_){}
+        try{window.dispatchEvent(new Event("resize"))}catch(_){}
         refreshContext();
         if(state.currentStep===3)refreshRoutesProfessional();
         if(state.managerOpen&&state.workspace?.classList.contains("is-open"))renderRaceManager();
       },45);
     });
     document.addEventListener("input",e=>{if(e.target?.id==="eventName")refreshContext()},{passive:true});
-    document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#r1More")?.classList.contains("is-open"))closeMore();else if(state.workspace?.classList.contains("is-open"))closeWorkspace();});
+    document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if(state.workspace?.classList.contains("is-open"))closeWorkspace();});
     const observer=new MutationObserver(refreshContext);$$('.card').forEach(card=>observer.observe(card,{attributes:true,attributeFilter:["class"]}));
   }
-  
   globalThis.MILITOPO_R1_SHELL=Object.freeze({
     homeMap:()=>showMapHome(),
     races:()=>{closeWorkspace(true);return openRaces()},
@@ -1019,8 +845,8 @@
 function init(){
     document.body.classList.add("r1-shell-active");
     try{setRole(localStorage.getItem("militopo_v2_last_role")||"organizer")}catch(_){}
-    buildTopbar();buildMapDock();buildMore();buildWorkspace();bindEvents();bindCustomMapImportFeedback();startNavigationDecorator();setProfileOnline(Boolean(window.MILITOPO_V2_AUTH?.uid));refreshContext();
-    setTimeout(()=>{safeCall("goStep",2,{noScroll:true,silent:true});state.currentStep=2;state.mapHome=true;window.MILITOPO_R2_MAP_HOME?.activate?.();refreshContext()},260);
+    bindEvents();bindCustomMapImportFeedback();startNavigationDecorator();refreshContext();
+    setTimeout(()=>{safeCall("goStep",2,{noScroll:true,silent:true});state.currentStep=2;state.mapHome=true;window.dispatchEvent(new Event("resize"));refreshContext()},260);
     setTimeout(refreshContext,700);setTimeout(refreshContext,1600);
   }
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init,{once:true});else init();
