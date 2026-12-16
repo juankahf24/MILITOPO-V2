@@ -46,8 +46,8 @@
 <link rel="preload" as="image" href="../../assets/transition/militopo-landscape.webp" media="(orientation: landscape)" fetchpriority="high">
 <link rel="preload" as="image" href="../../assets/transition/militopo-portrait.webp" media="(orientation: portrait)" fetchpriority="high">
 <!-- Load the controller before the first body element. -->
-<link rel="stylesheet" href="../../css/premium-transition.css?v=2.1.18">
-<script src="../../js/v2/ui/premium-transition.js?v=2.0.83"></script>
+<link rel="stylesheet" href="../../css/premium-transition.css?v=2.1.42">
+<script src="../../js/v2/ui/premium-transition.js?v=2.1.42"></script>
 
 
 
@@ -234,9 +234,9 @@
 body.runner-choosing {padding:0}
 body.runner-choosing > .runner-home {display:none}
 body.runner-organizing {overflow:hidden}
-#runnerOrganizerFrame {position:fixed;inset:0;width:100%;height:100%;height:var(--mp-viewport-height,100dvh);z-index:1000001;display:block;border:0;background:#07110b}
+#runnerOrganizerFrame {--mp-device-top:env(safe-area-inset-top,0px);position:fixed;inset:0;width:100%;height:100%;height:var(--mp-viewport-height,100dvh);z-index:1000001;display:block;border:0;background:#07110b}
 #runnerOrganizerFrame[aria-hidden="true"] {pointer-events:none;opacity:0.01}
-#militopoOrientationModes[data-entering] button.rh-cancel-center {cursor:pointer;pointer-events:auto;padding:10px 18px;font:inherit;color:#f3d787;background:#14251a;border:1px solid #92783f;border-radius:20px}
+
 </style>
 <script src="../js/premium/experience-picker.js?v=2.1.39"></script>
 <script defer src="../js/premium/navigation-feedback.js?v=2.1.40"></script>
@@ -492,8 +492,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.41"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.42"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.41" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.42" data-sw="./sw.js"></script>
 </body>
 </html>

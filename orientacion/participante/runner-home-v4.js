@@ -240,7 +240,6 @@ function closeOrganizerFrame() {
   clearTimeout(active.timeout);
   active.controller.abort();
   active.frame.remove();
-  active.cancel.remove();
   document.body.classList.remove("runner-organizing");
   if (picker === active.source) {
     picker.hidden = false;
@@ -264,21 +263,15 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.41&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.42&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
-  const cancel = document.createElement("button");
-  cancel.type = "button";
-  cancel.textContent = "Cancelar";
-  cancel.className = "rh-cancel-center";
-  const active = center = {frame, source, controller, cancel};
+  const active = center = {frame, source, controller};
   const fail = message => {
     if (center !== active) return;
     closeOrganizerFrame();
     if (source === picker) reportPickerError(new Error(message));
   };
-  cancel.onclick = () => { if (center === active) closeOrganizerFrame(); };
-  source.querySelector("[data-mor-error]").append(cancel);
   const incomplete = "No se ha cargado el Centro de carreras. Comprueba la conexión y vuelve a pulsar Organizar.";
   active.timeout = setTimeout(() => fail(incomplete), 32000);
   frame.onerror = () => fail(incomplete);
@@ -298,6 +291,16 @@ async function enterOrganizer(source, uid) {
         win.MILITOPO_PREMIUM?.get("organizer-home") && win.MILITOPO_PREMIUM.get("event-builder") && win;
     }, signal);
     if (signal.aborted) return;
+    // El documento interior puede recibir un inset de cero en iOS.
+    // Medir la zona segura del contenedor también al rotar el dispositivo.
+    const syncTop = () => {
+      if (center !== active || signal.aborted) return;
+      const inset = getComputedStyle(frame).getPropertyValue("--mp-device-top").trim();
+      child.document.documentElement.style.setProperty("--mp-host-top", inset || "0px");
+    };
+    syncTop();
+    window.addEventListener("resize", syncTop, {signal});
+    window.visualViewport?.addEventListener("resize", syncTop, {signal});
     const home = await child.MILITOPO_ORIENTATION_MODES.prepareEntry(signal);
     const ready = () => {
       if (signal.aborted || source !== picker || center !== active) return false;
@@ -316,7 +319,6 @@ async function enterOrganizer(source, uid) {
     });
     if (!shown || !ready()) return fail(incomplete);
     clearTimeout(active.timeout);
-    cancel.remove();
     source.hidden = true;
     source.resetChoice();
     frame.tabIndex = 0;
