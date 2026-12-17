@@ -74,6 +74,12 @@ window.MilitopoIofEditor = (() => {
       content='<g mask="url(#'+maskId+')">'+content+'</g>';
     });
     content+=strokes.slice(lineIndex).join("")+figures.slice(shapeIndex).join("");
+    // Las referencias de la guía cambian al ordenar. Conservar los ID y los trazos originales.
+    if(group==="g"){
+      const dot=entry.id==="g_db8c2881c7694acd89343370ba0dc662"?[61.1,38.8]:
+        entry.id==="g_4d628c93d3ce4f45a8a6f2caf31e81a9"?[42.2,37.6]:null;
+      if(dot)content+='<circle cx="'+dot[0]+'" cy="'+dot[1]+'" r="4.85" style="fill:#111;stroke:none"/>';
+    }
     return '<svg xmlns="http://www.w3.org/2000/svg" class="iof-g-svg" viewBox="0 0 100 100"><defs>'+definitions+'</defs><g fill="none" stroke="#111" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">'+content+'</g></svg>';
   }
 
@@ -108,6 +114,19 @@ window.MilitopoIofEditor = (() => {
   }
   const byName=new Intl.Collator("es",{sensitivity:"base",numeric:true});
   function sortG(){
+    if(group==="f"){
+      // Mantener la lectura de diseños antiguos sin ofrecer la curva de F en la lista.
+      const retired=options.findIndex(([key])=>key==="combo_curva");
+      if(retired>=0)options.splice(retired,1);
+    }
+    if(group==="g")for(const item of options){
+      const end=/^(norte|noreste|este|sureste|sur|suroeste|sudoeste|oeste|noroeste)_fin$/.exec(item[0]);
+      if(end){
+        item[1]="Fin "+(end[1]==="sudoeste"?"suroeste":end[1]);
+        const entry=savedEntry(item[0]);
+        if(entry)entry.name=item[1];
+      }
+    }
     if(group==="g")options.sort(([k,a],[l,b])=>!k?-1:!l?1:byName.compare(cleanIofLabel(a),cleanIofLabel(b))||k.localeCompare(l));
   }
   function apply(e) {
