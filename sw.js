@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.47";
+const BUILD_ID="2.1.48";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -60,7 +60,7 @@ const APP_SHELL=[
 
   "./",
   "./index.html",
-  "./js/v2/ui/pwa-update.js?v=2.1.39",
+  "./js/v2/ui/pwa-update.js?v=2.1.48",
   "./styles.css?v=2.0.78",
   "./app.js?v=2.1.30",
   "./manifest.webmanifest",
@@ -205,9 +205,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.47"?[
-    "Busca por modalidad y fichaje en Mis carreras. Consulta tu rendimiento en Lineal, Orden libre, Score y Mixta.",
-    "El asistente recuerda el zoom por recorrido y distingue el guardado local de la sincronización."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.48"?[
+    "Mis carreras estrena un buscador con borrado rápido.",
+    "Montaje identifica conflictos por baliza. LIVE distingue la salida prevista, la real, el GPS y el último registro."
   ]:[],scope:"root"});
 });
 
