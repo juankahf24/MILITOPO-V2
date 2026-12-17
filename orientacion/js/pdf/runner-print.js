@@ -16,10 +16,17 @@ function box(d,x,y,w,h,fill,border,stroke=.24){
   d.rect(x,y,w,h,fill?(border?"FD":"F"):"S");
 }
 function cuts(d,x,y,w,h){
-  for(const a of [-1,1])for(const b of [-1,1]){
-    const i=x+(a>0?w:0),j=y+(b>0?h:0);
-    line(d,i+a,j,i+3*a,j);line(d,i,j+b,i,j+3*b);
+  // Una sola pieza por contorno. Los bordes internos nunca son guías de corte.
+  const left=x-1.1,top=y-1.1;
+  d.setLineDashPattern([1.7,1],0);
+  box(d,left,top,w+2.2,h+2.2,null,muted,.25);
+  d.setLineDashPattern([],0);
+  const a=left-3.6;
+  for(const side of [-1,1]){
+    d.setDrawColor(pine).setLineWidth(.31).circle(a,top+side*.93,.67);
+    line(d,a+.55,top+side*.59,a+3.45,top-side*.82,pine,.34);
   }
+  d.setFillColor(pine).circle(a+1.85,top,.26,"F");
 }
 function triangle(d,x,y,r,t,color,w){
   const vertices=[0,1,2].flatMap(k=>[x+r*Math.sin(t+2*k*Math.PI/3),y-r*Math.cos(t+2*k*Math.PI/3)]);
@@ -310,15 +317,30 @@ export function layout(a,geo,points){
   });
   const index=new Map(nodes.map(n=>[n.id,n]));
   const legs=a.edges.map(([j,l])=>[index.get(j),index.get(l)]);
-  return {x,y,w,h,k,nodes,legs};
+  // Preferir el extremo superior derecho. Evitar símbolos y trazos sin cambiar la escala.
+  let north=null;
+  for(const size of [1,.82,.67]){
+    for(const dy of [3,8,14,21]){
+      for(const dx of [3,9,16,24]){
+        const a={w:13*size,h:20*size,x:x+w-dx-13*size,y:y+dy};
+        const cx=a.x+a.w/2,cy=a.y+a.h/2;
+        if(nodes.some(p=>Math.hypot(Math.max(0,Math.abs(p.x-cx)-a.w/2),Math.max(0,Math.abs(p.y-cy)-a.h/2))<p.r+.9))continue;
+        if(legs.some(leg=>distanceToLine(cx,cy,leg)<Math.hypot(a.w,a.h)/2+.6))continue;
+        north=a;break;
+      }
+      if(north)break;
+    }
+    if(north)break;
+  }
+  return {x,y,w,h,k,nodes,legs,north};
 }
 function distanceToLine(x,y,[p,q]){
   const u=q.x-p.x,v=q.y-p.y;
   const t=Math.max(0,Math.min(1,((x-p.x)*u+(y-p.y)*v)/(u*u+v*v||1)));
   return Math.hypot(x-p.x-t*u,y-p.y-t*v);
 }
-function labels(d,{x,y,w,h,k,nodes,legs}){
-  const used=[];
+function labels(d,{x,y,w,h,k,nodes,legs,north}){
+  const used=north?[{cx:north.x+north.w/2,cy:north.y+north.h/2,dx:north.w/2+.5,dy:north.h/2+.5}]:[];
   for(const n of nodes){
     const z=(n.start||n.end?3.9:n.label.length>2?5:6.25)*k;
     d.setFont("helvetica","bold").setFontSize(z*pt);
@@ -365,6 +387,14 @@ function drawMap(d,g,bg){
       if(n.end)d.circle(n.x,n.y,n.r);
     }
   }
+  if(g.north){
+    const n=g.north,s=n.w/13,cx=n.x+n.w/2,top=n.y;
+    box(d,n.x,n.y,n.w,n.h,white,pine,.27);
+    text(d,cx,top+5.25*s,"N",4.4*s,pine,n.w,"center");
+    const apex=top+6.5*s,base=top+17.9*s,notch=top+15.2*s;
+    d.setFillColor(pine).triangle(cx,apex,cx-3.15*s,base,cx,notch,"F");
+    d.setLineWidth(.34).setDrawColor(pine).triangle(cx,apex,cx+3.15*s,base,cx,notch,"S");
+  }
   labels(d,g);
 }
 function mapFooter(d,a,geo,g,source,contour){
@@ -380,9 +410,11 @@ function mapFooter(d,a,geo,g,source,contour){
     d.setLineDashPattern([],0);
     text(d,x+152,y+8.2,"Tramo en orden",3.3,pine);
   }else text(d,x+136,y+8.2,a.fmt==="score"?"Pts = puntos por baliza":"Orden libre",3.35,pine);
+  if(!g.north){
   const nx=x+g.w-8;
   d.setFillColor(pine).triangle(nx,y+2,nx-2,y+9,nx+2,y+9,"F");
   text(d,nx-4,y+8.7,"N",4.45,pine,8,"right");
+  }
   line(d,x,y+13,297-x,y+13,pine,.29);
   text(d,x,y+18.7,source,3,muted,65);
   text(d,x+70,y+18.7,advice(a),3.22,pine,132);
