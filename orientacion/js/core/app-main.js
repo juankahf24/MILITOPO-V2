@@ -8353,11 +8353,12 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         eventData.participantNames=Object.fromEntries(roster.map(m=>[m.participantId,m.displayName]));
         const design=globalThis.MILITOPO_PACKAGE.publishedDesign();
         const paper=design?.punchMethod==="classic";
+        const privateZip=paper?new JSZip():null;
         let appendCard;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.36");
-            appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments);
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.46");
+            appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip);
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
         zip.folder("Otros documentos");
@@ -8367,7 +8368,8 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         try{
             const premiumMeta=JSON.parse(localStorage.getItem(`militopo_premium_event_meta_v1:${state.eventId}`)||"null");
             const premiumDraft=JSON.parse(localStorage.getItem(`militopo_premium_builder_event_draft_v3:${state.eventId}`)||"null");
-            if(premiumMeta||premiumDraft)zip.file("Otros documentos/diseno_premium_militopo.json",JSON.stringify({eventId:state.eventId,eventName:state.eventName,meta:premiumMeta,draft:premiumDraft},null,2));
+            if(premiumMeta||premiumDraft)zip.file("Otros documentos/diseno_premium_militopo.json",JSON.stringify({eventId:state.eventId,eventName:state.eventName,meta:premiumMeta,draft:premiumDraft},
+              (key,value)=>["classicPunchAssignments","classicPunches","_pinOwnerUid","_localOwnerUid","_builderPosition"].includes(key)?undefined:value,2));
         }catch(premiumExportError){console.warn("MILITOPO Premium · datos extra ZIP",premiumExportError)}
         zip.file("Otros documentos/recorridos.pdf",await checkedPdfExport(await recorridosPdfBlob(materialRoutes),"recorridos"));
         zip.file("Otros documentos/balizas.pdf",await checkedPdfExport(await balizasPdfBlob(),"balizas"));
@@ -8536,6 +8538,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             .replace(/[. ]+$/g,"")
             .slice(0,120)
             || `MILITOPO_V2_ORIENTACION_${state.eventId||"EVENTO"}`;
+        const privateBlob=paper?await privateZip.generateAsync({type:"blob"}):null;
         if(paper)globalThis.MILITOPO_PACKAGE.checkPrintedGrid(design);
         const filename=`${safeEventNameForZip}.zip`;
 
@@ -8556,11 +8559,12 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         const warningCount=audit.warnings.length;
         const statusText=warningCount
             ? `ZIP descargado con ${warningCount} incidencia(s) de material: ${audit.warnings.slice(0,2).join(" · ")}. Revisa los archivos _ERROR.txt incluidos.`
-            : paper?"ZIP clásico preparado con tarjetas, plantillas de meta y montaje.": `ZIP generado y contenido comprobado. PDF: ${audit.counts.pdf}. GPX: ${audit.counts.gpx}. JSON: ${audit.counts.json}. QR participantes verificados: ${participantAudit.checked}. QR balizas: ${controlQrCount}. Balizas cotejadas QR/GPX: ${pointAudit.checked}.${skippedMaterialCount?` Reservas/descartados incluidos: ${skippedMaterialCount}.`:""}`;
+            : paper?"Tarjetas preparadas. Descarga aparte el ZIP privado de meta y montaje.": `ZIP generado y contenido comprobado. PDF: ${audit.counts.pdf}. GPX: ${audit.counts.gpx}. JSON: ${audit.counts.json}. QR participantes verificados: ${participantAudit.checked}. QR balizas: ${controlQrCount}. Balizas cotejadas QR/GPX: ${pointAudit.checked}.${skippedMaterialCount?` Reservas/descartados incluidos: ${skippedMaterialCount}.`:""}`;
         setZipStatus(warningCount?"warn":"ok",statusText);
         saveState();
         if(!globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__)toast(warningCount?"ZIP generado con avisos":"ZIP generado");
-        return {ok:true,filename,blob,warnings:audit.warnings,validated:audit.counts};
+        return {ok:true,filename,blob,warnings:audit.warnings,validated:audit.counts,
+          ...(paper?{privateBlob,privateName:`PRIVADO_PINZAS_${safeEventNameForZip}.zip`}:{})};
     }catch(err){
         console.error("Error generando ZIP:",err);
         updateZipProgress(1,1,"Error generando ZIP");
@@ -10322,6 +10326,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
                 premiumRouteCount:Math.max(1,Number(header.premiumRouteCount)||rebuilt.uniqueRouteCount||1),
                 premiumControlsPerRoute:Math.max(1,Number(header.premiumControlsPerRoute)||state.controlsPerRoute||1)
             } : {...JSON.parse(localStorage.getItem(metaKey)||"{}"), ...format};
+            meta._pinOwnerUid=String(globalThis.MILITOPO_V2_AUTH?.uid||"");
             localStorage.setItem(metaKey,JSON.stringify(meta));
         }catch(error){console.warn("No se pudo conservar la configuración local del recorrido",error)}
     }
