@@ -75,7 +75,7 @@ function filteredRows(){
     return matches&&(state.filter==="all"||state.filter==="draft"&&isEditable(value)||value===state.filter||state.filter==="closed"&&value==="finished");
   });
 }
-function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);return rows.length?rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div></article>`).join("")+`<p class="mpp-r3-page-count">Mostrando ${rows.length} de ${all.length} carreras</p>${rows.length<all.length?'<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races">MOSTRAR 10 MÁS</button>':""}`:`<div class="mpp-r3-empty">${state.busy?"Cargando carreras…":state.rows.length?"No hay carreras con esos filtros.":state.rowsError?"Listado pendiente de actualizar.":navigator.onLine?"Aún no hay carreras disponibles. Puedes empezar con el asistente.":"Sin conexión. La carrera cargada localmente sigue disponible."}</div>`}
+function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);return rows.length?rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Preparar para GitHub</button>`:""}</article>`).join("")+`<p class="mpp-r3-page-count">Mostrando ${rows.length} de ${all.length} carreras</p>${rows.length<all.length?'<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races">MOSTRAR 10 MÁS</button>':""}`:`<div class="mpp-r3-empty">${state.busy?"Cargando carreras…":state.rows.length?"No hay carreras con esos filtros.":state.rowsError?"Listado pendiente de actualizar.":navigator.onLine?"Aún no hay carreras disponibles. Puedes empezar con el asistente.":"Sin conexión. La carrera cargada localmente sigue disponible."}</div>`}
 // Refrescar solo las tarjetas: Firebase, eventos LIVE y guardado del asistente
 // NO pueden sustituir el input enfocado ni cerrar el teclado virtual en Safari.
 let lastListTarget=null,lastListHtml="";
@@ -85,7 +85,7 @@ function refreshRaceList(){const target=$(".mpp-r3-race-list",state.root);if(tar
   target.innerHTML=html;lastListTarget=target;lastListHtml=html;
 }}
 
-function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>MIS CARRERAS</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
+function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>${role()==="super_admin"?"TODAS LAS CARRERAS":"MIS CARRERAS"}</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-r3-wide-create" type="button" data-mt-design="">RECORRIDOS COMPARTIDOS</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
@@ -265,17 +265,18 @@ function fetchRows(force=false){
   return task;
 }
 async function fetchOwnerRows(ownerUid,epoch){
-  const currentRequest=()=>rowsEpoch===epoch&&state.auth?.uid===ownerUid&&canManage();
+  const admin=role()==="super_admin";
+  const currentRequest=()=>admin===(role()==="super_admin")&&rowsEpoch===epoch&&state.auth?.uid===ownerUid&&canManage();
   try{
     const {firestore}=await globalThis.MILITOPO_V2.firebase();
     if(!currentRequest())return state.rows;
-    const snap=await getDocs(query(collection(firestore,"events"),where("ownerUid","==",ownerUid)));
+    const snap=await getDocs(admin?collection(firestore,"events"):query(collection(firestore,"events"),where("ownerUid","==",ownerUid)));
     if(!currentRequest())return state.rows;
     const rows=[];
     snap.forEach(doc=>{
       const data=doc.data()||{};
-      if(data.ownerUid!==ownerUid||(data.eventId&&data.eventId!==doc.id)||String(data.kind||"orientation")!=="orientation")return;
-      rows.push({eventId:String(data.eventId||doc.id),eventName:String(data.eventName||data.name||"Carrera"),status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute});
+      if(!data.ownerUid||(!admin&&data.ownerUid!==ownerUid)||(data.eventId&&data.eventId!==doc.id)||String(data.kind||"orientation")!=="orientation")return;
+      rows.push({own:data.ownerUid===ownerUid,eventId:String(data.eventId||doc.id),eventName:String(data.eventName||data.name||"Carrera"),status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute});
     });
     rows.sort((a,b)=>b.createdMs-a.createdMs||a.eventName.localeCompare(b.eventName,"es")||a.eventId.localeCompare(b.eventId));
     if(state.rowsError&&state.notice===state.rowsError&&state.opened)message("");
@@ -400,7 +401,88 @@ async function run(action){
   if(action==="builder"){if(!current().eventId){setScreen("races");message("Selecciona o crea una carrera para continuar.");return false}if(!isEditable(current().status)){setScreen("operations");message("El diseño de una carrera publicada está cerrado. La edición debe respetar sus bloqueos de seguridad.");return false}return openBuilder(false)}
   return false;
 }
+async function openDesignPanel(id){
+  const api=globalThis.MILITOPO_V2_ORGANIZER_CENTER,uid=state.auth?.uid,admin=role()==="super_admin";
+  if(!canManage()||(id&&!admin)||document.getElementById("mt-designs"))return;
+  if(!api?.readDesigns){message("Espera a que termine de cargar el catálogo.");return}
+  const dialog=document.createElement("dialog");dialog.id="mt-designs";
+  dialog.setAttribute("aria-labelledby","mt-design-title");
+  dialog.innerHTML=`<style>
+  #mt-designs{background:linear-gradient(145deg,#24382c,#0b1710 66%);border:1px solid #ae955b;border-radius:22px;color:#faf7e9;width:min(92vw,480px);max-height:84dvh;box-sizing:border-box;padding:22px;font:500 16px/1.45 system-ui;overflow:auto}
+  #mt-designs::backdrop{background:#010a06bc;backdrop-filter:blur(6px)}
+  #mt-designs h2{color:#fff7de;line-height:1.12;font-size:26px;margin:6px 0 15px}
+  #mt-designs small{color:#efd389;letter-spacing:1.6px;font-size:11px;font-weight:800}
+  #mt-designs p{margin:10px 0 14px;font-size:15px;overflow-wrap:anywhere}
+  #mt-designs input,#mt-designs button,#mt-designs a{box-sizing:border-box;width:100%;display:block;padding:13px;border-radius:13px;min-height:46px;font:inherit;color:inherit;background:#0d1e16;border:1px solid #8e825a;margin:9px 0;white-space:normal;overflow-wrap:anywhere}
+  #mt-designs button{text-align:left;cursor:pointer}
+  #mt-designs button span{display:block;color:#cedacf;font-size:13px}
+  #mt-designs [data-primary],#mt-designs a{background:#f1ca75;color:#132016;font-weight:750;text-align:center;text-decoration:none}
+  #mt-designs button:disabled{opacity:.55}
+  #mt-designs [data-exit]{text-align:center;background:none}
+  </style><small>MILITOPO · RECORRIDOS</small><h2 id="mt-design-title">${id?"Preparar para GitHub":"Recorridos compartidos"}</h2><section></section><p role="status" aria-live="polite"></p><button type="button" data-exit>Cerrar</button>`;
+  const body=dialog.querySelector("section"),note=dialog.querySelector("[role=status]"),exit=dialog.querySelector("[data-exit]");
+  const valid=()=>dialog.open&&state.auth?.uid===uid&&canManage()&&admin===(role()==="super_admin");
+  let link,busy=false;
+  const cancel=()=>{if(!valid())dialog.close()};
+  addEventListener("militopo:v2-auth-ready",cancel);
+  dialog.addEventListener("close",()=>{
+    if(link)setTimeout(()=>URL.revokeObjectURL(link),60000);
+    removeEventListener("militopo:v2-auth-ready",cancel);dialog.remove();
+  },{once:true});
+  exit.onclick=()=>dialog.close();document.body.append(dialog);dialog.showModal();
+  function file(contents,info){
+    if(!valid())return;
+    link=URL.createObjectURL(new Blob([contents],{type:"application/json"}));
+    body.innerHTML=`<p>${esc(info)}</p><p>Revisa recorrido y coordenadas. Solo se compartirá cuando sustituyas <b>orientacion/recorridos.json</b> en GitHub. El archivo incluye todo el catálogo.</p><a download="recorridos.json" href="${link}">Descargar recorridos.json</a>`;
+    note.textContent="";body.querySelector("a").focus();
+  }
+  if(id){
+    body.innerHTML=`<p>Origen · ${esc(state.rows.find(r=>r.eventId===id)?.eventName||id)}</p><p>El nombre, las coordenadas y los recorridos serán públicos en GitHub. Usa solo diseños autorizados. Se excluyen cuentas, notas, horarios, resultados y plantillas de pinzas.</p><label>Nombre público<input type="text" maxlength="80" autocomplete="off" placeholder="Nombre del recorrido"></label><button data-primary type="button">Preparar archivo</button>`;
+    const button=body.querySelector("button");
+    button.onclick=async()=>{
+      if(!valid()||busy)return;
+      const title=body.querySelector("input").value.trim();
+      if(!title){note.textContent="Indica un nombre público.";return}
+      busy=true;button.disabled=true;note.textContent="Comprobando diseño y catálogo…";
+      try{
+        const out=await api.prepareDesignFile(id,title);
+        file(out.contents,out.replaces?"Atención. Este archivo sustituye el diseño existente «"+title+"».":"Se añade «"+title+"» al catálogo.");
+      }catch(e){note.textContent=e.message}finally{busy=false;button.disabled=false}
+    };
+    return;
+  }
+  note.textContent="Consultando catálogo…";
+  try{
+    const rows=await api.readDesigns();
+    if(!valid())return;
+    note.textContent="";
+    if(!rows.length){note.textContent="Todavía no hay recorridos compartidos.";return}
+    body.innerHTML="<p>Elige un diseño para crear un borrador propio. Revisa horarios, punto de encuentro y fichaje antes de publicarlo.</p>";
+    for(const row of rows){
+      const h=row.header,button=document.createElement("button");
+      button.type="button";button.innerHTML=`<b>${esc(h.eventName)}</b><span>${esc(({free:"Libre",mixed:"Mixta",score:"Score",linear:"Lineal"})[h.courseFormat])} · ${h.controlCount} balizas · ${h.punchMethod==="classic"?"Pinzas":"Móvil"}</span>`;
+      body.append(button);
+      button.onclick=()=>{
+        if(!valid()||busy)return;
+        body.innerHTML=`<p>Crear una copia de <b>${esc(h.eventName)}</b> en tu cuenta. Se abrirá como borrador sin participantes.${h.punchMethod==="classic"?" Asigna tus propias pinzas.":""}</p><button type="button" data-primary>Crear mi copia</button>`;
+        body.querySelector("button").onclick=async e=>{
+          if(!valid()||busy)return;
+          busy=true;exit.disabled=true;e.currentTarget.disabled=true;dialog.oncancel=e=>e.preventDefault();
+          note.textContent="Creando tu borrador…";state.pendingRecoveryId="catalog";
+          try{
+            if(!await api.useDesign(row))throw Error("Hay otra operación en curso. Vuelve a intentarlo.");
+            dialog.close();
+          }catch(error){state.pendingRecoveryId="";note.textContent=error.message;body.querySelector("button").disabled=false}
+          finally{busy=false;exit.disabled=false;dialog.oncancel=null}
+        };
+      };
+    }
+  }catch(e){note.textContent=e.message}
+}
+
 function onClick(e){
+  const catalogue=e.target.closest("[data-mt-design]");
+  if(catalogue){void openDesignPanel(catalogue.dataset.mtDesign);return}
   const search=e.target.closest(".mt-search");
   if(search){
     const input=search.querySelector("input");
@@ -444,7 +526,7 @@ function onDraftSaved({eventId,eventName,courseFormat,punchMethod}={}){
   if(state.opened){render(true);void fetchRows(true);}
 }
 premium.register("organizer-home",Object.freeze({open,close,prepare,refresh,onDraftSaved,isOpen:()=>state.opened,showRaces:()=>open("races"),showOperations:(kind)=>{if(kind){state.operationKind=kind;return open("operation")}return open("operations")},showOperation:(kind)=>{state.operationKind=kind||"publish";return open("operation")}}),{version:"r5",purpose:"r5-guided-operations-workspaces-and-official-engines"});
-addEventListener("militopo:v2-auth-ready",e=>{const priorUid=String(state.auth?.uid||"");state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(priorUid!==String(state.auth?.uid||"")){profileTab="personal";rowsEpoch++;state.rowsTask=null;state.busy=false;state.profileRequest++;state.profile={uid:"",busy:false,loadedAt:0,user:null,history:null,profileError:"",historyError:""};state.rows=[];state.rowsLoaded=false;state.rowsError="";state.lastFetch=0}if(!canManage())close();else if(state.opened&&state.screen==="profile")render(true)});
+addEventListener("militopo:v2-auth-ready",e=>{const priorRole=state.auth?.role,priorUid=String(state.auth?.uid||"");state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(priorRole!==state.auth?.role||priorUid!==String(state.auth?.uid||"")){profileTab="personal";rowsEpoch++;state.rowsTask=null;state.busy=false;state.profileRequest++;state.profile={uid:"",busy:false,loadedAt:0,user:null,history:null,profileError:"",historyError:""};state.rows=[];state.rowsLoaded=false;state.rowsError="";state.lastFetch=0}if(!canManage())close();else if(state.opened&&state.screen==="profile")render(true)});
 addEventListener("militopo:v2-cloud-event-applied",e=>{const id=String(e.detail?.eventId||"");if(!e.detail?.ok){if(state.pendingRecoveryId)message("No se pudo recuperar la carrera; la anterior permanece guardada.");state.pendingRecoveryId="";return}
   const previousSelection=state.pendingRecoveryId;
   if(!previousSelection||!(previousSelection===id||(e.detail?.reusedAsNew===true&&previousSelection===String(e.detail.sourceEventId||"")))){refresh();return}
