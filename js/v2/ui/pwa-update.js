@@ -15,7 +15,11 @@
   let versionTimer, activationTimer;
   const versionName = buildId => /^\d+\.\d+\.\d+$/.test(buildId) ? `v${buildId}` : buildId;
   const pageName = pageRelease ? `MILITOPO ${versionName(pageRelease)}` : "MILITOPO";
-  const unconfirmed = `${pageName} · caché sin confirmar`;
+  const unconfirmed = `${pageName} · verificando…`;
+  const retryText=pageName+" · sin verificar"+(orientation?" ↻":"");
+  const seenKey="militopo.release.shown."+pageRelease;
+  let releaseNews=null,seen=false,opening=false;
+  try{seen=localStorage.getItem(seenKey)==="1";}catch(_){}
   let currentVersionText = unconfirmed;
   // La etiqueta pertenece al contenido desplazable de cada vista.
   function getVersionHosts() {
@@ -94,10 +98,10 @@
   function requestActiveVersion() {
     clearTimeout(versionTimer);
     const controller = navigator.serviceWorker.controller;
-    if (controller?.scriptURL !== workerUrl) { showVersion(unconfirmed); return; }
+    if (controller?.scriptURL !== workerUrl) { showVersion(unconfirmed);versionTimer=setTimeout(()=>showVersion(retryText),8000); return; }
     try {
       controller.postMessage({type:"MILITOPO_GET_SW_VERSION"});
-      versionTimer = setTimeout(() => showVersion(unconfirmed), 5000);
+      versionTimer = setTimeout(() => showVersion(retryText), 5000);
     } catch (_) { showVersion(unconfirmed); }
   }
   navigator.serviceWorker.addEventListener("message", event => {
@@ -106,11 +110,16 @@
         event.source?.scriptURL !== workerUrl) return;
     if (event.source === navigator.serviceWorker.controller) {
       clearTimeout(versionTimer);
+      if(pageRelease!==buildId)releaseNews=null;
+      if(orientation && pageRelease===buildId && !seen && !requested){
+        releaseNews=event.data.news||[];
+        void showInstalled();
+      }
       showVersion(buildId === pageRelease
         ? `${pageName} · activa${orientation?" ↻":""}`
         : `${pageName} · caché ${versionName(buildId)} · recarga pendiente`);
     } else if (event.source === registration?.waiting && notice && !requested) {
-      if(notice.worker===event.source)notice.details(buildId,event.data.news);
+      if(notice.worker===event.source){notice.buildId=buildId;notice.details(buildId,event.data.news);}
     }
   });
   const root = location.pathname.includes("/MILITOPO-V2/")
@@ -187,7 +196,24 @@
     }catch(_){showVersion("No se pudo actualizar · reintentar");}
     finally{checking=false;manualTimeout=setTimeout(requestActiveVersion,6500);if(!notice)manual=false;}
   }
+  async function showInstalled(){
+    if(!releaseNews||seen||opening||notice||requested||checking||registration?.waiting||registration?.installing||
+      !accountScreenReady()||document.querySelector("dialog[open]"))return;
+    opening=true;
+    try{
+      const locked=await hasActiveRace();
+      try{if(localStorage.getItem(seenKey)==="1")seen=true;}catch(_){}
+      if(locked||seen||!releaseNews||notice||requested||checking||registration?.waiting||registration?.installing||
+          !accountScreenReady()||document.querySelector("dialog[open]"))return;
+      const panel=createUpdatePanel();
+      panel.installed(pageRelease,releaseNews);
+      panel.open();
+      seen=true;
+      try{localStorage.setItem(seenKey,"1");}catch(_){}
+    }finally{opening=false;}
+  }
   function refreshNotice(){
+    void showInstalled();
     if(requested || noticeFrame || (!notice && !hasWaitingUpdate()))return;
     noticeFrame=requestAnimationFrame(()=>{noticeFrame=0;if(!accountScreenReady()||notice&&notice.worker!==registration?.waiting)clearNotice();else void showIfWaiting();});
   }
@@ -287,10 +313,21 @@
     style.textContent="#militopo-version-notice::backdrop{background:transparent}html:has(#militopo-version-notice[open]){overflow:hidden}";
     node.appendChild(style);
     const previous=document.activeElement;
-    const panel={node,button,later,details,open(){
+    const panel={node,button,later,details,installed(version,news){
+      details(version,news);
+      node.setAttribute("aria-label","Novedades de MILITOPO");
+      find("h2").textContent="Actualización completada";
+      find("p").textContent="Ya tienes la versión "+versionName(version)+".";
+      button.textContent="Entendido";
+      later.style.display="none";
+      let done=false;
+      const finish=()=>{if(!done){done=true;panel.close(true);}};
+      button.addEventListener("click",finish);
+      node.addEventListener("cancel",e=>{e.preventDefault();finish();});
+    },open(){
       document.body.appendChild(node);
       if(node.showModal)node.showModal();else node.setAttribute("open","");
-      later.focus({preventScroll:true});
+      (later.style.display==="none"?button:later).focus({preventScroll:true});
     },busy(value,message=""){
       button.disabled=later.disabled=value;
       if(value)veil.scrollTop=0;
@@ -337,6 +374,7 @@
       panel.busy(true);
       function retry(){
         if(reloading||notice!==panel)return;
+        if(!registration.waiting){requested=false;clearNotice();requestActiveVersion();return;}
         requested=false;
         panel.busy(false,"La actualización sigue pendiente. Puedes volver a intentarlo.");
       }
@@ -371,7 +409,9 @@
     watchInstalling();
   }
   navigator.serviceWorker.addEventListener("controllerchange", () => {
+    releaseNews=null;
     if (requested && navigator.serviceWorker.controller?.scriptURL === workerUrl) {
+      if(notice?.buildId)try{localStorage.setItem("militopo.release.shown."+notice.buildId,"1");}catch(_){}
       clearTimeout(activationTimer);
       if(reloading)return;
       reloading=true;
@@ -407,13 +447,14 @@
       requestActiveVersion();
       await reg.update().catch(()=>{});
       await showIfWaiting();
-    } catch (_) { /* La app sigue funcionando con su versión existente. */ }
+    } catch (_) { if(navigator.serviceWorker.controller?.scriptURL!==workerUrl)showVersion(retryText); }
   }
   if(orientation){
     // Una transición puede terminar sin modificar el DOM observado.
     setInterval(()=>{
       if(document.visibilityState!=="visible"||!navigator.onLine||requested||checking||!registration)return;
       if(registration.waiting){refreshNotice();return;}
+      if(releaseNews&&!seen)void showInstalled();
       if(!registration.installing&&Date.now()-lastForegroundCheck>=300000){
         lastForegroundCheck=Date.now();
         hasActiveRace().then(active=>{if(!active)registration.update().catch(()=>{});});
