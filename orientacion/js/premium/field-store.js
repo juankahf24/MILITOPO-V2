@@ -27,9 +27,11 @@ export function localRecord(uid,eventId){
       ...patch,op:crypto.randomUUID(),at:Date.now()};
     write(value);
   }
-  function resolve(id,keep){
+  function resolve(id,keep,expected){
     const value=read(),row=value.pending[id];
     if(!row?.conflict)return;
+    if(expected&&(row.op!==expected.op||(value.state.points[id]?.version||0)!==expected.version||value.state.generation!==expected.generation))
+      throw Error("El estado cambió mientras revisabas la ficha. Abre otra vez la baliza.");
     if(!keep)delete value.pending[id];
     else{
       row.version=value.state.points[id]?.version||0;
@@ -64,12 +66,13 @@ export function sync(uid,eventId,action="read",call=remote){
       localStorage.setItem(disk.key.replace("field:1:","field:archive:")+":"+latest.state.generation,JSON.stringify(latest));
     }
     const pending=latest?.state.generation===response.state.generation?latest.pending:{};
-    const value={state:response.state,phase:response.phase,design:response.design||latest?.design,pending};
+    const value={state:response.state,phase:response.phase,design:response.design||latest?.design,pending,syncedAt:Date.now()};
     for(const [id,row] of Object.entries(pending)){
       const server=value.state.points[id];
       if(server?.op===row.op){delete pending[id];continue;}
       // Una segunda edición local puede haberse guardado mientras se enviaba la primera.
       if(command.id===id && server?.op===command.op && row.version===command.version)row.version=server.version;
+      if(row.version!==(server?.version||0)&&server&&server.stage===row.stage&&server.issue===row.issue){delete pending[id];continue;}
       if(row.version!==(server?.version||0))row.conflict="Otro dispositivo ha actualizado este punto.";
     }
     disk.write(value);

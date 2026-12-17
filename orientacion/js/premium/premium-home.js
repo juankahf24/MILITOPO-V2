@@ -85,7 +85,7 @@ function refreshRaceList(){const target=$(".mpp-r3-race-list",state.root);if(tar
   target.innerHTML=html;lastListTarget=target;lastListHtml=html;
 }}
 
-function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>MIS CARRERAS</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><label>${icon("search")}<input data-mpp-search type="search" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"></label><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
+function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>MIS CARRERAS</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
@@ -349,7 +349,7 @@ async function run(action){
     const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id;
     if(!valid()||!operationAllowed("starts").ok)return false;
     try{
-      const {openStartGrid}=await import("./start-grid.js?v=2.1.23");
+      const {openStartGrid}=await import("./start-grid.js?v=2.1.48");
       if(valid())await openStartGrid({id,uid,name:ctx.eventName,valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir la parrilla.");}
     return true;
@@ -377,7 +377,7 @@ async function run(action){
     const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id&&operationAllowed("field").ok;
     if(!valid())return false;
     try{
-      const {openField}=await import("./field-operations.js?v=2.1.34");
+      const {openField}=await import("./field-operations.js?v=2.1.48");
       if(valid())await openField({uid,id,name:ctx.eventName,phase:status(ctx.status),valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir el montaje.");}
     return true;
@@ -401,6 +401,12 @@ async function run(action){
   return false;
 }
 function onClick(e){
+  const search=e.target.closest(".mt-search");
+  if(search){
+    const input=search.querySelector("input");
+    if(e.target.closest("[data-clear-search]")){input.value="";onInput({target:input});}
+    input.focus({preventScroll:true});return;
+  }
   const tab=e.target.closest("[data-mpp-profile-tab]");
   if(tab){
     profileTab=tab.dataset.mppProfileTab;
@@ -414,6 +420,8 @@ function onInput(e){
   if(e.target.matches("[data-mpp-search]")){
     // Nunca reconstruir el input al teclear: iOS Safari perdería teclado y foco.
     state.search=e.target.value;state.raceLimit=10;
+    const clear=state.root.querySelector("[data-clear-search]");
+    if(clear)clear.hidden=!state.search;
     refreshRaceList();
   }
 }
@@ -453,7 +461,7 @@ function resumeFieldQueue(){
   const uid=state.auth.uid;
   try{
     if(Object.keys(localStorage).some(k=>k.startsWith("militopo:field:1:"+encodeURIComponent(uid)+":")))
-      import("./field-store.js?v=2.1.19").then(m=>m.resumePending(uid)).catch(()=>{});
+      import("./field-store.js?v=2.1.48").then(m=>m.resumePending(uid)).catch(()=>{});
   }catch(_){ /* El diálogo avisará si el almacenamiento no está disponible. */ }
 }
 addEventListener("online",resumeFieldQueue);

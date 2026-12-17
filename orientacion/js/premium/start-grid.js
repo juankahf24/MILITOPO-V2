@@ -69,6 +69,7 @@ export async function openStartGrid({id,uid,name,valid}) {
   const btn=(key,text,primary=false)=>`<button type="button" data-do="${key}"${primary?' class="sg-gold"':""}>${text}</button>`;
   const option=(val,label,chosen)=>`<option value="${esc(val)}" ${val===chosen?"selected":""}>${esc(label)}</option>`;
   const modes={manual:"Manual",stagger:"Escalonada",mass:"Simultánea"};
+  let liveRows=null,readAt=0;
   const attendance={waiting:"Pendiente",present:"Presente",absent:"Ausente"};
   const options=(set,current)=>Object.entries(set).map(([v,t])=>option(v,t,current)).join("");
   const alertText=(text="",error=false)=>{note.textContent=text;note.classList.toggle("sg-error",error)};
@@ -120,11 +121,20 @@ export async function openStartGrid({id,uid,name,valid}) {
     }
   }
   function summary(){
-    const rows=plan.rows, a=rows[0].at,b=rows.at(-1).at;
+    const rows=plan.rows, times=rows.map(r=>liveRows?.[r.uid]?.startSlot?.at??r.at).filter(Number.isFinite);
+    const a=times.length?Math.min(...times):null,b=times.length?Math.max(...times):null;
     const cells=tab==="control"?Object.entries(attendance).map(([key,title])=>[title,rows.filter(r=>r.attendance===key).length]):
-      [["Corredores",rows.length],["Primera",time.short(a)],["Última",time.short(b)]];
+      [["Corredores",rows.length],["Primera prevista",time.short(a)],["Última prevista",time.short(b)]];
     return `<div class="sg-stats">${cells.map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join("")}</div>
     <p>${modes[plan.mode]}${a==null?"":" · "+time.date(a)+(time.date(a)!==time.date(b)?" – "+time.date(b):"")+" · "+esc(info.timeZone)}</p>`;
+  }
+  function timing(r){
+    const live=liveRows?.[r.uid],planned=live?.startSlot?.at??r.at;
+    const actual=Number(live?.startedAt||0);
+    const line=actual>0?time.short(actual)+(planned&&time.date(planned)!==time.date(actual)?" "+time.date(actual):""):live?"Sin registrar":"Sin datos";
+    return '<small>Prevista</small><strong>'+time.short(planned)+'</strong>'+
+      (planned&&(planned!==r.at||time.date(plan.rows[0].at)!==time.date(plan.rows.at(-1).at))?'<small>'+time.date(planned)+'</small>':'')+
+      (info.livePath?'<small>Real · '+(liveRows?line:"Sin consultar")+'</small>':"");
   }
   function list(){
     const q=search.toLocaleLowerCase("es").trim();
@@ -133,10 +143,10 @@ export async function openStartGrid({id,uid,name,valid}) {
       return (!route||route===p.routeId)&&(!filter||filter===r.attendance)&&
         [p.bib,p.name,"@"+p.username,p.routeId].join(" ").toLocaleLowerCase("es").includes(q);
     });
-    const dates=time.date(plan.rows[0].at)!==time.date(plan.rows.at(-1).at);
+
     $("#sg-list").innerHTML=rows.map(r=>{
       const p=people.get(r.uid), edit=!info.locked && tab==="grid" && plan.mode==="stagger";
-      return `<article data-person="${esc(r.uid)}"><div><strong>${time.short(r.at)}</strong>${dates?`<small>${time.date(r.at)}</small>`:""}</div><div><b>${esc(p.name)}</b><small>${esc(p.bib)} · ${esc(p.routeId)}</small></div>
+      return `<article data-person="${esc(r.uid)}"><div>${timing(r)}</div><div><b>${esc(p.name)}</b><small>${esc(p.bib)} · ${esc(p.routeId)}</small></div>
       ${tab==="control"&&!info.locked?`<select aria-label="Asistencia de ${esc(p.bib)}" data-state="${r.attendance}">${options(attendance,r.attendance)}</select>`:edit?btn("edit","Editar"):`<small data-state="${r.attendance}">${attendance[r.attendance]}</small>`}</article>`;
     }).join("")||"<p>No hay coincidencias con estos filtros.</p>";
   }
@@ -160,7 +170,8 @@ export async function openStartGrid({id,uid,name,valid}) {
       const routes=[...new Set(info.roster.map(m=>m.routeId))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
       main.innerHTML=`<section id="sg-summary">${summary()}</section>
         ${tab==="control"?"<p>La asistencia solo sirve para el recuento. No modifica la clasificación ni los permisos de salida.</p>":""}
-        <input type="search" aria-label="Buscar corredor" placeholder="Nombre, usuario o dorsal" id="sg-search" value="${esc(search)}">
+        ${info.livePath?btn("actual",readAt?"Actualizar salidas · lectura "+time.short(readAt):"Consultar salidas reales"):""}
+        <input type="search" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="Buscar corredor" placeholder="Nombre, usuario o dorsal" id="sg-search" value="${esc(search)}">
         <div class="sg-pair"><select id="sg-route" aria-label="Recorrido"><option value="">Recorridos</option>${routes.map(k=>option(k,k,route)).join("")}</select>
         <select id="sg-filter" aria-label="Asistencia"><option value="">Asistencia</option>${options(attendance,filter)}</select></div>
         ${!info.locked && tab==="grid" && plan.mode!=="manual"?`<details><summary>Retrasar todas las salidas</summary><label>Minutos<input type="number" min="1" max="1440" id="sg-delay" value="5"></label>${btn("delay","Aplicar retraso")}</details>`:""}
@@ -202,6 +213,17 @@ export async function openStartGrid({id,uid,name,valid}) {
         if(tab==="settings")config=inputSettings();
         tab=action;render();return;
       }
+      if(action==="actual"&&info.locked&&info.livePath){
+        if(!navigator.onLine)throw Error("Sin conexión. Se conserva la última consulta.");
+        busy=true;button.disabled=true;alertText("Consultando salidas…");
+        const [{get,ref},svc]=await Promise.all([import("https://www.gstatic.com/firebasejs/12.19.0/firebase-database.js"),globalThis.MILITOPO_V2.firebase()]);
+        if(!d.open||!checkSession()||svc.auth.currentUser?.uid!==uid)return;
+        const snap=await get(ref(svc.database,info.livePath));
+        if(!d.open||!checkSession()||svc.auth.currentUser?.uid!==uid)return;
+        liveRows=snap.val()||{};readAt=Date.now();
+        button.textContent="Actualizar salidas · lectura "+time.short(readAt);
+        $("#sg-summary").innerHTML=summary();list();alertText("Consulta de LIVE. Incluye los retrasos de turno disponibles.");return;
+      }
       if(info.locked)return;
       if(action==="generate"){
         config=inputSettings();
@@ -234,12 +256,13 @@ export async function openStartGrid({id,uid,name,valid}) {
         }
         apply(rows);
       }else if(action==="save" && dirty){
+        if(!navigator.onLine)throw Error("Sin conexión. Mantén esta ventana abierta y guarda al reconectar.");
         busy=true;main.inert=true;button.disabled=true;alertText("Guardando…");
         const saved=await call({action:"save",plan,version:info.version,fingerprint:info.fingerprint});
-        info.version=saved.version;dirty=false;alertText("✓ Turnos y asistencia guardados.");
+        info.version=saved.version;dirty=false;alertText("✓ Turnos y asistencia guardados · "+time.short(Date.now()));
       }
     }catch(error){alertText(error.message||"No se pudo completar la operación.",true)}
-    finally{busy=false;main.inert=false;if(action==="save")button.disabled=!dirty}
+    finally{busy=false;main.inert=false;if(action==="save")button.disabled=!dirty;if(action==="actual")button.disabled=false}
   };
   try{
     info=await call({action:"read"});

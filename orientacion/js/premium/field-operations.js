@@ -1,5 +1,5 @@
 import {fieldGPS,located,distance,direction} from "./field-gps.js?v=2.1.33";
-import {allowed,localRecord,sync} from "./field-store.js?v=2.1.19";
+import {allowed,localRecord,sync} from "./field-store.js?v=2.1.48";
 
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const title=id=>id==="START"?"Salida":id==="FINISH"?"Meta":id;
@@ -31,7 +31,7 @@ function style(){
   if(document.querySelector("link[data-fo-css]"))return;
   const link=document.createElement("link");
   link.dataset.foCss="";link.rel="stylesheet";
-  link.href=new URL("../../css/field-operations.css?v=2.1.34",import.meta.url);
+  link.href=new URL("../../css/field-operations.css?v=2.1.48",import.meta.url);
   return new Promise((resolve,reject)=>{
     link.onload=resolve;
     link.onerror=()=>{link.remove();reject(Error("No se pudo cargar el diseño de montaje. Vuelve a abrir con conexión."));};
@@ -52,6 +52,7 @@ export async function openField({uid,id,name,phase,valid}){
   const differentPhase=()=>!confirmed&&data?.phase!==phase;
   let filter="all",mode="list",selected="",layer="",map,base,markers,pos;
   let gpsDot,accuracyRing,guideLine,goal="",follow=false,focusNext="",generation=data?.state.generation;
+  let reviewing=null;
   let busy=0,notice="",gpsNote="",dead=false,editing=false,editVersion;
   const abort=new AbortController(),opts={signal:abort.signal};
   const dialog=document.createElement("dialog");
@@ -95,17 +96,23 @@ export async function openField({uid,id,name,phase,valid}){
     }
   });
   const done=r=>pickup()?r.stage==="collected":r.stage!=="pending";
+  function fallback(){
+    try{map?.remove();}catch(_){}
+    map=base=markers=gpsDot=accuracyRing=guideLine=null;layer="";focusNext="";
+    mode="list";follow=false;notice="Mapa no disponible · Lista operativa";
+    expand(false);draw();
+  }
   function matches(p){
     const r=row(p.id);
     return filter==="all"||filter==="todo"&&!done(r)||filter==="done"&&done(r)||
-      filter==="issue"&&r.issue||filter==="queue"&&data.pending[p.id];
+      filter==="issue"&&r.issue||filter==="queue"&&data.pending[p.id]||filter==="review"&&!!data.pending[p.id]?.conflict;
   }
   function status(){
     const q=Object.values(data?.pending||{}),conflicts=q.filter(x=>x.conflict).length;
     $("[data-phase]").textContent=phases[data?.phase]||phases[phase];
     $(".fo-status span").textContent=
-      [notice||(differentPhase()&&data?"Fase sin confirmar · Sincroniza":!navigator.onLine?"Sin conexión":busy?"Sincronizando…":q.length?"Guardado en este móvil":data?"Sincronizado":"Sin datos"),
-       q.length?q.length+" por sincronizar":"",conflicts?conflicts+" en revisión":""].filter(Boolean).join(" · ");
+      [notice||(differentPhase()&&data?"Fase sin confirmar · Sincroniza":!navigator.onLine?"Sin conexión":busy?"Sincronizando…":q.length?"Guardado en este móvil":data?.syncedAt?"Al día":data?"Copia local":"Sin datos"),
+       q.length?q.length+" por sincronizar":"",conflicts?conflicts+" en revisión":"",data?.syncedAt?"Última sincronización "+date(data.syncedAt):""].filter(Boolean).join(" · ");
     action("sync").disabled=!!busy||!navigator.onLine;
     $(".fo-locate").textContent=gpsNote;
     action("gps").textContent=gps.active?"Parar GPS":"Activar GPS";
@@ -121,6 +128,7 @@ export async function openField({uid,id,name,phase,valid}){
     const all=points(),controls=all.filter(p=>!["START","FINISH"].includes(p.id));
     const n=controls.filter(p=>done(row(p.id))).length,total=controls.length;
     const percent=total?Math.round(n*100/total):0;
+    const review=all.filter(p=>data.pending[p.id]?.conflict);
     const incidents=all.filter(p=>row(p.id).issue).length;
     const end=data.phase==="finished",cleared=!!data.state.clearance;
     const caption=pickup()?"Balizas recogidas":"Balizas colocadas";
@@ -134,9 +142,10 @@ export async function openField({uid,id,name,phase,valid}){
       <b>${percent} %</b></div>
       <progress value="${n}" max="${total||1}"></progress>
       <div class="fo-totals"><span>${total-n} pendientes</span><span>${incidents} incidencias</span></div>
+      ${review.length?button("review","Revisar · "+review.length+" en conflicto","fo-review"):""}
       ${hint?`<p>${hint}</p>`:""}${pickup()&&end&&!cleared?button("clear","Habilitar recogida","gold"):""}
       ${pickup()&&complete?`<p class="fo-complete">✓ Material recogido al 100 %${Object.keys(data.pending).length?" · Por sincronizar":""}</p>`:""}`;
-    const filters={all:"Todos",todo:"Pendientes",done:pickup()?"Recogidas":"Colocadas",issue:"Incidencias",queue:"Sin sincronizar"};
+    const filters={all:"Todos",todo:"Pendientes",done:pickup()?"Recogidas":"Colocadas",issue:"Incidencias",queue:"Sin sincronizar",review:"Conflictos"};
     $("[data-filter]").innerHTML=Object.entries(filters).map(([v,t])=>`<option value="${v}">${t}</option>`).join("");
     $("[data-filter]").value=filter;
     for(const v of ["map","list"])action(v).setAttribute("aria-pressed",mode===v);
@@ -146,12 +155,12 @@ export async function openField({uid,id,name,phase,valid}){
     list.innerHTML=visible.map(p=>{
       const r=row(p.id),queued=data.pending[p.id];
       const info=[p.routes.join(" · "),p.pin?.id,p.score!=null?p.score+" pts":"",!located(p)?"Sin coordenadas":""].filter(Boolean).join(" · ");
-      return `<button data-id="${esc(p.id)}" data-tone="${tone(r)}" class="fo-row"><b>${esc(title(p.id))}</b>
+      return `<button data-id="${esc(p.id)}" data-tone="${tone(r)}" class="fo-row" data-queue="${queued?.conflict?"review":queued?"local":"ok"}"><b>${esc(title(p.id))}</b>
         <span>${stageName[r.stage]}${r.issue?" · "+esc(r.issue):""}
         <small>${esc(info)}${queued?(queued.conflict?" · Revisar conflicto":" · Por sincronizar"):""}</small></span>
         <em data-distance="${esc(p.id)}">${distance(pos,p)}</em></button>`;
     }).join("")||"<p>No hay puntos con este filtro.</p>";
-    if(mode==="map")drawMap(visible);
+    if(mode==="map")try{drawMap(visible);}catch(_){fallback();return;}
     if(sheet.open&&!editing&&selected)detail();
   }
   function drawMap(visible){
@@ -182,7 +191,7 @@ export async function openField({uid,id,name,phase,valid}){
     if(goal&&!visible.includes(target))visible.push(target);
     for(const p of visible.filter(located)){
       const r=row(p.id),name=title(p.id);
-      const icon=L.divIcon({className:"fo-marker"+(p.id===goal?" fo-target":""),iconSize:[46,32],html:`<b data-tone="${tone(r)}">${esc(name)}${r.issue?"!":""}</b>`});
+      const icon=L.divIcon({className:"fo-marker"+(data.pending[p.id]?.conflict?" fo-review-pin":data.pending[p.id]?" fo-pending-pin":"")+(p.id===goal?" fo-target":""),iconSize:[46,32],html:`<b data-tone="${tone(r)}">${esc(name)}${r.issue?"!":""}</b>`});
       L.marker(coord(p),{icon,title:name}).addTo(markers).on("click",()=>show(p.id));
     }
     drawGPS();
@@ -273,6 +282,7 @@ export async function openField({uid,id,name,phase,valid}){
     let info={};
     try{info=globalThis.MILITOPO_R2_BRIDGE?.fieldIof?.(selected,p.iof)||{};}catch{/* La ficha sigue siendo operativa sin la simbología. */}
     const pending=r.stage==="pending",collected=r.stage==="collected";
+    reviewing=q?.conflict?{op:q.op,version:server.version,generation:data.state.generation}:null;
     const versionLabel=q?"Pendiente de sincronizar":server.by||"Organización";
     const describe=x=>esc(stageName[x.stage]+(x.issue?" · "+x.issue:""));
     const canPlace=!differentPhase()&&!pickup()&&data.phase==="published";
@@ -286,7 +296,7 @@ export async function openField({uid,id,name,phase,valid}){
       <button data-act="back" aria-label="Cerrar ficha">×</button></div>
       <div class="fo-detail" data-tone="${tone(r)}">${esc(phases[data.phase]||"Sin confirmar")} · ${pickup()?"Recogida":"Montaje"} · ${describe(r)}</div>
       <div class="fo-actions fo-primary">
-      ${q?.conflict?`<p role="alert">${esc(q.conflict)}</p><p>En el servidor · ${describe(server)}${server.at?" · "+date(server.at):""}</p>
+      ${q?.conflict?`<p role="alert">${esc(q.conflict)}</p><p>En este móvil · ${describe(q)} · ${date(q.at)}</p><p>En el servidor · ${describe(server)}${server.at?" · "+date(server.at):""}</p>
         ${button("server","Usar la del servidor","gold")}${button("mine","Reintentar mi versión")}`:
         canPlace?button("move",pending?"✓ Marcar como colocada":"Deshacer colocación",pending?"gold":""):
         canPick?button("move",collected?"Deshacer recogida":"✓ Marcar como recogida",collected?"":"gold"):
@@ -349,6 +359,7 @@ export async function openField({uid,id,name,phase,valid}){
     if(act==="exit"){close();return;}
     if(act==="back"){sheet.close();return;}
     if(act==="sync"){await refresh();return;}
+    if(act==="review"){filter="review";mode="list";draw();list.scrollTop=0;return;}
     if(act==="setup"||act==="pickup"){tab=act;filter="all";draw();return;}
     if(act==="list"||act==="map"){mode=act;draw();return;}
     if(act==="fit"){manual();fit();return;}
@@ -370,7 +381,7 @@ export async function openField({uid,id,name,phase,valid}){
     }
     if(act==="returnSetup"){tab="setup";filter="all";draw();sheet.scrollTop=0;return;}
     if(act==="openPickup"){sheet.close();tab="pickup";filter="all";expand(false);draw();return;}
-    if(Object.hasOwn(layerNames,act)){setLayer(act);return;}
+    if(Object.hasOwn(layerNames,act)){try{setLayer(act);}catch(_){fallback();}return;}
     if(act==="gps"){
       if(gps.active){goal="";gps.stop();draw();}
       else locate(mode==="map"?"center":"");
@@ -402,7 +413,10 @@ export async function openField({uid,id,name,phase,valid}){
       save({issue:reason+(note?" · "+note:"")});
     }else if(act==="server"||act==="mine"){
       if(!confirm(act==="server"?"¿Descartar tu cambio y conservar la versión del servidor?":"¿Aplicar tu estado y tu incidencia sobre la versión que acabas de revisar?"))return;
-      disk.resolve(selected,act==="mine");sheet.close();void refresh("flush");
+      if(!reviewing)return;
+      disk.resolve(selected,act==="mine",reviewing);sheet.close();
+      if(filter==="review"&&!Object.values(data.pending).some(r=>r.conflict)){filter="all";draw();}
+      void refresh("flush");
     }
   }
   function close(){
@@ -413,9 +427,9 @@ export async function openField({uid,id,name,phase,valid}){
   }
   document.body.append(dialog);
   // Reajustar el mapa tras girar el móvil o cambiar la altura del resumen.
-  const resize=new ResizeObserver(()=>{if(map&&mode==="map")map.invalidateSize({pan:follow,animate:false});});
-  resize.observe($(".fo-map"));
-  abort.signal.addEventListener("abort",()=>resize.disconnect(),{once:true});
+  const resize=globalThis.ResizeObserver?new ResizeObserver(()=>{if(map&&mode==="map")map.invalidateSize({pan:follow,animate:false});}):null;
+  resize?.observe($(".fo-map"));
+  abort.signal.addEventListener("abort",()=>resize?.disconnect(),{once:true});
   dialog.addEventListener("cancel",e=>{if(e.target===dialog){e.preventDefault();close();}},opts);
   dialog.addEventListener("click",e=>click(e).catch(err=>warn(err.name==="QuotaExceededError"?"Sin espacio. No se guardó el cambio.":err.message)),opts);
   sheet.addEventListener("close",()=>{if(!sheet.open){editing=false;selected="";}},opts);
