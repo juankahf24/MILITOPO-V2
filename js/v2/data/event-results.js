@@ -1,3 +1,4 @@
+import {raceInsights} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
 import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.36";
 import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.36";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.36";
@@ -144,6 +145,7 @@ function ensurePanel() {
   panel.className = "m2-h2";
   panel.innerHTML = `
     <div class="m2-h2-head"><div class="m2-h2-heading"><span>ORGANIZACIÓN · CARRERA</span><div class="m2-h2-title">RESULTADOS Y CLASIFICACIÓN</div></div><div id="m2H2Chip" class="m2-h2-chip">SIN CARRERA</div></div>
+    <div id="mtResultBreakdown"></div>
     <div id="m2H2Message" class="m2-h2-message">Carga una carrera para consultar sus resultados.</div>
     <div class="m2-h2-metrics">
       <div class="m2-h2-metric"><strong id="m2H2Total">0</strong><span>RESULTADOS</span></div>
@@ -511,6 +513,8 @@ function render() {
 
   const rows = canManage() && eventId ? sortedRows() : [];
   const counts = rows.reduce((acc,row) => { const key = String(row.status || "not_started"); if (key === "finished") acc.finished++; else if (key === "incomplete") acc.incomplete++; else acc.notStarted++; return acc; }, {finished:0,incomplete:0,notStarted:0});
+  const detail=document.getElementById("mtResultBreakdown");
+  if(detail)detail.innerHTML=raceInsights(rows);
   setText("m2H2Total", rows.length);
   setText("m2H2Finished", counts.finished);
   setText("m2H2Incomplete", counts.incomplete);

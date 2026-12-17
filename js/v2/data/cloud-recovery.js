@@ -2,6 +2,7 @@
    Organizer: solo sus eventos. Super admin: todos los eventos accesibles.
    R8D añade búsqueda incremental por subcadena y retorno integrado a Administración.
    Mantiene la recuperación C3 y nunca borra eventos físicamente. */
+import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
 import "../bootstrap.js";
 import {
   collection,
@@ -480,7 +481,7 @@ function renderEventList(rows) {
   const byStatus = state.filter === "all" ? rows : rows.filter(row => String(row.status || "draft") === state.filter);
   const visible = !queryKey ? byStatus : byStatus.filter(row => {
     const haystack = [row.eventName,row.eventId,statusLabel(row.status),row.ownerUid].map(searchKey).join(" ");
-    return haystack.includes(queryKey);
+    return haystack.includes(queryKey)||matchesRace(row,queryKey);
   });
   if (filters) {
     filters.hidden = false;
@@ -514,7 +515,7 @@ function renderEventList(rows) {
           <span class="m2-cloud-event-status">${esc(statusLabel(row.status))}</span>
         </div>
         <div class="m2-r3-event-id">${esc(row.eventId)}${isSuperAdmin() ? ` · ${own ? "PROPIO" : "OTRO ORGANIZADOR"}` : ""}</div>
-        <div class="m2-r3-event-metrics">
+        ${modeBadges(row)}<div class="m2-r3-event-metrics">
           <div class="m2-r3-event-metric"><strong>${row.participantCount}</strong><span>PARTICIPANTES</span></div>
           <div class="m2-r3-event-metric"><strong>${row.controlCount}</strong><span>BALIZAS</span></div>
           <div class="m2-r3-event-metric"><strong>${routeCount || "—"}</strong><span>RECORRIDOS</span></div>
@@ -962,7 +963,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
   state.confirming = true;
   let ok;
   try {
-    ok = await globalThis.MILITOPO_CONFIRM(message, {
+    ok = await globalThis.MILITOPO_CONFIRM(modeText(row)+"\n\n"+message, {
     title: reuse ? "REUTILIZAR CARRERA" : "ABRIR CARRERA",
     confirmText: reuse ? "CREAR COPIA" : "CONTINUAR"
   });
