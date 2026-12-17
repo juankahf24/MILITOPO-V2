@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.48";
+const BUILD_ID="2.1.49";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -49,7 +49,7 @@ const CORE_ASSETS=[
   "./css/premium-builder.css?v=2.1.42",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
-  "./js/app.js?v=2.1.46",
+  "./js/app.js?v=2.1.49",
   "./js/premium/package-flow.js?v=2.1.46",
   "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -61,7 +61,8 @@ const CORE_ASSETS=[
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
-  "./js/premium/classic-cards.js?v=2.1.46",
+  "./js/pdf/runner-print.js?v=2.1.49",
+  "./js/premium/classic-cards.js?v=2.1.49",
   "./js/premium/punch-catalog.js?v=2.1.10",
   "./js/ui/private-support.js?v=2.1.8",
   "./css/private-support.css?v=2.1.9",
@@ -78,7 +79,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.1.44",
-  "./js/core/app-main.js?v=2.1.46",
+  "./js/core/app-main.js?v=2.1.49",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.48",
   "./js/premium/field-store.js?v=2.1.48",
@@ -234,9 +235,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.48"?[
-    "Mis carreras estrena un buscador con borrado rápido.",
-    "Montaje identifica conflictos por baliza. LIVE distingue la salida prevista, la real, el GPS y el último registro."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.49"?[
+    "Plano a escala con trazado violeta y descripción IOF de alto contraste.",
+    "Tarjeta de pinzas con reservas, tabla recortable y plantilla privada para meta."
   ]:[],scope:"orientacion"});
 });
 
