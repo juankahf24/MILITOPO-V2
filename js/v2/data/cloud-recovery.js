@@ -1,5 +1,5 @@
 /* MILITOPO V2 · R8D · centro de eventos del Organizador.
-   Organizer: solo sus eventos. Super admin: todos los eventos accesibles.
+   El espacio de organización muestra solo carreras propias en ambos roles.
    R8D añade búsqueda incremental por subcadena y retorno integrado a Administración.
    Mantiene la recuperación C3 y nunca borra eventos físicamente. */
 import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
@@ -442,15 +442,16 @@ function normalizeCourse(id, data = {}) {
 async function loadEventList() {
   if (!canManage()) throw new Error("Necesitas una cuenta de ORGANIZADOR o SÚPER ADMINISTRADOR verificada.");
   if (!navigator.onLine) throw new Error("No hay conexión. El evento local sigue disponible.");
+  const context = recoveryContext(), uid = String(state.auth.uid);
   const { firestore } = await services();
+  assertRecoveryContext(context);
   const eventsRef = collection(firestore, "events");
-  const source = isSuperAdmin()
-    ? eventsRef
-    : query(eventsRef, where("ownerUid", "==", String(state.auth.uid)));
-  const snap = await getDocs(source);
+  const snap = await getDocs(query(eventsRef, where("ownerUid", "==", uid)));
+  assertRecoveryContext(context);
   const rows = [];
   snap.forEach(docSnap => {
     const data = docSnap.data() || {};
+    if (data.ownerUid !== uid || (data.eventId && data.eventId !== docSnap.id)) return;
     if (String(data.kind || "orientation") !== "orientation") return;
     rows.push(normalizeHeader(docSnap.id, data));
   });
@@ -562,6 +563,7 @@ async function loadHistorySummary(row) {
 }
 
 async function loadHistoryRows() {
+  const context = recoveryContext();
   const rows = (await loadEventList()).filter(row => String(row.status || "").toLowerCase() === "finished");
   const out = [];
   const concurrency = 6;
@@ -571,6 +573,7 @@ async function loadHistoryRows() {
       console.warn("[MILITOPO H7] resumen", row.eventId, error);
       return { ...row, counts:{ total:row.resultCount, finished:row.resultFinishedCount, incomplete:row.resultIncompleteCount, notStarted:row.resultNotStartedCount }, best:null, summaryError:true };
     })));
+    assertRecoveryContext(context);
     out.push(...summaries);
   }
   out.sort((a,b) => timestampMs(b.finishedAt || b.archivedAt || b.updatedAt) - timestampMs(a.finishedAt || a.archivedAt || a.updatedAt));
@@ -654,7 +657,9 @@ async function openHistoryPicker() {
   if (state.list) state.list.innerHTML = `<div class="m2-cloud-recovery-empty">Construyendo histórico y resultados…</div>`;
   if (launcher) launcher.disabled = true;
   try {
+    const context = recoveryContext();
     const rows = await loadHistoryRows();
+    assertRecoveryContext(context);
     state.historyRows = rows;
     renderHistoryList(rows);
     paintStatus(`📚 Histórico: ${rows.length} carrera${rows.length === 1 ? "" : "s"} finalizada${rows.length === 1 ? "" : "s"}.`, "ok");
@@ -731,7 +736,7 @@ async function verifyRecoverySource(tx, firestore, proof, forCopy = false) {
   const ref = doc(firestore, "events", proof.eventId);
   const header = await tx.get(ref);
   if (!header.exists() || recoveryJson(header.data()) !== proof.header) throw new Error("La carrera cambió mientras se preparaba. Vuelve a cargarla antes de continuar.");
-  if (header.data().ownerUid !== state.auth.uid && !isSuperAdmin()) throw new Error("La carrera pertenece a otra cuenta.");
+  if (header.data().ownerUid !== state.auth.uid) throw new Error("La carrera pertenece a otra cuenta.");
   if (forCopy && String(header.data().status).toLowerCase() === "live") throw new Error("No se puede copiar una carrera EN DIRECTO.");
   if(proof.punchKey!==undefined){
     const snap=await tx.get(doc(ref,"private","classicPunches"));
@@ -750,18 +755,20 @@ async function fetchCloudEvent(eventId) {
   assertRecoveryContext(context);
   const { firestore } = await services();
   const eventRef = doc(firestore, "events", eventId);
-  const [eventSnap, checkpointSnap, courseSnap] = await Promise.all([
-    getDocFromServer(eventRef),
-    getDocsFromServer(collection(firestore, "events", eventId, "checkpoints")),
-    getDocsFromServer(collection(firestore, "events", eventId, "courses"))
-  ]);
+  assertRecoveryContext(context);
+  const eventSnap = await getDocFromServer(eventRef);
   assertRecoveryContext(context);
   if (!eventSnap.exists()) throw new Error("El evento ya no existe en Firestore.");
   if (eventSnap.data().eventId && eventSnap.data().eventId !== eventId) throw new Error("La identificación de la carrera es inconsistente.");
   const header = normalizeHeader(eventSnap.id, eventSnap.data() || {});
-  if (String(header.ownerUid || "") !== String(state.auth?.uid || "") && !isSuperAdmin()) {
+  if (String(header.ownerUid || "") !== String(state.auth?.uid || "")) {
     throw new Error("Este evento no pertenece a la cuenta actual.");
   }
+  const [checkpointSnap, courseSnap] = await Promise.all([
+    getDocsFromServer(collection(firestore, "events", eventId, "checkpoints")),
+    getDocsFromServer(collection(firestore, "events", eventId, "courses"))
+  ]);
+  assertRecoveryContext(context);
   const checkpoints = [];
   const courses = [];
   checkpointSnap.forEach(snap => checkpoints.push(normalizeCheckpoint(snap.id, snap.data() || {})));
@@ -939,7 +946,7 @@ async function createIndependentRaceCopy(packet) {
 async function recoverEvent(eventId, options = {}) {
   if (state.busy || state.confirming) return;
   const row = state.events.find(item => item.eventId === eventId);
-  if (!row) return;
+  if (!row || !canManage() || row.ownerUid !== state.auth.uid) return;
   const openResults = options?.openResults === true;
   const reuse = options?.reuse === true;
   state.openResultsAfterRecover = openResults ? eventId : "";
@@ -1015,7 +1022,20 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
 function onAuthReady(event) {
   const before = recoveryIdentity();
   state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
-  if (before !== recoveryIdentity()) state.authEpoch += 1;
+  if (before !== recoveryIdentity()) {
+    state.authEpoch += 1;
+    state.events = [];
+    state.historyRows = [];
+    state.query = "";
+    state.historyFilter = state.filter = "all";
+    state.openResultsAfterRecover = "";
+    state.list?.replaceChildren();
+    if (state.overlay) {
+      closeOverlay();
+      state.overlay.querySelector("#m2R3RaceSummary")?.replaceChildren();
+      state.overlay.querySelector("#m2R3RaceFilters")?.replaceChildren();
+    }
+  }
   const button = document.getElementById("m2CloudRecoveryOpen");
   const historyButton = document.getElementById("m2OrganizerHistoryOpen");
   if (button) button.disabled = !canManage();
