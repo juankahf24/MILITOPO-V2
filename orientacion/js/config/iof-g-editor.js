@@ -106,6 +106,10 @@ window.MilitopoIofEditor = (() => {
         e.order.filter(x=>x==="shape").length===(e.shapes||[]).length &&
         e.order.filter(x=>x==="erase").length===(e.erasures||[]).length));
   }
+  const byName=new Intl.Collator("es",{sensitivity:"base",numeric:true});
+  function sortG(){
+    if(group==="g")options.sort(([k,a],[l,b])=>!k?-1:!l?1:byName.compare(cleanIofLabel(a),cleanIofLabel(b))||k.localeCompare(l));
+  }
   function apply(e) {
     const row=options.find(([id])=>id===e.id);
     if(row)row[1]=e.name;else options.push([e.id,e.name]);
@@ -129,6 +133,7 @@ window.MilitopoIofEditor = (() => {
         delete entry.svg;drafts.set(entry.id,entry);apply(entry);
       }
     } catch {readError=true;}
+    sortG();
   }
   function savedEntry(id){return drafts.get(id) || published.get(id);}
   function symbol(id){
@@ -328,7 +333,7 @@ window.MilitopoIofEditor = (() => {
       const next=new Map(drafts);e.svg=geometry(e);next.set(e.id,e);
       try{localStorage.setItem(storageKey,JSON.stringify([...next.values()].map(({svg,...rest})=>rest)));}
       catch{status.textContent="No se pudo guardar en este dispositivo.";return;}
-      drafts=next;apply(e);populate(e.id);load();status.textContent="Símbolo guardado en este dispositivo.";
+      drafts=next;apply(e);sortG();populate(e.id);load();status.textContent="Símbolo guardado en este dispositivo.";
     }
     q("[data-new]").onclick=()=>save(true);q("[data-save]").onclick=()=>save(false);
     q("[data-export]").onclick=()=>{
