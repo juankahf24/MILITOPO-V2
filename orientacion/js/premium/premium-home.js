@@ -274,7 +274,7 @@ async function fetchOwnerRows(ownerUid,epoch){
     const rows=[];
     snap.forEach(doc=>{
       const data=doc.data()||{};
-      if(String(data.kind||"orientation")!=="orientation")return;
+      if(data.ownerUid!==ownerUid||(data.eventId&&data.eventId!==doc.id)||String(data.kind||"orientation")!=="orientation")return;
       rows.push({eventId:String(data.eventId||doc.id),eventName:String(data.eventName||data.name||"Carrera"),status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute});
     });
     rows.sort((a,b)=>b.createdMs-a.createdMs||a.eventName.localeCompare(b.eventName,"es")||a.eventId.localeCompare(b.eventId));

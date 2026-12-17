@@ -1,6 +1,6 @@
 import {punchIssue} from "./punch-catalog.js?v=2.1.10";
 
-import {prepare, cardPage} from "../pdf/runner-print.js?v=2.1.49";
+import {prepare, cardPage} from "../pdf/runner-print.js?v=2.1.50";
 
 function slotText(m){
   if(!m.plannedAt)return "Manual";
