@@ -490,3 +490,32 @@ body:has(#mpStartGrid[open]) {overflow:hidden}
  #militopoPremiumHome .mpp-r3-filters>button {grid-column:1;grid-row:3}
  #militopoPremiumHome .mpp-r5-race-actions button {font-size:10px;letter-spacing:0}
 }
+
+/* El contorno de foco abarca todo el buscador. */
+#militopoPremiumHome .mpp-r3-filters .mt-search{
+  display:flex;gap:8px;align-items:center;min-width:0;padding:0 6px 0 14px;cursor:text;
+  border:1px solid #cbdbcc4f!important;border-radius:22px!important;
+  background:linear-gradient(112deg,#162b23,#101d19)!important;
+  color:#c0d8c6;box-shadow:inset 0 1px 1px #ffffff0f;
+  transition:border-color .18s,box-shadow .18s
+}
+#militopoPremiumHome .mpp-r3-filters .mt-search:focus-within{
+  border-color:#8bdbbc!important;box-shadow:0 0 0 3px #68cfaa29!important;color:#9be0c1
+}
+#militopoPremiumHome .mt-search svg{flex:none;width:19px;height:19px;color:inherit!important}
+#militopoPremiumHome .mpp-r3-filters .mt-search input[data-mpp-search]:is(:focus,:focus-visible,:not(:focus)){
+  flex:1 1 0%;margin:0!important;padding:0!important;min-width:0!important;min-height:48px;
+  border:0!important;outline:none!important;box-shadow:none!important;background:transparent!important;
+  appearance:none!important;-webkit-appearance:none!important;color:#fffaf0!important;caret-color:#a6e8cd;
+  font:500 16px/1.35 system-ui!important;text-transform:none!important;letter-spacing:normal!important
+}
+#militopoPremiumHome .mt-search input::placeholder{color:#afbdb4!important;opacity:1}
+#militopoPremiumHome .mt-search input::-webkit-search-cancel-button{-webkit-appearance:none}
+#militopoPremiumHome .mpp-r3-filters .mt-search [data-clear-search]{
+  display:grid!important;place-items:center;flex:none;width:40px!important;height:40px!important;min-height:0!important;
+  color:#e4efe8!important;background:radial-gradient(circle,#ffffff1e 47%,transparent 50%)!important;
+  padding:0!important;margin:0!important;border:none!important;box-shadow:none!important;border-radius:50%!important
+}
+#militopoPremiumHome .mt-search [data-clear-search]:active{transform:scale(.88)}
+#militopoPremiumHome .mpp-r3-filters .mt-search [data-clear-search][hidden]{display:none!important}
+@media(max-width:768px){#militopoPremiumHome .mpp-r3-filters .mt-search{grid-column:1/-1}}

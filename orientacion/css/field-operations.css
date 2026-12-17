@@ -150,3 +150,10 @@ dialog.fo::backdrop,dialog.fo-sheet::backdrop{background:#040b08cf}
   .fo.fo-wide .fo-layers,.fo.fo-wide .fo-controls{display:flex;flex-direction:column;justify-content:center;padding:3px}
   .fo.fo-wide .fo-controls button,.fo.fo-wide .fo-layers button{width:100%;flex:0 1 auto}
 }
+
+.fo .fo-status span{flex:1;min-width:105px;line-height:1.45;font-variant-numeric:tabular-nums}
+.fo .fo-overview .fo-review{width:100%;margin-top:7px;min-height:40px;color:#ffddce;background:#542b21;border:1px solid #e8a389}
+.fo .fo-row[data-queue=review],.fo-review-pin b{box-shadow:inset 0 0 0 2px #ff967a}
+.fo .fo-row[data-queue=local],.fo-pending-pin b{box-shadow:inset 0 0 0 2px #f4cd72}
+.fo .fo-row[data-queue=review] small{color:#ffb6a2}
+.fo .fo-actions p{overflow-wrap:anywhere}
