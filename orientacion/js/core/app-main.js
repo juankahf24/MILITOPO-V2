@@ -7265,49 +7265,6 @@ async function waitForPlanFrameReady(frame,timeoutMs=9000){
 
 
 
-function recolorIofAreaBlackToPinkOnCanvas(canvas, frame){
-    try{
-        const doc=frame&&frame.contentDocument;
-        if(!canvas||!doc)return canvas;
-        const sheet=doc.querySelector(".sheet")||doc.body;
-        if(!sheet)return canvas;
-        const sheetRect=sheet.getBoundingClientRect();
-        if(!sheetRect.width||!sheetRect.height)return canvas;
-        const scaleX=canvas.width/sheetRect.width;
-        const scaleY=canvas.height/sheetRect.height;
-        const ctx=canvas.getContext("2d",{willReadFrequently:true});
-        if(!ctx)return canvas;
-        const pink={r:255,g:79,b:163};
-        const blocks=Array.from(doc.querySelectorAll(".iof"));
-        blocks.forEach(block=>{
-            const r=block.getBoundingClientRect();
-            let x=Math.max(0,Math.floor((r.left-sheetRect.left)*scaleX)-3);
-            let y=Math.max(0,Math.floor((r.top-sheetRect.top)*scaleY)-3);
-            let w=Math.min(canvas.width-x,Math.ceil(r.width*scaleX)+6);
-            let h=Math.min(canvas.height-y,Math.ceil(r.height*scaleY)+6);
-            if(w<=0||h<=0)return;
-            const img=ctx.getImageData(x,y,w,h);
-            const d=img.data;
-            for(let i=0;i<d.length;i+=4){
-                const rr=d[i],gg=d[i+1],bb=d[i+2],aa=d[i+3];
-                if(aa<20)continue;
-                const max=Math.max(rr,gg,bb), min=Math.min(rr,gg,bb);
-                const isBlack=max<92;
-                const isDarkNeutral=max<135 && (max-min)<38;
-                if(isBlack||isDarkNeutral){
-                    d[i]=pink.r; d[i+1]=pink.g; d[i+2]=pink.b;
-                }
-            }
-            ctx.putImageData(img,x,y);
-        });
-    }catch(e){
-        console.warn("MILITOPO IOF rosa canvas: no se pudo recolorear tabla",e);
-    }
-    return canvas;
-}
-
-
-
 function planPdfLegendLandscapeLeftDataUrl(){return window.MILITOPO_PLAN_ASSETS?.legendLandscape||""}
 
 
@@ -7323,137 +7280,28 @@ function assertPlanPhysicalLayout(frame){
     return {widthMm:actualW,heightMm:actualH,scale:Number(bounds.scale)};
 }
 
-// Conserva las filas IOF completas, sin reducir el plano ni desplazar la leyenda del reverso.
-function paginateMixedIof(sheet){
-    const box=sheet.querySelector(".iof"),body=box?.querySelector("tbody"),title=box?.querySelector(".iof-desc-title");
-    if(!body?.rows.length||!title)throw Error("Falta la tabla de la carrera mixta.");
-    const pending=Array.from(body.rows),pages=[];
-    const limit=sheet.querySelector(".map-wrap").getBoundingClientRect().bottom-3;
-    const caption=title.textContent;
-    const heading=r=>r.classList.contains("mixed-heading");
-    let group=null;
-    while(pending.length){
-        body.replaceChildren(...pending);
-        const cut=pending.findIndex(row=>row.getBoundingClientRect().bottom>limit);
-        let count=cut<0?pending.length:cut;
-        if(count&&heading(pending[count-1]))count--;
-        if(!count)throw Error("No hay espacio suficiente para la tabla IOF.");
-        const part=pending.splice(0,count);
-        pages.push(part);
-        for(const row of part)if(heading(row))group=row;
-        if(group&&pending.length&&!heading(pending[0])&&pending[0].querySelector(".code")?.textContent!=="META")
-            pending.unshift(group.cloneNode(true));
-    }
-    const show=i=>{
-        body.replaceChildren(...pages[i]);
-        title.textContent=pages.length===1?caption:"IOF "+(i+1)+" / "+pages.length+(i===0?" · SIGUE EN PÁG. 3":"");
-    };
-    show(0);
-    return async(pdf,capture,routeId)=>{
-        for(let i=1;i<pages.length;i++){
-            const col=(i-1)%4;
-            if(!col){
-                pdf.addPage([297,210],"landscape");
-                pdf.setFontSize(12);
-                pdf.text("Mixta · "+routeId+" · Continuación de la tabla IOF",15,14);
-            }
-            show(i);
-            const c=await capture(box,{scale:3,backgroundColor:"#ffffff",logging:false,useCORS:true});
-            const width=Math.min(54,174*c.width/c.height);
-            pdf.addImage(c.toDataURL("image/png"),"PNG",15+col*66,20,width,width*c.height/c.width,undefined,"FAST");
-        }
-    };
-}
-
-async function participantPlanPdfBlob(route,member,appendCard){
+// Una única geometría para el paso 6, el WMS, la máscara y los símbolos del PDF.
+async function participantPlanPdfBlob(route,member,cardMaterials){
     const geometry=getPlanPdfPreviewGeometry();
-    if(geometry?.outside.length && !geometry.pdfPlanCenterManual)throw new Error("Hay puntos fuera del PDF. Guarda el encuadre en el paso 3.");
-    await ensurePlanAssets();
-    const jsPDF=await ensureJsPdf();
-    const html2canvas=await ensureHtml2Canvas();
-    if(typeof participantPlanHtml!=="function")throw new Error("participantPlanHtml no disponible");
-
-    const frame=document.createElement("iframe");
-    frame.style.position="fixed";
-    frame.style.left="-20000px";
-    frame.style.top="0";
-    frame.style.width="1123px";
-    frame.style.height="794px";
-    frame.style.border="0";
-    frame.setAttribute("aria-hidden","true");
-    document.body.appendChild(frame);
-
-    try{
-        const html=participantPlanHtml(route,appendCard ? member : null,member?.courseFormat,member?.scoreRules,member?.mixedBlocks);
-        frame.srcdoc=html;
-        await new Promise((resolve,reject)=>{
-            const t=setTimeout(()=>resolve(),6000);
-            frame.onload=()=>{clearTimeout(t);resolve();};
-        });
-        await waitForPlanFrameReady(frame);
-        if(!await injectMapantBackgroundIntoPlanFrame(frame))throw new Error("No se ha podido cargar el fondo del plano. Comprueba la conexión y vuelve a generar el PDF.");
-
-        const docEl=frame.contentDocument;
-        const sheet=docEl.querySelector(".sheet")||docEl.body;
-        if(!sheet)throw new Error("No se encontró la hoja del plano");
-
-        // Fuerza A4 horizontal antes de capturar. La hoja conserva los márgenes elegidos;
-        // el plano/mapa se recalcula con dimensiones físicas menores para no romper la escala.
-        sheet.style.width="297mm";
-        sheet.style.height="210mm";
-        sheet.style.margin="0";
-        sheet.style.boxSizing="border-box";
-        sheet.style.padding=String(frame.contentWindow.militopoPlanExportBounds?.marginMm||5)+"mm";
-
-        makePlanFrameSafeForHtml2Canvas(frame,!!docEl.getElementById("militopoPdfSelectedBackground"));
-
-        assertPlanPhysicalLayout(frame);
-        const moreIof=member?.courseFormat==="mixed"?paginateMixedIof(sheet):null;
-        const canvas=await html2canvas(sheet,{
-            scale:3,
-            useCORS:true,
-            allowTaint:false,
-            backgroundColor:"#ebe3c8",
-            logging:false,
-            ignoreElements:shouldIgnorePlanPdfElementForCanvas,
-            windowWidth:1123,
-            windowHeight:794
-        });
-        recolorIofAreaBlackToPinkOnCanvas(canvas,frame);
-
-        const pdf=new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
-        const img=canvas.toDataURL("image/jpeg",0.96);
-        pdf.addImage(img,"JPEG",0,0,297,210,undefined,"FAST");
-
-        // Cara trasera para impresión dúplex: leyenda IOF en la página 2, también en A4 horizontal.
-        // La leyenda se gira hacia la izquierda para que el encabezado quede en el lateral izquierdo.
-        const legendBack=await planPdfLegendLandscapeLeftDataUrl();
-        pdf.addPage([297,210],"landscape");
-        // Cara trasera / hoja de descripciones IOF más corta.
-        // La imagen ya viene girada a la izquierda; reducir el ancho evita que los símbolos
-        // queden tan estirados y deja la leyenda más compacta, como en la zona marcada.
-        const margin=Number(frame.contentWindow.militopoPlanExportBounds?.marginMm)||5;
-        pdf.addImage(legendBack,"JPEG",margin,margin,232*(210-2*margin)/200,210-2*margin,undefined,"FAST");
-        if(member && appendCard){
-            const x=margin+232*(210-2*margin)/200+4;
-            const width=297-margin-x;
-            pdf.setFontSize(10);
-            const identity=[member.displayName,"@"+member.username,member.participantId+" / "+member.routeId];
-            pdf.text(identity.flatMap(line=>pdf.splitTextToSize(line,width)),x,margin+6);
-        }
-        if(moreIof)await moreIof(pdf,html2canvas,route.routeId);
-        if(member&&appendCard)appendCard(pdf,member);
-
-        return pdf.output("blob");
-    }catch(e){
-        throw new Error("PDF fiel no generado: "+(e&&e.message?e.message:e));
-    }finally{
-        setTimeout(()=>frame.remove(),500);
-    }
+    if(!geometry)throw Error("Faltan coordenadas para el plano.");
+    const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
+    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.49"),ensureJsPdf(),ensurePlanAssets()]);
+    const m={...route,...member,points:route.points};
+    const a=cardMaterials?cardMaterials.get(m.participantId):
+        await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
+    if(!a||a.m.routeId!==m.routeId)throw Error("La tarjeta no coincide con el recorrido.");
+    const layout=printer.layout(a,geometry,state.points);
+    const mask=state.planMask?globalThis.MilitopoPlanMask.pdfImage(state.planMask,b):"";
+    const w=2400,h=Math.round(w*b.paperHeightMm/b.paperWidthMm);
+    const data=layer==="custom"?await orientationGeoTiffDataUrlForBounds(b,w,h):
+       await imageUrlToDataUrlForPdf(pdfBackgroundImageUrlForExport(b,w,h,layer));
+    const bg=await printer.flatten(data,mask,w,h);
+    if(event!==String(state.eventId)||layer!==getSelectedPdfLayerKey())throw Error("La carrera o el plano ha cambiado. Vuelve a generar el paquete.");
+    const doc=new JsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true,precision:5});
+    const source={custom:"Plano propio",mapant:"MapAnt / Trailmap",ign:"IGN · MTN",pnoa:"PNOA · IGN"}[layer];
+    printer.render(doc,a,geometry,layout,bg,source,printContourText(layer,state.customGeoTiffMeta?.id,state.planContourLegend),planPdfLegendLandscapeLeftDataUrl());
+    return doc.output("blob");
 }
-
-
-
 
 function xmlEscape(value){
     return String(value??"")
@@ -7574,7 +7422,7 @@ async function allControlsPlanPdfBlob(field=null){
             windowWidth:1123,
             windowHeight:794
         });
-        recolorIofAreaBlackToPinkOnCanvas(canvas,frame);
+
 
         const img=canvas.toDataURL("image/jpeg",0.96);
         const pdf=field?.pdf || new jsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true});
@@ -8354,11 +8202,11 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         const design=globalThis.MILITOPO_PACKAGE.publishedDesign();
         const paper=design?.punchMethod==="classic";
         const privateZip=paper?new JSZip():null;
-        let appendCard;
+        let cardMaterials;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.46");
-            appendCard=addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip);
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.49");
+            cardMaterials=await addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip,getIofDescription,{bounds:getPlanPdfPreviewGeometry()?.bounds,points:state.points});
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
         zip.folder("Otros documentos");
@@ -8450,7 +8298,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
                     updateZipProgress(++zipWorkDone,totalZipWork,`Generando PDF de plano ${participantQrCount+1}/${materialRoutes.length}`);
                     await zipUiYield();
                     setZipStatus("warn",`Generando PDF fiel de plano... ${participantQrCount+1}/${materialRoutes.length}`);
-                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route,membersBySlot.get(route.participantId),appendCard),`plano de ${route.participantId}`);
+                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route,membersBySlot.get(route.participantId),cardMaterials),`plano de ${route.participantId}`);
                     pdfFolder.file(`Plano_${route.participantId}_${route.routeId}.pdf`,pdfBlob);
                 }catch(pdfErr){
                     if(design.courseFormat==="mixed")throw new Error("No se pudo preparar el plano mixto de "+route.participantId+". "+(pdfErr?.message||pdfErr));
@@ -9688,18 +9536,18 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 .back-title{height:14mm;background:#3f4a2c;color:#efe6c8;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;letter-spacing:2px;font-size:15px;margin-bottom:5mm}
 .back-subtitle{position:absolute;left:7mm;right:7mm;bottom:3mm;text-align:center;font-size:7px;font-weight:900;color:#3f4a2c}
 .iof-grid{display:grid;grid-template-columns:50mm 50mm 50mm;gap:6mm;align-items:start;justify-content:center}
-.iof{width:50mm;border:2px solid #ff4fa3;color:#ff4fa3;font-weight:900;background:white;display:flex;flex-direction:column;box-sizing:border-box;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important}
+.iof{width:50mm;border:2px solid #111414;color:#111414;font-weight:900;background:white;display:flex;flex-direction:column;box-sizing:border-box;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important}
 .iof:before{content:none!important;display:none!important}
-.iof-desc-title{height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #ff4fa3;background:#f2f2f2;color:#ff4fa3;font-size:8px;font-weight:900;letter-spacing:.45px;box-sizing:border-box}
-.iof-head{border-bottom:2px solid #ff4fa3;background:white;color:#ff4fa3;font-weight:900;font-size:8px;line-height:1.08}
-.iof-title{height:15px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #ff4fa3;font-size:8px;background:#fff;overflow:hidden;white-space:nowrap;padding:0 2px;box-sizing:border-box}
-.iof-difficulty{height:14px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #ff4fa3;font-size:7px;background:#fff}
-.iof-metrics{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;height:16px;border-bottom:1.3px solid #ff4fa3;background:#fff}
-.iof-metrics div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #ff4fa3;font-size:8px;overflow:hidden}.iof-metrics div:last-child{border-right:0}
-.iof-letters{display:grid;grid-template-columns:19px 34px repeat(6,1fr);height:15px;border-bottom:1.3px solid #ff4fa3;background:#fff}
-.iof-letters div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #ff4fa3;font-size:8px}.iof-letters div:last-child{border-right:0}
-.iof-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;color:#ff4fa3;background:#fff}
-.iof-table td{border:1.3px solid #ff4fa3;height:17px;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;color:#ff4fa3}
+.iof-desc-title{height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #111414;background:#f2f2f2;color:#111414;font-size:8px;font-weight:900;letter-spacing:.45px;box-sizing:border-box}
+.iof-head{border-bottom:2px solid #111414;background:white;color:#111414;font-weight:900;font-size:8px;line-height:1.08}
+.iof-title{height:15px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #111414;font-size:8px;background:#fff;overflow:hidden;white-space:nowrap;padding:0 2px;box-sizing:border-box}
+.iof-difficulty{height:14px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #111414;font-size:7px;background:#fff}
+.iof-metrics{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;height:16px;border-bottom:1.3px solid #111414;background:#fff}
+.iof-metrics div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #111414;font-size:8px;overflow:hidden}.iof-metrics div:last-child{border-right:0}
+.iof-letters{display:grid;grid-template-columns:19px 34px repeat(6,1fr);height:15px;border-bottom:1.3px solid #111414;background:#fff}
+.iof-letters div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #111414;font-size:8px}.iof-letters div:last-child{border-right:0}
+.iof-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;color:#111414;background:#fff}
+.iof-table td{border:1.3px solid #111414;height:17px;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;color:#111414}
 .iof-table .col-a{width:19px}.iof-table .col-b{width:34px}.iof-table .code{font-size:7px}.iof-table .fcell{font-size:6.1px;letter-spacing:-.2px}.iof-table .gcell{font-size:6.1px;letter-spacing:-.25px}
 .iof-table svg{width:18.8px;height:18.8px;color:#000!important;vertical-align:middle;display:inline-block;overflow:visible;filter:none!important}
 .iof-table svg path,.iof-table svg line,.iof-table svg polyline,.iof-table svg rect,.iof-table svg circle,.iof-table svg ellipse,.iof-table svg polygon{fill:none;stroke:currentColor;stroke-width:8.2;stroke-linecap:round;stroke-linejoin:round}
@@ -9759,7 +9607,7 @@ async function appendAllControlsIofOverflowPdfPages(pdf){
                 windowWidth:sheet.scrollWidth,
                 windowHeight:sheet.scrollHeight
             });
-            recolorIofAreaBlackToPinkOnCanvas(canvas,frame);
+
             const img=canvas.toDataURL("image/jpeg",0.96);
             pdf.addPage([210,297],"portrait");
             pdf.addImage(img,"JPEG",0,0,210,297,undefined,"FAST");
@@ -9779,7 +9627,7 @@ function allControlsPlanHtml(fieldCenter=null){
     const hideFrom=ALL_CONTROLS_PLAN_FIRST_PAGE_IOF_MAX+1;
     const overflowCount=Math.max(0,pointIds.length-ALL_CONTROLS_PLAN_FIRST_PAGE_IOF_MAX);
     const overflowCss=overflowCount>0
-        ? `.iof-table tbody tr:nth-child(n+${hideFrom}){display:none!important}.iof:after{content:"Continúa en tabla IOF trasera: ${overflowCount} puntos";display:flex;align-items:center;justify-content:center;border-top:1.3px solid #ff4fa3;background:#fff;color:#ff4fa3;font-size:6.5px;font-weight:900;height:15px;text-align:center;padding:0 2px;box-sizing:border-box}`
+        ? `.iof-table tbody tr:nth-child(n+${hideFrom}){display:none!important}.iof:after{content:"Continúa en tabla IOF trasera: ${overflowCount} puntos";display:flex;align-items:center;justify-content:center;border-top:1.3px solid #111414;background:#fff;color:#111414;font-size:6.5px;font-weight:900;height:15px;text-align:center;padding:0 2px;box-sizing:border-box}`
         : "";
 
     html=html
@@ -9891,17 +9739,17 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 .content{display:grid;grid-template-columns:${mapPaperWidthMm}mm 50mm;grid-template-rows:minmax(0,1fr);gap:1mm;padding:4mm 1mm 0 5mm;height:${mapPaperHeightMm+4}mm;box-sizing:border-box;background:#ebe3c8}
 .map-wrap{position:relative;min-height:0;min-width:0;border:0;background:#e9ead7;overflow:hidden}.mapNorthCompass{position:absolute;top:4mm;right:4mm;width:22mm;height:22mm;z-index:9999;background:transparent;border:0;border-radius:50%;box-shadow:0 1mm 3mm rgba(0,0,0,.24);display:flex;align-items:center;justify-content:center;pointer-events:none;overflow:hidden}.mapNorthCompass img{width:100%;height:100%;object-fit:contain;display:block;filter:drop-shadow(0 .5mm .7mm rgba(0,0,0,.25))}
 #participantPlanMap{width:100%;height:100%}.routeOverlay{position:absolute;inset:0;width:100%;height:100%;z-index:500;pointer-events:none}
-.iof{border:2px solid #ff4fa3;color:#ff4fa3;font-weight:900;background:white;display:flex;flex-direction:column;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important}
+.iof{border:2px solid #111414;color:#111414;font-weight:900;background:white;display:flex;flex-direction:column;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important}
 .iof:before{content:none!important;display:none!important}
-.iof-desc-title{height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #ff4fa3;background:#f2f2f2;color:#ff4fa3;font-size:8px;font-weight:900;letter-spacing:.45px;box-sizing:border-box}
-.iof-head{border-bottom:2px solid #ff4fa3;background:white;color:#ff4fa3;font-weight:900;font-size:8px;line-height:1.08}
-.iof-title{height:15px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #ff4fa3;font-size:8px;background:#fff;overflow:hidden;white-space:nowrap}
-.iof-difficulty{height:14px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #ff4fa3;font-size:8px;background:#fff}
-.iof-metrics{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;height:16px;border-bottom:1.3px solid #ff4fa3;background:#fff}
-.iof-metrics div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #ff4fa3;font-size:8px}.iof-metrics div:last-child{border-right:0}
-.iof-letters{display:grid;grid-template-columns:19px 34px repeat(6,1fr);height:15px;border-bottom:1.3px solid #ff4fa3;background:#fff}
-.iof-letters div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #ff4fa3;font-size:8px}.iof-letters div:last-child{border-right:0}
-.iof-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;color:#ff4fa3;background:#fff}.iof-table td{border:1.3px solid #ff4fa3;height:17px;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;color:#ff4fa3}
+.iof-desc-title{height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;display:flex;align-items:center;justify-content:center;border-bottom:2px solid #111414;background:#f2f2f2;color:#111414;font-size:8px;font-weight:900;letter-spacing:.45px;box-sizing:border-box}
+.iof-head{border-bottom:2px solid #111414;background:white;color:#111414;font-weight:900;font-size:8px;line-height:1.08}
+.iof-title{height:15px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #111414;font-size:8px;background:#fff;overflow:hidden;white-space:nowrap}
+.iof-difficulty{height:14px;display:flex;align-items:center;justify-content:center;border-bottom:1.3px solid #111414;font-size:8px;background:#fff}
+.iof-metrics{display:grid;grid-template-columns:1fr 1.35fr 1.15fr;height:16px;border-bottom:1.3px solid #111414;background:#fff}
+.iof-metrics div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #111414;font-size:8px}.iof-metrics div:last-child{border-right:0}
+.iof-letters{display:grid;grid-template-columns:19px 34px repeat(6,1fr);height:15px;border-bottom:1.3px solid #111414;background:#fff}
+.iof-letters div{display:flex;align-items:center;justify-content:center;border-right:1.3px solid #111414;font-size:8px}.iof-letters div:last-child{border-right:0}
+.iof-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8px;color:#111414;background:#fff}.iof-table td{border:1.3px solid #111414;height:17px;text-align:center;vertical-align:middle;overflow:hidden;white-space:nowrap;color:#111414}
 .iof-table .col-a{width:19px}.iof-table .col-b{width:34px}.iof-table .code{font-size:7px}.iof-table .fcell{font-size:6.1px;letter-spacing:-.2px}.iof-table .gcell{font-size:6.1px;letter-spacing:-.25px}.iof-table svg{width:18.8px;height:18.8px;color:#000!important;vertical-align:middle;display:inline-block;overflow:visible;filter:none!important}.iof-table svg path,.iof-table svg line,.iof-table svg polyline,.iof-table svg rect,.iof-table svg circle,.iof-table svg ellipse,.iof-table svg polygon{fill:none;stroke:currentColor;stroke-width:8.2;stroke-linecap:round;stroke-linejoin:round}.iof-table svg [fill]:not([fill="none"]):not([fill="transparent"]),.iof-table svg .fill,.iof-table svg.filled rect,.iof-table svg.filled circle,.iof-table svg.filled polygon,.iof-table svg text,.iof-table svg tspan{fill:currentColor}.iof-table svg text,.iof-table svg tspan{stroke:none}.iof-table svg image{filter:grayscale(100%) contrast(125%)!important}.footer{height:20mm;display:grid;grid-template-columns:125mm 1fr;align-items:center;padding:1.5mm 5mm 3mm;box-sizing:border-box;font-size:6.6px;background:#ebe3c8;border-top:2px solid #9a7b3f}
 .footer .tech{color:#354126;font-weight:900;line-height:1.12}.footer .note{overflow-wrap:anywhere;text-align:right;font-weight:900;font-size:10px;color:#2f2a1e;line-height:1.2}.warn{color:${outOfBounds.length?"#a00000":"#354126"};font-weight:900}
 .leaflet-control-attribution{display:none}
@@ -9910,8 +9758,8 @@ html,body{margin:0;padding:0;background:#eee;font-family:Arial,Helvetica,sans-se
 <div class="toolbar"><button onclick="window.print()">🖨️ Imprimir / guardar PDF</button></div>
 <div class="sheet"><div class="header"><div class="crestBox">${crestImg?`<img src="${crestImg}" alt="Escudo III Bandera">`:`<div class="crestFallback">III</div>`}</div><div class="title"><h1>${eventTitle}</h1><h2>E: ${scaleLabel} · ${pdfLayerKey==="pnoa" ? contourText : "EQ "+contourText}</h2></div><div class="headerBrand"><div class="headerBrandText">MILITOPO</div><div class="headerMascot"><img src="data:image/jpeg;base64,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" alt="Icono Militopo"></div></div></div>
 <div class="content"><div class="map-wrap"><div id="participantPlanMap" style="position:relative;z-index:0"></div>${maskImage?`<img class="participant-mask" alt="" src="${maskImage}" style="position:absolute;inset:0;width:100%;height:100%;z-index:350;pointer-events:none">`:""}<svg class="routeOverlay" viewBox="0 0 1000 1000" preserveAspectRatio="none"><g id="courseLines"></g><g id="courseMarkers"></g></svg><div class="mapNorthCompass" aria-label="Norte del plano"><img src="${modernCompassImg}" alt="Brújula MILITOPO"></div></div>
-<div class="iof" style="border:2px solid #ff4fa3!important;color:#ff4fa3!important;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important"><div class="iof-desc-title" style="height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;border-bottom:2px solid #ff4fa3!important;color:#ff4fa3!important;background:#f2f2f2!important">DESCRIPCIÓN IOF</div><div class="iof-head" style="border-bottom:2px solid #ff4fa3!important;color:#ff4fa3!important"><div class="iof-title" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${eventTitle}</div><div class="iof-difficulty" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${mixed?(compact?"L = LINEAL · F = LIBRE · Nº BLOQUE":"MIXTA · TODAS OBLIGATORIAS"):score?"SCORE · A = pts":freeOrder?"ORDEN LIBRE":difficulty}</div><div class="iof-metrics" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important"><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${routeNumber}</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">${mixed?blocks.length+" bloques":score?Number(rules.minutes)+" min":freeOrder?"—":distance}</div><div style="color:#ff4fa3!important">${mixed?(ids.length-2)+" bal.":score?"−"+Number(rules.penalty)+"/min":freeOrder?"—":climb}</div></div><div class="iof-letters" style="border-bottom:1.3px solid #ff4fa3!important;color:#ff4fa3!important"><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">A</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">B</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">C</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">D</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">E</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">F</div><div style="border-right:1.3px solid #ff4fa3!important;color:#ff4fa3!important">G</div><div style="color:#ff4fa3!important">H</div></div></div>
-<table class="iof-table"><colgroup><col class="col-a"><col class="col-b"><col><col><col><col><col><col></colgroup><tbody>${pointData.map(p=>`${p.block?.first&&!compact?`<tr class="mixed-heading"><td colspan="8" style="height:14px!important;font:900 8px Arial!important;line-height:12px!important;background:#ffebf5!important;color:#902160!important;border:1.3px solid #ff4fa3!important">BLOQUE ${p.block.group} · ${p.block.linear?"LINEAL · EN ORDEN":"LIBRE · CUALQUIER ORDEN"}</td></tr>`:""}<tr><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${escapeHtml(String(p.order))}</td><td class="code" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${escapeHtml(p.type==="START"?"SALIDA":p.type==="FINISH"?"META":p.id)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.c)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.d)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.e)}</td><td class="fcell" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.f)}</td><td class="gcell" style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.g)}</td><td style="border:1.3px solid #ff4fa3!important;color:#ff4fa3!important;background:#fff!important">${renderIofCellSymbol(p.h)}</td></tr>`).join("")}</tbody></table></div></div>
+<div class="iof" style="border:2px solid #111414!important;color:#111414!important;padding:0!important;margin:0!important;justify-content:flex-start!important;align-items:stretch!important"><div class="iof-desc-title" style="height:18px!important;min-height:18px!important;margin:0!important;padding:0!important;border-bottom:2px solid #111414!important;color:#111414!important;background:#f2f2f2!important">DESCRIPCIÓN IOF</div><div class="iof-head" style="border-bottom:2px solid #111414!important;color:#111414!important"><div class="iof-title" style="border-bottom:1.3px solid #111414!important;color:#111414!important">${eventTitle}</div><div class="iof-difficulty" style="border-bottom:1.3px solid #111414!important;color:#111414!important">${mixed?(compact?"L = LINEAL · F = LIBRE · Nº BLOQUE":"MIXTA · TODAS OBLIGATORIAS"):score?"SCORE · A = pts":freeOrder?"ORDEN LIBRE":difficulty}</div><div class="iof-metrics" style="border-bottom:1.3px solid #111414!important;color:#111414!important"><div style="border-right:1.3px solid #111414!important;color:#111414!important">${routeNumber}</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">${mixed?blocks.length+" bloques":score?Number(rules.minutes)+" min":freeOrder?"—":distance}</div><div style="color:#111414!important">${mixed?(ids.length-2)+" bal.":score?"−"+Number(rules.penalty)+"/min":freeOrder?"—":climb}</div></div><div class="iof-letters" style="border-bottom:1.3px solid #111414!important;color:#111414!important"><div style="border-right:1.3px solid #111414!important;color:#111414!important">A</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">B</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">C</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">D</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">E</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">F</div><div style="border-right:1.3px solid #111414!important;color:#111414!important">G</div><div style="color:#111414!important">H</div></div></div>
+<table class="iof-table"><colgroup><col class="col-a"><col class="col-b"><col><col><col><col><col><col></colgroup><tbody>${pointData.map(p=>`${p.block?.first&&!compact?`<tr class="mixed-heading"><td colspan="8" style="height:14px!important;font:900 8px Arial!important;line-height:12px!important;background:#ffebf5!important;color:#902160!important;border:1.3px solid #111414!important">BLOQUE ${p.block.group} · ${p.block.linear?"LINEAL · EN ORDEN":"LIBRE · CUALQUIER ORDEN"}</td></tr>`:""}<tr><td style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${escapeHtml(String(p.order))}</td><td class="code" style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${escapeHtml(p.type==="START"?"SALIDA":p.type==="FINISH"?"META":p.id)}</td><td style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.c)}</td><td style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.d)}</td><td style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.e)}</td><td class="fcell" style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.f)}</td><td class="gcell" style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.g)}</td><td style="border:1.3px solid #111414!important;color:#111414!important;background:#fff!important">${renderIofCellSymbol(p.h)}</td></tr>`).join("")}</tbody></table></div></div>
 <div class="footer"><div class="tech">FICHA TÉCNICA:<br>Evento: ${escapeHtml(state.eventId||"")}<br>Plano: ${escapeHtml(pdfLayerMeta.label)}<br>Escala: ${scaleLabel}<br>Equidistancia: ${contourText}<br>Ventana común: ${Math.round(terrainWidthM)} m × ${Math.round(terrainHeightM)} m = ${windowAreaKm2.toFixed(2)} km²<br>Centro UTM: ${escapeHtml(centerUtm)}<br>Recorrido: ${participant} / ${routeId}</div><div class="note">${member?escapeHtml(member.displayName)+"<br>@"+escapeHtml(member.username):"El deporte de orientación es respetuoso con el medio natural, cuida la naturaleza."}</div></div></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"><\/script>
 <script>
