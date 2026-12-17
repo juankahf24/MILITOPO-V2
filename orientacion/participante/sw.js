@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.49";
+const BUILD_ID="2.1.50";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -33,7 +33,7 @@ const APP_SHELL=[
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.47",
   "../css/race-facts.css?v=2.1.47",
-  "./runner-home-v4.js?v=2.1.47","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.50","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -229,9 +229,9 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.49"?[
-    "Plano a escala con trazado violeta y descripción IOF de alto contraste.",
-    "Tarjeta de pinzas con reservas, tabla recortable y plantilla privada para meta."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.50"?[
+    "Norte en el plano, guías de corte y posiciones IOF ordenadas.",
+    "Cancelación desde Activas y copias locales separadas por organizador."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));

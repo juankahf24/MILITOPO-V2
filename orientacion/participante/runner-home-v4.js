@@ -556,14 +556,6 @@ function openRaceDetail(ev){
   const points=Array.isArray(ev.routePoints)?ev.routePoints.filter(id=>id&&(!free||(id!=="START"&&id!=="FINISH"))):[];
   if(free)points.sort();
   els.raceBody.innerHTML=`${modeBadges(ev)}${slotLine(ev.eventId)}<div class="race-detail-status"><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span><strong>${live?"LISTA PARA COMPETIR":"PLAZA CONFIRMADA"}</strong></div><div class="race-detail-grid">${activeRaceDetails(ev)||'<div class="empty-card"><strong>Asignación confirmada</strong><span>La organización completará los datos del recorrido.</span></div>'}</div>${ev.courseFormat==="mixed"?(ev.mixedBlocks||[]).map((b,i)=>`<div class="route-sequence"><small>BLOQUE ${i+1} · ${b.type==="free"?"LIBRE · TODAS OBLIGATORIAS":"LINEAL"}</small><div>${b.controls.map(c=>`<span>${esc(c)}</span>`).join(b.type==="free"?"":" → ")}</div></div>`).join(""):points.length?`<div class="route-sequence"><small>${ev.scoreRules?`SCORE · −${Number(ev.scoreRules.penalty)} pts/min iniciado · Desempate por ${ev.scoreRules.tie==="controls"?"aciertos y tiempo":"tiempo"}`:free?"ORDEN LIBRE · TODAS OBLIGATORIAS":"SECUENCIA DE CONTROLES"}</small><div>${points.map(p=>`<span>${esc(p)}${ev.scoreRules?" · "+Number(ev.scoreRules.points[p])+" pts":""}</span>`).join("")}</div></div>`:""}<div class="race-detail-action">${ev.punchMethod==="classic"?'<div class="waiting">Recoge tu plano y tu tarjeta. La organización anotará tu salida, llegada y perforaciones.'+(ev.courseFormat==="mixed"?" Completa cada bloque antes del siguiente. Las marcas por sí solas no acreditan el orden.":"")+'</div>':live?`<button class="btn primary" type="button" data-modal-enter="${esc(ev.eventId)}">ENTRAR EN LA CARRERA</button>`:`<div class="waiting">El acceso a competición se habilitará cuando la organización ponga la carrera EN DIRECTO.</div>`}</div>`;
-  if(state==="published"&&ev.invitationId){
-    const row=document.createElement("div");
-    row.className="race-detail-action";
-    row.innerHTML=ev.registrationClosed?'<div class="waiting">Inscripciones cerradas. Para comunicar una baja, contacta con la organización.</div>':
-      '<button class="btn secondary" type="button" style="border-color:#c68070;color:#ffc6b4">CANCELAR MI PLAZA</button>';
-    row.querySelector("button")?.addEventListener("click",()=>withdrawEntry(ev,row));
-    els.raceBody.appendChild(row);
-  }
   refreshOwnSlots();
   els.raceModal.classList.add("is-open");els.raceModal.setAttribute("aria-hidden","false");
   els.raceBody.querySelector("[data-modal-enter]")?.addEventListener("click",()=>enterRace(ev.eventId));
@@ -572,6 +564,7 @@ async function withdrawEntry(ev,row){
   if(inviteBusy||!currentUser?.uid||!functions)return;
   const uid=currentUser.uid,button=row.querySelector("button");
   const question=`¿Quieres salir de ${ev.eventName||"esta carrera"}? Liberarás tu plaza ${ev.participantId} y tu asignación ${ev.routeId}. Para volver tendrás que inscribirte de nuevo si quedan plazas.`;
+  row.querySelector("[role=alert]")?.remove();
   inviteBusy=true;button.disabled=true;
   try{
     const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(question,{title:"CANCELAR MI PLAZA",confirmText:"SÍ, SALIR",danger:true}):confirm(question);
@@ -579,7 +572,7 @@ async function withdrawEntry(ev,row){
     const {data}=await httpsCallable(functions,"withdrawOrientationEntry")({eventId:ev.eventId,invitationId:ev.invitationId,participantId:ev.participantId});
     if(currentUser?.uid!==uid)return;
     if(!data?.ok||data.eventId!==ev.eventId)throw Error("Actualiza tus carreras para confirmar la baja.");
-    if(row.isConnected)closeRaceModal();
+    if(els.raceModal?.classList.contains("is-open"))closeRaceModal();
     ownSlots.delete(ev.eventId);
     activeRows=activeRows.filter(r=>r.invitationId!==ev.invitationId);
     renderActiveEvents(activeRows);renderDashboard();
@@ -606,11 +599,18 @@ function renderActiveEvents(events){
     const state=String(ev.status||"").toLowerCase(),live=state==="live";
     const assignment=[ev.participantId,ev.routeId].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
     const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2)} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
+    const withdrawal=state!=="published"||!ev.invitationId?"":ev.registrationClosed?
+      '<div class="waiting">Inscripciones cerradas. Para comunicar una baja, contacta con la organización.</div>':
+      `<div class="mt-withdraw"><button class="btn" type="button" data-withdraw-id="${esc(ev.eventId)}" aria-label="Cancelar mi plaza en ${esc(ev.eventName||"esta carrera")}">CANCELAR MI PLAZA</button></div>`;
     const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}">VER DETALLES</button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}">ENTRAR</button>`:""}</div>`;
-    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}${modeBadges(ev)}<span class="event-date">${live?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}</article>`;
+    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}${modeBadges(ev)}<span class="event-date">${live?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}${withdrawal}</article>`;
   }).join("");
   refreshOwnSlots();
   list.querySelectorAll("[data-enter-event]").forEach(btn=>btn.addEventListener("click",()=>enterRace(btn.dataset.enterEvent)));
+  list.querySelectorAll("[data-withdraw-id]").forEach(btn=>btn.addEventListener("click",()=>{
+    const ev=events.find(item=>String(item.eventId)===btn.dataset.withdrawId);
+    if(ev&&!ev.registrationClosed&&ev.invitationId)void withdrawEntry(ev,btn.parentElement);
+  }));
   list.querySelectorAll("[data-active-detail]").forEach(btn=>btn.addEventListener("click",()=>{const ev=events.find(row=>String(row.eventId)===String(btn.dataset.activeDetail));if(ev)openRaceDetail(ev);}));
 }
 

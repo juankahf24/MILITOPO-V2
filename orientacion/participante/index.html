@@ -320,7 +320,14 @@ body.runner-organizing {overflow:hidden}
  }
 }
 </style>
-</head>
+<style>
+.event .mt-withdraw{width:100%;grid-column:1/-1;margin-top:8px}
+.event .mt-withdraw button.btn{display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;border:1.5px solid #ef766f!important;background:linear-gradient(110deg,#3b1718,#251417)!important;color:#ff9991!important;font-weight:800;letter-spacing:.045em;border-radius:14px;box-shadow:none;transition:transform .15s,background .2s}
+.event .mt-withdraw button.btn:active{transform:scale(.975);background:#632426!important}
+.event .mt-withdraw button:focus-visible{outline:2px solid #ffd1ce;outline-offset:3px}
+.event .mt-withdraw button:disabled{opacity:.62}
+.mt-withdraw [role=alert]{color:#ffb6ae;margin:8px 0}
+</style></head>
 <body>
 <script>window.MILITOPO_TRANSITION?.bootEntry("runner");</script>
 <main class="runner-home">
@@ -493,8 +500,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.47"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.50"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.48" data-release="2.1.49" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.48" data-release="2.1.50" data-sw="./sw.js"></script>
 </body>
 </html>
