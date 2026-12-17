@@ -1,5 +1,5 @@
 /* MILITOPO V2 · R8D · centro de eventos del Organizador.
-   El espacio de organización muestra solo carreras propias en ambos roles.
+   El organizador ve sus carreras y el súper administrador puede consultar todas.
    R8D añade búsqueda incremental por subcadena y retorno integrado a Administración.
    Mantiene la recuperación C3 y nunca borra eventos físicamente. */
 import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
@@ -446,12 +446,12 @@ async function loadEventList() {
   const { firestore } = await services();
   assertRecoveryContext(context);
   const eventsRef = collection(firestore, "events");
-  const snap = await getDocs(query(eventsRef, where("ownerUid", "==", uid)));
+  const snap = await getDocs(isSuperAdmin()?eventsRef:query(eventsRef, where("ownerUid", "==", uid)));
   assertRecoveryContext(context);
   const rows = [];
   snap.forEach(docSnap => {
     const data = docSnap.data() || {};
-    if (data.ownerUid !== uid || (data.eventId && data.eventId !== docSnap.id)) return;
+    if (!data.ownerUid || (!isSuperAdmin() && data.ownerUid !== uid) || (data.eventId && data.eventId !== docSnap.id)) return;
     if (String(data.kind || "orientation") !== "orientation") return;
     rows.push(normalizeHeader(docSnap.id, data));
   });
@@ -715,6 +715,138 @@ async function openCloudPicker(resetFilter = true, options = {}) {
 }
 // F2.43: una recuperación/copia usa una revisión comprobada del servidor.
 const recoveryProofs = new WeakMap();
+// Catálogo estático. Solo se transporta el diseño que se puede hacer público.
+// Se normaliza tanto al exportar como al leer, sin importar objetos de cuenta.
+function publicDesign(packet,title){
+  const check=(ok,message="Revisa los controles y recorridos antes de compartir el diseño.")=>{if(!ok)throw Error(message)};
+  const h=packet.header, xy=p=>{
+    check(Number.isFinite(p?.lat)&&Math.abs(p.lat)<=85.05113&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180);
+    return {lat:p.lat,lon:p.lon};
+  };
+  check(typeof title==="string"&&title.trim()&&title.length<=80,"Escribe un nombre público de hasta 80 caracteres.");
+  check(h.status!=="live","No se puede compartir una carrera en directo.");
+  check(["linear","free","score","mixed"].includes(h.courseFormat)&&["mobile","classic"].includes(h.punchMethod));
+  const layer=h.mapSelection?.layer||"pnoa";
+  check(["mapant","ign","pnoa"].includes(layer),"Este plano depende de un archivo local. Selecciona una capa compartible en una copia antes de exportar.");
+  const checkpoints=packet.checkpoints.map(p=>{
+    const id=p.checkpointId;
+    check(typeof id==="string"&&/^(START|FINISH|B\d{2})$/.test(id));
+    const utm=String(p.utm||"").trim().toUpperCase().replace(/\s+/g," ");
+    check(/^([1-9]|[1-5][0-9]|60)[C-HJ-NP-X] \d{6} \d{7}$/.test(utm),"Revisa las coordenadas UTM de "+id+".");
+    const iof={complete:p.iof?.complete===true};
+    for(const k of ["c","d","e","f","g","h","combo"]){
+      const code=p.iof?.[k]||"";
+      check(typeof code==="string"&&/^[a-zA-Z0-9_:.,-]{0,80}$/.test(code),"Revisa la descripción IOF de "+id+".");
+      iof[k]=code;
+    }
+    return {checkpointId:id,utm,type:id==="START"?"SALIDA":id==="FINISH"?"LLEGADA":"BALIZA",...xy(p),elevationM:finiteOrNull(p.elevationM),iof};
+  });
+  const ids=new Set(checkpoints.map(p=>p.checkpointId)),controlCount=ids.size-2;
+  check(ids.size===checkpoints.length&&ids.has("START")&&ids.has("FINISH")&&controlCount===h.controlCount&&controlCount>=1&&controlCount<=80);
+  const routes=new Set(),mixedCourses=[],premiumItineraries={};
+  const courses=packet.courses.map(c=>{
+    const id=c.routeId,a=c.points;
+    check(typeof id==="string"&&/^R\d{2}$/.test(id)&&!routes.has(id)&&Array.isArray(a)&&a.length>2&&a[0]==="START"&&a.at(-1)==="FINISH"&&a.every(k=>ids.has(k))&&new Set(a).size===a.length);
+    routes.add(id);
+    if(h.courseFormat==="mixed"){
+      const row=h.mixedCourses?.find(r=>r.id===id);
+      check(Array.isArray(row?.blocks)&&row.blocks.length>=2);
+      const blocks=row.blocks.map(b=>{
+        check(["linear","free"].includes(b.type)&&Array.isArray(b.controls)&&b.controls.length);
+        return {type:b.type,controls:b.controls.slice()};
+      });
+      check(JSON.stringify(blocks.flatMap(b=>b.controls))===JSON.stringify(a.slice(1,-1)),"Los bloques de "+id+" no coinciden con el recorrido.");
+      mixedCourses.push({id,blocks});
+    }
+    const it=h.premiumItineraries?.[id];
+    if(it?.saved){
+      check(Array.isArray(it.points)&&it.points.length<=5000);
+      premiumItineraries[id]={saved:true,points:it.points.map(p=>({...xy(p),anchorId:ids.has(p.anchorId)?p.anchorId:null})),
+        direct:finiteOrNull(it.direct),real:finiteOrNull(it.real),diff:finiteOrNull(it.diff)};
+    }
+    const metrics={};
+    for(const k of ["distanceKm","longestKm","positiveM","negativeM"])metrics[k]=finiteOrNull(c.metrics?.[k]);
+    return {courseId:id,routeId:id,routeDesignIndex:Math.max(0,Math.trunc(Number(c.routeDesignIndex)||0)),points:a.slice(),metrics};
+  });
+  check(courses.length>0&&courses.length<=30&&courses.every(c=>c.points.length===courses[0].points.length));
+  for(let n=1;n<=courses.length;n++)check(routes.has("R"+String(n).padStart(2,"0")));
+  let scoreRules=null,planMask=null;
+  if(h.courseFormat==="score"){
+    const r=h.scoreRules;
+    check(Number.isInteger(r?.minutes)&&r.minutes>=1&&r.minutes<=1440&&Number.isInteger(r.penalty)&&r.penalty>=0&&r.penalty<=9999);
+    const points={};
+    for(const k of ids)if(k.startsWith("B")){
+      const value=r.points?.[k];check(Number.isInteger(value)&&value>=1&&value<=9999);points[k]=value;
+    }
+    scoreRules={minutes:r.minutes,penalty:r.penalty,tie:r.tie==="controls"?"controls":"time",points};
+  }
+  if(h.planMask){
+    const mask=globalThis.MilitopoPlanMask.normalize(h.planMask);
+    if(mask)planMask={version:1,hidden:mask.hidden,shapes:mask.shapes.map(s=>({type:s.type,width:s.width,reveal:s.reveal,points:s.points.map(p=>({lat:p.lat,lng:p.lng}))}))};
+  }
+  const ctr=h.mapSelection?.workCenter||checkpoints.find(p=>p.checkpointId==="START");
+  const controlsPerRoute=courses[0].points.length-2;
+  return {header:{eventName:title.trim(),courseFormat:h.courseFormat,punchMethod:h.punchMethod,raceType:h.raceType==="competition"?"competition":"training",
+    participantCount:Math.min(100,Math.max(courses.length,Math.trunc(Number(h.participantCount)||10))),controlCount,controlsPerRoute,
+    maxUniqueRoutes:courses.length,premiumRouteCount:courses.length,premiumControlsPerRoute:controlsPerRoute,
+    maxControlReuse:Math.min(100,Math.max(1,Math.trunc(Number(h.maxControlReuse)||6))),
+    planScale:h.planScale===7500?7500:10000,printMarginMm:Math.max(5,Math.min(15,Number(h.printMarginMm)||5)),
+    planEquidistanceM:Math.max(.5,Number(h.planEquidistanceM)||5),pdfPlanCenterManual:h.pdfPlanCenterManual?xy(h.pdfPlanCenterManual):null,
+    mapSelection:{layer,workCenter:{...xy(ctr),zoom:Math.min(25,Math.max(5,Number(ctr.zoom)||13))}},
+    mixedCourses,scoreRules,planMask,premiumItineraries},checkpoints,courses};
+}
+async function readDesigns(){
+  const context=recoveryContext();
+  assertRecoveryContext(context);
+  const url=new URL("../../../orientacion/recorridos.json",import.meta.url);
+  url.searchParams.set("rev",String(Date.now()));
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok)throw Error("No se pudo leer recorridos.json. Comprueba los archivos y la conexión.");
+  const data=await response.json();
+  assertRecoveryContext(context);
+  if(data?.version!==1||!Array.isArray(data.designs))throw Error("Catálogo no compatible. Conserva el archivo publicado.");
+  return data.designs.map(d=>publicDesign(d,d.header.eventName));
+}
+async function prepareDesignFile(id,title){
+  const context=recoveryContext();
+  if(!isSuperAdmin())throw Error("Solo el súper administrador puede preparar el catálogo.");
+  const packet=await fetchCloudEvent(id);
+  assertRecoveryContext(context);
+  const design=publicDesign(packet,title);
+  const designs=await readDesigns();
+  assertRecoveryContext(context);
+  const index=designs.findIndex(d=>d.header.eventName.localeCompare(design.header.eventName,"es",{sensitivity:"base"})===0);
+  if(index<0)designs.push(design);else designs[index]=design;
+  return {replaces:index>=0,contents:JSON.stringify({version:1,designs},null,2)+"\n"};
+}
+// Solo se aceptan diseños de la URL fija. El origen privado sigue comprobándose
+// en ambas transacciones para todas las copias ordinarias de Firestore.
+async function useDesign(selected){
+  if(state.busy||state.confirming||!canManage())return false;
+  const context=recoveryContext(),previous=String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||"");
+  state.busy=true;
+  try{
+    const designs=await readDesigns();
+    assertRecoveryContext(context);
+    const d=designs.find(row=>recoveryJson(row)===recoveryJson(selected));
+    if(!d)throw Error("El catálogo ha cambiado. Ábrelo de nuevo.");
+    const sourceEventId="CAT_"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(recoveryJson(d))))).map(b=>b.toString(16).padStart(2,"0")).join("");
+    assertRecoveryContext(context);
+    if(previous!==String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||""))throw Error("La carrera abierta ha cambiado.");
+    const packet={header:normalizeHeader(sourceEventId,{...d.header,ownerUid:state.auth.uid}),
+      checkpoints:d.checkpoints.map(p=>normalizeCheckpoint(p.checkpointId,p)),courses:d.courses.map(c=>normalizeCourse(c.routeId,c))};
+    recoveryProofs.set(packet,{context,packet:recoveryJson(packet),header:recoveryJson(d),documents:new Map(),catalog:true});
+    const copy=await createIndependentRaceCopy(packet);
+    assertRecoveryContext(context);
+    if(previous!==String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||""))throw Error("La copia está en Mis carreras. La selección actual ha cambiado.");
+    globalThis.dispatchEvent(new CustomEvent("militopo:v2-cloud-event-loaded",{detail:{
+      ...packet,header:{...packet.header,...copy.designMeta,eventId:copy.eventId,eventName:copy.eventName,status:"draft"},
+      requestId:crypto.randomUUID(),sourceEventId:"catalog",reuseAsNew:true
+    }}));
+    return true;
+  }finally{state.busy=false}
+}
+
 function recoveryJson(value) {
   const stable = v => Array.isArray(v) ? v.map(stable) : v && typeof v === "object"
     ? Object.fromEntries(Object.keys(v).sort().map(k => [k, stable(v[k])])) : v;
@@ -736,7 +868,7 @@ async function verifyRecoverySource(tx, firestore, proof, forCopy = false) {
   const ref = doc(firestore, "events", proof.eventId);
   const header = await tx.get(ref);
   if (!header.exists() || recoveryJson(header.data()) !== proof.header) throw new Error("La carrera cambió mientras se preparaba. Vuelve a cargarla antes de continuar.");
-  if (header.data().ownerUid !== state.auth.uid) throw new Error("La carrera pertenece a otra cuenta.");
+  if (!header.data().ownerUid || (!isSuperAdmin() && header.data().ownerUid !== state.auth.uid)) throw new Error("La carrera pertenece a otra cuenta.");
   if (forCopy && String(header.data().status).toLowerCase() === "live") throw new Error("No se puede copiar una carrera EN DIRECTO.");
   if(proof.punchKey!==undefined){
     const snap=await tx.get(doc(ref,"private","classicPunches"));
@@ -761,7 +893,7 @@ async function fetchCloudEvent(eventId) {
   if (!eventSnap.exists()) throw new Error("El evento ya no existe en Firestore.");
   if (eventSnap.data().eventId && eventSnap.data().eventId !== eventId) throw new Error("La identificación de la carrera es inconsistente.");
   const header = normalizeHeader(eventSnap.id, eventSnap.data() || {});
-  if (String(header.ownerUid || "") !== String(state.auth?.uid || "")) {
+  if (!header.ownerUid || (!isSuperAdmin() && header.ownerUid !== state.auth.uid)) {
     throw new Error("Este evento no pertenece a la cuenta actual.");
   }
   const [checkpointSnap, courseSnap] = await Promise.all([
@@ -878,7 +1010,8 @@ async function createIndependentRaceCopy(packet) {
   };
   // La creacion es exclusiva. Un ID existente jamas se sobrescribe.
   await runTransaction(firestore,async tx=>{
-    await verifyRecoverySource(tx, firestore, proof, true);
+    if(!proof.catalog)await verifyRecoverySource(tx, firestore, proof, true);
+    else assertRecoveryContext(proof.context);
     const previous = await tx.get(ref);
     assertRecoveryContext(proof.context);
     if(previous.exists()){
@@ -897,7 +1030,8 @@ async function createIndependentRaceCopy(packet) {
     if (!copyTargetMatches(target.data(),targetPayload)) throw new Error("El borrador de destino cambió antes de completar la copia.");
     const targetVersion = recoveryJson(target.data());
     await runTransaction(firestore, async batch => {
-    await verifyRecoverySource(batch, firestore, proof, true);
+    if(!proof.catalog)await verifyRecoverySource(batch, firestore, proof, true);
+    else assertRecoveryContext(proof.context);
     const freshTarget = await batch.get(ref);
     if (!freshTarget.exists() || recoveryJson(freshTarget.data()) !== targetVersion ||
         freshTarget.data().ownerUid !== ownerUid || freshTarget.data().status !== "draft" || !copyTargetMatches(freshTarget.data(),targetPayload)) throw new Error("El borrador de destino cambió; no se sobrescribe.");
@@ -946,7 +1080,7 @@ async function createIndependentRaceCopy(packet) {
 async function recoverEvent(eventId, options = {}) {
   if (state.busy || state.confirming) return;
   const row = state.events.find(item => item.eventId === eventId);
-  if (!row || !canManage() || row.ownerUid !== state.auth.uid) return;
+  if (!row || !canManage() || !row.ownerUid || (!isSuperAdmin() && row.ownerUid !== state.auth.uid)) return;
   const openResults = options?.openResults === true;
   const reuse = options?.reuse === true;
   state.openResultsAfterRecover = openResults ? eventId : "";
@@ -1000,7 +1134,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
       detail: {
         ...packet, requestId,
         ...(copy ? {
-          header:{...packet.header,eventId:copy.eventId,eventName:copy.eventName,status:"draft",...copy.designMeta},
+          header:{...packet.header,ownerUid:state.auth.uid,eventId:copy.eventId,eventName:copy.eventName,status:"draft",...copy.designMeta},
           reuseAsNew:true,sourceEventId:eventId
         } : {})
       }
@@ -1066,6 +1200,7 @@ function onApplied(event) {
 }
 
 globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
+  readDesigns, prepareDesignFile, useDesign,
   recoverDirect: async (eventId, options = {}) => {
     if (!canManage()) return false;
     if (!state.events.some(row => row.eventId === String(eventId))) await loadEventList();
