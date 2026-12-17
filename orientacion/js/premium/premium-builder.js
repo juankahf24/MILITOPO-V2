@@ -38,8 +38,36 @@ function newDraftStorageKey(){return DRAFT_KEY+":"+encodeURIComponent(currentDra
 function draftStorageKey(){return state.mode==="resume"&&state.eventId?EVENT_DRAFT_PREFIX+state.eventId:newDraftStorageKey()}
 function currentDraftOwner(){return String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"")}
 function draftBelongsToCurrent(raw){return Boolean(raw&&typeof raw==="object"&&!Array.isArray(raw)&&(!raw._localOwnerUid||raw._localOwnerUid===currentDraftOwner()))}
-function draftSaveStatus(message,error=false){
+// Posiciones locales, independientes del marco del PDF y de las coordenadas del diseño.
+let viewports=Object.create(null);
+function mapView(map,kind){
+  const draft=state.draft,owner=state.draftOwnerUid,key=kind+(kind==="route"||kind==="itinerary"?":"+state.selectedRouteId:"");
+  const layer=draft.mapLayer==="custom"?"custom:"+String(draft.customMapId||""):draft.mapLayer;
+  const pos=viewports[key];
+  const restore=pos&&pos.layer===layer&&Number.isFinite(pos.lat)&&Math.abs(pos.lat)<=85&&
+    Number.isFinite(pos.lng)&&Math.abs(pos.lng)<=180&&Number.isFinite(pos.zoom)&&pos.zoom>=1&&pos.zoom<=25;
+  if(restore)map.setView([pos.lat,pos.lng],pos.zoom,{animate:false});
+  const remember=()=>{
+    if(!state.opened||draft!==state.draft||owner!==currentDraftOwner()||state[kind+"Map"]!==map)return;
+    const c=map.getCenter(),zoom=map.getZoom();
+    if(Number.isFinite(c.lat)&&Number.isFinite(c.lng)&&Number.isFinite(zoom))viewports[key]={lat:c.lat,lng:c.lng,zoom,layer};
+  };
+  map.on("moveend",remember);
+  return Boolean(restore);
+}
+function partialEdits(d){
+  return Boolean(d.pendingRouteEditor||d.pendingItineraryEditor||Object.keys(d.pendingRouteEditors||{}).length||
+    Object.keys(d.pendingItineraryEditors||{}).length||(d.courseFormat==="mixed"&&Object.entries(d.mixedEdits||{}).some(([id,e])=>
+      JSON.stringify(e.blocks)!==JSON.stringify(d.mixedCourses?.[id])&&(d.mixedCourses?.[id]||e.blocks?.some(b=>b.controls.length)))));
+}
+function saveIndicator(message,tone){
+  const n=state.root?.querySelector?.("[data-save-indicator]");
+  if(n){n.textContent=message;n.dataset.tone=tone}
+}
+function draftSaveStatus(message,error=false,tone="local"){
   state.localSaveMessage=message;state.localSaveError=error;
+  state.saveTone=error?"error":tone;
+  saveIndicator(message,state.saveTone);
   const node=state.root?.querySelector?.("[data-mpb-local-save]");
   if(node){node.textContent=message;node.classList.toggle("mpb-save-error",error);node.setAttribute("role",error?"alert":"status")}
 }
@@ -61,10 +89,11 @@ function saveDraft(){
       if(!draftBelongsToCurrent(parsed))throw new Error("Hay un borrador de otra cuenta en este dispositivo")}
     state.draft._localOwnerUid=uid;
     // Posición local del asistente. Nunca se envía en la ficha de la carrera.
-    const _builderPosition={step:state.step,phase:state.controlsPhase,control:state.selectedControlId,route:state.selectedRouteId};
+    const _builderPosition={views:viewports,step:state.step,phase:state.controlsPhase,control:state.selectedControlId,route:state.selectedRouteId};
     const serialized=JSON.stringify({...state.draft,_builderPosition});
     if(serialized!==previous)localStorage.setItem(key,serialized);
-    draftSaveStatus(navigator.onLine?"Borrador guardado en este dispositivo":"Sin conexión · borrador guardado en este dispositivo");
+    if(serialized!==previous||!state.localSaveMessage||state.localSaveError||!navigator.onLine)
+      draftSaveStatus(!navigator.onLine?"Sin conexión · guardado solo aquí":state.eventId?"Guardado aquí · pendiente de sincronizar":"Borrador en este dispositivo",false,state.eventId||!navigator.onLine?"pending":"local");
     return true;
   }catch(error){console.warn("[MILITOPO Premium Builder] almacenamiento local",error);draftSaveStatus("No se pudo guardar aquí. Mantén esta pantalla abierta y revisa el almacenamiento o la cuenta.",true);return false}
 }
@@ -310,6 +339,11 @@ function savedPosition(){
 }
 function restorePosition(requested){
   const pos=savedPosition();
+  viewports=Object.create(null);
+  if(pos?.views&&typeof pos.views==="object")for(const [key,value] of Object.entries(pos.views)){
+    if(/^(plan|location|control|(?:route|itinerary):R[0-9]{2})$/.test(key))viewports[key]=value;
+  }
+  state.localSaveMessage="";state.localSaveError=false;state.saveTone="local";
   const explicit=Number.isInteger(requested)&&requested>=0&&requested<steps.length;
   state.step=explicit?requested:(pos?.step??(state.mode==="resume"?suggestedResumeStep():0));
   const snap=snapshot(),points=controlOrder(snap);
@@ -469,7 +503,7 @@ function footer(){
 }
 
 function field(id,label,type="text",value="",extra=""){return `<label class="mpb-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`}
-function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b></div><h2>${title}</h2><p>${copy}</p></div>`}
+function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span><h2>${title}</h2><p>${copy}</p></div>`}
 
 function renderType(){return `<section class="mpb-step">${stepHead(1,"Competición","Configuración del recorrido y de la tarjeta del corredor.","MODALIDAD")}
   <label class="mpb-field"><span>ORDEN DE LAS BALIZAS</span>
@@ -479,7 +513,7 @@ function renderType(){return `<section class="mpb-step">${stepHead(1,"Competici�
       <option value="score" ${scoreMode()?"selected":""}>Score · por puntos</option>
       <option value="mixed" ${mixedMode()?"selected":""}>Mixta · por bloques</option>
     </select>
-    <small>${mixedMode()?"Combina tramos lineales y libres en cada recorrido. Todas las balizas son obligatorias. Con pinzas se comprueban las marcas. Para acreditar el orden entre bloques necesitas un control de paso adicional.":scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura el tiempo en el paso 4 y los puntos en el 6.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Visita las balizas en el orden asignado."}</small>
+    <small>${mixedMode()?"Combina tramos lineales y libres en cada recorrido. Todas las balizas son obligatorias. Con pinzas se comprueban las marcas. Para acreditar el orden entre bloques necesitas un control de paso adicional.":scoreMode()?"Visita las balizas que elijas de tu recorrido y valida la meta. Configura tiempo y descuento por minuto iniciado en el paso 4 y puntos en el 6. Gana la mayor puntuación neta.":freeOrder()?"Visita todas las balizas asignadas en cualquier orden y después valida la llegada. Cada baliza cuenta una sola vez.":"Sigue el orden asignado desde la salida hasta la meta. Con pinzas se revisan las marcas, sin acreditar el orden de paso."}</small>
   </label>
   <label class="mpb-field"><span>MÉTODO DE FICHAJE</span><select id="mpbPunchMethod" ${printEditable()?"":"disabled"}><option value="mobile">Móvil · GPS o QR</option><option value="classic" ${state.draft.punchMethod==="classic"?"selected":""}>Clásico · pinzas y tarjeta</option></select><small>Con móvil, el GPS registra la proximidad y el QR sirve de respaldo. Con pinzas, el corredor perfora una tarjeta en cada baliza. Tras publicar, invita a los corredores y cierra las inscripciones. El paquete del organizador incluirá sus tarjetas. En Control de meta podrás registrar las horas y corregir las tarjetas impresas.</small></label>${state.mode==="create"&&hasRecoverableDraft()?`<button type="button" class="mpb-restore-local" data-mpb-restore-local>RECUPERAR BORRADOR LOCAL GUARDADO</button>`:""}</section>`}
 function renderData(){return `<section class="mpb-step">${stepHead(2,"Dale identidad a la carrera","Nombre, descripción y capacidad prevista. Esta información acompañará al evento durante todo su ciclo.")}
@@ -890,7 +924,7 @@ function renderItinerary(){
 function printPreflight(){const g=printGeometry(),ok=Boolean(state.draft.pdfPlanCenterManual),warning=pdfWarning(pdfCoverage(controlOrder(),g));return {label:warning?"Aviso · encuadre PDF":"Impresión del plano",ok,detail:warning||(ok&&g?`Encuadre guardado · 1:${g.planScale.toLocaleString("es-ES")} · A4 horizontal`:"Guarda el encuadre en el paso 3."),step:2};}
 function preflightItems(){const s=snapshot(),pinProblem=state.draft.punchMethod==="classic"?punchIssue((s?.controls||[]).map(p=>p.id),state.draft.classicPunches):"",io=iofSummary(),routeCount=routeTargetCount(),pointError=pointDesignProblem(s),routeErrors=Array.from({length:routeCount},(_,i)=>routeDesignProblem(routeId(i+1),s)),itineraryErrors=freeOrder()?[]:Array.from({length:routeCount},(_,i)=>itineraryDesignProblem(routeId(i+1),s)),routeDone=routeErrors.filter(x=>!x).length,itDone=itineraryErrors.filter((x,i)=>!x&&!routeErrors[i]).length,a=new Date(state.draft.startAt),b=new Date(state.draft.endAt);return [
   {label:"Datos de carrera",ok:String(state.draft.name||"").trim().length>=3,detail:[state.draft.name||"Nombre pendiente",formatLabel(state.draft),punchLabel(state.draft)].join(" · "),step:1},
-  {label:"Plano y zona",ok:["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer)&&validWorkCenter(),detail:`${mapLabel(state.draft.mapLayer)} · zona ${validWorkCenter()?"fijada":"pendiente"}`,step:2},
+  {label:"Plano y zona",ok:["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer)&&state.draft.mapAreaConfirmed&&validWorkCenter()&&(state.draft.mapLayer!=="custom"||Boolean(activeCustomMap())),detail:`${mapLabel(state.draft.mapLayer)} · zona ${validWorkCenter()?"fijada":"pendiente"}`,step:2},
   printPreflight(),
   ...(scoreMode()?[{label:"Score",ok:!scoreProblem(3)&&!scoreProblem(5),step:scoreProblem(3)?3:5,detail:scoreProblem(3)||scoreProblem(5)||`${scoreConfig().minutes} min · −${scoreConfig().penalty} pts/min · ${scoreConfig().tie==="time"?"menor tiempo":"aciertos y tiempo"}`}]:[]),
   {label:"Horario",ok:!Number.isNaN(a.getTime())&&!Number.isNaN(b.getTime())&&b>a,detail:`${fmtDate(state.draft.startAt)} → ${fmtDate(state.draft.endAt)}`,step:3},
@@ -934,7 +968,7 @@ function renderReview(){
 function render(){
   if(state.step!==5)acceptedCoverage="";
   if(state.step!==2)state.printAdjust=false;
-  destroyMaps();draftSaveStatus(state.localSaveMessage||"Los cambios se guardan en este dispositivo",Boolean(state.localSaveError));const title=$("[data-mpb-title]",ensure());if(title)title.textContent=state.eventId?"PREPARAR CARRERA":"NUEVA CARRERA";progress();
+  destroyMaps();draftSaveStatus(state.localSaveMessage||(state.draft._localOwnerUid?"Borrador recuperado en este dispositivo":state.eventId?"Diseño abierto":"Guardado local al editar"),Boolean(state.localSaveError),state.saveTone);const title=$("[data-mpb-title]",ensure());if(title)title.textContent=state.eventId?"PREPARAR CARRERA":"NUEVA CARRERA";progress();
   const body=$("[data-mpb-body]",ensure());body.innerHTML=[renderType,renderData,renderPlan,renderSchedule,renderLocation,renderControls,renderRoutesStep,renderItinerary,renderReview][state.step]();footer();body.scrollTop=0;
   if(mixedMode()&&state.step===6)bindMixed(body);
   if(state.step===2)laterInView(initPlanMap,40);if(state.step===5&&state.controlsPhase==="placement")laterInView(initControlsMap,40);if(state.step===6)laterInView(initRoutesMap,40);if(state.step===7&&!freeOrder())laterInView(initItineraryMap,40);
@@ -999,6 +1033,11 @@ function missingTarget(step,category=""){
   const d=state.draft;
   if(step===1)return "#mpbName";
   if(step===2){
+    if(category==="Plano y zona"){
+      if(!["mapant","ign","pnoa","custom"].includes(d.mapLayer))return "[data-mpb-layer]";
+      if(d.mapLayer==="custom"&&!activeCustomMap())return "#mpbCustomMapLibrary";
+      return "#mpbPlanMap";
+    }
     if(mixedMode()&&Number(d.controlCount)<2)return "#mpbTotalControls";
     if(printEditable()&&(state.printAdjust||!d.pdfPlanCenterManual))return "[data-mpb-print-adjust]";
     if(!["mapant","ign","pnoa","custom"].includes(d.mapLayer))return "[data-mpb-layer]";
@@ -1041,19 +1080,23 @@ function missingTarget(step,category=""){
 }
 function guideMissing(step,reason,category=""){
   if(step>=6&&pointDesignProblem()){step=5;reason=pointDesignProblem();category=""}
-  if(step===7&&!routesComplete()){step=6;reason=validateStep(6);category=""}
+  if(step===7&&(freeOrder()||!routesComplete())){step=6;reason=validateStep(6);category=""}
   if(step===5&&mixedMode()&&Number(state.draft.controlCount)<2){step=2;reason=validateStep(2);category=""}
+  if(step===5&&["Pinzas asignadas","Score"].includes(category))state.controlsPhase="placement";
   if(step===5&&category==="Descripciones IOF"){
     const missing=controlsPlacementMessage();
     reason=missing||`Completa y guarda la descripción IOF de ${iofSummary().pending[0]||"la baliza seleccionada"}.`;
   }
+  if(step===2&&category==="Plano y zona")reason=state.draft.mapLayer==="custom"&&!activeCustomMap()?"Carga tu plano para continuar.":"Revisa el plano y fija la zona de trabajo tocando el mapa.";
   if(step===3&&category==="Horario")reason="Completa el inicio y el final previsto. El final debe ser posterior al inicio.";
   if(step===5&&category==="Controles")reason=controlsPlacementMessage()||reason;
+  if(step>=5&&!state.eventId){step=4;reason="Confirma el punto de encuentro y pulsa Continuar para crear el borrador.";category=""}
   const selector=missingTarget(step,category);
   state.blockerMessage="";
   const redraw=state.step!==step||step>=5;
   state.step=step;
   if(redraw)render();else footer();
+  saveDraft();
   const body=$("[data-mpb-body]",state.root);
   const target=$(selector,body)||$(".mpb-step",body);
   if(!target){notify(reason);return}
@@ -1100,7 +1143,7 @@ async function jump(n,category=""){
     const item=preflightItems().find(item=>item.step===n&&item.label===category&&!item.ok);
     const reason=validateStep(n);
     if(reason||item){
-      const specific=["Score","Pinzas asignadas","Descripciones IOF"].includes(category);
+      const specific=["Score","Pinzas asignadas","Descripciones IOF","Recorridos","Itinerarios reales"].includes(category);
       guideMissing(n,specific&&item?item.detail:reason||item.detail,category);return;
     }
   }
@@ -1120,7 +1163,7 @@ function createMapantPreview(options={}){return globalThis.MILITOPO_MAPANT.creat
 function createIgnPreview(kind){const aerial=kind==="pnoa",maxZoom=25,nativeMax=aerial?19:17,minSourceZoom=5,template=aerial?"https://tms-pnoa-ma.idee.es/1.0.0/pnoa-ma/{z}/{x}/{-y}.jpeg":"https://tms-mapa-raster.ign.es/1.0.0/mapa-raster/{z}/{x}/{-y}.jpeg",attribution=aerial?"© PNOA Máxima Actualidad · IGN":"© Instituto Geográfico Nacional";const Persistent=L.GridLayer.extend({initialize(opts={}){L.GridLayer.prototype.initialize.call(this,opts);this._cache=new Map()},_url(z,x,y){const n=2**z,wx=((x%n)+n)%n,ty=n-1-y;return template.replace("{z}",z).replace("{x}",wx).replace("{-y}",ty)},_load(url){if(this._cache.has(url))return this._cache.get(url);const p=new Promise((resolve,reject)=>{const i=new Image();i.decoding="async";i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("tile"));i.src=url});this._cache.set(url,p);if(this._cache.size>96){const k=this._cache.keys().next().value;if(k)this._cache.delete(k)}p.catch(()=>{if(this._cache.get(url)===p)this._cache.delete(url)});return p},createTile(coords,done){const size=this.getTileSize(),c=document.createElement("canvas");c.width=size.x;c.height=size.y;const ctx=c.getContext("2d",{alpha:false});ctx.fillStyle=aerial?"#c9c9c1":"#e9e5d8";ctx.fillRect(0,0,size.x,size.y);const requested=coords.z;const draw=async source=>{const z=Math.max(minSourceZoom,Math.min(source,nativeMax,requested)),scale=2**(requested-z),px=Math.floor(coords.x/scale),py=Math.floor(coords.y/scale),n=2**z;if(py<0||py>=n){done(null,c);return}try{const img=await this._load(this._url(z,px,py)),ox=((coords.x%scale)+scale)%scale,oy=((coords.y%scale)+scale)%scale,sw=img.naturalWidth/scale,sh=img.naturalHeight/scale;ctx.imageSmoothingEnabled=true;try{ctx.imageSmoothingQuality="high"}catch(_){ }ctx.drawImage(img,ox*sw,oy*sh,sw,sh,0,0,size.x,size.y);done(null,c)}catch(_){if(z>minSourceZoom){draw(z-1);return}done(null,c)}};draw(Math.min(requested,nativeMax));return c}});return new Persistent({attribution,maxNativeZoom:nativeMax,minZoom:0,maxZoom,tileSize:256,keepBuffer:aerial?8:6,updateWhenIdle:false,updateWhenZooming:true})}
 function previewLayer(mapantOptions){if(state.draft.mapLayer==="mapant")return createMapantPreview(mapantOptions);if(state.draft.mapLayer==="ign")return createIgnPreview("ign");if(state.draft.mapLayer==="pnoa")return createIgnPreview("pnoa");const custom=activeCustomMap();if(state.draft.mapLayer==="custom"&&custom?.url&&custom?.bounds)return L.imageOverlay(custom.url,custom.bounds,{opacity:1,interactive:false});return createMapantPreview(mapantOptions)}
 function setWorkCenter(lat,lon,zoom,confirmed=true){const a=Number(lat),o=Number(lon);if(!Number.isFinite(a)||!Number.isFinite(o))return;state.draft.mapCenterLat=a.toFixed(6);state.draft.mapCenterLon=o.toFixed(6);state.draft.mapZoom=Math.max(4,Math.min(25,Number(zoom)||13));state.draft.mapAreaConfirmed=Boolean(confirmed);saveDraft();if(state.step===2)footer()}
-function initPlanMap(){if(state.step!==2||!state.opened||!globalThis.L)return;const el=$("#mpbPlanMap",state.root);if(!el)return;destroyMaps();let center=[40.4168,-3.7038],zoom=12;const custom=activeCustomMap();if(validWorkCenter()){center=[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)];zoom=Number(state.draft.mapZoom)||13}else if(state.draft.mapLayer==="custom"&&custom?.bounds){const b=L.latLngBounds(custom.bounds);center=[b.getCenter().lat,b.getCenter().lng];zoom=14;setWorkCenter(center[0],center[1],zoom,true)}state.planMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);replacePlanBase();if(state.draft.mapLayer==="custom"&&custom?.bounds){try{state.planMap.fitBounds(custom.bounds,{padding:[18,18],maxZoom:19,animate:false});const c=state.planMap.getCenter();setWorkCenter(c.lat,c.lng,state.planMap.getZoom(),true)}catch(_){}}if(validWorkCenter())state.planMarker=L.circleMarker([Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)],{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);state.planMap.on("click",e=>{if(state.printAdjust)return;setWorkCenter(e.latlng.lat,e.latlng.lng,state.planMap.getZoom(),true);if(state.planMarker)state.planMarker.setLatLng(e.latlng);else state.planMarker=L.circleMarker(e.latlng,{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);renderPrintFrame();const line=$(".mpb-map-actions span",state.root);if(line)line.textContent=`ZONA FIJADA · ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`});state.planMap.on("zoomend",()=>{if(validWorkCenter()){state.draft.mapZoom=state.planMap.getZoom();saveDraft()}});frameInView(()=>{state.planMap?.invalidateSize?.({pan:false});renderPrintFrame();focusPrintMap()})}
+function initPlanMap(){if(state.step!==2||!state.opened||!globalThis.L)return;const el=$("#mpbPlanMap",state.root);if(!el)return;destroyMaps();let center=[40.4168,-3.7038],zoom=12;const custom=activeCustomMap();if(validWorkCenter()){center=[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)];zoom=Number(state.draft.mapZoom)||13}else if(state.draft.mapLayer==="custom"&&custom?.bounds){const b=L.latLngBounds(custom.bounds);center=[b.getCenter().lat,b.getCenter().lng];zoom=14;setWorkCenter(center[0],center[1],zoom,true)}state.planMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);replacePlanBase();if(!mapView(state.planMap,"plan")&&state.draft.mapLayer==="custom"&&custom?.bounds){try{state.planMap.fitBounds(custom.bounds,{padding:[18,18],maxZoom:19,animate:false});const c=state.planMap.getCenter();setWorkCenter(c.lat,c.lng,state.planMap.getZoom(),true)}catch(_){}}if(validWorkCenter())state.planMarker=L.circleMarker([Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)],{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);state.planMap.on("click",e=>{if(state.printAdjust)return;setWorkCenter(e.latlng.lat,e.latlng.lng,state.planMap.getZoom(),true);if(state.planMarker)state.planMarker.setLatLng(e.latlng);else state.planMarker=L.circleMarker(e.latlng,{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);renderPrintFrame();const line=$(".mpb-map-actions span",state.root);if(line)line.textContent=`ZONA FIJADA · ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`});state.planMap.on("zoomend",()=>{if(validWorkCenter()){state.draft.mapZoom=state.planMap.getZoom();saveDraft()}});frameInView(()=>{state.planMap?.invalidateSize?.({pan:false});renderPrintFrame();focusPrintMap()})}
 function renderControlMarkers(){
   const coverage=pdfCoverage();
   updatePdfCoverage(coverage);
@@ -1188,7 +1231,7 @@ function openPrecisionPicker(){
   laterInView(()=>state.precisionMap?.invalidateSize(),90);
 }
 function confirmPrecisionPicker(){const point=state.precisionPoint,zoom=state.precisionMap?.getZoom()||16;if(!point)return;closePrecisionPicker();setMeetingPoint(point.lat,point.lon,{name:"Punto seleccionado en el mapa",zoom});showCenterNotice("PUNTO CONFIRMADO","Ubicación exacta guardada. El paso 6 partirá de este punto.")}
-function initLocationMap(){if(state.step!==4||!state.opened||!globalThis.L)return;const el=$("#mpbLocationPickerMap",state.root);if(!el)return;try{state.locationMap?.remove?.()}catch(_){ }let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?Math.max(12,Number(state.draft.locationZoom)||16):Math.max(12,Number(state.draft.mapZoom)||13);state.locationMap=L.map(el,{zoomControl:true,maxZoom:21,zoomSnap:1,zoomDelta:1,bounceAtZoomLimits:false,tap:true}).setView(center,zoom);state.locationBase=previewLayer();state.locationBase?.addTo?.(state.locationMap);if(validCoords())state.locationMarker=L.marker(center,{interactive:false}).addTo(state.locationMap);state.locationMap.on("click",e=>{if(setMeetingPoint(e.latlng.lat,e.latlng.lng,{zoom:state.locationMap.getZoom()})){notify("Punto de encuentro fijado. Puedes tocar otro punto para moverlo.");footer()}});state.locationMap.on("zoomend",()=>{state.draft.locationZoom=Math.max(4,Math.min(21,Math.round(state.locationMap.getZoom())));saveDraft();updateGooglePreview()});laterInView(()=>state.locationMap?.invalidateSize?.(),80)}
+function initLocationMap(){if(state.step!==4||!state.opened||!globalThis.L)return;const el=$("#mpbLocationPickerMap",state.root);if(!el)return;try{state.locationMap?.remove?.()}catch(_){ }let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?Math.max(12,Number(state.draft.locationZoom)||16):Math.max(12,Number(state.draft.mapZoom)||13);state.locationMap=L.map(el,{zoomControl:true,maxZoom:21,zoomSnap:1,zoomDelta:1,bounceAtZoomLimits:false,tap:true}).setView(center,zoom);state.locationBase=previewLayer();state.locationBase?.addTo?.(state.locationMap);if(validCoords())state.locationMarker=L.marker(center,{interactive:false}).addTo(state.locationMap);mapView(state.locationMap,"location");state.locationMap.on("click",e=>{if(setMeetingPoint(e.latlng.lat,e.latlng.lng,{zoom:state.locationMap.getZoom()})){notify("Punto de encuentro fijado. Puedes tocar otro punto para moverlo.");footer()}});state.locationMap.on("zoomend",()=>{state.draft.locationZoom=Math.max(4,Math.min(21,Math.round(state.locationMap.getZoom())));saveDraft();updateGooglePreview()});laterInView(()=>state.locationMap?.invalidateSize?.(),80)}
 async function searchLocation(){cancelLocationSearch();syncInputs();const q=String(state.draft.locationName||"").trim();if(!q){notify("Escribe una calle, ciudad o lugar para buscarlo.");return}const controller=new AbortController();
   locationSearch=controller;
   const current=()=>locationSearch===controller&&!controller.signal.aborted&&state.opened&&state.step===4;
@@ -1198,7 +1241,7 @@ async function initControlsMap(){if(state.step!==5||state.controlsPhase!=="place
     if(!map||map!==state.controlMap)return;
     map.invalidateSize?.();
     const focus=state.pdfFocus;state.pdfFocus=null;
-    if(focus)focus();else fitPrintFrame(map);
+    const restored=mapView(map,"control");if(focus)focus();else if(!restored)fitPrintFrame(map);
   },80)}
 function nextWorkflowPoint(id){const list=controlOrder(),index=list.findIndex(p=>p.id===id);if(index<0)return list[0]?.id||"START";return list[Math.min(list.length-1,index+1)]?.id||id}
 function savePointCoordinates(){
@@ -1307,7 +1350,7 @@ function renderRouteMapContent(){
   });
 }
 
-function initRoutesMap(){if(state.step!==6||!state.opened||!globalThis.L)return;const el=$("#mpbRouteMap",state.root);if(!el)return;let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);state.routeMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.routeBase=previewLayer();state.routeBase?.addTo?.(state.routeMap);state.routeMarkers=L.layerGroup().addTo(state.routeMap);renderRouteMapContent();if(pts.length){try{state.routeMap.fitBounds(L.latLngBounds(pts.map(p=>[Number(p.lat),Number(p.lon)])),{padding:[38,38],maxZoom:17,animate:false})}catch(_){ }}laterInView(()=>state.routeMap?.invalidateSize?.(),80)}
+function initRoutesMap(){if(state.step!==6||!state.opened||!globalThis.L)return;const el=$("#mpbRouteMap",state.root);if(!el)return;let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);state.routeMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.routeBase=previewLayer();state.routeBase?.addTo?.(state.routeMap);state.routeMarkers=L.layerGroup().addTo(state.routeMap);renderRouteMapContent();if(!mapView(state.routeMap,"route")&&pts.length){try{state.routeMap.fitBounds(L.latLngBounds(pts.map(p=>[Number(p.lat),Number(p.lon)])),{padding:[38,38],maxZoom:17,animate:false})}catch(_){ }}laterInView(()=>state.routeMap?.invalidateSize?.(),80)}
 async function saveCurrentRoute(){if(state.routeBusy)return;syncInputs();const api=r2(),per=controlsPerRoute();
   const draft=state.draft,id=state.selectedRouteId,blocks=mixedMode()?mixed.copy(mixedEditor().blocks):null;
   if(blocks){
@@ -1360,7 +1403,7 @@ function renderItineraryMapContent(){
   });
 }
 function refreshItineraryMetrics(){const metrics=$(".mpb-itinerary-metrics",state.root);if(!metrics)return;const sum=itinerarySummary();metrics.innerHTML=`<article><small>DISTANCIA DIRECTA</small><strong>${formatKm(sum.direct)}</strong></article><article><small>ITINERARIO ESTIMADO</small><strong>${formatKm(sum.real)}</strong></article><article><small>DIFERENCIA</small><strong>${sum.direct?`${sum.diff>=0?"+":""}${sum.diff.toFixed(0)} %`:"—"}</strong></article>`}
-function initItineraryMap(){if(state.step!==7||!state.opened||!globalThis.L)return;const el=$("#mpbItineraryMap",state.root);if(!el)return;if(!state.itineraryDraftPoints.length)loadItineraryDraft(state.selectedRouteId);let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038];state.itineraryMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,15);state.itineraryBase=previewLayer();state.itineraryBase?.addTo?.(state.itineraryMap);renderItineraryMapContent();if(state.itineraryDraftPoints.length>1){try{state.itineraryMap.fitBounds(L.latLngBounds(state.itineraryDraftPoints.map(p=>[p.lat,p.lon])),{padding:[36,36],maxZoom:17,animate:false})}catch(_){ }}state.itineraryMap.on("click",e=>{const i=nearestItinerarySegment(e.latlng);state.itineraryDraftPoints.splice(i+1,0,{lat:e.latlng.lat,lon:e.latlng.lng,anchorId:null});state.itineraryDirty=true;preservePendingEditor();renderItineraryMapContent();refreshItineraryMetrics()});laterInView(()=>state.itineraryMap?.invalidateSize?.(),80)}
+function initItineraryMap(){if(state.step!==7||!state.opened||!globalThis.L)return;const el=$("#mpbItineraryMap",state.root);if(!el)return;if(!state.itineraryDraftPoints.length)loadItineraryDraft(state.selectedRouteId);let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038];state.itineraryMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,15);state.itineraryBase=previewLayer();state.itineraryBase?.addTo?.(state.itineraryMap);renderItineraryMapContent();if(!mapView(state.itineraryMap,"itinerary")&&state.itineraryDraftPoints.length>1){try{state.itineraryMap.fitBounds(L.latLngBounds(state.itineraryDraftPoints.map(p=>[p.lat,p.lon])),{padding:[36,36],maxZoom:17,animate:false})}catch(_){ }}state.itineraryMap.on("click",e=>{const i=nearestItinerarySegment(e.latlng);state.itineraryDraftPoints.splice(i+1,0,{lat:e.latlng.lat,lon:e.latlng.lng,anchorId:null});state.itineraryDirty=true;preservePendingEditor();renderItineraryMapContent();refreshItineraryMetrics()});laterInView(()=>state.itineraryMap?.invalidateSize?.(),80)}
 function undoItineraryVertex(){for(let i=state.itineraryDraftPoints.length-1;i>=0;i--){if(!state.itineraryDraftPoints[i].anchorId){state.itineraryDraftPoints.splice(i,1);state.itineraryDirty=true;preservePendingEditor();renderKeepScroll();notify("Último vértice eliminado");return}}}
 async function resetItineraryDraft(){const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(`Se eliminarán todos los vértices manuales de ${state.selectedRouteId} y volverás a la línea directa entre controles.`,{title:"VOLVER A LÍNEA DIRECTA",confirmText:"RESTABLECER",danger:true}):true;if(!ok)return;state.itineraryDraftPoints=routeAnchorPoints(state.selectedRouteId);state.itineraryDirty=true;preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} · línea directa restaurada`)}
 function saveItinerary(){
@@ -1652,10 +1695,19 @@ async function saveAndExit(){
       String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"")===ownerUid&&
       String(bridge()?.shell?.current?.().eventId||"")===eventId&&
       ["draft","prepared"].includes(lifecycleStatus());
-    const saved=await syncMetadata(eventId,0,current);
-    if(!saved){notify("No se confirmó el guardado de la configuración en Firebase. El borrador sigue aquí; inténtalo otra vez.");return false;}
-    const structureResult=await confirmCloudStructure(eventId,current);
+    const revision=JSON.stringify(state.draft);
+    const unchanged=()=>current()&&revision===JSON.stringify(state.draft);
+    draftSaveStatus("Sincronizando configuración…",false,"working");
+    const saved=await syncMetadata(eventId,0,unchanged);
+    if(!current())return false;
+    if(!unchanged()){draftSaveStatus("Hay cambios nuevos · vuelve a guardar",false,"pending");return false;}
+    if(!saved){draftSaveStatus("Guardado local · no se confirmó la configuración",false,"failed");notify("No se confirmó el guardado de la configuración en Firebase. El borrador sigue aquí; inténtalo otra vez.");return false;}
+    draftSaveStatus("Configuración sincronizada · guardando diseño…",false,"working");
+    const structureResult=await confirmCloudStructure(eventId,unchanged);
+    if(!current())return false;
+    if(!unchanged()){draftSaveStatus("Hay cambios nuevos · vuelve a guardar",false,"pending");return false;}
     if(!structureResult.ok){
+      draftSaveStatus("Diseño pendiente · vuelve a guardar",false,"failed");
       const cloudConflict=/conflicto|cambiaron en la nube|edición con firestore/i.test(structureResult.error);
       notify(cloudConflict?
         "La carrera cambió en la nube desde el último guardado. No se han sobrescrito balizas ni recorridos. Conserva el borrador local y revisa la carrera antes de continuar.":
@@ -1665,14 +1717,16 @@ async function saveAndExit(){
     // Actualizar Mis carreras cuando se abra de nuevo y no mantener la copia editada en pantalla.
     // Mantener el borrador local para poder reanudar ediciones intermedias de
     // recorridos/itinerarios que todavía no son válidas para publicarse.
-    premium.get("organizer-home")?.onDraftSaved?.({eventId,eventName:String(state.draft.name||"").trim()});
+    premium.get("organizer-home")?.onDraftSaved?.({eventId,eventName:String(state.draft.name||"").trim(),courseFormat:state.draft.courseFormat,punchMethod:state.draft.punchMethod});
+    draftSaveStatus(partialEdits(state.draft)?"Diseño sincronizado · edición parcial solo aquí":"Diseño sincronizado",false,"ok");
     close();
-    notify(state.draft.pendingRouteEditor||state.draft.pendingItineraryEditor||Object.keys(state.draft.pendingRouteEditors||{}).length||Object.keys(state.draft.pendingItineraryEditors||{}).length?
+    notify(partialEdits(state.draft)?
       "Configuración y diseño oficial guardados en Firebase. La edición incompleta sigue solo en este dispositivo hasta guardarla desde su paso.":
       "Configuración, balizas y recorridos sincronizados. Puedes continuar desde Mis carreras.");
     return true;
   }catch(error){
     console.error("[MILITOPO F2.25] guardar y salir",error);
+    if(state.opened)draftSaveStatus("No se confirmó el guardado en la nube",false,"failed");
     notify("No se pudo confirmar el guardado. Los cambios locales se conservan; inténtalo de nuevo.");
     return false;
   }finally{state.busy=false;if(state.opened)footer();}
@@ -1893,9 +1947,10 @@ async function syncCurrentDraftMetadata(){
   if(!saveDraft())return false;
   state.metadataSyncBusy=true;
   const revision=JSON.stringify(draft);
+  draftSaveStatus("Sincronizando configuración…",false,"working");
   try{
     const ok=await syncMetadata(eventId,0,()=>current()&&JSON.stringify(draft)===revision);
-    if(current()&&JSON.stringify(draft)===revision)draftSaveStatus(ok?"Metadatos sincronizados · ediciones parciales conservadas aquí":"Borrador local conservado · metadatos pendientes de sincronizar");
+    if(current()&&JSON.stringify(draft)===revision)draftSaveStatus(ok?"Configuración sincronizada · guarda el diseño al salir":"Guardado local · sincronización pendiente",false,ok?"ok":"failed");
     return ok;
   }catch(error){if(current())draftSaveStatus("Borrador local conservado · no se confirmó la sincronización");console.warn("[MILITOPO Premium Builder] reconexión",error);return false}
   finally{
@@ -1905,6 +1960,7 @@ async function syncCurrentDraftMetadata(){
     if(again&&current())setTimeout(()=>{if(current())void syncCurrentDraftMetadata()},300);
   }
 }
+globalThis.addEventListener("offline",()=>{if(state.opened&&!state.busy&&!state.publishing)preserveBeforeSuspend()});
 globalThis.addEventListener("online",()=>{void syncCurrentDraftMetadata()});
 globalThis.addEventListener("pagehide",preserveBeforeSuspend);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")preserveBeforeSuspend()});

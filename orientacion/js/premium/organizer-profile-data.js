@@ -1,6 +1,8 @@
 /* MILITOPO R4 · lectura del perfil único y del histórico deportivo.
  * No crea un segundo perfil ni guarda resultados. Usa users/{uid} y getRunnerHistory.
  * Los permisos y el uid proceden siempre de Firebase Auth, nunca del modo visual. */
+import {resultLabel} from "../../../js/v2/data/result-labels.js?v=2.1.36";
+import {measures} from "../core/race-modes.js?v=2.1.47";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {httpsCallable} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
 
@@ -10,17 +12,17 @@ const HISTORY_LIMIT=200;
 export function summarizeRunnerHistory(input){
   const rows=Array.isArray(input)?input:[];
   const counted=rows.filter(row=>["finished","incomplete"].includes(String(row?.status||"").toLowerCase()));
+  const stats=measures(counted);
   const finished=rows.filter(row=>String(row?.status||"").toLowerCase()==="finished").length;
   const incomplete=rows.filter(row=>String(row?.status||"").toLowerCase()==="incomplete").length;
   return {
     total:rows.length,started:counted.length,finished,incomplete,
     notStarted:rows.length-counted.length,
-    distanceM:rows.reduce((sum,row)=>sum+asNonNegative(row?.trackDistanceM),0),
-    penaltyMs:rows.reduce((sum,row)=>sum+asNonNegative(row?.penaltyMs),0),
-    discarded:rows.reduce((sum,row)=>sum+asNonNegative(row?.discardedControlCount),0),
+    modes:counted.map(({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod})=>({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod})),
+    distanceM:stats.km*1000,penaltyMs:stats.timed?stats.penalty:null,discarded:stats.discards?stats.discarded:"—",
     completion:counted.length?Math.round(finished/counted.length*100):0,
     recent:rows.slice(0,5).map(row=>({
-      eventName:String(row?.eventName||"Carrera"),status:String(row?.status||"not_started"),
+      courseFormat:row.courseFormat,classicOutcome:row.classicOutcome,punchMethod:row.punchMethod,label:resultLabel(row),eventName:String(row?.eventName||"Carrera"),status:String(row?.status||"not_started"),
       dateMs:Number(row?.finishedAtMs||row?.startedAtMs||row?.consolidatedAtMs)||0,
       distanceM:asNonNegative(row?.trackDistanceM),
       officialDurationMs:row?.officialDurationMs==null?null:asNonNegative(row.officialDurationMs)
@@ -38,7 +40,7 @@ export async function fetchOrganizerUnifiedProfile(authContext,services){
   const [profileResult,historyResult]=await Promise.allSettled([profileRequest,historyRequest]);
   if(services.auth.currentUser?.uid!==uid)throw new Error("La sesión ha cambiado. Vuelve a entrar.");
   const user=profileResult.status==="fulfilled"&&profileResult.value.exists()?profileResult.value.data()||{}:null;
-  const results=historyResult.status==="fulfilled"?historyResult.value?.data?.results:null;
+  const results=historyResult.status==="fulfilled"&&historyResult.value?.data?.uid===uid?historyResult.value.data.results:null;
   const history=Array.isArray(results)?summarizeRunnerHistory(results):null;
   return {
     user,
