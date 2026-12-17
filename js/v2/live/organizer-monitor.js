@@ -97,19 +97,19 @@ function refreshOfficialClocks() {
   document.querySelectorAll("#m2F2CBody tr[data-started-at]").forEach(tr => {
     const start = Number(tr.dataset.startedAt || 0);
     const finish = Number(tr.dataset.finishedAt || 0);
+    const syncEl = tr.querySelector("[data-role='last-sync']");
+    if (syncEl) updateClockCell(syncEl, fmtAgo(Number(tr.dataset.lastSeen || 0)));
     if (!start) return;
     const raw = Math.max(0, (finish || Date.now()) - start);
     const penalty = Math.max(0, Number(tr.dataset.penaltyMs || 0));
     const rawEl = tr.querySelector("[data-role='real-time']");
     const officialEl = tr.querySelector("[data-role='official-time']");
-    const syncEl = tr.querySelector("[data-role='last-sync']");
     const scoreEl=tr.querySelector("[data-score-gross]");
     if(scoreEl)scoreEl.textContent=liveScore(Number(scoreEl.dataset.scoreGross),raw);
     if (rawEl) rawEl.dataset.sortValue = String(raw);
     if (officialEl) officialEl.dataset.sortValue = String(raw + penalty);
     if (rawEl) updateClockCell(rawEl, fmtDuration(raw));
     if (officialEl) updateClockCell(officialEl, fmtDuration(raw + penalty));
-    if (syncEl) updateClockCell(syncEl, fmtAgo(Number(tr.dataset.lastSeen || 0)));
   });
   window.MILITOPO_TABLE_SORT?.apply(document.getElementById("m2F2CBody"), [5,7]);
 }
@@ -153,6 +153,8 @@ function hideLegacyOrganizerLive() {
     .m2-f2c-state.racing{color:#d7ecff;border-color:rgba(102,172,242,.35);background:rgba(76,136,197,.14)}
     .m2-f2c-state.finished{color:#e8ffd7;border-color:rgba(126,220,150,.34);background:rgba(96,160,77,.14)}
     .m2-f2c-state.pending{color:#ffe6a7;border-color:rgba(245,204,121,.34);background:rgba(170,121,43,.12)}
+    .mt-timeline{display:grid;gap:3px;margin-top:8px;line-height:1.35;color:#f8f2de;font-size:12px;font-variant-numeric:tabular-nums}
+    .mt-timeline span{display:inline-block;color:#c5d7ca;min-width:92px}
     .m2-f2c-signal{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px;font:800 .47rem/1.05 system-ui}.m2-f2c-signal .ok{color:#bde99c}.m2-f2c-signal .off{color:#889188}.m2-f2c-signal .gps{color:#b9dcf2}
     @media(max-width:600px){.m2-f2c{padding:10px}.m2-f2c-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-f2c-table-wrap{border-radius:11px}}
   `;
@@ -190,7 +192,7 @@ function ensurePanel() {
     </section>
     <div class="m2-f2c-table-wrap">
       <table class="m2-f2c-table">
-        <thead><tr><th>PARTICIPANTE</th><th>ESTADO</th><th>PROGRESO</th><th>PUNTOS PENDIENTES</th><th>PUNTOS DESCARTADOS</th><th>TIEMPO OFICIAL</th><th>PENALIZACIÓN CONTROLES</th><th>TIEMPO REAL</th><th>ÚLTIMA SINCRONIZACIÓN</th><th>HORA SALIDA</th><th>HORA LLEGADA</th></tr></thead>
+        <thead><tr><th>PARTICIPANTE</th><th>ESTADO</th><th>PROGRESO</th><th>PUNTOS PENDIENTES</th><th>PUNTOS DESCARTADOS</th><th>TIEMPO OFICIAL</th><th>PENALIZACIÓN CONTROLES</th><th>TIEMPO REAL</th><th>ÚLTIMA SINCRONIZACIÓN</th><th>SALIDA REAL</th><th>HORA LLEGADA</th></tr></thead>
         <tbody id="m2F2CBody"><tr><td colspan="11">Todavía no hay una sesión de seguimiento activa.</td></tr></tbody>
       </table>
     </div>`;
@@ -327,6 +329,24 @@ let approvalContext = "";
 function slotTime(slot){
   if(!slot?.at)return "Manual";
   return new Intl.DateTimeFormat("es-ES",{timeZone:slot.zone||"Europe/Madrid",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(slot.at);
+}
+function fieldTimeline(row){
+  const slot=row.startSlot,zone=slot?.zone;
+  const time=at=>{
+    if(!Number.isFinite(at)||at<=0)return "—";
+    try{return zone?slotTime({at,zone}):fmtTime(at);}catch(_){return fmtTime(at);}
+  };
+  const id=String(row.lastControlId||"");
+  const discard=Array.isArray(row.discardedControls)&&row.discardedControls.includes(id);
+  const gps=row.gps,validGps=Number.isFinite(gps?.lat)&&Number.isFinite(gps?.lng)&&gps.updatedAt>0;
+  const attended={waiting:"Pendiente",present:"Presente",absent:"Ausente"}[slot?.attendance]||"Sin dato";
+  const actual=row.startedAt>0?time(row.startedAt):"Sin registrar";
+  const lines=[
+    ["Asistencia",attended],["Prevista",slot?.at?time(slot.at):slot?"Manual":"Sin turno"],
+    ["Salida real",actual],["GPS",validGps?time(gps.updatedAt):"Sin posición"],
+    [discard?"Descarte":"Último fichaje",id&&row.lastControlAt>0?(id==="FINISH"?"Meta":id)+" · "+time(row.lastControlAt):"Sin registro"]
+  ];
+  return '<div class="mt-timeline">'+lines.map(([k,v])=>'<div><span>'+k+'</span> '+esc(v)+'</div>').join("")+'</div>';
 }
 function slotTargets(rows,at){
   return rows.filter(r=>!r.startedAt && r.startSlot?.at && (!at || (r.startSlot.at===at &&
@@ -496,10 +516,10 @@ function render() {
     const sub = row.username ? `@${String(row.username).replace(/^@/,"")}` : String(row.email || row.uid || "");
     const signal = liveSignal(row, st, state.runStatus, state.eventStatus, state.runId);
     const gps = row.gps || {};
-    const hasGps = Number.isFinite(Number(gps.lat)) && Number.isFinite(Number(gps.lng)) && Number(gps.updatedAt || 0) > 0;
+    const hasGps = Number.isFinite(gps.lat) && Number.isFinite(gps.lng) && Number(gps.updatedAt || 0) > 0;
     const gpsActive = gps.active === true;
     const gpsLabel = !state.runId ? "—" : hasGps
-      ? `${gpsActive ? "● GPS" : "○ ÚLTIMO"} ±${Math.round(Number(gps.accuracy || 0))}m · ${fmtAgo(gps.updatedAt)}`
+      ? `${gpsActive ? "● GPS" : "○ ÚLTIMO"} ${Number.isFinite(gps.accuracy)?"±"+Math.round(gps.accuracy)+" m · ":""}${fmtTime(gps.updatedAt)}`
       : "SIN GPS";
     const expectedControls = Math.max(0, Number(row.controlExpectedCount || row.routeControlCount || 0));
     // controlCompletedCount representa el avance secuencial e incluye los descartes.
@@ -517,10 +537,10 @@ function render() {
     const finalPenalty = st === "finished" && row.penaltyMs != null && Number.isFinite(Number(row.penaltyMs)) ? Math.max(0, Number(row.penaltyMs)) : accumulatedPenalty;
     const rawDuration = hasStarted ? Math.max(0, (finishedAt || Date.now()) - startedAt) : null;
     const finalOfficial = st === "finished" && row.officialDurationMs != null && Number.isFinite(Number(row.officialDurationMs)) ? Math.max(0, Number(row.officialDurationMs)) : (rawDuration == null ? null : rawDuration + finalPenalty);
-    const lastSeen = Math.max(0, Number(row.lastSeen || row.updatedAt || 0));
+    const lastSeen = state.runId?Math.max(0,Number(row.lastSeen||0)):0;
     return `<tr data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
       <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
-      <td><span class="m2-f2c-state ${cls}">${esc(label)}</span></td>
+      <td><span class="m2-f2c-state ${cls}">${esc(label)}</span>${state.runId?fieldTimeline(row):""}</td>
       <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${row.mixedBlock?`<small style="display:block">Bloque ${Number(row.mixedBlock)}/${Number(row.mixedBlockCount)} · ${esc(({linear:"Lineal",free:"Libre",finish:"Meta",done:"Completo"})[row.mixedType]||"Mixta")}</small><small style="display:block">Última · ${esc(row.lastControlId==="FINISH"?"Meta":row.lastControlId||"—")}</small>`:state.courseFormat==="score"?`<small style="display:block" data-score-gross="${Number(row.score?.gross||0)}">${esc(liveScore(Number(row.score?.gross||0),rawDuration||0))}</small>`:(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
       <td><strong>${pendingControls}</strong></td>
       <td><strong>${discardedControls}</strong></td>
