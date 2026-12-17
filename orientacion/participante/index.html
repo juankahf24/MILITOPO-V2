@@ -241,7 +241,7 @@ body.runner-organizing {overflow:hidden}
 <script src="../js/premium/experience-picker.js?v=2.1.39"></script>
 <script defer src="../js/premium/navigation-feedback.js?v=2.1.40"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
-<link rel="stylesheet" href="../css/race-facts.css?v=2.0.107">
+<link rel="stylesheet" href="../css/race-facts.css?v=2.1.47">
 <link rel="stylesheet" href="../css/private-support.css?v=2.1.9">
 
 <style>
@@ -420,16 +420,16 @@ body.runner-organizing {overflow:hidden}
             <div class="profile-stat"><small>PARTICIPACIONES</small><strong id="rhProfileParticipations">—</strong></div>
             <div class="profile-stat"><small>FINALIZADAS</small><strong id="rhProfileFinished">—</strong></div>
             <div class="profile-stat"><small>INCOMPLETOS</small><strong id="rhProfileIncomplete">—</strong></div>
-            <div class="profile-stat"><small>KM TOTALES</small><strong id="rhProfileKm">—</strong></div>
+            <div class="profile-stat"><small>KM GPS</small><strong id="rhProfileKm">—</strong></div>
             <div class="profile-stat"><small>CONTROLES</small><strong id="rhProfileControls">—</strong></div>
             <div class="profile-stat"><small>DESNIVEL +</small><strong id="rhProfileElevation">—</strong></div>
-            <div class="profile-stat"><small>PENALIZACIÓN TOTAL</small><strong id="rhProfilePenalty">—</strong></div>
+            <div class="profile-stat"><small>PENALIZACIÓN DE TIEMPO</small><strong id="rhProfilePenalty">—</strong></div>
             <div class="profile-stat"><small>DESCARTES</small><strong id="rhProfileDiscarded">—</strong></div>
             <div class="profile-stat"><small>TASA FINALIZACIÓN</small><strong id="rhProfileCompletion">—</strong></div>
             <div class="profile-stat"><small>MEJOR PUESTO RECIENTE</small><strong id="rhProfileBestRank">—</strong></div>
           </div>
-          <div class="profile-section-note">Resumen calculado con tus resultados registrados en MILITOPO.</div>
-          <section class="mor-organizer-summary" id="rhOrganizerProfileSummary" hidden aria-label="Actividad como organizador"><div class="mor-organizer-summary-head"><span>UNA CUENTA · DOS EXPERIENCIAS</span><strong>Mis carreras como organizador</strong><small id="rhOrganizerSummaryStatus" role="status">Consultando tus carreras…</small></div><div class="mor-organizer-summary-stats" id="rhOrganizerSummaryStats"></div><button type="button" class="mor-organizer-summary-go" id="rhOrganizerSummaryGo">ABRIR CENTRO DE CARRERAS →</button></section>
+          <div class="profile-section-note"><span id="mtProfileModes"></span> Resumen de hasta 200 resultados disponibles.</div>
+          <section class="mor-organizer-summary" id="rhOrganizerProfileSummary" hidden aria-label="Actividad como organizador"><div class="mor-organizer-summary-head"><span>UNA CUENTA · DOS EXPERIENCIAS</span><strong>Mis carreras como organizador</strong><small id="rhOrganizerSummaryStatus" role="status">Consultando tus carreras…</small></div><div class="mor-organizer-summary-stats" id="rhOrganizerSummaryStats"></div><div id="mtOrgModes"></div><button type="button" class="mor-organizer-summary-go" id="rhOrganizerSummaryGo">ABRIR CENTRO DE CARRERAS →</button></section>
         </div>
         <div class="profile-panel" data-profile-panel="performance">
           <div class="performance-hero">
@@ -437,11 +437,12 @@ body.runner-organizing {overflow:hidden}
             <div class="performance-ring" id="rhPerformanceRing"><b>—</b><small>FINALIZADAS</small></div>
           </div>
           <div class="performance-kpis">
-            <div class="performance-kpi"><small>KM/CARRERA</small><strong id="rhPerfKmAvg">—</strong></div>
+            <div class="performance-kpi"><small>KM/TRAZADO</small><strong id="rhPerfKmAvg">—</strong></div>
             <div class="performance-kpi"><small>PEN. MEDIA</small><strong id="rhPerfPenaltyAvg">—</strong></div>
             <div class="performance-kpi"><small>RACHA</small><strong id="rhPerfStreak">—</strong></div>
             <div class="performance-kpi"><small>DESC./CARRERA</small><strong id="rhPerfDiscardAvg">—</strong></div>
           </div>
+          <div class="profile-section-note">La media de km usa carreras con distancia GPS. Penalización de tiempo y descartes medios incluyen las carreras móviles sin Score.</div><div id="mtPerformanceModes"></div>
           <section class="performance-section performance-records-section">
             <div class="performance-title"><div><small>RÉCORDS PERSONALES</small><strong>Tus mejores marcas MILITOPO</strong></div></div>
             <div class="performance-records">
@@ -492,8 +493,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.46"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.47"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.46" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.39" data-release="2.1.47" data-sw="./sw.js"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.46";
+const BUILD_ID="2.1.47";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -31,8 +31,9 @@ const APP_SHELL=[
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
-  "../css/race-facts.css?v=2.0.107",
-  "./runner-home-v4.js?v=2.1.46","./race-link.js?v=2.1.35",
+  "../js/core/race-modes.js?v=2.1.47",
+  "../css/race-facts.css?v=2.1.47",
+  "./runner-home-v4.js?v=2.1.47","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -122,6 +123,8 @@ async function installShell(cache,paths){
             if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
           }
           if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
+          if(/\.(js|css)$/.test(url.pathname)&&url.searchParams.get("v")===BUILD_ID &&
+             !(await response.clone().text()).trim())throw Error("Archivo vacío "+path);
           await cache.put(url.href,response);
           break;
         }catch(error){
@@ -226,9 +229,9 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.46"?[
-    "Las plantillas de pinzas se guardan por separado para la organización.",
-    "En carreras con tarjeta, descarga el ZIP privado de meta y montaje desde la ventana de descarga."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.47"?[
+    "Busca por modalidad y fichaje en Mis carreras. Consulta tu rendimiento en Lineal, Orden libre, Score y Mixta.",
+    "El asistente recuerda el zoom por recorrido y distingue el guardado local de la sincronización."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
