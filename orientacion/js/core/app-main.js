@@ -7285,7 +7285,7 @@ async function participantPlanPdfBlob(route,member,cardMaterials){
     const geometry=getPlanPdfPreviewGeometry();
     if(!geometry)throw Error("Faltan coordenadas para el plano.");
     const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
-    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.50"),ensureJsPdf(),ensurePlanAssets()]);
+    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.51"),ensureJsPdf(),ensurePlanAssets()]);
     const m={...route,...member,points:route.points};
     const a=cardMaterials?cardMaterials.get(m.participantId):
         await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
@@ -8205,7 +8205,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let cardMaterials;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.50");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.51");
             cardMaterials=await addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip,getIofDescription,{bounds:getPlanPdfPreviewGeometry()?.bounds,points:state.points});
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
@@ -8570,7 +8570,7 @@ const IOF_OPTIONS={"c":[["","—"],["norte","C1 el del norte"],["este","C2 el de
 
 
 /* MILITOPO IOF F COMBINACIÓN 20260605
-   Las tres opciones de combinación (cruce, unión y curva) se integran ahora
+   Las opciones de combinación (cruce y unión) se integran ahora
    en la columna F · dimensión. Se mantiene compatibilidad con eventos guardados
    que usaban el campo antiguo `combo`.
 */
@@ -8814,20 +8814,7 @@ function iofSelectOptionSymbol(group,value){
     }
     if(group==="e"){const m={bajo:"⌒",suave_poco_profundo:"⌣",profundo:"∪",cubierto_maleza:"▦",despejado_abierto:"⠿",pedregoso_rocoso:"▲▲▲",pantanoso:"≡",arenoso:"⠿",perenne_hoja_fina:"♠",caducifolio_hoja_ancha:"♣",en_ruinas_caido:"↴"};return m[value]||"";}
     if(group==="d"){const m={edificio:'■',area_pavimentada:'▧',ruina:'□',tuberia_pista_bobsleigh_rastro_estructura:'↗',torre_poste:'┬',plataforma_tiro:'┌',mojon_delimitador_cairn:'⊙',pesebre_comedero:'↑',carbonera_plataforma:'△',monumento_estatua:'△',paso_zona_cubierta:'Π',escalera:'▰',area_fuera_limites:'▣',carretera:'/',pista_camino:'╱',cortafuegos:'⋱',puente:'╪',linea_electrica:'╳',torre_linea_electrica:'⊗',tunel:'═',muro_piedra:'●●',cerca_valla:'⌐',punto_cruce:'╫',campo_abierto:'◇',campo_semiabierto:'◌',esquina_bosque:'↙',claro:'○',matorral_vegetacion_espesa:'▧',seto_matorral_lineal:'○○',limite_vegetacion:'〉',bosquecillo:'♤',arbol_prominente_caracteristico:'♤',raiz_tocon_arbol:'⊗',campo_piedras:'▲▲',grupo_piedras:'▲▲',terreno_pedregoso:'▦',afloramiento_rocoso:'✳',paso_estrecho:'][',trinchera:'∪',terraza:'♈',espolon:'♈',vaguada:'∩',terraplen_talud_tierra:'⌒',cantera:'◔',lago:'≈○',charca:'≈∪',hoyo_agua:'≈∨',rio_corriente_curso_agua:'≈',cauce_agua_secundario_arroyo:'≋',pantano_estrecho:'⋱',pantano:'≡',tierra_firme_pantano:'▤',pozo:'○',manantial:'≈',tanque_agua_abrevadero:'≈▭',depresion:'⊂',depresion_pequena:'∪',foso_hoyo:'∨',terreno_suelo_accidentado:'∪∪',hormiguero_monticulo_termitas:'✳',muro_tierra:'╬',surco_erosion:'∧',surco_pequeno_erosion:'⋰',colina:'○',monticulo:'●',collado:')(',cortado_risco:'┬',pilar_roca:'▲',cueva:'✳',roca:'▲'};return m[value]||"";}
-    if(group==="g"){
-        const m={
-            lado_noreste:'○↗',lado_noroeste:'↖○',lado_sureste:'○↘',lado_sudoeste:'↙○',
-            borde_noreste:'○╱',borde_noroeste:'╲○',borde_sureste:'○╲',borde_sudoeste:'╱○',
-            parte_norte:'•↑',parte_este:'○•',parte_sur:'•↓',parte_oeste:'•○',
-            esquina_norte_interior:'⌃•',esquina_este_interior:'•›',esquina_oeste_interior:'‹•',esquina_sur_interior:'⌄•',
-            esquina_norte_exterior:'•⌃',esquina_este_exterior:'›•',esquina_oeste_exterior:'•‹',esquina_sur_exterior:'∨•',
-            punta_noreste:'↗•',punta_noroeste:'•↖',punta_sureste:'↘•',punta_suroeste:'•↙',
-            noroeste_fin:'⌜',parte_superior:'‖•',parte_inferior:'‖̣',encima:'•∩',
-            al_pie_sin_direccion:'L•',al_pie_noreste:'⌞↗',al_pie_noroeste:'↖⌟',al_pie_sureste:'⌜↘',al_pie_sudoeste:'↙⌝',
-            debajo:'∩•',entre:'─•─'
-        };
-        return m[value]||"";
-    }
+    if(group==="g")return "";
     if(group==="h"){
         const m={primeros_auxilios:"✚",avituallamiento:"▱",controlador:"♙"};
         return m[value]||"";
@@ -8842,6 +8829,7 @@ function iofSelectOptionSymbol(group,value){
 function iofOptionLabel(group,value){
     const item=(IOF_OPTIONS[group]||[]).find(x=>x[0]===value);
     if(!item)return "";
+    if(group==="g")return cleanIofLabel(item[1]);
     const txt=shortIofTextForSelect(cleanIofLabel(item[1]));
     if(!value||txt==="—")return "—";
     const sym=iofSelectOptionSymbol(group,value);
@@ -10080,7 +10068,7 @@ function militopoCloudRecoveredRoutes(courses,participantCount){
 
 async function applyMilitopoCloudRecoveredEvent(detail){
     const requireOwner=()=>{
-        if(!organizerSessionValid()||detail?.header?.ownerUid!==organizerStorageUid)throw new Error("Abre una carrera de tu cuenta desde Mis carreras.");
+        if(!organizerSessionValid()||!detail?.header?.ownerUid||(detail.header.ownerUid!==organizerStorageUid&&globalThis.MILITOPO_V2_AUTH?.role!=="super_admin"))throw new Error("Abre una carrera de tu cuenta desde Mis carreras.");
     };
     requireOwner();
     const header=detail?.header&&typeof detail.header==="object"?detail.header:{};
@@ -12252,13 +12240,13 @@ window.MILITOPO_R2_BRIDGE={
 };
 
 // El espacio de trabajo se enlaza una vez, antes de leer copias o iniciar temporizadores.
-let organizerStorageUid="", organizerLeaving=false;
+let organizerStorageUid="", organizerStorageRole="", organizerLeaving=false;
 function organizerVerifiedUid(){
     const auth=globalThis.MILITOPO_V2_AUTH;
     return auth?.emailVerified&&["organizer","super_admin"].includes(auth.role)?String(auth.uid||""):"";
 }
 function organizerSessionValid(){
-    return !organizerLeaving&&!!organizerStorageUid&&organizerStorageUid===organizerVerifiedUid();
+    return !organizerLeaving&&!!organizerStorageUid&&organizerStorageUid===organizerVerifiedUid()&&organizerStorageRole===globalThis.MILITOPO_V2_AUTH?.role;
 }
 function bootMilitopoOrientation(){
     if(document.readyState==="loading"||organizerLeaving)return;
@@ -12276,7 +12264,9 @@ function bootMilitopoOrientation(){
     }
     if(!uid)return;
     organizerStorageUid=uid;
-    const suffix=":"+encodeURIComponent(uid);
+    organizerStorageRole=globalThis.MILITOPO_V2_AUTH.role;
+    const ownerSuffix=":"+encodeURIComponent(uid);
+    const suffix=ownerSuffix+(organizerStorageRole==="super_admin"?":admin":"");
     // Solo adoptar copias antiguas con un borrador de la misma carrera identificado con el UID local.
     const adoptedKey=STORAGE_KEY_MAIN+suffix+":migrated";
     let adopted=false;
@@ -12284,6 +12274,9 @@ function bootMilitopoOrientation(){
     if(!adopted)for(const key of [STORAGE_KEY_MAIN,STORAGE_KEY_BACKUP]){
         try{
             if(localStorage.getItem(key+suffix)!==null)continue;
+            // La 2.1.50 solo guardaba carreras propias en esta clave por UID.
+            const own=suffix!==ownerSuffix&&localStorage.getItem(key+ownerSuffix);
+            if(own){localStorage.setItem(key+suffix,own);continue}
             const raw=localStorage.getItem(key);
             const id=JSON.parse(raw||"null")?.state?.eventId;
             if(!id)continue;
@@ -12299,7 +12292,7 @@ function bootMilitopoOrientation(){
     STORAGE_KEY_LAST_STEP+=suffix;
     STORAGE_KEY_PRE_IMPORT_BACKUP+=suffix;
     DURABLE_ORGANIZER_DB+=suffix;
-    WINDOW_NAME_PREFIX+=encodeURIComponent(uid)+":";
+    WINDOW_NAME_PREFIX+=encodeURIComponent(uid)+"/"+organizerStorageRole+":";
     try{init()}catch(error){console.error("MILITOPO Orientación · arranque",error)}
 }
 globalThis.addEventListener("militopo:v2-auth-ready",bootMilitopoOrientation,true);
