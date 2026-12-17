@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.46";
+const BUILD_ID="2.1.47";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -162,6 +162,10 @@ self.addEventListener("install",event=>{
     const runtime=await caches.open(RUNTIME_CACHE);
     /* El núcleo local sí es obligatorio. Si falta un archivo, no activamos una shell incompleta. */
     await cache.addAll(APP_SHELL.map(u=>new Request(u,{cache:"reload"})));
+    for(const entry of ["./","./index.html"]){
+      const res=await cache.match(new URL(entry,self.registration.scope).href);
+      if(!res||!(await res.text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+entry);
+    }
     /* I2: dependencias remotas (incluido Firebase SDK) viven en el cache runtime que
        realmente consulta el fetch handler. Así un dispositivo que ya abrió MILITOPO
        online puede volver a arrancar el núcleo V2 sin descargar gstatic de nuevo. */
@@ -201,9 +205,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.46"?[
-    "Las plantillas de pinzas se guardan por separado para la organización.",
-    "En carreras con tarjeta, descarga el ZIP privado de meta y montaje desde la ventana de descarga."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.47"?[
+    "Busca por modalidad y fichaje en Mis carreras. Consulta tu rendimiento en Lineal, Orden libre, Score y Mixta.",
+    "El asistente recuerda el zoom por recorrido y distingue el guardado local de la sincronización."
   ]:[],scope:"root"});
 });
 
