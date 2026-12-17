@@ -7285,7 +7285,7 @@ async function participantPlanPdfBlob(route,member,cardMaterials){
     const geometry=getPlanPdfPreviewGeometry();
     if(!geometry)throw Error("Faltan coordenadas para el plano.");
     const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
-    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.49"),ensureJsPdf(),ensurePlanAssets()]);
+    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.50"),ensureJsPdf(),ensurePlanAssets()]);
     const m={...route,...member,points:route.points};
     const a=cardMaterials?cardMaterials.get(m.participantId):
         await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
@@ -8205,7 +8205,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let cardMaterials;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.49");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.50");
             cardMaterials=await addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip,getIofDescription,{bounds:getPlanPdfPreviewGeometry()?.bounds,points:state.points});
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
@@ -9849,7 +9849,7 @@ setTimeout(()=>{try{map?.invalidateSize();map?.fitBounds(bounds,{padding:[0,0],a
 
 
 /* MILITOPO · importar y reutilizar un ejercicio completo desde ZIP o JSON */
-const STORAGE_KEY_PRE_IMPORT_BACKUP="militopo_v2_orientacion_pre_import_backup_v1";
+let STORAGE_KEY_PRE_IMPORT_BACKUP="militopo_v2_orientacion_pre_import_backup_v1";
 
 function setupReusableExerciseImporter(){
     const step1=document.getElementById("step1");
@@ -10079,6 +10079,10 @@ function militopoCloudRecoveredRoutes(courses,participantCount){
 }
 
 async function applyMilitopoCloudRecoveredEvent(detail){
+    const requireOwner=()=>{
+        if(!organizerSessionValid()||detail?.header?.ownerUid!==organizerStorageUid)throw new Error("Abre una carrera de tu cuenta desde Mis carreras.");
+    };
+    requireOwner();
     const header=detail?.header&&typeof detail.header==="object"?detail.header:{};
     const eventId=String(header.eventId||"").trim();
     if(!eventId)throw new Error("La copia de Firestore no contiene un eventId válido.");
@@ -10110,6 +10114,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
         console.warn("MILITOPO C3 · no se pudo reforzar la copia IndexedDB previa",error);
     }
 
+    requireOwner();
     __militopoOrganizerStateEpoch++;
     clearTimeout(__autoSaveTimer);
     clearTimeout(__durableSaveTimer);
@@ -10415,13 +10420,13 @@ async function importReusableExerciseFile(file){
 document.addEventListener("DOMContentLoaded",setupReusableExerciseImporter);
 
 
-const STORAGE_KEY_MAIN="militopo_v2_orientacion_autosave_v2";
-const STORAGE_KEY_BACKUP="militopo_v2_orientacion_autosave_backup_v2";
-const STORAGE_KEY_SESSION="militopo_v2_orientacion_autosave_session_v2";
-const STORAGE_KEY_LEGACY="militopo_v2_orientacion_v1";
-const STORAGE_KEY_LAST_STEP="militopo_v2_orientacion_last_step_v2";
-const WINDOW_NAME_PREFIX="MILITOPO_V2_ORGANIZER_BACKUP:";
-const DURABLE_ORGANIZER_DB="MILITOPO_V2_ORGANIZER_STATE_V1";
+let STORAGE_KEY_MAIN="militopo_v2_orientacion_autosave_v2";
+let STORAGE_KEY_BACKUP="militopo_v2_orientacion_autosave_backup_v2";
+let STORAGE_KEY_SESSION="militopo_v2_orientacion_autosave_session_v2";
+let STORAGE_KEY_LEGACY="militopo_v2_orientacion_v1";
+let STORAGE_KEY_LAST_STEP="militopo_v2_orientacion_last_step_v2";
+let WINDOW_NAME_PREFIX="MILITOPO_V2_ORGANIZER_BACKUP:";
+let DURABLE_ORGANIZER_DB="MILITOPO_V2_ORGANIZER_STATE_V1";
 const DURABLE_ORGANIZER_EVENT_STORE="events";
 const DURABLE_ORGANIZER_TRACK_STORE="resultTracks";
 const __durableTrackSignatures=new Map();
@@ -10532,9 +10537,10 @@ async function deleteDurableOrganizerState(eventId){
     }finally{try{db.close()}catch(_){}}
 }
 async function restoreDurableOrganizerState(restoreInfo){
+    const epoch=__militopoOrganizerStateEpoch;
     const currentEvent=restoreInfo?.restored?String(state.eventId||""):"";
     const durable=await withOrganizerTimeout(readDurableOrganizerState(currentEvent),1800,"Recuperación duradera");
-    if(!durable?.state)return restoreInfo;
+    if(!durable?.state||epoch!==__militopoOrganizerStateEpoch||!organizerSessionValid())return restoreInfo;
     const localMs=Date.parse(String(restoreInfo?.savedAt||""))||0;
     const durableMs=Date.parse(String(durable.savedAt||""))||0;
     if(restoreInfo?.restored&&localMs>=durableMs)return restoreInfo;
@@ -10700,6 +10706,7 @@ function safeStorageWrite(storage,key,value){
 }
 
 function saveState(){
+    if(!organizerSessionValid())return false;
     try{
         currentAppStep=normalizeAppStep(currentAppStep||1);
         saveCurrentStepNow();
@@ -12244,7 +12251,67 @@ window.MILITOPO_R2_BRIDGE={
     }
 };
 
-function bootMilitopoOrientation(){try{init()}catch(error){console.error("MILITOPO Orientación · arranque",error)}}
+// El espacio de trabajo se enlaza una vez, antes de leer copias o iniciar temporizadores.
+let organizerStorageUid="", organizerLeaving=false;
+function organizerVerifiedUid(){
+    const auth=globalThis.MILITOPO_V2_AUTH;
+    return auth?.emailVerified&&["organizer","super_admin"].includes(auth.role)?String(auth.uid||""):"";
+}
+function organizerSessionValid(){
+    return !organizerLeaving&&!!organizerStorageUid&&organizerStorageUid===organizerVerifiedUid();
+}
+function bootMilitopoOrientation(){
+    if(document.readyState==="loading"||organizerLeaving)return;
+    const uid=organizerVerifiedUid();
+    if(organizerStorageUid){
+        if(!organizerSessionValid()){
+            organizerLeaving=true;
+            __militopoOrganizerStateEpoch++;
+            clearTimeout(__autoSaveTimer);
+            clearTimeout(__durableSaveTimer);
+            document.documentElement.style.visibility="hidden";
+            location.reload();
+        }
+        return;
+    }
+    if(!uid)return;
+    organizerStorageUid=uid;
+    const suffix=":"+encodeURIComponent(uid);
+    // Solo adoptar copias antiguas con un borrador de la misma carrera identificado con el UID local.
+    const adoptedKey=STORAGE_KEY_MAIN+suffix+":migrated";
+    let adopted=false;
+    try{adopted=localStorage.getItem(adoptedKey)==="1"}catch(_){}
+    if(!adopted)for(const key of [STORAGE_KEY_MAIN,STORAGE_KEY_BACKUP]){
+        try{
+            if(localStorage.getItem(key+suffix)!==null)continue;
+            const raw=localStorage.getItem(key);
+            const id=JSON.parse(raw||"null")?.state?.eventId;
+            if(!id)continue;
+            const draft=JSON.parse(localStorage.getItem("militopo_premium_builder_event_draft_v3:"+id)||"null");
+            if(draft?._localOwnerUid===uid)localStorage.setItem(key+suffix,raw);
+        }catch(_){}
+    }
+    try{if(!adopted)localStorage.setItem(adoptedKey,"1")}catch(_){}
+    STORAGE_KEY_MAIN+=suffix;
+    STORAGE_KEY_BACKUP+=suffix;
+    STORAGE_KEY_SESSION+=suffix;
+    STORAGE_KEY_LEGACY+=suffix;
+    STORAGE_KEY_LAST_STEP+=suffix;
+    STORAGE_KEY_PRE_IMPORT_BACKUP+=suffix;
+    DURABLE_ORGANIZER_DB+=suffix;
+    WINDOW_NAME_PREFIX+=encodeURIComponent(uid)+":";
+    try{init()}catch(error){console.error("MILITOPO Orientación · arranque",error)}
+}
+globalThis.addEventListener("militopo:v2-auth-ready",bootMilitopoOrientation,true);
+globalThis.addEventListener("militopo:v2-auth-signed-out",()=>{
+    if(!organizerStorageUid||organizerLeaving)return;
+    organizerLeaving=true;
+    __militopoOrganizerStateEpoch++;
+    clearTimeout(__autoSaveTimer);
+    clearTimeout(__durableSaveTimer);
+    document.documentElement.style.visibility="hidden";
+    location.reload();
+},true);
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",bootMilitopoOrientation,{once:true});
 else setTimeout(bootMilitopoOrientation,0);
 
