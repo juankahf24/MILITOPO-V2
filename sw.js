@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.50";
+const BUILD_ID="2.1.51";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -205,9 +205,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.50"?[
-    "Norte en el plano, guías de corte y posiciones IOF ordenadas.",
-    "Cancelación desde Activas y copias locales separadas por organizador."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.51"?[
+    "Posiciones IOF con nombres más claros y dos símbolos corregidos.",
+    "Carreras por organizador y recorridos compartidos por administración."
   ]:[],scope:"root"});
 });
 
@@ -226,6 +226,7 @@ async function storeResponse(cache, request, response) {
 self.addEventListener("fetch",event=>{
   const req=event.request;if(req.method!=="GET")return;
   const url=new URL(req.url);
+  if(url.origin===self.location.origin&&url.pathname.endsWith("/orientacion/recorridos.json"))return;
   /* I2: Firebase SDK 12.19.0 se cachea como dependencia versionada. */
   const same=url.origin===self.location.origin,isRemote=TRUSTED_RUNTIME_ORIGINS.has(url.origin);
   if(!same&&!isRemote)return;
