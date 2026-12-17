@@ -3,7 +3,16 @@ import '../../../js/v2/bootstrap.js';
 import {doc,onSnapshot,collection,query,where} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
 import {httpsCallable} from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js';
 let review={id:'',members:[],invites:[],membersReady:false,invitesReady:false,error:''},reviewUnsubs=[];
-let publishedDesign=null,downloadUrl=null;
+let publishedDesign=null,downloadUrl=null,privateUrl=null,exportUid="";
+function exportSessionCurrent(){
+ const auth=globalThis.MILITOPO_V2_AUTH;
+ return Boolean(exportUid&&auth?.uid===exportUid&&["organizer","super_admin"].includes(auth.role));
+}
+function releasePrivateExport(){
+ if(privateUrl)URL.revokeObjectURL(privateUrl);
+ privateUrl=null;exportUid="";publishedDesign=null;
+ dialog?.querySelector("[data-private-zip]")?.remove();
+}
 let eventId='',header=null,unsub=null,running=false,roster=[],dialog=null,percentage=0,previousFocus=null;
 const currentId=()=>String(document.getElementById('eventId')?.value||'').trim();
 const ready=()=>Boolean(header?.registrationClosed===true&&header.status==='published'&&eventId===currentId());
@@ -22,7 +31,7 @@ function installStyle(){if(document.getElementById('mp-package-style'))return;co
 #mpRegistrationReview{display:none}
 `;document.head.appendChild(style);}
 function openDialog(){installStyle();previousFocus=document.activeElement;dialog=document.createElement('dialog');dialog.className='mp-package-dialog';dialog.setAttribute('aria-labelledby','mp-package-title');dialog.addEventListener('cancel',e=>e.preventDefault());document.body.appendChild(dialog);dialog.showModal();}
-function closeDialog(){if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=null;}dialog?.close();dialog?.remove();dialog=null;running=false;roster=[];publishedDesign=null;previousFocus?.focus?.();refreshControls();}
+function closeDialog(){releasePrivateExport();if(downloadUrl){URL.revokeObjectURL(downloadUrl);downloadUrl=null;}dialog?.close();dialog?.remove();dialog=null;running=false;roster=[];publishedDesign=null;previousFocus?.focus?.();refreshControls();}
 function screen(title,message,{done=false,error=false}={}){
  dialog.innerHTML=`<section class="mp-package-card mp-package-export ${done?'is-complete':error?'is-error':'is-preparing'}">${!done&&!error?'<div class="mp-package-spinner" aria-hidden="true"></div>':''}<small>MILITOPO · MATERIAL DE CARRERA</small><h1 id="mp-package-title">${esc(title)}</h1><p role="status">${esc(message)}</p>${!error?`<div class="mp-package-percent">${done?100:percentage}%</div><small>AVANCE ESTIMADO</small><progress max="100" value="${done?100:percentage}" aria-label="Preparación del ZIP"></progress>`:''}${done?'<p>Comprueba el archivo en Descargas. El navegador no puede confirmar por sí solo que se haya guardado.</p><button data-confirm>CONFIRMO QUE HE DESCARGADO EL ARCHIVO</button>':error?'<button data-confirm>VOLVER Y REVISAR</button>':''}</section>`;
  dialog.querySelector('[data-confirm]')?.addEventListener('click',closeDialog);dialog.querySelector('button')?.focus();
@@ -32,10 +41,11 @@ function compression(percent){if(!dialog)return;percentage=Math.max(percentage,M
 async function download(){
  if(running)return {ok:false,error:'Hay una descarga en curso'};
  running=true;percentage=0;openDialog();document.getElementById("zipProgressBox")?.remove();screen('Comprobando participantes','Verificando el cierre y los recorridos en Firebase…');
- const id=currentId();
+ const id=currentId(),uid=globalThis.MILITOPO_V2_AUTH?.uid;
+ exportUid=uid;
  try{
   const result=await call('getOrientationPackageRoster',{eventId:id});
-  if(id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
+  if(!uid||uid!==exportUid||!exportSessionCurrent()||id!==currentId())throw new Error('La carrera seleccionada ha cambiado. Vuelve a abrir la descarga.');
   if(!result.punchMethod && header?.punchMethod==="classic")throw new Error("Actualiza la función getOrientationPackageRoster antes de descargar las tarjetas.");
   if(result.punchMethod==="classic"&&(result.rosterVersion!==(result.courseFormat==="mixed"?5:result.courseFormat==="score"?4:result.courseFormat==="free"?3:2)||(header?.courseFormat==="free"&&result.courseFormat!=="free")))throw new Error("Actualiza getOrientationPackageRoster en Firebase para descargar el material nominal.");
   if(header?.courseFormat==="free"&&result.courseFormat!=="free")throw new Error("Actualiza getOrientationPackageRoster antes de imprimir el orden libre.");
@@ -49,16 +59,36 @@ async function download(){
   const old=globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__;globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=true;
   let output;try{output=await globalThis.generateZip();}finally{globalThis.__MILITOPO_SUPPRESS_ZIP_TOAST__=old;}
   if(!output?.ok)throw new Error(output?.error||'No se pudo generar el ZIP.');
+  if(!exportSessionCurrent()||id!==currentId())throw new Error("Ha cambiado la cuenta o la carrera.");
   const warnings=output.warnings||[];
   screen(warnings.length?'ZIP preparado con avisos':'ZIP preparado',`${output.filename}. Descarga enviada al navegador.${warnings.length?' Revisa estas incidencias: '+warnings.join(' · '):''}`,{done:true});
+  if(output.privateBlob){
+   checkPrintedGrid(result);
+   privateUrl=URL.createObjectURL(output.privateBlob);
+   const privateLink=document.createElement("a");
+   dialog.querySelector("[data-confirm]").textContent="CERRAR DESCARGAS";
+   privateLink.href=privateUrl;privateLink.download=output.privateName;
+   privateLink.dataset.privateZip="";
+   privateLink.textContent="Descargar ZIP privado · Meta y montaje";
+   privateLink.style.cssText="display:block;padding:13px;border:1px solid #d8b45f;border-radius:14px;color:#ffe09b;text-align:center;font-weight:800";
+   privateLink.addEventListener("click",event=>{
+    try{checkPrintedGrid(result)}catch(error){event.preventDefault();releasePrivateExport();screen("Vuelve a abrir la descarga",error.message,{error:true})}
+   });
+   const notice=document.createElement("p");
+   notice.textContent="Solo para la organización. Guarda este segundo archivo aparte. Entrega a cada corredor únicamente su PDF individual.";
+   dialog.querySelector("[data-confirm]").before(notice,privateLink);
+  }
   if(output.blob){
    downloadUrl=URL.createObjectURL(output.blob);
    const link=document.createElement('a');
    link.href=downloadUrl;link.download=output.filename;link.textContent='Guardar otra copia del ZIP';
    dialog.querySelector('[data-confirm]').before(link);
   }
-  return output;
- }catch(error){screen('No se ha completado la descarga',error?.message||String(error),{error:true});return {ok:false,error:String(error?.message||error)};}
+  // El enlace privado vive solo mientras esté abierto este diálogo.
+  const {privateBlob,...publicReceipt}=output;
+  publishedDesign=null;
+  return publicReceipt;
+ }catch(error){releasePrivateExport();screen('No se ha completado la descarga',error?.message||String(error),{error:true});return {ok:false,error:String(error?.message||error)};}
 }
 function confirmClosure(review){
  return new Promise(resolve=>{
@@ -152,7 +182,7 @@ function refreshControls(){
  });
 }
 
-async function watchEvent(){const id=currentId();if(id===eventId){refreshControls();watchReview();return}finishDialog?.close();unsub?.();unsub=null;eventId=id;header=null;stopReview();refreshControls();if(!id)return;
+async function watchEvent(){const id=currentId();if(id===eventId){refreshControls();watchReview();return}if(exportUid&&eventId)releasePrivateExport();finishDialog?.close();unsub?.();unsub=null;eventId=id;header=null;stopReview();refreshControls();if(!id)return;
  try{const {firestore}=await globalThis.MILITOPO_V2.firebase();if(id!==eventId)return;unsub=onSnapshot(doc(firestore,'events',id),snap=>{if(id!==eventId)return;header=snap.exists()?snap.data():null;if(header)setRaceInfoContext({...header,eventId:id},true);refreshControls();globalThis.dispatchEvent(new Event("militopo:registration-state"));},()=>{header=null;refreshControls();});}catch(_){header=null;}
 }
 const isClassic=id=>Boolean(id&&id===currentId()&&eventId===id&&header?.punchMethod==="classic");
@@ -165,10 +195,11 @@ async function openFinish(id){
  if(isCurrent()&&!finishDialog?.open)finishDialog=openClassicFinish({eventId:id,call,isCurrent});
 }
 function checkPrintedGrid(design){
- if(design.eventId!==currentId()||!ready()||(header.startGridVersion||0)!==design.scheduleVersion)
+ if(!exportSessionCurrent()||design.eventId!==currentId()||!ready()||(header.startGridVersion||0)!==design.scheduleVersion)
    throw Error("La carrera o los turnos han cambiado. Vuelve a descargar el paquete actualizado.");
 }
 globalThis.MILITOPO_PACKAGE=Object.freeze({reportConfig:id=>id===eventId&&id===currentId()?{format:header?.courseFormat,values:header?.scoreRules?.points,paper:isClassic(id)}:{},checkPrintedGrid,ready,reason,isClassic,openFinish,openLive,download,publishedDesign:()=>publishedDesign,progress,compression,active:()=>running,roster:()=>roster});
 installStyle();setInterval(watchEvent,1200);watchEvent();
 
-globalThis.addEventListener("militopo:v2-auth-ready",()=>{finishDialog?.close();unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});
+globalThis.addEventListener("militopo:v2-auth-signed-out",releasePrivateExport);
+globalThis.addEventListener("militopo:v2-auth-ready",()=>{if(exportUid&&!exportSessionCurrent())releasePrivateExport();finishDialog?.close();unsub?.();unsub=null;eventId="";header=null;stopReview();watchEvent();});

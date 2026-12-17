@@ -118,7 +118,8 @@ function printCard(doc, title, member, points, pins, answerKey, page, pages, sam
 function drawMark(doc,pin,x,y){
   for(const dot of pin.holes)doc.circle(x+dot.x,y+dot.y,.52,"F");
 }
-export function addClassicCards(zip,JsPDF,title,roster,assignments){
+export function addClassicCards(zip,JsPDF,title,roster,assignments,privateZip){
+  if(!privateZip||privateZip===zip)throw new Error("Falta el archivo privado de la organización.");
   const pins=Object.fromEntries(assignments.map(a=>[a.control,a.pin]));
   const controls=Object.keys(pins).sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   const issue=punchIssue(controls,pins);
@@ -150,8 +151,8 @@ export function addClassicCards(zip,JsPDF,title,roster,assignments){
     drawMark(mount,p,116,y+2);
   }
   zip.file("Pinzas/Tarjetas.pdf",blank.output("arraybuffer"));
-  zip.file("Pinzas/Plantillas_meta.pdf",key.output("arraybuffer"));
-  zip.file("Pinzas/Montaje.pdf",mount.output("arraybuffer"));
+  privateZip.file("Pinzas/Plantillas_meta.pdf",key.output("arraybuffer"));
+  privateZip.file("Pinzas/Montaje.pdf",mount.output("arraybuffer"));
   // The runner receives a map, its legend and their blank punch card in one PDF.
   return function appendCard(doc,member){
     const points=layoutCard(member);
