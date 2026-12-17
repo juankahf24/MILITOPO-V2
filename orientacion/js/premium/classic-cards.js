@@ -1,27 +1,7 @@
 import {punchIssue} from "./punch-catalog.js?v=2.1.10";
 
-// Las dos hojas comparten medidas en mm para poder superponer tarjeta y plantilla.
-const perSheet=20, cellWidth=28, cellHeight=19;
-function cardControls(member){
-  const codes=member.points.filter(id=>id!=="START"&&id!=="FINISH");
-  if(new Set(codes).size!==codes.length)throw new Error("Baliza repetida en "+member.routeId);
-  return ["score","free"].includes(member.courseFormat)?codes.sort():codes;
-}
-function layoutCard(member){
-  const codes=cardControls(member);
-  if(member.courseFormat!=="mixed")return codes;
-  const blocks=globalThis.MilitopoMixed.blocksFor({mixedCourses:[{id:member.routeId,blocks:member.mixedBlocks}]},member.routeId,codes);
-  if(!blocks)throw new Error("Bloques de tarjeta incoherentes en "+member.routeId);
-  const cells=[];
-  blocks.forEach((b,k)=>{
-    if(cells.length%2)cells.push(null);
-    const space=perSheet-cells.length%perSheet;
-    if(b.controls.length<=perSheet&&b.controls.length>space)
-      while(cells.length%perSheet)cells.push(null);
-    b.controls.forEach((id,j)=>cells.push({id,label:"B"+(k+1)+(b.type==="linear"?" LINEAL "+(j+1):" LIBRE")+" · "+id}));
-  });
-  return cells;
-}
+import {prepare, cardPage} from "../pdf/runner-print.js?v=2.1.49";
+
 function slotText(m){
   if(!m.plannedAt)return "Manual";
   return new Intl.DateTimeFormat("es-ES",{timeZone:m.scheduleZone||"Europe/Madrid",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(m.plannedAt);
@@ -69,74 +49,30 @@ function startSheet(JsPDF,title,roster){
   return pdf.output("arraybuffer");
 }
 
-function printCard(doc, title, member, points, pins, answerKey, page, pages, sample){
-  const left=18, top=61;
-  doc.setFontSize(15);
-  doc.text(answerKey?"Plantilla de meta":"Tarjeta de control",left,18);
-  doc.setFontSize(10);
-  doc.text(doc.splitTextToSize(title,170).slice(0,2),left,26);
-  doc.text("Imprimir al 100 %. Recorta por el borde de la tarjeta.",left,40);
-  if(sample)doc.text("Ensayo con marcas de muestra.",left,46);
-  doc.rect(left,top,cellWidth*2,31);
-  doc.setFontSize(9);
-  doc.text(doc.splitTextToSize(member.displayName||member.participantId,52).slice(0,2),left+2,top+5);
-  if(member.username){
-    const handle="@"+member.username;
-    doc.setFontSize(Math.min(9,9*52/doc.getTextWidth(handle)));
-    doc.text(handle,left+2,top+16);
-    doc.setFontSize(9);
-  }
-  doc.setFontSize(8);
-  doc.text(member.participantId+" / "+member.routeId,left+2,top+20);
-  doc.setFont("helvetica","bold");
-  doc.text("Salida prevista: "+slotText(member),left+2,top+24.5);
-  doc.setFont("helvetica","normal");
-  if(member.scheduleVersion)doc.text("Turnos v"+member.scheduleVersion,left+60,top+4);
-  const score=member.courseFormat==="score"?member.scoreRules:null;
-  if(score)doc.text("SCORE · "+score.minutes+" min · -"+score.penalty+" pts/min iniciado · Solo cuentan los aciertos.",left,53);
-  else if(member.courseFormat==="free")doc.text("ORDEN LIBRE · Marca todas las casillas por código.",left,53);
-  const mixed=member.courseFormat==="mixed";
-  if(mixed){
-    doc.text("MIXTA · Completa cada bloque antes del siguiente. En LINEAL empieza por 1. En LIBRE empieza por cualquier baliza.",left,52);
-    doc.text("Las marcas no demuestran el orden. Para verificarlo se necesita un control de paso adicional.",left,57);
-  }
-  doc.text((mixed?"MIXTA   |   Hoja ":score?"SCORE   |   ":member.courseFormat==="free"?"ORDEN LIBRE   |   ":"Arriba   |   Hoja ")+page+" de "+pages,left+2,top+29);
-  doc.setFontSize(9);
-  points.forEach((cell,index)=>{
-    const id=mixed?cell?.id:cell;
-    const x=left+(index%2)*cellWidth,y=top+31+Math.floor(index/2)*cellHeight;
-    doc.rect(x,y,cellWidth,cellHeight);
-    if(!id){doc.line(x,y,x+cellWidth,y+cellHeight);return;}
-    if(mixed){
-      doc.setFontSize(8);
-      doc.setFontSize(Math.min(8,8*(cellWidth-3)/doc.getTextWidth(cell.label)));
-      doc.text(cell.label,x+1.5,y+4);
-    }else doc.text(score?id+"   "+Number(score.points[id])+" pts":member.courseFormat==="free"?id:String((page-1)*perSheet+index+1)+"  "+id,x+1.5,y+4);
-    if(answerKey)drawMark(doc,pins[id],x+cellWidth/2,y+cellHeight*.61);
-  });
-}
 function drawMark(doc,pin,x,y){
   for(const dot of pin.holes)doc.circle(x+dot.x,y+dot.y,.52,"F");
 }
-export function addClassicCards(zip,JsPDF,title,roster,assignments,privateZip){
+export async function addClassicCards(zip,JsPDF,title,roster,assignments,privateZip,description,plan){
   if(!privateZip||privateZip===zip)throw new Error("Falta el archivo privado de la organización.");
   const pins=Object.fromEntries(assignments.map(a=>[a.control,a.pin]));
   const controls=Object.keys(pins).sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
   const issue=punchIssue(controls,pins);
   if(issue)throw new Error(issue);
-  const blank=new JsPDF(),key=new JsPDF(),mount=new JsPDF();
+  const opts={orientation:"landscape",unit:"mm",format:"a4",precision:5,compress:true};
+  const blank=new JsPDF(opts),key=new JsPDF(opts),mount=new JsPDF(),materials=new Map();
+  for(const doc of [blank,key])doc.viewerPreferences?.({PrintScaling:"None"});
   roster=roster.slice().sort((a,b)=>(a.plannedAt||0)-(b.plannedAt||0)||a.participantId.localeCompare(b.participantId,"es",{numeric:true}));
   zip.file("Pinzas/Salidas.pdf",startSheet(JsPDF,title,roster));
   let sheets=0;
   for(const member of roster){
-    const points=layoutCard(member);
-    if(!points.length||points.some(cell=>cell&&!pins[cell.id||cell]))throw new Error("Faltan asignaciones de pinza en "+member.routeId+".");
-    const pages=Math.ceil(points.length/perSheet),sample=points.some(cell=>cell&&pins[cell.id||cell].sample);
-    for(let page=0;page<pages;page++){
-      if(sheets++){blank.addPage();key.addPage();}
-      const part=points.slice(page*perSheet,(page+1)*perSheet);
-      printCard(blank,title,member,part,pins,false,page+1,pages,sample);
-      printCard(key,title,member,part,pins,true,page+1,pages,sample);
+    const a=await prepare(title,member,description,true,plan);
+    if(a.cells.some(cell=>!pins[cell.id]))throw Error("Faltan asignaciones de pinza en "+member.routeId+".");
+    if(materials.has(member.participantId))throw Error("Dorsal duplicado "+member.participantId);
+    materials.set(member.participantId,a);
+    for(let page=0;page<a.parts.length;page++){
+      if(sheets++){blank.addPage("a4","landscape");key.addPage("a4","landscape");}
+      cardPage(blank,a,page);
+      cardPage(key,a,page,pins);
     }
   }
   for(const [index,id] of controls.entries()){
@@ -153,13 +89,6 @@ export function addClassicCards(zip,JsPDF,title,roster,assignments,privateZip){
   zip.file("Pinzas/Tarjetas.pdf",blank.output("arraybuffer"));
   privateZip.file("Pinzas/Plantillas_meta.pdf",key.output("arraybuffer"));
   privateZip.file("Pinzas/Montaje.pdf",mount.output("arraybuffer"));
-  // The runner receives a map, its legend and their blank punch card in one PDF.
-  return function appendCard(doc,member){
-    const points=layoutCard(member);
-    const pages=Math.ceil(points.length/perSheet), sample=points.some(cell=>cell&&pins[cell.id||cell].sample);
-    for(let i=0;i<pages;i++){
-      doc.addPage("a4","portrait");
-      printCard(doc,title,member,points.slice(i*perSheet,(i+1)*perSheet),pins,false,i+1,pages,sample);
-    }
-  };
+  // Sin patrones de perforación en los datos que pasan al PDF del corredor.
+  return materials;
 }
