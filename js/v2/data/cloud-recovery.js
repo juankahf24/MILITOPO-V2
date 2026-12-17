@@ -374,7 +374,7 @@ function normalizeHeader(id, data = {}) {
     planEquidistanceM: Math.max(0.5, Number(data.planEquidistanceM) || 5),
     // Solo configuracion de diseno, nunca invitaciones, miembros, sesiones o resultados.
     scoreRules:data.scoreRules||null,courseFormat: cleanString(data.courseFormat || "linear", 30),
-    classicPunchAssignments: Array.isArray(data.classicPunchAssignments) ? data.classicPunchAssignments : [],
+
     punchMethod: cleanString(data.punchMethod || "mobile", 30),
     raceType: cleanString(data.raceType || "training", 30),
     description: cleanString(data.description || "", 500),
@@ -732,6 +732,10 @@ async function verifyRecoverySource(tx, firestore, proof, forCopy = false) {
   if (!header.exists() || recoveryJson(header.data()) !== proof.header) throw new Error("La carrera cambió mientras se preparaba. Vuelve a cargarla antes de continuar.");
   if (header.data().ownerUid !== state.auth.uid && !isSuperAdmin()) throw new Error("La carrera pertenece a otra cuenta.");
   if (forCopy && String(header.data().status).toLowerCase() === "live") throw new Error("No se puede copiar una carrera EN DIRECTO.");
+  if(proof.punchKey!==undefined){
+    const snap=await tx.get(doc(ref,"private","classicPunches"));
+    if(recoveryJson(snap.data()??null)!==proof.punchKey)throw new Error("Las pinzas cambiaron. Vuelve a cargar la carrera.");
+  }
   const paths = [...proof.documents.keys()];
   const snapshots = await Promise.all(paths.map(path => tx.get(doc(firestore, "events", proof.eventId, ...path.split("/")))));
   snapshots.forEach((snap, i) => {
@@ -770,6 +774,14 @@ async function fetchCloudEvent(eventId) {
     if (eventSnap.data()[key] != null && Number(eventSnap.data()[key]) !== count) throw new Error("El diseño no está completamente sincronizado. Espera a que termine de guardarse antes de recuperarlo.");
   }
   const proof = {context, eventId, header: recoveryJson(eventSnap.data()), documents: new Map()};
+  if(header.punchMethod==="classic"){
+    const secret=await getDocFromServer(doc(eventRef,"private","classicPunches"));
+    assertRecoveryContext(context);
+    const entries=secret.exists()?secret.data().assignments:eventSnap.data().classicPunchAssignments;
+    if(secret.exists()&&!Array.isArray(entries))throw new Error("Revisa la plantilla privada antes de editar.");
+    header.classicPunchAssignments=Array.isArray(entries)?entries:[];
+    proof.punchKey=recoveryJson(secret.data()??null);
+  }
   checkpointSnap.forEach(snap => proof.documents.set(`checkpoints/${snap.id}`, recoveryJson(snap.data())));
   courseSnap.forEach(snap => proof.documents.set(`courses/${snap.id}`, recoveryJson(snap.data())));
   // No aceptar dos documentos que se conviertan en el mismo identificador local.
@@ -815,7 +827,7 @@ async function createIndependentRaceCopy(packet) {
     throw new Error("El diseño supera el limite de copia segura. No se ha cambiado la carrera actual.");
   }
   // Persist only an operation identity, never the race content or credentials.
-  const digestBytes=await globalThis.crypto.subtle.digest("SHA-256",new TextEncoder().encode(recoveryJson([proof.header,[...proof.documents]])));
+  const digestBytes=await globalThis.crypto.subtle.digest("SHA-256",new TextEncoder().encode(recoveryJson([proof.header,[...proof.documents],...(proof.punchKey!==undefined?[proof.punchKey]:[])])));
   const sourceDigest=Array.from(new Uint8Array(digestBytes),n=>n.toString(16).padStart(2,"0")).join("");
   assertRecoveryContext(proof.context);
   const pendingKey="militopo_pending_race_copy_v1:"+encodeURIComponent(state.auth.uid)+":"+encodeURIComponent(source.eventId);
@@ -836,7 +848,7 @@ async function createIndependentRaceCopy(packet) {
   // Las referencias a plano propio pueden depender de una biblioteca local:
   // conservar metadata, nunca fingir que el raster se ha subido a Firestore.
   const designMeta = {
-    classicPunchAssignments:source.classicPunchAssignments||[], planMask:source.planMask || null, courseFormat:source.courseFormat,scoreRules:source.scoreRules||null, punchMethod:source.punchMethod,
+    planMask:source.planMask || null, courseFormat:source.courseFormat,scoreRules:source.scoreRules||null, punchMethod:source.punchMethod,
     raceType:source.raceType, description:source.description,
     ...(source.mapSelection ? {mapSelection:source.mapSelection} : {}),
     mixedCourses:source.mixedCourses||[],
@@ -883,6 +895,14 @@ async function createIndependentRaceCopy(packet) {
         freshTarget.data().ownerUid !== ownerUid || freshTarget.data().status !== "draft" || !copyTargetMatches(freshTarget.data(),targetPayload)) throw new Error("El borrador de destino cambió; no se sobrescribe.");
     const targetRefs = [...packet.checkpoints.map(p => doc(firestore,"events",id,"checkpoints",p.checkpointId)), ...packet.courses.map(c => doc(firestore,"events",id,"courses",c.courseId))];
     const targetDocs = await Promise.all(targetRefs.map(r => batch.get(r)));
+    if(source.punchMethod==="classic"){
+      const pinRef=doc(ref,"private","classicPunches");
+      const prior=await batch.get(pinRef);
+      const key={version:1,assignments:source.classicPunchAssignments||[]};
+      if(prior.exists()&&recoveryJson(prior.data())!==recoveryJson(key))throw new Error("La plantilla de la copia ha cambiado. No se sobrescribe.");
+      if(!prior.exists()&&freshTarget.data().cloudStage==="C2")throw new Error("La copia no tiene plantilla. Revisa el borrador.");
+      if(!prior.exists())batch.set(pinRef,key);
+    }
     if(freshTarget.data().cloudStage==="C2"){
       const expected=[...packet.checkpoints.map(p=>({...p,schemaVersion:1})),...packet.courses.map(c=>({...c,assignedParticipantIds:[],schemaVersion:1}))];
       if(freshTarget.data().checkpointSyncedCount!==packet.checkpoints.length||freshTarget.data().courseSyncedCount!==packet.courses.length||freshTarget.data().locatedCheckpointCount!==checkedCount||targetDocs.some((d,i)=>!d.exists()||recoveryJson(copyWithoutTimes(d.data()))!==recoveryJson(expected[i])))throw new Error("La copia ya contiene cambios. No se sobrescribe ni se confirma como recuperada.");
