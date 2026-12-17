@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.50";
+const BUILD_ID="2.1.51";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -49,7 +49,7 @@ const CORE_ASSETS=[
   "./css/premium-builder.css?v=2.1.42",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
-  "./js/app.js?v=2.1.50",
+  "./js/app.js?v=2.1.51",
   "./js/premium/package-flow.js?v=2.1.46",
   "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -57,19 +57,19 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.50",
+  "./js/premium/premium-builder.js?v=2.1.51",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
-  "./js/pdf/runner-print.js?v=2.1.50",
-  "./js/premium/classic-cards.js?v=2.1.50",
+  "./js/pdf/runner-print.js?v=2.1.51",
+  "./js/premium/classic-cards.js?v=2.1.51",
   "./js/premium/punch-catalog.js?v=2.1.10",
   "./js/ui/private-support.js?v=2.1.8",
   "./css/private-support.css?v=2.1.9",
   "./js/core/race-facts.js?v=2.0.107",
   "./js/core/race-modes.js?v=2.1.47",
   "./css/race-facts.css?v=2.1.47",
-  "./js/premium/premium-home.js?v=2.1.50",
+  "./js/premium/premium-home.js?v=2.1.51",
   "./js/premium/start-grid.js?v=2.1.48",
   "./js/premium/organizer-profile-data.js?v=2.1.47",
   "./js/premium/experience-picker.js?v=2.1.39",
@@ -78,8 +78,8 @@ const CORE_ASSETS=[
   "./js/premium/orientation-modes.js?v=2.1.41",
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
-  "./js/config/iof-g-editor.js?v=2.1.50",
-  "./js/core/app-main.js?v=2.1.50",
+  "./js/config/iof-g-editor.js?v=2.1.51",
+  "./js/core/app-main.js?v=2.1.51",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.48",
   "./js/premium/field-store.js?v=2.1.48",
@@ -108,7 +108,7 @@ const CORE_ASSETS=[
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=v2-f246-recuperacion-20261103",
-  "../js/v2/data/cloud-recovery.js?v=2.1.50",
+  "../js/v2/data/cloud-recovery.js?v=2.1.51",
   "./js/ui/event-lifecycle.js?v=2.0.8",
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
@@ -235,9 +235,9 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.50"?[
-    "Norte en el plano, guías de corte y posiciones IOF ordenadas.",
-    "Cancelación desde Activas y copias locales separadas por organizador."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.51"?[
+    "Posiciones IOF con nombres más claros y dos símbolos corregidos.",
+    "Carreras por organizador y recorridos compartidos por administración."
   ]:[],scope:"orientacion"});
 });
 
@@ -256,6 +256,7 @@ async function storeResponse(cache, request, response) {
 self.addEventListener("fetch",event=>{
   const req=event.request;if(req.method!=="GET")return;
   const url=new URL(req.url);
+  if(url.origin===self.location.origin&&url.pathname.endsWith("/orientacion/recorridos.json"))return;
   const same=url.origin===self.location.origin,isRemote=TRUSTED_RUNTIME_ORIGINS.has(url.origin);
   if(!same&&!isRemote)return;
 
