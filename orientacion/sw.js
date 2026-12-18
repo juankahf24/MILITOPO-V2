@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.52";
+const BUILD_ID="2.1.53";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -8,7 +8,7 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 /* Rutas EXACTAS cargadas por orientacion/index.html y js/app.js. */
 const CORE_ASSETS=[
   "./js/mixed-course.js?v=2.1.36",
-  "../js/v2/data/punch-reviews.js?v=2.1.36",
+  "../js/v2/data/punch-reviews.js?v=2.1.53",
   "../js/v2/data/result-labels.js?v=2.1.36",
   "./css/plan-mask.css?v=2.1.6",
   "./js/premium/plan-mask.js?v=2.1.2",
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.52&militopo_mode=organizer",
+  "./centro.html?v=2.1.53&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.52",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -46,7 +46,7 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.1.48",
   "./css/orientation-modes.css?v=2.1.52",
-  "./css/premium-builder.css?v=2.1.52",
+  "./css/premium-builder.css?v=2.1.53",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
   "./js/app.js?v=2.1.52",
@@ -57,7 +57,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.52",
+  "./js/premium/premium-builder.js?v=2.1.53",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
@@ -67,11 +67,11 @@ const CORE_ASSETS=[
   "./js/ui/private-support.js?v=2.1.8",
   "./css/private-support.css?v=2.1.9",
   "./js/core/race-facts.js?v=2.0.107",
-  "./js/core/race-modes.js?v=2.1.47",
-  "./css/race-facts.css?v=2.1.47",
-  "./js/premium/premium-home.js?v=2.1.52",
+  "./js/core/race-modes.js?v=2.1.53",
+  "./css/race-facts.css?v=2.1.53",
+  "./js/premium/premium-home.js?v=2.1.53",
   "./js/premium/start-grid.js?v=2.1.48",
-  "./js/premium/organizer-profile-data.js?v=2.1.47",
+  "./js/premium/organizer-profile-data.js?v=2.1.53",
   "./js/premium/experience-picker.js?v=2.1.39",
   "./js/premium/navigation-feedback.js?v=2.1.40",
   "./assets/militopo-logo.png",
@@ -108,14 +108,14 @@ const CORE_ASSETS=[
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=v2-f246-recuperacion-20261103",
-  "../js/v2/data/cloud-recovery.js?v=2.1.52",
+  "../js/v2/data/cloud-recovery.js?v=2.1.53",
   "./js/ui/event-lifecycle.js?v=2.0.8",
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/ui/observe-visible.js?v=2.0.86",
   "../js/v2/live/organizer-monitor.js?v=2.1.48",
   "../js/v2/live/organizer-live-map.js?v=2.1.18",
-  "../js/v2/data/event-results.js?v=2.1.47"
+  "../js/v2/data/event-results.js?v=2.1.53"
 ];
 
 const FIREBASE_SDK_ASSETS=[
@@ -235,10 +235,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.52"?[
-    "Tarjetas de 15 balizas con tres reservas por hoja.",
-    "Planos y recorridos compartidos para crear borradores propios.",
-    "Vuelve directamente a tu menú después de actualizar."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.53"?[
+    "Paso 6 con vista previa y progreso de las fichas IOF.",
+    "Confirma cada punto o déjalo pendiente para revisarlo después.",
+    "Resultados por modalidad y fichaje, con revisiones agrupadas por baliza."
   ]:[],scope:"orientacion"});
 });
 
