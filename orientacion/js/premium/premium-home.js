@@ -1,4 +1,4 @@
-import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.47";
+import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
 import {watchMessages} from "../ui/private-support.js?v=2.1.8";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
@@ -8,7 +8,7 @@ import {personalProfileHtml,openPersonalProfileEditor,openPersonalPhoto} from ".
  * El mapa histórico queda como motor interno; solo se muestran pantallas del nuevo centro.
  * Roles/permisos vienen del auth real de Firebase, no del modo de navegación. */
 import {collection,getDocs,getDoc,doc,query,where} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import {fetchOrganizerUnifiedProfile} from "./organizer-profile-data.js?v=2.1.47";
+import {fetchOrganizerUnifiedProfile} from "./organizer-profile-data.js?v=2.1.53";
 const premium=globalThis.MILITOPO_PREMIUM;
 if(!premium)throw new Error("MILITOPO Premium core no disponible");
 const ROLES=new Set(["organizer","super_admin"]);

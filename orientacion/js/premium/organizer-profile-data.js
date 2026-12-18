@@ -2,7 +2,7 @@
  * No crea un segundo perfil ni guarda resultados. Usa users/{uid} y getRunnerHistory.
  * Los permisos y el uid proceden siempre de Firebase Auth, nunca del modo visual. */
 import {resultLabel} from "../../../js/v2/data/result-labels.js?v=2.1.36";
-import {measures} from "../core/race-modes.js?v=2.1.47";
+import {measures} from "../core/race-modes.js?v=2.1.53";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {httpsCallable} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
 
@@ -18,7 +18,7 @@ export function summarizeRunnerHistory(input){
   return {
     total:rows.length,started:counted.length,finished,incomplete,
     notStarted:rows.length-counted.length,
-    modes:counted.map(({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod})=>({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod})),
+    modes:counted.map(({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod,penaltyMs,gpsEvidence,controlGpsLiveCount,controlQrCount,trackPointCount})=>({courseFormat,status,classicOutcome,controlDetectedCount,controlExpectedCount,trackDistanceM,discardedControlCount,score,punchMethod,penaltyMs,gpsEvidence,controlGpsLiveCount,controlQrCount,trackPointCount})),
     distanceM:stats.km*1000,penaltyMs:stats.timed?stats.penalty:null,discarded:stats.discards?stats.discarded:"—",
     completion:counted.length?Math.round(finished/counted.length*100):0,
     recent:rows.slice(0,5).map(row=>({
