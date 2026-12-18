@@ -6,3 +6,24 @@ functions/node_modules/
 functions/.env
 functions/.env.*
 *.local
+
+# Datos privados y salidas generadas. No afecta al historial.
+.env
+.env.*
+*.pem
+*.p12
+*.key
+*service-account*.json
+*firebase-adminsdk*.json
+node_modules/
+*.zip
+*.pdf
+*.kmz
+*.kml
+*.gpx
+*.tif
+*.tiff
+private/
+privado/
+backup/
+_site/
