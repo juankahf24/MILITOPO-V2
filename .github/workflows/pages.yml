@@ -7,8 +7,8 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
+  pages: read
+
 
 concurrency:
   group: pages
@@ -16,28 +16,55 @@ concurrency:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate MILITOPO release
+        run: |
+          set -eu
+          cmp orientacion/index.html orientacion/centro.html
+          for dir in . orientacion orientacion/participante; do
+            test -s "$dir/index.html"
+            test -s "$dir/sw.js"
+            version=$(sed -n 's/^const BUILD_ID="\([^"]*\)";.*/\1/p' "$dir/sw.js")
+            test -n "$version"
+            grep -Fq "data-release=\"$version\"" "$dir/index.html"
+            grep -q MILITOPO_GET_SW_VERSION "$dir/sw.js"
+            node --check "$dir/sw.js"
+          done
+          test -s js/v2/ui/pwa-update.js
+          test -s orientacion/participante/runner.html
+          test -s orientacion/js/core/race-modes.js
 
       - name: Build static Pages artifact
         run: |
+          set -euo pipefail
           mkdir _site
-          rsync -a ./ _site/ \
-            --exclude '.git/' \
-            --exclude '.github/' \
-            --exclude '_site/' \
-            --exclude 'functions/' \
-            --exclude 'docs/' \
-            --exclude '.firebaserc' \
-            --exclude 'firebase.json' \
-            --exclude 'firestore.rules' \
-            --exclude 'firestore.indexes.json' \
-            --exclude 'database.rules.json' \
-            --exclude 'storage.rules' \
-            --exclude 'README.md' \
-            --exclude '.gitignore'
+          # Publicar solo recursos web. No seguir enlaces ni copiar datos privados.
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          import shutil
+          allowed = {'.css','.js','.png','.webp','.jpg','.html','.webmanifest'}
+          files = [Path(p) for p in ('index.html','acceso.html','manifest.webmanifest','styles.css','app.js','sw.js',
+                                      'orientacion/maps/index.json','orientacion/maps/el-valle-matizado.tif')]
+          for folder in ('assets','css','icons','js','orientacion'):
+              for p in Path(folder).rglob('*'):
+                  if p.suffix.lower() not in allowed or not p.is_file(): continue
+                  if any(x.startswith('.') or x.lower() in ('private','privado','backup','node_modules','tests') for x in p.parts): continue
+                  if p.is_relative_to('orientacion/maps'): continue
+                  files.append(p)
+          for p in files:
+              if p.is_symlink() or any(parent.is_symlink() for parent in p.parents):
+                  raise SystemExit(f'Enlace no permitido: {p}')
+              target = Path('_site') / p
+              target.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(p,target)
+          PYTHON
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -48,6 +75,10 @@ jobs:
           path: _site
 
   deploy:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     needs: build
     runs-on: ubuntu-latest
     environment:
