@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.51";
+const BUILD_ID="2.1.52";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -60,7 +60,7 @@ const APP_SHELL=[
 
   "./",
   "./index.html",
-  "./js/v2/ui/pwa-update.js?v=2.1.48",
+  "./js/v2/ui/pwa-update.js?v=2.1.52",
   "./styles.css?v=2.0.78",
   "./app.js?v=2.1.30",
   "./manifest.webmanifest",
@@ -205,9 +205,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.51"?[
-    "Posiciones IOF con nombres más claros y dos símbolos corregidos.",
-    "Carreras por organizador y recorridos compartidos por administración."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.52"?[
+    "Tarjetas de 15 balizas con tres reservas por hoja.",
+    "Planos y recorridos compartidos para crear borradores propios.",
+    "Vuelve directamente a tu menú después de actualizar."
   ]:[],scope:"root"});
 });
 
