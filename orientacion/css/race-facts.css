@@ -34,3 +34,8 @@ body .mt-modes .mt-mode-stat small{margin:4px 0 0 14px!important}
 #militopoPremiumBuilder .mt-save[data-tone=working]{color:#a7d8ff!important}
 #militopoPremiumBuilder .mt-save:is([data-tone=error],[data-tone=failed]){color:#ffb5a2!important}
 
+
+body .mt53-method {margin:3px 0 9px;border-radius:12px;background:#0c1a14a8;border:1px solid #e6ce922e;padding:0 12px;min-width:0}
+body .mt53-method summary {cursor:pointer;min-height:44px;padding:13px 0;color:#f5d894;font:650 14px/1.35 system-ui}
+body .mt53-method p {white-space:normal!important;overflow-wrap:anywhere!important;color:#e3e7d9!important;font:450 14px/1.55 system-ui!important;margin:0 0 12px!important}
+body .mt53-method b {color:#ace6cb!important}
