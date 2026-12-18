@@ -1,10 +1,10 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.52";
+const BUILD_ID="2.1.53";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
-  "../../js/v2/data/punch-reviews.js?v=2.1.36",
+  "../../js/v2/data/punch-reviews.js?v=2.1.53",
   "../../js/v2/data/result-labels.js?v=2.1.36",
   "../css/plan-mask.css?v=2.1.6","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.35",
   "../js/table-sort.js?v=2.0.95",
@@ -31,9 +31,9 @@ const APP_SHELL=[
   "../js/ui/private-support.js?v=2.1.8",
   "../css/private-support.css?v=2.1.9",
   "../js/core/race-facts.js?v=2.0.107",
-  "../js/core/race-modes.js?v=2.1.47",
-  "../css/race-facts.css?v=2.1.47",
-  "./runner-home-v4.js?v=2.1.52","./race-link.js?v=2.1.35",
+  "../js/core/race-modes.js?v=2.1.53",
+  "../css/race-facts.css?v=2.1.53",
+  "./runner-home-v4.js?v=2.1.53","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -46,7 +46,7 @@ const APP_SHELL=[
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
   "../js/results/gps-viewer.js?v=2.1.27","../js/results/race-report.js?v=2.1.36",
-  "./runner-analysis.js?v=2.1.36","./runner-history-v2.js?v=2.1.36","./runner-live-loader.js?v=2.1.35","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-analysis.js?v=2.1.53","./runner-history-v2.js?v=2.1.36","./runner-live-loader.js?v=2.1.35","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -229,10 +229,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.52"?[
-    "Tarjetas de 15 balizas con tres reservas por hoja.",
-    "Planos y recorridos compartidos para crear borradores propios.",
-    "Vuelve directamente a tu menú después de actualizar."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.53"?[
+    "Paso 6 con vista previa y progreso de las fichas IOF.",
+    "Confirma cada punto o déjalo pendiente para revisarlo después.",
+    "Resultados por modalidad y fichaje, con revisiones agrupadas por baliza."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));

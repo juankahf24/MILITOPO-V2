@@ -1,4 +1,4 @@
-import {mixedHits,modeText,modeBadges,runnerModes,measures,organizerModes} from "../js/core/race-modes.js?v=2.1.47";
+import {mixedHits,modeText,modeBadges,runnerModes,measures,organizerModes} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
 import {watchMessages} from "../js/ui/private-support.js?v=2.1.8";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
@@ -13,7 +13,7 @@ import "./runner-history-v2.js?v=2.1.36";
 // El historial también muestra el plano en carrera y debe estar disponible al iniciar.
 // El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
 async function loadPersonalAnalysis() {
-  try { return await import("./runner-analysis.js?v=2.1.36"); }
+  try { return await import("./runner-analysis.js?v=2.1.53"); }
   catch (error) {
     console.warn("[MILITOPO] Análisis individual", error);
     throw new Error("No se pudo cargar el análisis. Comprueba la conexión y vuelve a abrir el resultado.");

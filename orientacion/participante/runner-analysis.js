@@ -1,5 +1,5 @@
 // Histórico personal. Se usan exclusivamente los datos del resultado devuelto al titular.
-import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.36";
+import {runnerReviews} from "../../js/v2/data/punch-reviews.js?v=2.1.53";
 import "../js/results/race-report.js?v=2.1.36";
 import "../js/results/gps-viewer.js?v=2.1.27";
 
