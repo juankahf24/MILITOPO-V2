@@ -1,5 +1,5 @@
-import {raceInsights} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
-import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.36";
+import {raceInsights} from "../../../orientacion/js/core/race-modes.js?v=2.1.53";
+import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.36";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.36";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.

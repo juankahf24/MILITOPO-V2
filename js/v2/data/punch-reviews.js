@@ -333,12 +333,30 @@ export function managerReviews(root,counter,api){
     const choices=k=>[...new Set(rows.map(q=>q[k]))].sort((a,b)=>a.localeCompare(b,"es",{numeric:true}));
     root.innerHTML=note("El contador incluye pendientes y en revisión. La clasificación sigue intacta.")+
       '<div class="pr-filters">'+select("status","Estado",Object.keys(states))+select("route","Recorrido",choices("route"))+
-      select("control","Baliza",choices("control"))+'</div>'+button("clear","Quitar filtros")+'<div class="pr7" data-pr-list></div>';
+      select("control","Baliza",choices("control"))+'</div>'+button("clear","Quitar filtros")+'<details class="mt53-method" data-pr-by-control hidden></details><div class="pr7" data-pr-list></div>';
     const list=root.querySelector("[data-pr-list]");
     for(const s of root.querySelectorAll("select"))s.onchange=()=>{filters[s.dataset.prFilter]=s.value;page=0;show();};
     root.querySelector("[data-pr=clear]").onclick=()=>{filters={};page=0;paint(n);};
+    function groupByControl(matched){
+      const summary=root.querySelector("[data-pr-by-control]");
+      if(!summary)return;
+      const stats=new Map();
+      for(const row of matched){
+        const id=row.control||"Sin baliza";
+        if(!stats.has(id))stats.set(id,{total:0,pending:0,reviewing:0,accepted:0,rejected:0});
+        const item=stats.get(id);
+        item.total++;
+        if(Object.hasOwn(states,row.status))item[row.status]++;
+      }
+      const sorted=[...stats].sort(([a,x],[b,y])=>(y.pending+y.reviewing)-(x.pending+x.reviewing)||a.localeCompare(b,"es",{numeric:true}));
+      summary.hidden=!matched.length;
+      summary.innerHTML='<summary>Por baliza · '+matched.length+' solicitudes</summary>'+
+        note("Se aplican los filtros actuales. Primero las balizas con más solicitudes abiertas.")+
+        sorted.map(([id,item])=>'<p><b>'+esc(id)+' · '+item.total+'</b><br>'+item.pending+' pendientes · '+item.reviewing+' en revisión · '+item.accepted+' estimadas · '+item.rejected+' desestimadas</p>').join("");
+    }
     function show(confirmation=""){
       const matched=rows.filter(q=>Object.entries(filters).every(([k,v])=>!v||q[k]===v));
+      groupByControl(matched);
       page=Math.min(page,Math.max(0,Math.ceil(matched.length/20)-1));
       const slice=matched.slice(page*20,page*20+20);
       list.innerHTML=(confirmation?'<strong role="status">'+esc(confirmation)+'</strong>':"")+note(!rows.length?"Aún no se han recibido solicitudes.":!slice.length?"Ninguna solicitud coincide con estos filtros.":
@@ -363,6 +381,7 @@ export function managerReviews(root,counter,api){
               row.status=q.status;
               count(rows.filter(x=>["pending","reviewing"].includes(x.status)).length);
               if(filters.status&&filters.status!==row.status){show(q.control+" · "+q.name+" · "+states[q.status]);return;}
+              groupByControl(matched);
               el.querySelector("summary").textContent=q.control+" · "+q.route+" · "+q.name+" · "+states[q.status];
             }
             area.innerHTML=note("Plaza "+q.slot+" · "+(q.paper?"Pinzas":"Móvil"))+badge(q)+quote(q)+evidenceHtml(q)+
@@ -375,6 +394,7 @@ export function managerReviews(root,counter,api){
               count(rows.filter(x=>["pending","reviewing"].includes(x.status)).length);
               const message=q.control+" · "+q.name+" · "+states[result.status];
               if(filters.status&&filters.status!==row.status){show(message);return;}
+              groupByControl(matched);
               el.querySelector("summary").textContent=q.control+" · "+q.route+" · "+q.name+" · "+states[result.status];
               area.innerHTML='<strong role="status">Decisión guardada</strong>'+resolutionHtml(result)+button("reread","Consultar registro actualizado");
               area.querySelector("[data-pr=reread]").onclick=()=>load("detail");

@@ -2,7 +2,7 @@
    El organizador ve sus carreras y el súper administrador puede consultar todas.
    R8D añade búsqueda incremental por subcadena y retorno integrado a Administración.
    Mantiene la recuperación C3 y nunca borra eventos físicamente. */
-import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
+import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.53";
 import "../bootstrap.js";
 import {
   Bytes, setDoc, updateDoc, writeBatch, deleteDoc,
