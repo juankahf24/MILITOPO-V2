@@ -1,90 +1,255 @@
-name: Deploy MILITOPO V2 to GitHub Pages
+name: MILITOPO Pages
 
 on:
+  pull_request:
+    branches: [main]
   push:
-    branches: ["main"]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
   pages: read
 
-
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    name: Validar MILITOPO
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Obtener la versión a comprobar
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
 
-      - name: Validate MILITOPO release
-        run: |
-          set -eu
-          cmp orientacion/index.html orientacion/centro.html
-          for dir in . orientacion orientacion/participante; do
-            test -s "$dir/index.html"
-            test -s "$dir/sw.js"
-            version=$(sed -n 's/^const BUILD_ID="\([^"]*\)";.*/\1/p' "$dir/sw.js")
-            test -n "$version"
-            grep -Fq "data-release=\"$version\"" "$dir/index.html"
-            grep -q MILITOPO_GET_SW_VERSION "$dir/sw.js"
-            node --check "$dir/sw.js"
-          done
-          test -s js/v2/ui/pwa-update.js
-          test -s orientacion/participante/runner.html
-          test -s orientacion/js/core/race-modes.js
-
-      - name: Build static Pages artifact
+      - name: Comprobar versiones y construir el sitio público
+        shell: bash
         run: |
           set -euo pipefail
-          mkdir _site
-          # Publicar solo recursos web. No seguir enlaces ni copiar datos privados.
-          python3 - <<'PYTHON'
+          python3 -I - <<'PYTHON'
           from pathlib import Path
-          import shutil
-          allowed = {'.css','.js','.png','.webp','.jpg','.html','.webmanifest'}
-          files = [Path(p) for p in ('index.html','acceso.html','manifest.webmanifest','styles.css','app.js','sw.js',
-                                      'orientacion/maps/index.json','orientacion/maps/el-valle-matizado.tif')]
-          for folder in ('assets','css','icons','js','orientacion'):
-              for p in Path(folder).rglob('*'):
-                  if p.suffix.lower() not in allowed or not p.is_file(): continue
-                  if any(x.startswith('.') or x.lower() in ('private','privado','backup','node_modules','tests') for x in p.parts): continue
-                  if p.is_relative_to('orientacion/maps'): continue
-                  files.append(p)
-          for p in files:
-              if p.is_symlink() or any(parent.is_symlink() for parent in p.parents):
-                  raise SystemExit(f'Enlace no permitido: {p}')
-              target = Path('_site') / p
-              target.parent.mkdir(parents=True,exist_ok=True)
-              shutil.copyfile(p,target)
+          import re, shutil, subprocess
+          # Mantener una ruta por línea. Revisar cualquier alta antes de aprobarla.
+          public = """
+          acceso.html
+          app.js
+          assets/atak.png
+          assets/tactical-gold/field-contours.webp
+          assets/tactical-gold/google-maps.png
+          assets/tactical-gold/race-ridgeline.webp
+          assets/tactical-gold/terrain-orienteer.webp
+          assets/transition/militopo-landscape.webp
+          assets/transition/militopo-portrait.webp
+          css/premium-transition.css
+          css/tactical-gold.css
+          icons/militopo-192.png
+          icons/militopo-512.png
+          icons/militopo-startup-1536.png
+          icons/militopo-startup-circle-1536.png
+          icons/militopo-startup-premium-2048x3072.jpg
+          index.html
+          js/v2/auth/auth-ui.css
+          js/v2/auth/auth-ui.js
+          js/v2/auth/end-session.js
+          js/v2/auth/organizer-guard.js
+          js/v2/auth/roles.js
+          js/v2/bootstrap.js
+          js/v2/data/classification-export.js
+          js/v2/data/cloud-recovery.js
+          js/v2/data/event-edit-lock.js
+          js/v2/data/event-lifecycle.js
+          js/v2/data/event-results.js
+          js/v2/data/events.js
+          js/v2/data/invitation-inbox.js
+          js/v2/data/invitations.js
+          js/v2/data/orientation-structure.js
+          js/v2/data/participants-admin.js
+          js/v2/data/punch-reviews.js
+          js/v2/data/result-labels.js
+          js/v2/firebase-config.js
+          js/v2/firebase/client.js
+          js/v2/live/organizer-live-map.js
+          js/v2/live/organizer-monitor.js
+          js/v2/live/realtime-foundation.js
+          js/v2/live/runner-controls-v2.js
+          js/v2/live/runner-dashboard.js
+          js/v2/live/runner-gps-v2.js
+          js/v2/live/runner-race-v2.js
+          js/v2/live/runner-resilience-v2.js
+          js/v2/live/runner-session-v2.js
+          js/v2/live/runner-track-v2.js
+          js/v2/live/start-authorization.js
+          js/v2/maps/mapant-layer.js
+          js/v2/maps/race-plan-history.js
+          js/v2/maps/runner-marker.js
+          js/v2/profile/personal-profile-ui.js
+          js/v2/profile/profile-photo-ui.js
+          js/v2/race/itinerary-analysis-ui.js
+          js/v2/race/race-info-ui.js
+          js/v2/ui/confirm-dialog.js
+          js/v2/ui/connectivity-status.js
+          js/v2/ui/observe-visible.js
+          js/v2/ui/power-menu.js
+          js/v2/ui/premium-transition.js
+          js/v2/ui/pwa-update.js
+          js/v2/ui/tactical-gold.js
+          manifest.webmanifest
+          orientacion/assets/militopo-logo.png
+          orientacion/assets/r1/militopo-compass-r2k.png
+          orientacion/centro.html
+          orientacion/css/classic-finish.css
+          orientacion/css/field-operations.css
+          orientacion/css/orientation-modes.css
+          orientacion/css/plan-mask.css
+          orientacion/css/premium-base.css
+          orientacion/css/premium-builder.css
+          orientacion/css/premium-home.css
+          orientacion/css/private-support.css
+          orientacion/css/r1-shell.css
+          orientacion/css/r2-map-workspace.css
+          orientacion/css/r9o-final-polish.css
+          orientacion/css/race-facts.css
+          orientacion/css/styles.css
+          orientacion/index.html
+          orientacion/js/app.js
+          orientacion/js/config/iof-catalogue-published.js
+          orientacion/js/config/iof-g-editor.js
+          orientacion/js/config/iof-symbols-baked.js
+          orientacion/js/config/iof-symbols-f.js
+          orientacion/js/config/plan-assets.js
+          orientacion/js/core/app-main.js
+          orientacion/js/core/race-facts.js
+          orientacion/js/core/race-modes.js
+          orientacion/js/live/live-phase2.js
+          orientacion/js/mixed-course.js
+          orientacion/js/pdf/pdf-professional.js
+          orientacion/js/pdf/runner-print.js
+          orientacion/js/premium/classic-cards.js
+          orientacion/js/premium/classic-finish.js
+          orientacion/js/premium/experience-picker.js
+          orientacion/js/premium/field-gps.js
+          orientacion/js/premium/field-operations.js
+          orientacion/js/premium/field-store.js
+          orientacion/js/premium/mixed-editor.js
+          orientacion/js/premium/navigation-feedback.js
+          orientacion/js/premium/organizer-profile-data.js
+          orientacion/js/premium/orientation-modes.js
+          orientacion/js/premium/package-flow.js
+          orientacion/js/premium/plan-mask-editor.js
+          orientacion/js/premium/plan-mask.js
+          orientacion/js/premium/premium-bridge.js
+          orientacion/js/premium/premium-builder.js
+          orientacion/js/premium/premium-core.js
+          orientacion/js/premium/premium-home.js
+          orientacion/js/premium/punch-catalog.js
+          orientacion/js/premium/punch-workshop.js
+          orientacion/js/premium/start-grid.js
+          orientacion/js/results/gps-viewer.js
+          orientacion/js/results/race-report.js
+          orientacion/js/results/results-classification-fix.js
+          orientacion/js/results/results-v16.js
+          orientacion/js/table-sort.js
+          orientacion/js/ui/event-lifecycle.js
+          orientacion/js/ui/private-support.js
+          orientacion/js/ui/r1-shell.js
+          orientacion/js/ui/r2-map-workspace.js
+          orientacion/js/ui/r8-super-admin.js
+          orientacion/js/vendor/qr.js
+          orientacion/maps/el-valle-matizado.tif
+          orientacion/maps/index.json
+          orientacion/participante/acceso.html
+          orientacion/participante/app.js
+          orientacion/participante/icons/apple-touch-icon.png
+          orientacion/participante/icons/participante-192.png
+          orientacion/participante/icons/participante-512.png
+          orientacion/participante/index.html
+          orientacion/participante/manifest.webmanifest
+          orientacion/participante/race-link.js
+          orientacion/participante/ramas.html
+          orientacion/participante/runner-analysis.js
+          orientacion/participante/runner-controls-v2.js
+          orientacion/participante/runner-history-v2.js
+          orientacion/participante/runner-home-v4.js
+          orientacion/participante/runner-live-loader.js
+          orientacion/participante/runner-mode-switch.css
+          orientacion/participante/runner-plan.js
+          orientacion/participante/runner-r9m-responsive.js
+          orientacion/participante/runner-r9o-final.css
+          orientacion/participante/runner-race-v2.js
+          orientacion/participante/runner.html
+          orientacion/participante/styles.css
+          orientacion/participante/sw.js
+          orientacion/sw.js
+          styles.css
+          sw.js
+          """.split()
+          if len(set(public)) != len(public):
+              raise SystemExit('Ruta pública duplicada')
+          target = Path('_site')
+          target.mkdir()
+          version = None
+          for folder in ('.','orientacion','orientacion/participante'):
+              base = Path(folder)
+              worker = (base/'sw.js').read_text()
+              match = re.search(r'^const BUILD_ID="([^"]+)";',worker,re.M)
+              if not match or 'MILITOPO_GET_SW_VERSION' not in worker:
+                  raise SystemExit(f'Worker incompleto en {base}')
+              version = version or match[1]
+              if match[1] != version:
+                  raise SystemExit('Versiones de caché incompatibles')
+          for file in ('index.html','orientacion/index.html','orientacion/centro.html',
+                       'orientacion/participante/index.html','orientacion/participante/runner.html'):
+              html = Path(file).read_text()
+              if file not in public or f'data-release="{version}"' not in html:
+                  raise SystemExit(f'Versión incompleta en {file}')
+          if Path('orientacion/index.html').read_bytes() != Path('orientacion/centro.html').read_bytes():
+              raise SystemExit('Entradas de Organizar diferentes')
+          key = re.compile(rb'-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----|"type"\s*:\s*"service_account"')
+          for name in public:
+              p = Path(name)
+              if p.is_absolute() or p.as_posix()!=name or any(x.startswith('.') for x in p.parts):
+                  raise SystemExit(f'Ruta no permitida {name}')
+              if p.is_symlink() or any(q.is_symlink() for q in p.parents) or not p.is_file():
+                  raise SystemExit(f'Enlace o archivo ausente {name}')
+              data=p.read_bytes()
+              if not data or key.search(data):
+                  raise SystemExit(f'Archivo público vacío o con indicios de clave privada en {name}')
+              if p.suffix=='.js':
+                  check=['node','--check'] if p.name=='sw.js' else ['node','--input-type=module','--check']
+                  if subprocess.run(check,input=data,capture_output=True).returncode:
+                      raise SystemExit(f'Revisar sintaxis de {name}')
+              dest=target/p
+              dest.parent.mkdir(parents=True,exist_ok=True)
+              shutil.copyfile(p,dest)
+          print(f'MILITOPO {version} · {len(public)} archivos validados')
           PYTHON
 
-      - name: Configure Pages
-        uses: actions/configure-pages@v5
+      - name: Configurar Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
 
-      - name: Upload static site
-        uses: actions/upload-pages-artifact@v4
+      - name: Preparar publicación
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5
         with:
           path: _site
 
   deploy:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
-      contents: read
       pages: write
       id-token: write
-    needs: build
-    runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy
+      - name: Publicar Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
