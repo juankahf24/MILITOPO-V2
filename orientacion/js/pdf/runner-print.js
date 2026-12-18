@@ -142,7 +142,8 @@ export async function prepare(title,m,description,paper=true,plan){
     }
   }
   a.parts=[];
-  for(let i=0;i<a.cells.length;i+=10)a.parts.push(a.cells.slice(i,i+10));
+  const capacity=paper?15:10;
+  for(let i=0;i<a.cells.length;i+=capacity)a.parts.push(a.cells.slice(i,i+capacity));
   return a;
 }
 function table(d,a,num,x,y,width,maxH,cut=false){
@@ -219,7 +220,7 @@ function blockBand(d,a,num){
     text(d,17,103,"Consulta los bloques de la tabla IOF. Completa cada uno antes de iniciar el siguiente.",3.1,pine,162);
     return;
   }
-  const span=168/groups.length;
+  const span=207/groups.length;
   groups.forEach((g,i)=>{
     const x=17+i*span;
     text(d,x,98.4,(a.fmt==="mixed"?g.block+"   ":"")+names[g.type],2.7,teal);
@@ -234,51 +235,51 @@ export function cardPage(d,a,num,privatePins=null){
   const key=!!privatePins,m=a.m,part=a.parts[num],count=a.parts.length,folio=(num+1)+"/"+count;
   header(d,a,key?"Organización · Plantilla privada de meta":"Tarjeta de pinzas");
   text(d,14,36.3,key?"PLANTILLA PRIVADA   /   NO ENTREGAR":"01     TARJETA DE CONTROL",3,pine);
-  text(d,182,36.3,"TARJETA  "+folio,3,pine,34,"right");
-  cuts(d,14,41,168,90);
-  box(d,14,41,168,90,white,ink,.35);
-  for(let i=0;i<12;i++){
-    const v=part[i],x=14+i%6*28,b=i<6?41:105,y=i<6?60:105;
-    const reserve=i>=10;
-    box(d,x,y,28,7,reserve?"#F8EBD1":v?.type==="free"?"#DCEFEA":"#E9EEED");
-    box(d,x,b,28,26,null,ink,.27);
+  text(d,221,36.3,"TARJETA  "+folio,3,pine,34,"right");
+  cuts(d,14,41,207,90);
+  box(d,14,41,207,90,white,ink,.35);
+  for(let i=0;i<18;i++){
+    const v=part[i],x=14+i%9*23,b=i<9?41:105,y=i<9?60:105;
+    const reserve=i>=part.length&&i<part.length+3;
+    box(d,x,y,23,7,reserve?"#F8EBD1":v?.type==="free"?"#DCEFEA":"#E9EEED");
+    box(d,x,b,23,26,null,ink,.27);
     if(reserve){
-      text(d,x+1.6,y+4.85,"R"+(i-9),3.7);
-      text(d,x+9,y+4.8,"B",2.9);line(d,x+12,y+5,x+26,y+5);
+      text(d,x+1.6,y+4.85,"R"+(i-part.length+1),3.7);
+      text(d,x+9,y+4.8,"B",2.9);line(d,x+12,y+5,x+21,y+5);
     }else if(v){
-      text(d,x+1.48,y+5.23,v.id,4.52,ink,11);
-      text(d,x+26.6,y+4.74,v.type==="score"?v.order+" pts":v.type==="free"?"LIBRE":"PASO "+v.order,2.86,v.type==="free"?teal:ink,13.2,"right");
+      text(d,x+1.48,y+5.23,v.id,4.1,ink,9);
+      text(d,x+21.9,y+4.74,v.type==="score"?v.order+" pts":v.type==="free"?"LIBRE":"PASO "+v.order,2.62,v.type==="free"?teal:ink,10.9,"right");
       if(key){
         d.setFillColor(ink);
         for(const dot of privatePins[v.id].holes){
-          if(Math.abs(dot.x)>13.3||Math.abs(dot.y)>8.8)throw Error("La pinza de "+v.id+" no cabe en la casilla de 28 × 19 mm.");
-          d.circle(x+14+dot.x,(i<6?50.5:121.5)+dot.y,.52,"F");
+          if(Math.abs(dot.x)>10.8||Math.abs(dot.y)>8.8)throw Error("La pinza de "+v.id+" no cabe en la casilla de 23 × 19 mm.");
+          d.circle(x+11.5+dot.x,(i<9?50.5:121.5)+dot.y,.52,"F");
         }
       }
     }else{
-      line(d,x+.3,b+.4,x+27.7,b+25.6,"#B9C9C4");
-      line(d,x+.3,b+25.6,x+27.7,b+.4,"#B9C9C4");
+      line(d,x+.3,b+.4,x+22.7,b+25.6,"#B9C9C4");
+      line(d,x+.3,b+25.6,x+22.7,b+.4,"#B9C9C4");
     }
   }
-  box(d,14,67,168,9,pine);
+  box(d,14,67,207,9,pine);
   text(d,16.5,73.1,key?"PRIVADA   /   "+a.title:"MILITOPO   /   "+a.title,3.8,white,92);
-  text(d,179.6,73.1,m.routeId+"    "+names[a.fmt]+"    /    "+a.cells.length+" BALIZAS     "+folio,3.6,gold,67,"right");
-  for(const [x,s] of [[17,"DORSAL"],[42,"PARTICIPANTE"],[99,"PREVISTA"],[124,"SALIDA"],[154,"LLEGADA"]])text(d,x,81.2,s,2.62,muted);
+  text(d,218.6,73.1,m.routeId+"    "+names[a.fmt]+"    /    "+a.cells.length+" BALIZAS     "+folio,3.6,gold,67,"right");
+  for(const [x,s] of [[17,"DORSAL"],[42,"PARTICIPANTE"],[115,"PREVISTA"],[150,"SALIDA"],[186,"LLEGADA"]])text(d,x,81.2,s,2.62,muted);
   text(d,17,90.5,m.participantId,9.3,pine,22);
-  text(d,42,89.3,m.displayName||m.username||m.participantId,4.48,ink,54);
-  text(d,99,89.3,clock(m),4.4,pine,22);
-  for(const x of [124,154])line(d,x,90,x+25,90);
-  line(d,14,94,182,94);blockBand(d,a,num);
-  text(d,197,36.3,"02     DESCRIPCIÓN DE BOLSILLO",3,pine);
-  table(d,a,num,197,41,56,142,true);
-  text(d,259,47,"CLAVES",2.86,pine);
+  text(d,42,89.3,m.displayName||m.username||m.participantId,4.48,ink,70);
+  text(d,115,89.3,clock(m),4.4,pine,22);
+  for(const x of [150,186])line(d,x,90,x+25,90);
+  line(d,14,94,221,94);blockBand(d,a,num);
+  text(d,230,36.3,"02     DESCRIPCIÓN DE BOLSILLO",3,pine);
+  table(d,a,num,230,41,56,146,true);
+  text(d,167,145,"CLAVES IOF",3.25,pine);
   const keys=[["A",a.fmt==="score"?"Puntos":"Orden"],["B","Código"],["C","Cuál"],["D","Elemento"],["E","Aspecto"],["F","Medidas"],["G","Posición"],["H","Otros"]];
   keys.forEach(([k,v],i)=>{
-    text(d,259,55+i*7,a.fmt==="score"&&k==="A"?"Pts":k,2.98,teal);
-    text(d,265,55+i*7,v,3,ink,22,"left","normal");
+    text(d,167+26*Math.floor(i/4),152+(i%4)*5.5,a.fmt==="score"&&k==="A"?"Pts":k,2.98,teal);
+    text(d,172+26*Math.floor(i/4),152+(i%4)*5.5,v,3,ink,22,"left","normal");
   });
-  text(d,259,121,"RESERVAS",2.82,pine);
-  ["En R1 o R2,","anota el código","y ficha de","nuevo."].forEach((s,i)=>text(d,259,128+i*4.5,s,3.05,muted,28,"left","normal"));
+  text(d,167,177,"RESERVAS",2.82,pine);
+  ["En R1, R2 o R3, anota el código","y ficha de nuevo."].forEach((s,i)=>text(d,167,182+i*4.5,s,3.05,muted,54,"left","normal"));
   text(d,14,144,key?"Comprobación de meta":"Cómo fichar",5.5,pine);
   const tips=key?[
     ["Compara por código.","Superpón la tarjeta y la plantilla con las cabeceras alineadas."],
@@ -286,18 +287,18 @@ export function cardPage(d,a,num,privatePins=null){
     ["Valida los pasos obligatorios.","Las marcas de pinza por sí solas no acreditan el orden."]]:
     [["Busca el código de la baliza.","Perfora el espacio blanco junto a su código."],
     [a.fmt==="score"?"Controla el tiempo.":"Sigue tu recorrido.",advice(a)],
-    ["Si te equivocas, usa R1 o R2.","Escribe el código y vuelve a fichar en esa reserva."]];
+    ["Si te equivocas, usa R1, R2 o R3.","Escribe el código y vuelve a fichar en esa reserva."]];
   tips.forEach(([h,s],i)=>{
     const y=153+i*14;
     d.setFillColor(pine).circle(17.6,y-1,3.45,"F");text(d,17.6,y+.2,i+1,3.34,white,5,"center");
-    text(d,24,y,h,3.62,pine,94);text(d,24,y+5,s,3.25,ink,96,"left","normal");
+    text(d,24,y,h,3.42,pine,80);text(d,24,y+5,s,3.1,ink,80,"left","normal");
   });
-  box(d,125,140,57,47,"#EDF4F1");
-  text(d,129,148,key?"CONTROL INTERNO":"ANTES DE SALIR",3.3,pine);
+  box(d,107,140,54,47,"#EDF4F1");
+  text(d,111,148,key?"CONTROL INTERNO":"ANTES DE SALIR",3.3,pine);
   const lines=key?["Uso exclusivo de meta.","Guarda las plantillas","separadas del material","de los participantes."]:
     ["Comprueba que el dorsal y","el recorrido coinciden con","los del plano. Entrega la","tarjeta al llegar a meta."];
-  lines.forEach((v,i)=>text(d,129,155+i*5,v,3.16,ink,49,"left","normal"));
-  text(d,129,182,m.participantId+"    /    "+m.routeId+"    /    "+folio,3.9,pine,49);
+  lines.forEach((v,i)=>text(d,111,155+i*5,v,3.16,ink,49,"left","normal"));
+  text(d,111,182,m.participantId+"    /    "+m.routeId+"    /    "+folio,3.9,pine,49);
   line(d,10,193.5,287,193.5,pine,.3);
   text(d,10,199,m.username?"@"+m.username:"MILITOPO   /   ORIENTACIÓN",2.98,muted,97);
   text(d,287,199,[m.scheduleVersion?"Turnos v"+m.scheduleVersion:"",m.routeId,m.participantId,"Tarjeta "+folio].filter(Boolean).join("     /     "),3,muted,145,"right");
