@@ -5,6 +5,7 @@
 import {modeBadges,modeText,matchesRace} from "../../../orientacion/js/core/race-modes.js?v=2.1.47";
 import "../bootstrap.js";
 import {
+  Bytes, setDoc, updateDoc, writeBatch, deleteDoc,
   collection,
   doc,
   getDoc,
@@ -365,6 +366,7 @@ function normalizeHeader(id, data = {}) {
     controlCount: Math.max(0, Math.trunc(Number(data.controlCount) || 0)),
     controlsPerRoute: Math.max(0, Math.trunc(Number(data.controlsPerRoute) || 0)),
     maxControlReuse: Math.max(1, Math.trunc(Number(data.maxControlReuse) || 6)),
+    planContourLegend:data.planContourLegend||null,
     planMask: data.planMask || null,
     planScale: Number(data.planScale) === 7500 ? 7500 : 10000,
     printMarginMm: Math.min(15,Math.max(5,Number(data.printMarginMm)||5)),
@@ -715,7 +717,7 @@ async function openCloudPicker(resetFilter = true, options = {}) {
 }
 // F2.43: una recuperación/copia usa una revisión comprobada del servidor.
 const recoveryProofs = new WeakMap();
-// Catálogo estático. Solo se transporta el diseño que se puede hacer público.
+// Lista de campos permitidos para la copia privada.
 // Se normaliza tanto al exportar como al leer, sin importar objetos de cuenta.
 function publicDesign(packet,title){
   const check=(ok,message="Revisa los controles y recorridos antes de compartir el diseño.")=>{if(!ok)throw Error(message)};
@@ -723,11 +725,17 @@ function publicDesign(packet,title){
     check(Number.isFinite(p?.lat)&&Math.abs(p.lat)<=85.05113&&Number.isFinite(p.lon)&&Math.abs(p.lon)<=180);
     return {lat:p.lat,lon:p.lon};
   };
-  check(typeof title==="string"&&title.trim()&&title.length<=80,"Escribe un nombre público de hasta 80 caracteres.");
+  check(typeof title==="string"&&title.trim()&&title.length<=80,"Escribe un nombre del diseño de hasta 80 caracteres.");
   check(h.status!=="live","No se puede compartir una carrera en directo.");
   check(["linear","free","score","mixed"].includes(h.courseFormat)&&["mobile","classic"].includes(h.punchMethod));
-  const layer=h.mapSelection?.layer||"pnoa";
-  check(["mapant","ign","pnoa"].includes(layer),"Este plano depende de un archivo local. Selecciona una capa compartible en una copia antes de exportar.");
+  const layer=h.mapSelection?.layer;
+  check(["mapant","ign","pnoa","custom"].includes(layer),"Guarda el plano en el paso 3 antes de compartir.");
+  const custom=layer==="custom";
+  if(custom)check(typeof h.mapSelection.customMap?.id==="string"&&h.mapSelection.customMap.id,"Guarda el plano propio en el paso 3.");
+  const source=custom?"custom:"+h.mapSelection.customMap.id:"ign";
+  const metres=h.planContourLegend?.metres;
+  const planContourLegend=(custom||layer==="ign")&&h.planContourLegend?.source===source&&Number.isFinite(metres)&&metres>0?
+    {metres,source:custom?"custom:attached":"ign"}:null;
   const checkpoints=packet.checkpoints.map(p=>{
     const id=p.checkpointId;
     check(typeof id==="string"&&/^(START|FINISH|B\d{2})$/.test(id));
@@ -792,50 +800,126 @@ function publicDesign(packet,title){
     maxControlReuse:Math.min(100,Math.max(1,Math.trunc(Number(h.maxControlReuse)||6))),
     planScale:h.planScale===7500?7500:10000,printMarginMm:Math.max(5,Math.min(15,Number(h.printMarginMm)||5)),
     planEquidistanceM:Math.max(.5,Number(h.planEquidistanceM)||5),pdfPlanCenterManual:h.pdfPlanCenterManual?xy(h.pdfPlanCenterManual):null,
-    mapSelection:{layer,workCenter:{...xy(ctr),zoom:Math.min(25,Math.max(5,Number(ctr.zoom)||13))}},
+    planContourLegend,mapSelection:{layer,...(custom?{customMap:{id:"attached"}}:{}),workCenter:{...xy(ctr),zoom:Math.min(25,Math.max(5,Number(ctr.zoom)||13))}},
     mixedCourses,scoreRules,planMask,premiumItineraries},checkpoints,courses};
 }
+// Cada diseño es una instantánea privada, independiente de la carrera original.
+// Solo la ficha se descarga al listar. Los bloques se validan antes de guardar el plano.
+const designBlock=524288,designRoot="orientationDesigns";
+const designKey=id=>{if(!/^[a-f0-9]{64}$/.test(id))throw Error("Identificador de diseño incorrecto.");return id};
+async function fingerprint(bytes){
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
+}
+function designRow(id,m){
+  return {id:designKey(id),size:m.size,count:m.count,header:{eventName:m.title,courseFormat:m.format,
+    punchMethod:m.punch,controlCount:m.controls,planScale:m.scale,mapSelection:{layer:m.layer}}};
+}
 async function readDesigns(){
-  const context=recoveryContext();
-  assertRecoveryContext(context);
-  const url=new URL("../../../orientacion/recorridos.json",import.meta.url);
-  url.searchParams.set("rev",String(Date.now()));
-  const response=await fetch(url,{cache:"no-store"});
-  if(!response.ok)throw Error("No se pudo leer recorridos.json. Comprueba los archivos y la conexión.");
-  const data=await response.json();
-  assertRecoveryContext(context);
-  if(data?.version!==1||!Array.isArray(data.designs))throw Error("Catálogo no compatible. Conserva el archivo publicado.");
-  return data.designs.map(d=>publicDesign(d,d.header.eventName));
+  const ctx=recoveryContext();assertRecoveryContext(ctx);
+  const {firestore}=await services();
+  const result=await getDocsFromServer(query(collection(firestore,designRoot),where("status","==","ready")));
+  assertRecoveryContext(ctx);
+  return result.docs.map(s=>designRow(s.id,s.data())).sort((a,b)=>a.header.eventName.localeCompare(b.header.eventName,"es"));
 }
-async function prepareDesignFile(id,title){
-  const context=recoveryContext();
-  if(!isSuperAdmin())throw Error("Solo el súper administrador puede preparar el catálogo.");
-  const packet=await fetchCloudEvent(id);
-  assertRecoveryContext(context);
-  const design=publicDesign(packet,title);
-  const designs=await readDesigns();
-  assertRecoveryContext(context);
-  const index=designs.findIndex(d=>d.header.eventName.localeCompare(design.header.eventName,"es",{sensitivity:"base"})===0);
-  if(index<0)designs.push(design);else designs[index]=design;
-  return {replaces:index>=0,contents:JSON.stringify({version:1,designs},null,2)+"\n"};
+async function publishDesign(id,title,progress=()=>{}){
+  if(!isSuperAdmin())throw Error("Solo el súper administrador puede compartir diseños.");
+  const ctx=recoveryContext(),packet=await fetchCloudEvent(id);
+  assertRecoveryContext(ctx);
+  const design=publicDesign(packet,title),h=design.header,layer=h.mapSelection.layer;
+  const image=layer==="custom"?await globalThis.MILITOPO_ORIENTATION_CUSTOM_MAP.share(packet.header.mapSelection.customMap.id):null;
+  const meta=new TextEncoder().encode(JSON.stringify({version:1,design,raster:image?.meta||null}));
+  const prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,meta.length);
+  const blob=new Blob(image?[prefix,meta,image.blob]:[prefix,meta]);
+  if(blob.size>33554432)throw Error("El diseño con plano supera 32 MiB. Reduce la resolución del plano.");
+  const bytes=new Uint8Array(await blob.arrayBuffer()),key=await fingerprint(bytes);
+  const {firestore}=await services(),ref=doc(firestore,designRoot,key);
+  const count=Math.ceil(bytes.length/designBlock);
+  assertRecoveryContext(ctx);
+  const previous=await getDocFromServer(ref);
+  assertRecoveryContext(ctx);
+  if(previous.exists()&&previous.data().status==="ready")return false;
+  if(previous.exists()&&previous.data().status==="retired")await eraseDesign(ref,count,ctx);
+  if(!previous.exists()||previous.data().status==="retired"){
+    await setDoc(ref,{status:"staging",title:h.eventName,format:h.courseFormat,punch:h.punchMethod,
+      controls:h.controlCount,scale:h.planScale,layer,count,size:bytes.length,createdAt:serverTimestamp()});
+  }
+  for(let i=0;i<count;i++){
+    assertRecoveryContext(ctx);progress(i+1,count);
+    const part=doc(ref,"chunks",String(i)),payload=Bytes.fromUint8Array(bytes.subarray(i*designBlock,(i+1)*designBlock));
+    if(previous.data()?.status==="staging"){
+      const old=await getDocFromServer(part);
+      if(old.exists()&&old.data().payload.isEqual(payload))continue;
+      if(old.exists())await deleteDoc(part);
+    }
+    assertRecoveryContext(ctx);await setDoc(part,{payload});
+  }
+  assertRecoveryContext(ctx);
+  await updateDoc(ref,{status:"ready"});
+  return true;
 }
-// Solo se aceptan diseños de la URL fija. El origen privado sigue comprobándose
-// en ambas transacciones para todas las copias ordinarias de Firestore.
-async function useDesign(selected){
+async function eraseDesign(ref,count,ctx){
+  const batch=writeBatch(ref.firestore);
+  for(let i=0;i<count;i++)batch.delete(doc(ref,"chunks",String(i)));
+  batch.delete(ref);assertRecoveryContext(ctx);await batch.commit();
+}
+async function retireDesign(selected){
+  if(!isSuperAdmin())throw Error("Solo el súper administrador puede retirar diseños.");
+  const ctx=recoveryContext(),{firestore}=await services(),ref=doc(firestore,designRoot,designKey(selected.id));
+  const snap=await getDocFromServer(ref);assertRecoveryContext(ctx);
+  if(!snap.exists()||snap.data().status!=="ready")throw Error("El catálogo ha cambiado.");
+  await updateDoc(ref,{status:"retired"});
+  try{await eraseDesign(ref,snap.data().count,ctx)}catch(_){throw Error("Retirado. Quedan archivos privados pendientes de limpieza.")}
+}
+async function verifyDesign(ref,row,ctx){
+  const s=await getDocFromServer(ref);assertRecoveryContext(ctx);
+  if(!s.exists()||s.data().status!=="ready"||recoveryJson(designRow(s.id,s.data()))!==recoveryJson(row))throw Error("El catálogo ha cambiado. Ábrelo de nuevo.");
+}
+async function loadDesign(selected,ctx,progress=()=>{}){
+  const {firestore}=await services(),key=designKey(selected.id),ref=doc(firestore,designRoot,key);
+  await verifyDesign(ref,selected,ctx);
+  const {size,count}=selected;
+  if(!Number.isInteger(size)||size<=4||size>33554432||count!==Math.ceil(size/designBlock))throw Error("Tamaño del diseño incorrecto.");
+  const data=new Uint8Array(size);
+  for(let i=0;i<count;i++){
+    progress(i+1,count);
+    const s=await getDocFromServer(doc(ref,"chunks",String(i)));assertRecoveryContext(ctx);
+    const part=s.data()?.payload?.toUint8Array();
+    if(part?.length!==Math.min(designBlock,size-i*designBlock))throw Error("Descarga incompleta. Vuelve a intentarlo.");
+    data.set(part,i*designBlock);
+  }
+  if(await fingerprint(data)!==key)throw Error("El diseño no ha superado la comprobación de integridad.");
+  const end=4+new DataView(data.buffer).getUint32(0);
+  const packet=JSON.parse(new TextDecoder().decode(data.subarray(4,end)));
+  if(packet.version!==1||end>size)throw Error("Formato de diseño incorrecto.");
+  const d=publicDesign(packet.design,selected.header.eventName);
+  if(d.header.mapSelection.layer==="custom"){
+    assertRecoveryContext(ctx);
+    const custom=await globalThis.MILITOPO_ORIENTATION_CUSTOM_MAP.receive("shared-"+key,d.header.eventName,packet.raster,new Blob([data.subarray(end)],{type:"image/png"}));
+    d.header.mapSelection.customMap=custom;
+    if(d.header.planContourLegend)d.header.planContourLegend.source="custom:"+custom.id;
+  }
+  await verifyDesign(ref,selected,ctx);
+  return d;
+}
+async function restoreSharedPlan(id){
+  const ctx=recoveryContext(),key=designKey(id.slice(7)),{firestore}=await services();
+  assertRecoveryContext(ctx);
+  const snap=await getDocFromServer(doc(firestore,designRoot,key));
+  if(!snap.exists()||snap.data().status!=="ready")throw Error("El plano compartido ya no está disponible en este dispositivo.");
+  await loadDesign(designRow(key,snap.data()),ctx);
+}
+async function useDesign(selected,progress){
   if(state.busy||state.confirming||!canManage())return false;
   const context=recoveryContext(),previous=String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||"");
   state.busy=true;
   try{
-    const designs=await readDesigns();
-    assertRecoveryContext(context);
-    const d=designs.find(row=>recoveryJson(row)===recoveryJson(selected));
-    if(!d)throw Error("El catálogo ha cambiado. Ábrelo de nuevo.");
-    const sourceEventId="CAT_"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(recoveryJson(d))))).map(b=>b.toString(16).padStart(2,"0")).join("");
+    const d=await loadDesign(selected,context,progress);
+    const sourceEventId="CAT_"+selected.id;
     assertRecoveryContext(context);
     if(previous!==String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||""))throw Error("La carrera abierta ha cambiado.");
     const packet={header:normalizeHeader(sourceEventId,{...d.header,ownerUid:state.auth.uid}),
       checkpoints:d.checkpoints.map(p=>normalizeCheckpoint(p.checkpointId,p)),courses:d.courses.map(c=>normalizeCourse(c.routeId,c))};
-    recoveryProofs.set(packet,{context,packet:recoveryJson(packet),header:recoveryJson(d),documents:new Map(),catalog:true});
+    recoveryProofs.set(packet,{context,packet:recoveryJson(packet),header:recoveryJson(d),documents:new Map(),catalog:true,key:selected.id});
     const copy=await createIndependentRaceCopy(packet);
     assertRecoveryContext(context);
     if(previous!==String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId||""))throw Error("La copia está en Mis carreras. La selección actual ha cambiado.");
@@ -988,7 +1072,7 @@ async function createIndependentRaceCopy(packet) {
   // Las referencias a plano propio pueden depender de una biblioteca local:
   // conservar metadata, nunca fingir que el raster se ha subido a Firestore.
   const designMeta = {
-    planMask:source.planMask || null, courseFormat:source.courseFormat,scoreRules:source.scoreRules||null, punchMethod:source.punchMethod,
+    planContourLegend:source.planContourLegend||null,planMask:source.planMask || null, courseFormat:source.courseFormat,scoreRules:source.scoreRules||null, punchMethod:source.punchMethod,
     raceType:source.raceType, description:source.description,
     ...(source.mapSelection ? {mapSelection:source.mapSelection} : {}),
     mixedCourses:source.mixedCourses||[],
@@ -1011,6 +1095,7 @@ async function createIndependentRaceCopy(packet) {
   // La creacion es exclusiva. Un ID existente jamas se sobrescribe.
   await runTransaction(firestore,async tx=>{
     if(!proof.catalog)await verifyRecoverySource(tx, firestore, proof, true);
+    else if((await tx.get(doc(firestore,designRoot,proof.key))).data()?.status!=="ready")throw Error("El diseño se ha retirado.");
     else assertRecoveryContext(proof.context);
     const previous = await tx.get(ref);
     assertRecoveryContext(proof.context);
@@ -1200,7 +1285,7 @@ function onApplied(event) {
 }
 
 globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
-  readDesigns, prepareDesignFile, useDesign,
+  readDesigns, publishDesign, retireDesign, restoreSharedPlan, useDesign,
   recoverDirect: async (eventId, options = {}) => {
     if (!canManage()) return false;
     if (!state.events.some(row => row.eventId === String(eventId))) await loadEventList();
