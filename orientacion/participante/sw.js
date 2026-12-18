@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.51";
+const BUILD_ID="2.1.52";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -24,7 +24,7 @@ const APP_SHELL=[
   "../../assets/transition/militopo-landscape.webp",
   // URL dinámica exacta utilizada por runner-history-v2.js.
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
-  "../css/orientation-modes.css?v=2.1.39",
+  "../css/orientation-modes.css?v=2.1.52",
   "../js/premium/experience-picker.js?v=2.1.39",
   "../js/premium/navigation-feedback.js?v=2.1.40",
   "../assets/militopo-logo.png",
@@ -33,14 +33,14 @@ const APP_SHELL=[
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.47",
   "../css/race-facts.css?v=2.1.47",
-  "./runner-home-v4.js?v=2.1.51","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.52","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
   "../../js/v2/bootstrap.js?v=v2-f3a-runner-sessionfix-20260923",
   "../../js/v2/auth/roles.js",
 
-  "../../js/v2/ui/pwa-update.js?v=2.1.48",
+  "../../js/v2/ui/pwa-update.js?v=2.1.52",
   "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.24","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.1.28",
   "./runner-mode-switch.css?v=2.0.42",
@@ -123,7 +123,7 @@ async function installShell(cache,paths){
             if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
           }
           if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
-          if(/\.(js|css)$/.test(url.pathname)&&url.searchParams.get("v")===BUILD_ID &&
+          if(/\.(js|css)$/.test(url.pathname)&&
              !(await response.clone().text()).trim())throw Error("Archivo vacío "+path);
           await cache.put(url.href,response);
           break;
@@ -229,9 +229,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.51"?[
-    "Posiciones IOF con nombres más claros y dos símbolos corregidos.",
-    "Carreras por organizador y recorridos compartidos por administración."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.52"?[
+    "Tarjetas de 15 balizas con tres reservas por hoja.",
+    "Planos y recorridos compartidos para crear borradores propios.",
+    "Vuelve directamente a tu menú después de actualizar."
   ]:[],scope:"participante"});
   if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
     event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));

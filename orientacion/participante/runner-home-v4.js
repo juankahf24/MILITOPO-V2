@@ -174,6 +174,8 @@ const switchExperience = document.getElementById("rhSwitchOrganizer");
 let picker = null;
 let organizerUid = "";
 let runnerStarted = false;
+const updateReturn=globalThis.MILITOPO_UPDATE_RETURN;
+const returningToRun=uid=>updateReturn?.mode==="runner"&&(!updateReturn.uid||updateReturn.uid===uid);
 let wantsPicker = new URLSearchParams(location.search).get("experiencia") === "1";
 
 // El icono de la PWA participante abre la raíz sin parámetros.
@@ -273,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.47&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.52&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -373,6 +375,7 @@ async function prepareRunnerEntry() {
     await initFirebase();
     const user = await waitForUser();
     if (user?.emailVerified) {
+      if(returningToRun(user.uid)){clearPickerRequest();return boot()}
       const token = await withTimeout(user.getIdTokenResult(), 8000, "No se pudo comprobar tu cuenta.");
       if (auth.currentUser?.uid === user.uid && ["organizer","super_admin"].includes(token.claims.role)) {
         organizerUid = user.uid;
@@ -1372,7 +1375,7 @@ function boot(){
         globalThis.MILITOPO_RUNNER_OFFLINE_READY=true;return false;
       }
       globalThis.MILITOPO_RUNNER_OFFLINE_READY=false;
-      if(checkLaunchExperience && !canResumeSavedRace()){
+      if(checkLaunchExperience && !returningToRun(user.uid) && !canResumeSavedRace()){
         const token=await withTimeout(user.getIdTokenResult(),8000,"No se pudo comprobar el tipo de cuenta.");
         if(accountClosing || auth.currentUser?.uid!==user.uid)return false;
         checkLaunchExperience=false;
