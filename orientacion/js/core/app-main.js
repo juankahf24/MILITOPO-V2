@@ -7285,7 +7285,7 @@ async function participantPlanPdfBlob(route,member,cardMaterials){
     const geometry=getPlanPdfPreviewGeometry();
     if(!geometry)throw Error("Faltan coordenadas para el plano.");
     const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
-    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.51"),ensureJsPdf(),ensurePlanAssets()]);
+    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.52"),ensureJsPdf(),ensurePlanAssets()]);
     const m={...route,...member,points:route.points};
     const a=cardMaterials?cardMaterials.get(m.participantId):
         await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
@@ -8205,7 +8205,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let cardMaterials;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.51");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.52");
             cardMaterials=await addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip,getIofDescription,{bounds:getPlanPdfPreviewGeometry()?.bounds,points:state.points});
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
@@ -8761,7 +8761,7 @@ const MILITOPO_BAKED_IOF_SYMBOLS=window.MILITOPO_BAKED_IOF_SYMBOLS||{};
 })();
 
 
-window.MilitopoIofEditor?.init(IOF_OPTIONS,IOF_SYMBOLS);
+window.MilitopoIofCatalog?.init(IOF_OPTIONS,IOF_SYMBOLS);
 
 function cleanIofLabel(label){
     return String(label||"")
@@ -8806,7 +8806,7 @@ function shortIofTextForSelect(txt){
 
 
 function iofSelectOptionSymbol(group,value){
-    if(window.MilitopoIofEditor?.symbol(group,value))return "";
+    if(window.MilitopoIofCatalog?.symbol(group,value))return "";
     if(group==="f"&&isIofFComboValue(value)){const k=comboKeyFromFValue(value);const m={cruce:"×",union:"Y",curva:"⌒"};return m[k]||"";}
     if(group==="c"){
         const m={norte:"↑",este:"→",sureste:"↘",sur:"↓",oeste:"←",noreste:"↗",sudoeste:"↙",noroeste:"↖",superior:"●─",inferior:"─●",medio:"│●│",derecha:"││●",izquierda:"●││"};
@@ -8844,7 +8844,7 @@ function iofOptionTextOnly(group,value){
 function iofSymbol(group,value){
     const g=String(group||"");
     const v=String(value||"");
-    const edited=window.MilitopoIofEditor?.symbol(g,v);
+    const edited=window.MilitopoIofCatalog?.symbol(g,v);
     if(edited)return edited;
     if(g!=="f"&&customIofSymbols&&customIofSymbols[g]&&customIofSymbols[g][v]) return customIofSymbols[g][v];
     return iofOfficialSymbol(g,v);
@@ -8904,8 +8904,6 @@ function loadCustomIofSymbolForEdit(group,value){}
 function previewCustomIofSymbol(group){}
 function saveCustomIofSymbol(group){}
 function resetCustomIofSymbol(group){}
-function exportCustomIofLibrary(group){}
-function importCustomIofLibrary(group,file){}
 
 async function exportFullIofCHBackup(){
     const groups=["c","d","e","f","g","h"];
@@ -10102,6 +10100,10 @@ async function applyMilitopoCloudRecoveredEvent(detail){
         console.warn("MILITOPO C3 · no se pudo reforzar la copia IndexedDB previa",error);
     }
 
+    const requestedPlan=header.mapSelection?.layer==="custom"?header.mapSelection.customMap?.id:null;
+    const sharedPlan=requestedPlan?.startsWith("shared-")?await getExactPlan(requestedPlan):null;
+    requireOwner();
+    if(sharedPlan)await orientationDbPut(requestedPlan,ORIENTATION_MAP_ACTIVE_KEY);
     requireOwner();
     __militopoOrganizerStateEpoch++;
     clearTimeout(__autoSaveTimer);
@@ -10127,6 +10129,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
         id:String(mapSelection.customMap.id||""),name:String(mapSelection.customMap.name||""),
         format:String(mapSelection.customMap.format||"")
     } : null;
+    if(sharedPlan){hideOrientationGeoTiffOverlay();applyOrientationGeoTiffRecord(sharedPlan);}
     state.points=pointMap;
     state.routes=rebuilt.routes;
     state.metrics=rebuilt.metrics;
@@ -10158,7 +10161,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
             const metaKey="militopo_premium_event_meta_v1:"+eventId;
             const format={...(header.courseFormat==="mixed"?{mixedCourses:Array.isArray(header.mixedCourses)?header.mixedCourses:[],premiumRouteCount:header.premiumRouteCount||rebuilt.uniqueRouteCount||1,premiumControlsPerRoute:header.premiumControlsPerRoute||state.controlsPerRoute||1}:{}),classicPunchAssignments:Array.isArray(header.classicPunchAssignments)?header.classicPunchAssignments:[],planMask:header.planMask||null,raceType:header.raceType||"training",courseFormat:header.courseFormat||"linear",scoreRules:header.scoreRules||null,punchMethod:header.punchMethod||"mobile"};
             const meta=reuseAsNew ? {
-                premiumSchemaVersion:4, ...format,
+                premiumSchemaVersion:4, ...format,planContourLegend:header.planContourLegend||null,
                 description:String(header.description||""),
                 ...(mapSelection?{mapSelection:JSON.parse(JSON.stringify(mapSelection))}:{}),
                 premiumItineraries:JSON.parse(JSON.stringify(header.premiumItineraries||{})),
@@ -12423,7 +12426,7 @@ async function orientationDbDelete(key){const db=await orientationGeoTiffDb();aw
 async function orientationDbEntries(){const db=await orientationGeoTiffDb();const entries=await new Promise((resolve,reject)=>{const tx=db.transaction(ORIENTATION_GEOTIFF_STORE,"readonly"),store=tx.objectStore(ORIENTATION_GEOTIFF_STORE),out=[];const req=store.openCursor();req.onsuccess=e=>{const c=e.target.result;if(c){out.push({key:c.key,value:c.value});c.continue()}else resolve(out)};req.onerror=()=>reject(req.error)});db.close();return entries}
 async function saveOrientationGeoTiffRecord(record){await orientationDbPut(record,record.id);await orientationDbPut(record.id,ORIENTATION_MAP_ACTIVE_KEY)}
 async function readOrientationGeoTiffRecord(){const active=await orientationDbGet(ORIENTATION_MAP_ACTIVE_KEY);if(active){const r=await orientationDbGet(active);if(r)return r}const legacy=await orientationDbGet("active");if(legacy){legacy.id=legacy.id||orientationMapId();legacy.format=legacy.format||"geotiff";await saveOrientationGeoTiffRecord(legacy);await orientationDbDelete("active");return legacy}return null}
-async function listOrientationMapRecords(){return (await orientationDbEntries()).filter(e=>e.key!==ORIENTATION_MAP_ACTIVE_KEY&&e.key!=="active"&&e.value&&e.value.pngBlob).map(e=>e.value).sort((a,b)=>String(a.name).localeCompare(String(b.name),"es"))}
+async function listOrientationMapRecords(){return (await orientationDbEntries()).filter(e=>e.key!==ORIENTATION_MAP_ACTIVE_KEY&&e.key!=="active"&&e.value&&e.value.pngBlob&&localPlanAllowed(e.value)).map(e=>e.value).sort((a,b)=>String(a.name).localeCompare(String(b.name),"es"))}
 async function refreshOrientationMapLibrary(selectedId){
     const select=document.getElementById("orientationGeoTiffLibrary");if(!select)return;
     if(!orientationBuiltinMaps.length)await loadOrientationBuiltinMaps();
@@ -12609,7 +12612,55 @@ async function orientationCustomMapForLive(options={}){
         eventId:currentEventId
     };
 }
+function localPlanAllowed(record){
+    return !record?.id?.startsWith("shared-")||record.readers?.includes(globalThis.MILITOPO_V2_AUTH?.uid);
+}
+async function getExactPlan(id){
+    if(!id)throw Error("Falta el identificador del plano. Abre y guarda el paso 3.");
+    let record=await orientationDbGet(id);
+    if(record&&!localPlanAllowed(record))record=null;
+    if(!record&&id.startsWith("builtin:")){
+        if(!orientationBuiltinMaps.length)await loadOrientationBuiltinMaps();
+        const meta=orientationBuiltinMaps.find(m=>m.id===id.slice(8));
+        if(meta)record=await ensureOrientationIntegratedRecord(meta);
+    }
+    if(!record&&/^shared-[a-f0-9]{64}$/.test(id)){
+        await globalThis.MILITOPO_V2_ORGANIZER_CENTER.restoreSharedPlan(id);
+        record=await orientationDbGet(id);
+    }
+    if(record?.id!==id||!record.pngBlob?.size||!localPlanAllowed(record))throw Error("Falta el plano original. Usa el dispositivo donde lo guardaste.");
+    return record;
+}
+function checkedRaster(meta){
+    const {bounds,width,height,epsg}=meta||{};
+    if(!Array.isArray(bounds)||bounds.length!==2||!bounds.every(pair=>Array.isArray(pair)&&pair.length===2&&pair.every(Number.isFinite)&&Math.abs(pair[0])<=90&&Math.abs(pair[1])<=180)
+       ||bounds[1][0]<=bounds[0][0]||bounds[1][1]<=bounds[0][1]||![width,height].every(x=>Number.isInteger(x)&&x>0&&x<=8192)||width*height>33554432)throw Error("Revisa las dimensiones y la georreferenciación del plano.");
+    return {bounds,width,height,epsg:Number.isInteger(epsg)?epsg:null,format:meta.format==="kmz"?"kmz":"geotiff"};
+}
+async function sharePlan(id){
+    const rec=await getExactPlan(id);
+    const meta=checkedRaster(rec);
+    if(rec.pngBlob.type!=="image/png")throw Error("Vuelve a importar el plano para compartirlo en formato PNG.");
+    return {meta,blob:rec.pngBlob};
+}
+async function receivePlan(id,title,info,blob){
+    const uid=globalThis.MILITOPO_V2_AUTH?.uid;
+    if(!uid)throw Error("Inicia sesión para guardar el plano.");
+    const meta=checkedRaster(info);
+    const sig=new Uint8Array(await blob.slice(0,24).arrayBuffer());
+    if(!/^shared-[a-f0-9]{64}$/.test(id)||sig.length!==24||sig.slice(0,8).join()!=="137,80,78,71,13,10,26,10"||
+        new DataView(sig.buffer).getUint32(16)!==meta.width||new DataView(sig.buffer).getUint32(20)!==meta.height)throw Error("El plano recibido no es compatible.");
+    const im=await imageFromBlob(blob);
+    if(im.naturalWidth!==meta.width||im.naturalHeight!==meta.height)throw Error("Tamaño del plano incorrecto.");
+    const name="Catálogo · "+title;
+    const old=await orientationDbGet(id);
+    if(uid!==globalThis.MILITOPO_V2_AUTH?.uid)throw Error("Sesión modificada.");
+    const readers=[...new Set([...(old?.readers||[]),uid])];
+    await orientationDbPut({...meta,id,name,readers,pngBlob:blob,sourceWidth:meta.width,sourceHeight:meta.height,importedAt:Date.now()},id);
+    return {id,name,format:meta.format};
+}
 window.MILITOPO_ORIENTATION_CUSTOM_MAP={
+    share:sharePlan,receive:receivePlan,
     getActive:orientationCustomMapDescriptor,
     getForLive:orientationCustomMapForLive
 };
@@ -12635,15 +12686,19 @@ async function activateOrientationCustomMap(id){
         }
         return;
     }
-    const record=await orientationDbGet(id);if(!record)return toast("No se encontró el plano guardado");await orientationDbPut(id,ORIENTATION_MAP_ACTIVE_KEY);hideOrientationGeoTiffOverlay();applyOrientationGeoTiffRecord(record);switchLayer("custom");fitOrientationGeoTiff();saveState()
+    const record=await orientationDbGet(id);if(!record||!localPlanAllowed(record))return toast("No se encontró el plano guardado");await orientationDbPut(id,ORIENTATION_MAP_ACTIVE_KEY);hideOrientationGeoTiffOverlay();applyOrientationGeoTiffRecord(record);switchLayer("custom");fitOrientationGeoTiff();saveState()
 }
-async function restoreOrientationGeoTiffFromDb(){try{await loadOrientationBuiltinMaps();let record=await readOrientationGeoTiffRecord();if(record&&String(record.id||"").startsWith("builtin:")){const builtinId=String(record.id).slice(8);if(!orientationBuiltinMaps.some(m=>String(m.id)===builtinId)){await orientationDbDelete(record.id);await orientationDbDelete(ORIENTATION_MAP_ACTIVE_KEY);record=null}}if(record)applyOrientationGeoTiffRecord(record);else{await refreshOrientationMapLibrary();updateOrientationGeoTiffUi()}}catch(err){console.warn("No se pudo restaurar el plano propio",err);setOrientationGeoTiffStatus("⚠️ La biblioteca de planos no pudo restaurarse en este navegador.","err")}}
+async function restoreOrientationGeoTiffFromDb(){try{await loadOrientationBuiltinMaps();const pinned=state.selectedMapLayer==="custom"&&state.customGeoTiffMeta?.id;
+    let record=pinned&&pinned.startsWith("shared-")?await getExactPlan(pinned):await readOrientationGeoTiffRecord();
+    if(state.selectedMapLayer==="custom"&&state.customGeoTiffMeta?.id?.startsWith("shared-")&&state.customGeoTiffMeta.id!==record?.id)return;
+    if(record&&!localPlanAllowed(record))record=null;
+    if(record&&String(record.id||"").startsWith("builtin:")){const builtinId=String(record.id).slice(8);if(!orientationBuiltinMaps.some(m=>String(m.id)===builtinId)){await orientationDbDelete(record.id);await orientationDbDelete(ORIENTATION_MAP_ACTIVE_KEY);record=null}}if(record)applyOrientationGeoTiffRecord(record);else{await refreshOrientationMapLibrary();updateOrientationGeoTiffUi()}}catch(err){console.warn("No se pudo restaurar el plano propio",err);setOrientationGeoTiffStatus("⚠️ La biblioteca de planos no pudo restaurarse en este navegador.","err")}}
 function bringOrientationLayerToFront(layer){if(!layer)return;try{if(typeof layer.bringToFront==='function'){layer.bringToFront();return}if(typeof layer.eachLayer==='function'){layer.eachLayer(function(child){if(child&&typeof child.bringToFront==='function')child.bringToFront()})}}catch(e){console.warn('No se pudo reordenar una capa del mapa:',e)}}function showOrientationGeoTiffOverlay(){if(!map||!orientationGeoTiffRuntime.ready)return;if(orientationGeoTiffRuntime.overlay&&map.hasLayer(orientationGeoTiffRuntime.overlay))map.removeLayer(orientationGeoTiffRuntime.overlay);orientationGeoTiffRuntime.overlay=L.imageOverlay(orientationGeoTiffRuntime.url,orientationGeoTiffRuntime.bounds,{opacity:Number.isFinite(Number(state.customGeoTiffOpacity))?Number(state.customGeoTiffOpacity):1,interactive:false,zIndex:120}).addTo(map);bringOrientationLayerToFront(routeLayer);bringOrientationLayerToFront(markersLayer);bringPlanPreviewToFront()}
 function hideOrientationGeoTiffOverlay(){if(map&&orientationGeoTiffRuntime.overlay&&map.hasLayer(orientationGeoTiffRuntime.overlay))map.removeLayer(orientationGeoTiffRuntime.overlay)}
 function setOrientationGeoTiffOpacity(value){state.customGeoTiffOpacity=Math.max(0,Math.min(1,Number(value)/100));if(orientationGeoTiffRuntime.overlay)orientationGeoTiffRuntime.overlay.setOpacity(state.customGeoTiffOpacity);const label=document.getElementById("orientationGeoTiffOpacityValue");if(label)label.textContent=Math.round(state.customGeoTiffOpacity*100)+" %";saveState()}
 function fitOrientationGeoTiff(){if(map&&orientationGeoTiffRuntime.bounds){map.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[18,18]});setTimeout(()=>map.invalidateSize(),80)}}
 async function removeOrientationGeoTiff(){if(!orientationGeoTiffRuntime.ready)return;if(!await globalThis.MILITOPO_CONFIRM(`¿Eliminar "${orientationGeoTiffRuntime.name}" de la biblioteca local de este dispositivo?`,{title:"ELIMINAR PLANO",confirmText:"ELIMINAR",danger:true}))return;const removedId=orientationGeoTiffRuntime.id;hideOrientationGeoTiffOverlay();await deleteOrientationGeoTiffRecord(removedId);if(orientationGeoTiffRuntime.url)URL.revokeObjectURL(orientationGeoTiffRuntime.url);Object.assign(orientationGeoTiffRuntime,{ready:false,url:null,dataUrl:null,bounds:null,imageWidth:0,imageHeight:0,overlay:null,name:"",epsg:null,id:null,format:null,builtin:false});state.customGeoTiffMeta=null;const records=await listOrientationMapRecords();if(records.length){await saveOrientationGeoTiffRecord(records[0]);applyOrientationGeoTiffRecord(records[0])}else{if(state.selectedMapLayer==="custom")switchLayer("mapant");await refreshOrientationMapLibrary();updateOrientationGeoTiffUi();setOrientationGeoTiffStatus("No hay ningún plano propio cargado.","warn");notifyOrientationCustomMapChanged()}saveState()}
-async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(!orientationGeoTiffRuntime.ready)throw new Error("No hay plano propio cargado");let src=orientationGeoTiffRuntime.dataUrl;if(!src){const record=await orientationDbGet(orientationGeoTiffRuntime.id);src=record&&record.dataUrl;if(!src)throw new Error("No se pudo leer la imagen guardada")}const b=orientationGeoTiffRuntime.bounds,sw=b[0],ne=b[1],west=sw[1],south=sw[0],east=ne[1],north=ne[0],inter={west:Math.max(west,bounds.west),east:Math.min(east,bounds.east),south:Math.max(south,bounds.south),north:Math.min(north,bounds.north)};if(inter.west>=inter.east||inter.south>=inter.north)throw new Error("El marco PDF queda fuera del plano importado");const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("No se pudo abrir el plano para el PDF"));i.src=src});const sx=(inter.west-west)/(east-west)*img.naturalWidth,sy=(north-inter.north)/(north-south)*img.naturalHeight,swp=(inter.east-inter.west)/(east-west)*img.naturalWidth,shp=(inter.north-inter.south)/(north-south)*img.naturalHeight,c=document.createElement("canvas");c.width=width;c.height=height;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);const dx=(inter.west-bounds.west)/(bounds.east-bounds.west)*width,dy=(bounds.north-inter.north)/(bounds.north-bounds.south)*height,dw=(inter.east-inter.west)/(bounds.east-bounds.west)*width,dh=(inter.north-inter.south)/(bounds.north-bounds.south)*height;ctx.drawImage(img,sx,sy,swp,shp,dx,dy,dw,dh);return c.toDataURL("image/png")}
+async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(state.customGeoTiffMeta?.id?.startsWith("shared-")&&orientationGeoTiffRuntime.id!==state.customGeoTiffMeta.id)throw Error("Vuelve a abrir la carrera para cargar el plano correcto.");if(!orientationGeoTiffRuntime.ready)throw new Error("No hay plano propio cargado");let src=orientationGeoTiffRuntime.dataUrl||orientationGeoTiffRuntime.url;if(!src){const record=await orientationDbGet(orientationGeoTiffRuntime.id);src=record&&record.dataUrl;if(!src)throw new Error("No se pudo leer la imagen guardada")}const b=orientationGeoTiffRuntime.bounds,sw=b[0],ne=b[1],west=sw[1],south=sw[0],east=ne[1],north=ne[0],inter={west:Math.max(west,bounds.west),east:Math.min(east,bounds.east),south:Math.max(south,bounds.south),north:Math.min(north,bounds.north)};if(inter.west>=inter.east||inter.south>=inter.north)throw new Error("El marco PDF queda fuera del plano importado");const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("No se pudo abrir el plano para el PDF"));i.src=src});const sx=(inter.west-west)/(east-west)*img.naturalWidth,sy=(north-inter.north)/(north-south)*img.naturalHeight,swp=(inter.east-inter.west)/(east-west)*img.naturalWidth,shp=(inter.north-inter.south)/(north-south)*img.naturalHeight,c=document.createElement("canvas");c.width=width;c.height=height;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);const dx=(inter.west-bounds.west)/(bounds.east-bounds.west)*width,dy=(bounds.north-inter.north)/(bounds.north-bounds.south)*height,dw=(inter.east-inter.west)/(bounds.east-bounds.west)*width,dh=(inter.north-inter.south)/(bounds.north-bounds.south)*height;ctx.drawImage(img,sx,sy,swp,shp,dx,dy,dw,dh);return c.toDataURL("image/png")}
 /* ===== FIN BIBLIOTECA DE PLANOS GEOTIFF / KMZ V2 ===== */
 
 /* =========================================================
