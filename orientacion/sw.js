@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.54";
+const BUILD_ID="2.1.55";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.54&militopo_mode=organizer",
+  "./centro.html?v=2.1.55&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.52",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -57,7 +57,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.54",
+  "./js/premium/premium-builder.js?v=2.1.55",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
@@ -69,7 +69,7 @@ const CORE_ASSETS=[
   "./js/core/race-facts.js?v=2.0.107",
   "./js/core/race-modes.js?v=2.1.53",
   "./css/race-facts.css?v=2.1.53",
-  "./js/premium/premium-home.js?v=2.1.54",
+  "./js/premium/premium-home.js?v=2.1.55",
   "./js/premium/start-grid.js?v=2.1.48",
   "./js/premium/organizer-profile-data.js?v=2.1.53",
   "./js/premium/experience-picker.js?v=2.1.39",
@@ -107,8 +107,8 @@ const CORE_ASSETS=[
   "../js/v2/data/invitations.js?v=2.1.35",
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
-  "../js/v2/data/orientation-structure.js?v=2.1.54",
-  "../js/v2/data/cloud-recovery.js?v=2.1.54",
+  "../js/v2/data/orientation-structure.js?v=2.1.55",
+  "../js/v2/data/cloud-recovery.js?v=2.1.55",
   "./js/ui/event-lifecycle.js?v=2.0.8",
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
@@ -235,10 +235,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.54"?[
-    "Guardar y salir con copia local si la nube no responde.",
-    "Compara los diseños cuando hay un conflicto de guardado.",
-    "Revisa las coordenadas antes de compartir un plano."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.55"?[
+    "Guarda y vuelve al menú con un toque.",
+    "Tu borrador queda protegido si falla la conexión.",
+    "Mis carreras indica si queda algo por sincronizar."
   ]:[],scope:"orientacion"});
 });
 
