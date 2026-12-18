@@ -232,7 +232,10 @@ async function loadRemoteIndex(firestore, eventId, verifyFresh = false, validate
   checkpointSnap.forEach(snap => { remote.checkpoints.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`checkpoints/${snap.id}`, stableJson(snap.data() || {})); });
   courseSnap.forEach(snap => { remote.courses.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`courses/${snap.id}`, stableJson(snap.data() || {})); });
   const expected = known ? remoteFingerprint(known) : savedFingerprint(eventId);
-  if (state.cloudConflicts.has(eventId) || (expected && expected !== remoteFingerprint(remote))) {
+  // Una edición local nueva puede diferir del servidor aunque la base siga
+  // intacta. Solo retirar la marca al confirmar la transacción completa.
+  const changed=expected && (expected!==remoteFingerprint(remote)||!consistentHashes(remote));
+  if (changed || (state.cloudConflicts.has(eventId) && !(packet?.requestId && expected))) {
     // Solo una solicitud expresa con contenido idéntico puede superar el bloqueo.
     // La transacción aún debe comprobar la versión. No aceptar una base nueva aquí.
     if(packet?.requestId && sameDesign(remote,packet))return remote;
@@ -260,11 +263,12 @@ async function syncLatest(review = null) {
   // Solicitudes expresas de GUARDAR Y SALIR no se pierden por un
   // evento de autosave posterior que sustituya state.latest.
   const packet = state.saveQueue[0] || state.latest;
+  const exitWrite=review?.exitWrite || exitWrites.get(packet);
   const uid = String(state.auth?.uid || ""), epoch = state.epoch;
   const current = () => state.epoch === epoch && String(state.auth?.uid || "") === uid &&
     state.latest?.eventId === packet?.eventId && canManage();
-  const assertCurrent = () => { if (review) assertReviewCurrent(review); if (!current()) throw new Error("La carrera o la cuenta han cambiado. No se confirma este guardado."); };
-  if(!review && !state.saveQueue.length && packet && pendingHere(packet.eventId))return false;
+  const assertCurrent = () => { if(exitWrite&&!exitWrite.current())throw Error("El borrador ha cambiado"); if (review) assertReviewCurrent(review); if (!current()) throw new Error("La carrera o la cuenta han cambiado. No se confirma este guardado."); };
+  if(!review && !state.saveQueue.length && packet && (exitWrite||pendingHere(packet.eventId)))return false;
   if (!packet?.armed || !packet.eventId) {
     confirmStructureSave(packet,false,"No hay una carrera activa para sincronizar");
     paintStatus("☁️ Estructura: confirma primero el PASO 1.", "warn");
@@ -360,6 +364,13 @@ async function syncLatest(review = null) {
         if (snap.exists() ? stableJson(snap.data() || {}) !== expected : expected !== undefined) conflict();
       });
       assertCurrent();
+      if(exitWrite){
+        const {fields,assignments}=exitWrite;
+        const parent=operations.find(op=>op.ref===eventRef);
+        if(parent)parent.data={...fields,...parent.data};
+        else tx.set(eventRef,fields,{merge:true});
+        if(assignments)tx.set(doc(firestore,"events",packet.eventId,"private","classicPunches"),{version:1,assignments});
+      }
       for (const op of operations) {
         if (op.kind === "delete") tx.delete(op.ref);
         else tx.set(op.ref, op.data, op.options);
@@ -464,8 +475,42 @@ async function syncLatest(review = null) {
     }
   }
 }
+// Vincular los ajustes del asistente solo a su solicitud expresa. No se
+// serializan ni se difunden las asignaciones privadas en eventos del DOM.
+const exitWrites = new WeakMap();
+let issuing = null;
+globalThis.MILITOPO_REQUEST_DRAFT_SYNC = (requestId,eventId,write)=>{
+  if(issuing||!write||!write.current())return false;
+  issuing={requestId,eventId,write};
+  try{return globalThis.MILITOPO_ORIENTATION_REQUEST_STRUCTURE_SYNC?.(requestId,eventId)===true}
+  finally{issuing=null}
+};
+// Al abrir una carrera desde Mis carreras, la referencia se actualiza solo
+// después de que el motor confirme haber aplicado la lectura verificada.
+function acceptLoadedDesign(event){
+  const {uid,eventId,documents}=event.detail||{};
+  if(!eventId||!canManage()||uid!==state.activeUid||state.latest?.eventId!==eventId||
+     pendingHere(eventId)||state.busy||state.saveQueue.length||!(documents instanceof Map))return;
+  const remote={checkpoints:new Map(),courses:new Map(),documents:new Map(documents)};
+  for(const [path,raw] of documents){
+    const [group,id]=path.split("/");
+    if(!id||!["checkpoints","courses"].includes(group))return;
+    remote[group].set(id,remoteDocumentHash(JSON.parse(raw)));
+  }
+  rememberConfirmedRemote(eventId,remote);
+  clearConflict(eventId);
+}
+function consistentHashes(remote){
+  for(const [path,raw] of remote.documents){
+    const data=JSON.parse(raw);
+    if(data.contentHash&&data.contentHash!==hashPayload(path.startsWith("checkpoints/")?normalizeCheckpoint(data):normalizeCourse(data)))return false;
+  }
+  return true;
+}
+
 function acceptPacket(detail) {
   const next = normalizePacket(detail);
+  if(issuing && issuing.eventId===next.eventId && issuing.requestId===next.requestId)exitWrites.set(next,issuing.write);
   if (state.latest && state.latest.eventId !== next.eventId) {
     state.epoch += 1;
     state.confirmedPacket = "";
@@ -619,10 +664,11 @@ globalThis.MILITOPO_COMPARE_STRUCTURE=async function(eventId){
   if(state.latest?.eventId!==eventId)throw Error("La carrera seleccionada ha cambiado.");
   const review=await prepareConflictReview();
   const differences=reviewDifferences(review);
-  return {differences:differences.map(r=>({id:r.id,local:!!r.local,cloud:!!r.cloud,text:"Dispositivo"+String.fromCharCode(10)+readableVersion(r.local)+String.fromCharCode(10,10)+"Firebase"+String.fromCharCode(10)+readableVersion(r.cloud)})),apply:()=>resolveReviewedLocal(review)};
+  return {differences:differences.map(r=>({id:r.id,local:!!r.local,cloud:!!r.cloud,text:"Dispositivo"+String.fromCharCode(10)+readableVersion(r.local)+String.fromCharCode(10,10)+"Firebase"+String.fromCharCode(10)+readableVersion(r.cloud)})),apply:write=>resolveReviewedLocal({...review,exitWrite:write})};
 };
 function init() {
   ensureStatusNodes();
+  globalThis.addEventListener("militopo:verified-design-applied",acceptLoadedDesign);
   globalThis.addEventListener("militopo:v2-auth-ready", onAuthReady);
   globalThis.addEventListener("militopo:v2-auth-signed-out", () => onAuthReady({ detail: { uid: "" } }));
   globalThis.addEventListener("militopo:v2-orientation-structure", event => acceptPacket(event.detail));

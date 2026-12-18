@@ -1235,6 +1235,18 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
     const copy = reuse ? await createIndependentRaceCopy(packet) : null;
     assertRecoveryContext(context);
     if (String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId || "") !== previousEventId) throw new Error("La carrera abierta cambió. No se sustituirá su diseño.");
+    if(!copy&&packet.header.ownerUid===state.auth.uid){
+      const uid=state.auth.uid,proof=recoveryProofs.get(packet);
+      const applied=e=>{
+        if(e.detail?.eventId!==eventId)return;
+        cleanup();
+        if(!e.detail.ok||e.detail.reusedAsNew||!proof||state.auth?.uid!==uid||context.epoch!==state.authEpoch)return;
+        globalThis.dispatchEvent(new CustomEvent("militopo:verified-design-applied",{detail:{uid,eventId,documents:proof.documents}}));
+      };
+      const cleanup=()=>{clearTimeout(timer);globalThis.removeEventListener("militopo:v2-cloud-event-applied",applied)};
+      const timer=setTimeout(cleanup,60000);
+      globalThis.addEventListener("militopo:v2-cloud-event-applied",applied);
+    }
     const requestId = `c3_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     globalThis.dispatchEvent(new CustomEvent("militopo:v2-cloud-event-loaded", {
       detail: {
