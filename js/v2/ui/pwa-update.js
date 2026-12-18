@@ -19,7 +19,9 @@
   const retryText=pageName+" · sin verificar"+(orientation?" ↻":"");
   const seenKey="militopo.release.shown."+pageRelease;
   let releaseNews=null,seen=false,opening=false;
-  try{seen=localStorage.getItem(seenKey)==="1";}catch(_){}
+  const resume=globalThis.MILITOPO_UPDATE_RETURN;
+  const afterUpdate=!!resume?.mode&&(!resume.build||resume.build===pageRelease);
+  try{seen=!afterUpdate&&localStorage.getItem(seenKey)==="1";}catch(_){}
   let currentVersionText = unconfirmed;
   // La etiqueta pertenece al contenido desplazable de cada vista.
   function getVersionHosts() {
@@ -147,6 +149,7 @@
   }
   function accountScreenReady() {
     if(document.visibilityState==="hidden"||document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]'))return false;
+    if(document.documentElement.classList.contains("mp-update-hold"))return false;
     if(manual&&orientation)return true;
     if(!globalThis.MILITOPO_V2_AUTH?.uid)return false;
     if(visible(document.getElementById("militopoV2AuthOverlay"))||visible(document.getElementById("militopoOrientationModes")))return false;
@@ -202,7 +205,7 @@
     opening=true;
     try{
       const locked=await hasActiveRace();
-      try{if(localStorage.getItem(seenKey)==="1")seen=true;}catch(_){}
+      try{if(!afterUpdate&&localStorage.getItem(seenKey)==="1")seen=true;}catch(_){}
       if(locked||seen||!releaseNews||notice||requested||checking||registration?.waiting||registration?.installing||
           !accountScreenReady()||document.querySelector("dialog[open]"))return;
       const panel=createUpdatePanel();
@@ -411,13 +414,14 @@
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     releaseNews=null;
     if (requested && navigator.serviceWorker.controller?.scriptURL === workerUrl) {
-      if(notice?.buildId)try{localStorage.setItem("militopo.release.shown."+notice.buildId,"1");}catch(_){}
       clearTimeout(activationTimer);
       if(reloading)return;
       reloading=true;
       const wait=reducedMotion()?0:Math.max(0,3000-(Date.now()-startedAt));
       setTimeout(()=>{
-        try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname}));}catch(_){}
+        try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname,
+          mode:orientation?(workerUrl.includes("/participante/")?"runner":"organizer"):"",
+          uid:globalThis.MILITOPO_V2_AUTH?.uid||"",build:notice?.buildId||""}));}catch(_){}
         location.reload();
       },wait);
       return;
