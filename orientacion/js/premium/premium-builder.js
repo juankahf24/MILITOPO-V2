@@ -750,7 +750,6 @@ function iofEditorHtml(selected){
       ${[["c","C · SIMILAR"],["d","D · ELEMENTO"],["e","E · ASPECTO"],["f","F · DIMENSIÓN"],["g","G · SITUACIÓN"],["h","H · INFO"]].map(([key,label])=>`<label><span>${label}</span><select data-mpb-iof-field="${key}" data-mpb-iof-point="${esc(selected.id)}" ${model.placed?"":"disabled"}>${optionHtml(model.options?.[key],model.description?.[key])}</select></label>`).join("")}
       <label class="mpb-iof-text"><span>TEXTO / NOTA <em>OPCIONAL</em></span><input type="text" data-mpb-iof-field="text" data-mpb-iof-point="${esc(selected.id)}" value="${esc(model.description?.text||"")}" maxlength="120" ${model.placed?"":"disabled"} placeholder="Observación auxiliar"></label>
     </div>
-    ${role()==="super_admin"?'<div class="mpb-iof-catalogues">'+["c","d","e","f","g","h"].map(group=>'<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-edit-iof="'+group+'">Editar · '+group.toUpperCase()+'</button>').join("")+'<button type="button" class="mpb-btn mpb-btn-primary" data-mpb-export-iof>Exportar todos los símbolos · C–H</button></div>':""}
     ${model.dimension&&model.placed?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-measure="${esc(selected.id)}">Editar medida · F</button>`:""}
     <div class="mpb-iof-actions">${model.complete?`<button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-iof-pending="${esc(selected.id)}">EDITAR / MARCAR PENDIENTE</button>`:""}<button type="button" class="mpb-btn mpb-btn-primary" data-mpb-iof-save-next="${esc(selected.id)}" ${model.placed?"":"disabled"}>${model.complete?"SIGUIENTE PUNTO":"GUARDAR Y SIGUIENTE"} <span>→</span></button></div>
     ${model.readableText?`<p class="mpb-iof-readable">${esc(model.readableText)}</p>`:""}
@@ -1864,15 +1863,6 @@ async function onClick(e){
         }
       });
     } catch (error) {console.warn("[MILITOPO] Editor del plano",error);notify("No se pudo abrir el editor de visibilidad.");}
-    return;
-  }
-  if(t.matches("[data-mpb-edit-iof]") && role()==="super_admin"){
-    const group=t.dataset.mpbEditIof,model=r2()?.getIofModel(state.selectedControlId);
-    globalThis.MilitopoIofEditor.open(group,model?.description?.[group],refreshControlsUi);
-    return;
-  }
-  if(t.matches("[data-mpb-export-iof]") && role()==="super_admin"){
-    globalThis.MilitopoIofEditor.exportAll();
     return;
   }
   if(t.matches("[data-mpb-measure]")){

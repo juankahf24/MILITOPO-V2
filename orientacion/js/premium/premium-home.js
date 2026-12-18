@@ -75,7 +75,7 @@ function filteredRows(){
     return matches&&(state.filter==="all"||state.filter==="draft"&&isEditable(value)||value===state.filter||state.filter==="closed"&&value==="finished");
   });
 }
-function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);return rows.length?rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Preparar para GitHub</button>`:""}</article>`).join("")+`<p class="mpp-r3-page-count">Mostrando ${rows.length} de ${all.length} carreras</p>${rows.length<all.length?'<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races">MOSTRAR 10 MÁS</button>':""}`:`<div class="mpp-r3-empty">${state.busy?"Cargando carreras…":state.rows.length?"No hay carreras con esos filtros.":state.rowsError?"Listado pendiente de actualizar.":navigator.onLine?"Aún no hay carreras disponibles. Puedes empezar con el asistente.":"Sin conexión. La carrera cargada localmente sigue disponible."}</div>`}
+function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);return rows.length?rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Compartir plano y recorridos</button>`:""}</article>`).join("")+`<p class="mpp-r3-page-count">Mostrando ${rows.length} de ${all.length} carreras</p>${rows.length<all.length?'<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races">MOSTRAR 10 MÁS</button>':""}`:`<div class="mpp-r3-empty">${state.busy?"Cargando carreras…":state.rows.length?"No hay carreras con esos filtros.":state.rowsError?"Listado pendiente de actualizar.":navigator.onLine?"Aún no hay carreras disponibles. Puedes empezar con el asistente.":"Sin conexión. La carrera cargada localmente sigue disponible."}</div>`}
 // Refrescar solo las tarjetas: Firebase, eventos LIVE y guardado del asistente
 // NO pueden sustituir el input enfocado ni cerrar el teclado virtual en Safari.
 let lastListTarget=null,lastListHtml="";
@@ -85,7 +85,7 @@ function refreshRaceList(){const target=$(".mpp-r3-race-list",state.root);if(tar
   target.innerHTML=html;lastListTarget=target;lastListHtml=html;
 }}
 
-function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>${role()==="super_admin"?"TODAS LAS CARRERAS":"MIS CARRERAS"}</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-r3-wide-create" type="button" data-mt-design="">RECORRIDOS COMPARTIDOS</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
+function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>${role()==="super_admin"?"TODAS LAS CARRERAS":"MIS CARRERAS"}</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-r3-wide-create" type="button" data-mt-design="">PLANOS Y RECORRIDOS COMPARTIDOS</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
@@ -419,35 +419,41 @@ async function openDesignPanel(id){
   #mt-designs [data-primary],#mt-designs a{background:#f1ca75;color:#132016;font-weight:750;text-align:center;text-decoration:none}
   #mt-designs button:disabled{opacity:.55}
   #mt-designs [data-exit]{text-align:center;background:none}
-  </style><small>MILITOPO · RECORRIDOS</small><h2 id="mt-design-title">${id?"Preparar para GitHub":"Recorridos compartidos"}</h2><section></section><p role="status" aria-live="polite"></p><button type="button" data-exit>Cerrar</button>`;
+  </style><small>MILITOPO · RECORRIDOS</small><h2 id="mt-design-title">${id?"Compartir plano y recorridos":"Planos y recorridos"}</h2><section></section><p role="status" aria-live="polite"></p><button type="button" data-exit>Cerrar</button>`;
   const body=dialog.querySelector("section"),note=dialog.querySelector("[role=status]"),exit=dialog.querySelector("[data-exit]");
   const valid=()=>dialog.open&&state.auth?.uid===uid&&canManage()&&admin===(role()==="super_admin");
-  let link,busy=false;
+  let busy=false;
   const cancel=()=>{if(!valid())dialog.close()};
   addEventListener("militopo:v2-auth-ready",cancel);
   dialog.addEventListener("close",()=>{
-    if(link)setTimeout(()=>URL.revokeObjectURL(link),60000);
+
     removeEventListener("militopo:v2-auth-ready",cancel);dialog.remove();
   },{once:true});
   exit.onclick=()=>dialog.close();document.body.append(dialog);dialog.showModal();
-  function file(contents,info){
-    if(!valid())return;
-    link=URL.createObjectURL(new Blob([contents],{type:"application/json"}));
-    body.innerHTML=`<p>${esc(info)}</p><p>Revisa recorrido y coordenadas. Solo se compartirá cuando sustituyas <b>orientacion/recorridos.json</b> en GitHub. El archivo incluye todo el catálogo.</p><a download="recorridos.json" href="${link}">Descargar recorridos.json</a>`;
-    note.textContent="";body.querySelector("a").focus();
+  const issue=e=>e?.code==="permission-denied"?"Catálogo no disponible. Comprueba los permisos y las reglas de la versión 2.1.52.":e?.message||"No se pudo completar la operación.";
+  const progress=(i,n)=>{note.textContent="Transfiriendo el diseño · "+i+" / "+n};
+  function block(on){
+    busy=on;exit.disabled=on;
+    dialog.oncancel=on?e=>e.preventDefault():null;
+    body.querySelectorAll("button").forEach(b=>b.disabled=on);
   }
   if(id){
-    body.innerHTML=`<p>Origen · ${esc(state.rows.find(r=>r.eventId===id)?.eventName||id)}</p><p>El nombre, las coordenadas y los recorridos serán públicos en GitHub. Usa solo diseños autorizados. Se excluyen cuentas, notas, horarios, resultados y plantillas de pinzas.</p><label>Nombre público<input type="text" maxlength="80" autocomplete="off" placeholder="Nombre del recorrido"></label><button data-primary type="button">Preparar archivo</button>`;
-    const button=body.querySelector("button");
-    button.onclick=async()=>{
+    body.innerHTML=`<p>Origen · ${esc(state.rows.find(r=>r.eventId===id)?.eventName||id)}</p>
+      <p>Compartirás con todos los organizadores el plano, las balizas, las descripciones IOF y los recorridos guardados. Los planos propios incluyen toda la imagen, incluso las zonas ocultas. En las capas en línea se conserva el encuadre y se consulta al proveedor.</p>
+      <p>No se incluyen participantes, resultados, horarios ni plantillas de pinzas. Usa solo planos que puedas distribuir.</p>
+      <label>Nombre del diseño<input type="text" maxlength="80" autocomplete="off" placeholder="Ej. Sierra norte · 15 balizas"></label>
+      <button data-primary type="button">Compartir con organizadores</button>`;
+    body.querySelector("button").onclick=async()=>{
       if(!valid()||busy)return;
       const title=body.querySelector("input").value.trim();
-      if(!title){note.textContent="Indica un nombre público.";return}
-      busy=true;button.disabled=true;note.textContent="Comprobando diseño y catálogo…";
+      if(!title){note.textContent="Indica un nombre para el diseño.";return}
+      block(true);note.textContent="Comprobando el plano y los recorridos…";
       try{
-        const out=await api.prepareDesignFile(id,title);
-        file(out.contents,out.replaces?"Atención. Este archivo sustituye el diseño existente «"+title+"».":"Se añade «"+title+"» al catálogo.");
-      }catch(e){note.textContent=e.message}finally{busy=false;button.disabled=false}
+        const added=await api.publishDesign(id,title,progress);
+        if(!valid())return;
+        body.textContent=added?"Diseño compartido. Cada organizador podrá crear su propio borrador.":"Este diseño ya está en el catálogo.";
+        note.textContent="";
+      }catch(e){note.textContent=issue(e)}finally{block(false)}
     };
     return;
   }
@@ -456,28 +462,46 @@ async function openDesignPanel(id){
     const rows=await api.readDesigns();
     if(!valid())return;
     note.textContent="";
-    if(!rows.length){note.textContent="Todavía no hay recorridos compartidos.";return}
-    body.innerHTML="<p>Elige un diseño para crear un borrador propio. Revisa horarios, punto de encuentro y fichaje antes de publicarlo.</p>";
-    for(const row of rows){
-      const h=row.header,button=document.createElement("button");
-      button.type="button";button.innerHTML=`<b>${esc(h.eventName)}</b><span>${esc(({free:"Libre",mixed:"Mixta",score:"Score",linear:"Lineal"})[h.courseFormat])} · ${h.controlCount} balizas · ${h.punchMethod==="classic"?"Pinzas":"Móvil"}</span>`;
-      body.append(button);
-      button.onclick=()=>{
-        if(!valid()||busy)return;
-        body.innerHTML=`<p>Crear una copia de <b>${esc(h.eventName)}</b> en tu cuenta. Se abrirá como borrador sin participantes.${h.punchMethod==="classic"?" Asigna tus propias pinzas.":""}</p><button type="button" data-primary>Crear mi copia</button>`;
-        body.querySelector("button").onclick=async e=>{
+    if(!rows.length){note.textContent="Todavía no hay diseños compartidos.";return}
+    const list=()=>{
+      body.innerHTML="<p>Elige un plano con sus recorridos. Tu copia se guardará en Mis carreras y podrás editarla sin cambiar el original.</p>";
+      for(const row of rows){
+        const h=row.header,button=document.createElement("button");
+        const layer=({custom:"Plano propio",mapant:"MapAnt",ign:"IGN",pnoa:"PNOA"})[h.mapSelection.layer];
+        button.type="button";button.innerHTML=`<b>${esc(h.eventName)}</b><span>${layer} · 1:${Number(h.planScale).toLocaleString("es-ES")} · ${(row.size/1048576).toFixed(2)} MiB</span><span>${({free:"Libre",mixed:"Mixta",score:"Score",linear:"Lineal"})[h.courseFormat]} · ${Number(h.controlCount)} balizas · ${h.punchMethod==="classic"?"Pinzas":"Móvil"}</span>`;
+        body.append(button);
+        button.onclick=()=>{
           if(!valid()||busy)return;
-          busy=true;exit.disabled=true;e.currentTarget.disabled=true;dialog.oncancel=e=>e.preventDefault();
-          note.textContent="Creando tu borrador…";state.pendingRecoveryId="catalog";
-          try{
-            if(!await api.useDesign(row))throw Error("Hay otra operación en curso. Vuelve a intentarlo.");
-            dialog.close();
-          }catch(error){state.pendingRecoveryId="";note.textContent=error.message;body.querySelector("button").disabled=false}
-          finally{busy=false;exit.disabled=false;dialog.oncancel=null}
+          note.textContent="";
+          body.innerHTML=`<p>Crear un borrador de <b>${esc(h.eventName)}</b> con el plano y los recorridos. Revisa las plazas, la fecha, la ubicación y el fichaje.${h.punchMethod==="classic"?" Asigna tus propias pinzas.":""}</p>
+          <button type="button" data-primary>Crear mi copia</button>
+          ${admin?'<button type="button" data-retire style="color:#ffb6a8">Retirar del catálogo</button>':""}
+          <button type="button" data-back>Volver a la lista</button>`;
+          body.querySelector("[data-back]").onclick=()=>{note.textContent="";list()};
+          if(admin)body.querySelector("[data-retire]").onclick=async e=>{
+            if(!valid()||busy)return;
+            if(!e.target.dataset.confirm){
+              e.target.dataset.confirm="1";e.target.textContent="Confirmar retirada";
+              note.textContent="Se cerrará la descarga para todos. Se mantienen los borradores y los planos ya descargados.";return;
+            }
+            block(true);
+            try{await api.retireDesign(row);body.textContent="Diseño retirado del catálogo.";note.textContent=""}
+            catch(err){note.textContent=issue(err)}finally{block(false)}
+          };
+          body.querySelector("[data-primary]").onclick=async()=>{
+            if(!valid()||busy)return;
+            block(true);note.textContent="Creando tu borrador…";state.pendingRecoveryId="catalog";
+            try{
+              if(!await api.useDesign(row,progress))throw Error("Hay otra operación en curso. Vuelve a intentarlo.");
+              dialog.close();
+            }catch(error){state.pendingRecoveryId="";note.textContent=issue(error)}
+            finally{block(false)}
+          };
         };
-      };
-    }
-  }catch(e){note.textContent=e.message}
+      }
+    };
+    list();
+  }catch(e){note.textContent=issue(e)}
 }
 
 function onClick(e){

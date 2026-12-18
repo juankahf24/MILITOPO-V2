@@ -15,7 +15,8 @@
   function show(){if(!eligible())return false;document.body.classList.add("mor-organizer-shell");ensure();root.querySelector("[data-mor-user]").textContent=auth.displayName||"";
     globalThis.MILITOPO_PREMIUM?.get?.("organizer-home")?.close?.();root.hidden=false;document.body.classList.add("mor-choice-open");opened=true;window.scrollTo({top:0,behavior:"instant"});return true}
   const getHome=()=>globalThis.MILITOPO_PREMIUM?.get?.("organizer-home");
-  const directed=()=>new URLSearchParams(location.search).get("militopo_mode")==="organizer";
+  const returning=()=>{const r=globalThis.MILITOPO_UPDATE_RETURN;return r?.mode==="organizer"&&(!r.uid||r.uid===auth?.uid);};
+  const directed=()=>returning()||globalThis.MILITOPO_EMBEDDED_CENTER||new URLSearchParams(location.search).get("militopo_mode")==="organizer";
 
   async function openOrganizer(signal) {
     const uid=auth?.uid;
@@ -27,7 +28,7 @@
       if(root?.dataset.entering && signal && transition?.settleView)await transition.settleView(view,signal);
       if(signal?.aborted)throw signal.reason;
       if(!eligible()||auth.uid!==uid)throw new Error("La sesión ha cambiado.");
-      if(directed()){
+      if(directed()&&!globalThis.MILITOPO_EMBEDDED_CENTER){
         const url=new URL(location.href);
         url.searchParams.delete("militopo_mode");
         history.replaceState(history.state,"",url);
@@ -96,7 +97,7 @@
     if(lastUid===auth.uid)return;
     lastUid=auth.uid;
     // On entry the controller alone opens and awaits the requested screen.
-    if(globalThis.MILITOPO_TRANSITION?.isEntering("orientation"))return;
+    if(globalThis.MILITOPO_EMBEDDED_CENTER||globalThis.MILITOPO_TRANSITION?.isEntering("orientation"))return;
     if(directed())select("organizer");else show();
   }
   globalThis.MILITOPO_ORIENTATION_MODES=Object.freeze({open:show,close,select,prepareEntry,isOpen:()=>opened,canOrganize:eligible});
