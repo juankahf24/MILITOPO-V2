@@ -12102,6 +12102,18 @@ function militopoR2DeleteManualRoute(routeId){
 }
 
 window.MILITOPO_R2_BRIDGE={
+    pendingDesign54(eventId){
+        if(!organizerSessionValid()||!eventId||eventId!==state.eventId||currentMilitopoCloudDesignLock())return null;
+        const {points,iofDescriptions,routes,metrics,uniqueRouteCount,controlsPerRoute,participantCount,maxUniqueRoutes}=state;
+        return {points,iofDescriptions,routes,metrics,uniqueRouteCount,controlsPerRoute,participantCount,maxUniqueRoutes};
+    },
+    restoreDesign54(eventId,data){
+        if(!organizerSessionValid()||!eventId||eventId!==state.eventId||currentMilitopoCloudDesignLock()||
+           !data?.points||typeof data.points!=="object"||Array.isArray(data.points)||!Array.isArray(data.routes)||!Array.isArray(data.metrics))return false;
+        for(const k of ["points","iofDescriptions","routes","metrics","uniqueRouteCount","controlsPerRoute","participantCount","maxUniqueRoutes"])
+            if(Object.hasOwn(data,k))state[k]=data[k];
+        return true;
+    },
     getSnapshot(){
         const points=Object.values(state.points||{}).map(p=>({id:String(p.id||""),type:String(p.type||""),desc:String(p.desc||""),lat:(p.lat!==null&&p.lat!==""&&Number.isFinite(Number(p.lat)))?Number(p.lat):null,lon:(p.lon!==null&&p.lon!==""&&Number.isFinite(Number(p.lon)))?Number(p.lon):null,utm:String(p.utm||"")}));
         const placed=points.filter(p=>p.lat!==null&&p.lon!==null).length;
