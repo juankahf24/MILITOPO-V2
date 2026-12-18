@@ -101,6 +101,7 @@ function clearDraft(key=draftStorageKey()){try{localStorage.removeItem(key)}catc
 function preserveBeforeSuspend(){
   if(!state.opened||!state.draft||state.publishing||currentDraftOwner()!==state.draftOwnerUid)return;
   syncInputs();preservePendingEditor();
+  try{if(state.eventId&&localStorage.getItem(recoveryKey54()))retainDesign54()}catch{}
 }
 function pendingResumeRoute(draft){
   if(draft.courseFormat==="mixed"){
@@ -1616,6 +1617,11 @@ async function offerFieldHelp(token){
 }
 async function publishRace(){
   if(state.publishing)return;
+  try{
+    if(state.eventId&&localStorage.getItem(recoveryKey54())){
+      notify("Hay un diseño pendiente en este dispositivo. Usa Guardar y salir con conexión antes de publicar.");return;
+    }
+  }catch{notify("No se pudo comprobar el borrador local. Revisa el almacenamiento antes de publicar.");return}
   if(!preflightReady()){notify("Completa el Preflight antes de publicar.");return}
   if(!navigator.onLine){notify("Necesitas conexión para publicar la carrera.");return}
   const token=publicationToken(),current=()=>publicationIsCurrent(token);
@@ -1746,6 +1752,114 @@ function confirmCloudStructure(eventId,isCurrent){
 }
 // F2.25 · Guardar y salir de cualquier paso, sin validar requisitos de publicación.
 // La copia local siempre se conserva; solo confirmar guardado en la nube tras respuesta de Firestore.
+function recoveryKey54(){
+  return "mt54:pending:"+encodeURIComponent(currentDraftOwner())+":"+encodeURIComponent(state.eventId);
+}
+function retainDesign54(){
+  if(!state.eventId||!canManage()||state.draftOwnerUid!==currentDraftOwner()||!saveDraft())return false;
+  try{
+    const design=r2()?.pendingDesign54(state.eventId);
+    if(!design)return false;
+    const draft=JSON.parse(localStorage.getItem(draftStorageKey()));
+    if(!draftBelongsToCurrent(draft))return false;
+    const key=recoveryKey54(),raw=JSON.stringify({eventId:state.eventId,draft,design,saved:Date.now()});
+    localStorage.setItem(key,raw);
+    return localStorage.getItem(key)===raw;
+  }catch{return false}
+}
+function restoreDesign54(){
+  if(!state.eventId||!["draft","prepared"].includes(lifecycleStatus()))return false;
+  try{
+    const pending=JSON.parse(localStorage.getItem(recoveryKey54()));
+    if(!pending)return false;
+    if(pending.eventId!==state.eventId||!draftBelongsToCurrent(pending.draft)||
+       !r2()?.restoreDesign54(state.eventId,pending.design))throw Error();
+    Object.assign(state.draft,pending.draft);
+    return true;
+  }catch{return null}
+}
+function saveIssue54(reason){
+  if(/conflicto|cambiaron en la nube/i.test(reason))return "Hay diferencias entre la copia del dispositivo y la de Firebase. El diseño de la nube sigue protegido.";
+  if(/permission|permisos|propietario|denied/i.test(reason))return "No se pudo verificar el permiso de edición. Revisa la cuenta y el propietario de la carrera.";
+  if(/no está editable|no editable/i.test(reason))return "La carrera ya no admite cambios. Comprueba su estado.";
+  if(/contexto|habilitada|cuenta|activa/i.test(reason))return "No se pudo vincular el diseño a la carrera abierta. Revisa la carrera y la cuenta.";
+  if(/sin confirmación|timeout|deadline/i.test(reason))return "Firebase está tardando en responder. El guardado aún podría completarse.";
+  if(/unavailable|conexión|network/i.test(reason))return "La conexión se ha interrumpido durante el guardado.";
+  return "Firebase no confirmó los cambios. Reabre la carrera con conexión y vuelve a guardar.";
+}
+async function offerExit54(reason,current,metadataOk=false){
+  if(!current())return false;
+  if(!retainDesign54()){
+    draftSaveStatus("Falta espacio o no se pudo verificar la copia local",true);
+    notify("Mantén abierto el asistente. Revisa el almacenamiento y la carrera seleccionada.");return false;
+  }
+  draftSaveStatus("Copia local verificada · pendiente de sincronizar",false,"pending");
+  const modal=document.createElement("dialog");
+  modal.className="mt-save54";modal.setAttribute("aria-labelledby","mt54-title");
+  const conflict=/conflicto|cambiaron en la nube/i.test(reason);
+  modal.innerHTML=`<style>
+  dialog.mt-save54{width:min(92vw,460px);max-height:85dvh;overflow:auto;box-sizing:border-box;background:linear-gradient(145deg,#223728,#0b1812);color:#faf5e7;padding:22px;border-radius:22px;border:1px solid #9a8b61;font:500 16px/1.45 system-ui}
+  .mt-save54::backdrop{background:#010a06c9}
+  .mt-save54 h2{color:#fff7e2;font:800 24px/1.18 system-ui;margin:6px 0 15px}
+  .mt-save54 p{margin:12px 0;font:500 15px/1.45 system-ui}
+  .mt-save54 strong{color:#a1e7ba}
+  .mt-save54 button{display:block;width:100%;margin-top:10px;min-height:48px;color:#ffefcf;background:#15291f;border:1px solid #947e52;border-radius:14px;font:700 15px system-ui;padding:10px}
+  .mt-save54 button[data-local]{color:#102015;background:linear-gradient(115deg,#ffe4a1,#ecb356)}
+  .mt-save54 details{margin:8px 0;overflow-wrap:anywhere}
+  .mt-save54 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#f6ead1}
+  </style><strong>MILITOPO · BORRADOR</strong><h2 id="mt54-title">Guardado en este dispositivo</h2>
+  <p>${esc(saveIssue54(reason))}</p><p>${metadataOk?"La configuración está guardada. ":""}El plano y los recorridos pueden estar desactualizados en otros equipos. Vuelve a abrir el asistente aquí para continuar.</p>
+  <div data-review></div><p role="status"></p>
+  ${conflict?'<button data-compare>Comparar versiones</button>':""}
+  <button data-local>Salir con copia local</button><button data-stay>Seguir editando</button>`;
+  document.body.append(modal);
+  let saving=false;
+  const note=modal.querySelector("[role=status]"),compare=modal.querySelector("[data-compare]");
+  const closeIfChanged=()=>{if(!current())modal.close()};
+  return new Promise(resolve=>{
+    const timer=setInterval(closeIfChanged,600);
+    const finish=action=>modal.close(action);
+    modal.oncancel=e=>{if(saving)e.preventDefault()};
+    modal.onclose=()=>{
+      clearInterval(timer);modal.remove();
+      if(!current()||!["local","saved"].includes(modal.returnValue)){resolve(false);return}
+      if(modal.returnValue==="saved")try{localStorage.removeItem(recoveryKey54())}catch{}
+      close();notify(modal.returnValue==="saved"?"Diseño sincronizado.":"Copia local guardada. Abre esta carrera aquí para continuar.");
+      resolve(true);
+    };
+    modal.querySelector("[data-stay]").onclick=()=>finish("stay");
+    modal.querySelector("[data-local]").onclick=()=>{if(current()&&retainDesign54())finish("local");else note.textContent="No se pudo comprobar la copia. Mantén abierto el asistente."};
+    if(compare)compare.onclick=async()=>{
+      if(saving||!current())return;
+      compare.disabled=true;note.textContent="Leyendo versiones…";
+      try{
+        const review=await globalThis.MILITOPO_COMPARE_STRUCTURE(state.eventId);
+        if(!current()||!modal.open)return;
+        const panel=modal.querySelector("[data-review]");
+        panel.replaceChildren();
+        for(const row of review.differences){
+          const el=document.createElement("details"),label=document.createElement("summary"),body=document.createElement("pre");
+          label.textContent=row.id+" · "+(!row.local?"Solo en la nube":!row.cloud?"Solo en el dispositivo":"Diferencias");
+          body.textContent=row.text;
+          el.append(label,body);panel.append(el);
+        }
+        note.textContent=review.differences.length?"Abre cada fila para comparar. Reemplazar aplica todas las balizas y recorridos de este dispositivo, incluidos los cambios y eliminaciones. Se conserva una copia local de ambas versiones.":"Las fichas y recorridos coinciden. Puedes verificar de nuevo el guardado.";
+        compare.textContent=review.differences.length?"Reemplazar diseño en la nube":"Verificar y guardar";
+        compare.onclick=async()=>{
+          if(saving||!current())return;
+          if(review.differences.length&&!confirm("¿Sustituir las balizas y recorridos de la nube por la versión de este dispositivo?"))return;
+          saving=true;modal.querySelectorAll("button").forEach(b=>b.disabled=true);
+          let limit;try{await Promise.race([review.apply(),new Promise((_,reject)=>{limit=setTimeout(reject,25000)})]);finish("saved")}
+          catch{note.textContent="No se confirmó el reemplazo. Guarda otra vez para comparar de nuevo.";compare.remove()}
+          finally{clearTimeout(limit);saving=false;modal.querySelectorAll("button").forEach(b=>b.disabled=false)}
+        };
+      }catch{note.textContent="No se pudo completar la comparación. Revisa la conexión y vuelve a intentarlo."}
+      finally{compare.disabled=false}
+    };
+    modal.showModal();
+  });
+}
+
 async function saveAndExit(){
   if(state.busy||state.publishing||!state.opened)return false;
   if(state.mode==="create"&&state.freshPristine&&hasRecoverableDraft()){close();notify("Se conserva el borrador anterior. No has empezado a editar uno nuevo.");return true;}
@@ -1781,7 +1895,10 @@ async function saveAndExit(){
     // Guardado de cabecera del motor existente, sin modificar la geometría ni navegar.
     if(globalThis.MILITOPO_BUILDER_SAVE_BASICS?.()===false){notify("No se pudo conservar la cabecera local. Revisa el espacio de Safari.");return false;}
     // No llamar a saveRules: ese botón histórico cambia de paso y puede alterar recorridos.
-    if(!navigator.onLine){close();notify("Guardado solo en este dispositivo. Vuelve a conectarte y abre el borrador para sincronizar.");return true;}
+    if(!navigator.onLine){
+      if(!retainDesign54()){notify("No se pudo verificar el diseño local. Mantén abierto el asistente.");return false}
+      close();notify("Guardado en este dispositivo. Abre el asistente al recuperar la conexión.");return true;
+    }
     const ownerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");
     const current=()=>state.opened&&state.eventId===eventId&&state.draft&&
       String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"")===ownerUid&&
@@ -1790,22 +1907,18 @@ async function saveAndExit(){
     const revision=JSON.stringify(state.draft);
     const unchanged=()=>current()&&revision===JSON.stringify(state.draft);
     draftSaveStatus("Sincronizando configuración…",false,"working");
-    const saved=await syncMetadata(eventId,0,unchanged);
+    let expired=false,timeout;
+    const saved=await Promise.race([syncMetadata(eventId,0,()=>!expired&&unchanged()),
+      new Promise(resolve=>{timeout=setTimeout(()=>{expired=true;resolve(false)},18000)})]).finally(()=>clearTimeout(timeout));
     if(!current())return false;
     if(!unchanged()){draftSaveStatus("Hay cambios nuevos · vuelve a guardar",false,"pending");return false;}
-    if(!saved){draftSaveStatus("Guardado local · no se confirmó la configuración",false,"failed");notify("No se confirmó el guardado de la configuración en Firebase. El borrador sigue aquí; inténtalo otra vez.");return false;}
+    if(!saved)return await offerExit54(expired?"timeout":"configuración",unchanged);
     draftSaveStatus("Configuración sincronizada · guardando diseño…",false,"working");
     const structureResult=await confirmCloudStructure(eventId,unchanged);
     if(!current())return false;
     if(!unchanged()){draftSaveStatus("Hay cambios nuevos · vuelve a guardar",false,"pending");return false;}
-    if(!structureResult.ok){
-      draftSaveStatus("Diseño pendiente · vuelve a guardar",false,"failed");
-      const cloudConflict=/conflicto|cambiaron en la nube|edición con firestore/i.test(structureResult.error);
-      notify(cloudConflict?
-        "La carrera cambió en la nube desde el último guardado. No se han sobrescrito balizas ni recorridos. Conserva el borrador local y revisa la carrera antes de continuar.":
-        "La configuración se guardó, pero no se confirmó la sincronización de balizas y recorridos. Conservamos el borrador abierto; vuelve a intentar GUARDAR Y SALIR.");
-      return false;
-    }
+    if(!structureResult.ok)return await offerExit54(structureResult.error,unchanged,true);
+    try{localStorage.removeItem(recoveryKey54())}catch{}
     // Actualizar Mis carreras cuando se abra de nuevo y no mantener la copia editada en pantalla.
     // Mantener el borrador local para poder reanudar ediciones intermedias de
     // recorridos/itinerarios que todavía no son válidas para publicarse.
@@ -2048,7 +2161,10 @@ async function onClick(e){
   if(t.matches("[data-mpb-point]")){if(state.controlsPhase==="iof")browseIof(t.dataset.mpbPoint);else{state.selectedControlId=t.dataset.mpbPoint;refreshControlsUi()}return}if(t.matches("[data-mpb-clear-point]")){clearSelectedControl();return}if(t.matches("[data-mpb-fit-controls]")){fitControls();return}if(t.matches("[data-mpb-iof-save-next]")){saveIofAndNext(t.dataset.mpbIofSaveNext);return}if(t.matches("[data-mpb-iof-pending]")){const id=t.dataset.mpbIofPending,result=iofMutation(()=>r2()?.setIofComplete?.(id,false));if(result?.ok)browseIof(id,"Ficha pendiente de confirmar");else notify(result?.error||"No se pudo actualizar la ficha.");return}
   if(t.matches("[data-mpb-route]")){preservePendingEditor();loadRouteDraft(t.dataset.mpbRoute);renderKeepScroll();return}if(t.matches("[data-mpb-route-control]")){toggleRouteControl(t.dataset.mpbRouteControl);return}if(t.matches("[data-mpb-route-undo]")){undoRouteControl();return}if(t.matches("[data-mpb-route-restore]")){await restoreRouteDraft();return}if(t.matches("[data-mpb-route-clear]")){await clearRouteDraft();return}if(t.matches("[data-mpb-save-route]")){await saveCurrentRoute();return}if(t.matches("[data-mpb-itinerary-route]")){preservePendingEditor();loadItineraryDraft(t.dataset.mpbItineraryRoute);renderKeepScroll();return}if(t.matches("[data-mpb-itinerary-undo]")){undoItineraryVertex();return}if(t.matches("[data-mpb-itinerary-reset]")){await resetItineraryDraft();return}if(t.matches("[data-mpb-itinerary-save]")){saveItinerary();return}if(t.matches("[data-mpb-download-package]")){await downloadOrganizerPackage();return}if(t.matches("[data-mpb-publish]")){await publishRace();return}if(t.matches("[data-mpb-open-live]")){globalThis.MILITOPO_PACKAGE?.openLive();return}if(t.matches("[data-mpb-open-participants]")){close();setTimeout(()=>premium.get("organizer-home")?.showOperations?.(),80);return}if(t.matches("[data-mpb-finish]")){await finishBase();return}
 }
-function open(opts={}){if(!canManage())return false;acceptedCoverage="";pendingCoverage=null;state.locationResults=[];state.importState=null;state.publicationEpoch++;state.printAdjust=false;state.printFocusPending=false;state.draftOwnerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");ensure();const ctx=bridge()?.shell?.current?.()||{};if(opts.resumeCurrent&&opts.eventId&&String(opts.eventId)!==String(ctx.eventId||"")){notify("Abre primero la carrera en Mis carreras.");return false}state.mode=opts.resumeCurrent?"resume":"create";state.eventId=state.mode==="resume"?String(opts.eventId||ctx.eventId||"").trim():"";if(state.mode==="resume"&&!state.eventId){notify("Carga una carrera antes de continuar la preparación.");return false}state.freshPristine=Boolean(opts.fresh&&state.mode==="create");state.hydrating=true;state.draft=state.mode==="resume"?hydrateExisting(state.eventId):(opts.fresh?freshDraft():readDraft());if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}if(opts.fresh&&state.mode==="create"){/* F2.25: no eliminar un borrador local anterior hasta que el usuario lo sustituya expresamente. */}restorePosition(opts.step);state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}return true}
+function open(opts={}){if(!canManage())return false;acceptedCoverage="";pendingCoverage=null;state.locationResults=[];state.importState=null;state.publicationEpoch++;state.printAdjust=false;state.printFocusPending=false;state.draftOwnerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");ensure();const ctx=bridge()?.shell?.current?.()||{};if(opts.resumeCurrent&&opts.eventId&&String(opts.eventId)!==String(ctx.eventId||"")){notify("Abre primero la carrera en Mis carreras.");return false}state.mode=opts.resumeCurrent?"resume":"create";state.eventId=state.mode==="resume"?String(opts.eventId||ctx.eventId||"").trim():"";if(state.mode==="resume"&&!state.eventId){notify("Carga una carrera antes de continuar la preparación.");return false}state.freshPristine=Boolean(opts.fresh&&state.mode==="create");state.hydrating=true;state.draft=state.mode==="resume"?hydrateExisting(state.eventId):(opts.fresh?freshDraft():readDraft());
+  const recovered=restoreDesign54();
+  if(recovered===null){state.hydrating=false;notify("No se pudo recuperar el diseño local. Conserva los datos de este dispositivo y revisa la sesión.");return false}
+  if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}if(opts.fresh&&state.mode==="create"){/* F2.25: no eliminar un borrador local anterior hasta que el usuario lo sustituya expresamente. */}restorePosition(opts.step);if(recovered)draftSaveStatus("Copia local recuperada · pendiente de sincronizar",false,"pending");state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}return true}
 function resumeCurrent(){return open({resumeCurrent:true})}
 function close(){pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
@@ -2061,6 +2177,7 @@ globalThis.addEventListener("militopo:premium-controls-updated",()=>{queueViewRe
 globalThis.addEventListener("militopo:premium-iof-updated",()=>{if(!iofWriting)queueViewRefresh(5,refreshControlsUi)});
 globalThis.addEventListener("militopo:r2-route-updated",()=>{queueViewRefresh(6,renderKeepScroll)});
 async function syncCurrentDraftMetadata(){
+  try{if(state.eventId&&localStorage.getItem(recoveryKey54()))return false}catch{}
   if(state.metadataSyncBusy){state.metadataSyncAgain=true;return false}
   const eventId=String(state.eventId||""),draft=state.draft,uid=state.draftOwnerUid,epoch=state.publicationEpoch;
   const current=()=>{

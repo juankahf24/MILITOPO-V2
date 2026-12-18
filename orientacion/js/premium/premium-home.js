@@ -418,6 +418,7 @@ async function openDesignPanel(id){
   #mt-designs button span{display:block;color:#cedacf;font-size:13px}
   #mt-designs [data-primary],#mt-designs a{background:#f1ca75;color:#132016;font-weight:750;text-align:center;text-decoration:none}
   #mt-designs button:disabled{opacity:.55}
+  #mt-designs summary{padding:12px 0;color:#ffe1a0;cursor:pointer;border-top:1px solid #ffffff25}
   #mt-designs [data-exit]{text-align:center;background:none}
   </style><small>MILITOPO · RECORRIDOS</small><h2 id="mt-design-title">${id?"Compartir plano y recorridos":"Planos y recorridos"}</h2><section></section><p role="status" aria-live="polite"></p><button type="button" data-exit>Cerrar</button>`;
   const body=dialog.querySelector("section"),note=dialog.querySelector("[role=status]"),exit=dialog.querySelector("[data-exit]");
@@ -425,9 +426,11 @@ async function openDesignPanel(id){
   let busy=false;
   const cancel=()=>{if(!valid())dialog.close()};
   addEventListener("militopo:v2-auth-ready",cancel);
+  addEventListener("militopo:v2-auth-signed-out",exitDesign);
+  function exitDesign(){dialog.close()}
   dialog.addEventListener("close",()=>{
 
-    removeEventListener("militopo:v2-auth-ready",cancel);dialog.remove();
+    removeEventListener("militopo:v2-auth-signed-out",exitDesign);removeEventListener("militopo:v2-auth-ready",cancel);dialog.remove();
   },{once:true});
   exit.onclick=()=>dialog.close();document.body.append(dialog);dialog.showModal();
   const issue=e=>e?.code==="permission-denied"?"Catálogo no disponible. Comprueba los permisos y las reglas de la versión 2.1.52.":e?.message||"No se pudo completar la operación.";
@@ -438,23 +441,58 @@ async function openDesignPanel(id){
     body.querySelectorAll("button").forEach(b=>b.disabled=on);
   }
   if(id){
-    body.innerHTML=`<p>Origen · ${esc(state.rows.find(r=>r.eventId===id)?.eventName||id)}</p>
-      <p>Compartirás con todos los organizadores el plano, las balizas, las descripciones IOF y los recorridos guardados. Los planos propios incluyen toda la imagen, incluso las zonas ocultas. En las capas en línea se conserva el encuadre y se consulta al proveedor.</p>
-      <p>No se incluyen participantes, resultados, horarios ni plantillas de pinzas. Usa solo planos que puedas distribuir.</p>
+    const source=state.rows.find(r=>r.eventId===id)?.eventName||id;
+    let url="";
+    const clearImage=()=>{if(url)URL.revokeObjectURL(url);url=""};
+    dialog.addEventListener("close",clearImage,{once:true});
+    function form(name=""){
+      clearImage();
+      body.innerHTML=`<p>Origen · ${esc(source)}</p>
+      <p>Revisa el plano, las coordenadas y los recorridos que podrán copiar los organizadores.</p>
       <label>Nombre del diseño<input type="text" maxlength="80" autocomplete="off" placeholder="Ej. Sierra norte · 15 balizas"></label>
-      <button data-primary type="button">Compartir con organizadores</button>`;
-    body.querySelector("button").onclick=async()=>{
-      if(!valid()||busy)return;
-      const title=body.querySelector("input").value.trim();
-      if(!title){note.textContent="Indica un nombre para el diseño.";return}
-      block(true);note.textContent="Comprobando el plano y los recorridos…";
-      try{
-        const added=await api.publishDesign(id,title,progress);
-        if(!valid())return;
-        body.textContent=added?"Diseño compartido. Cada organizador podrá crear su propio borrador.":"Este diseño ya está en el catálogo.";
-        note.textContent="";
-      }catch(e){note.textContent=issue(e)}finally{block(false)}
-    };
+      <button data-primary type="button">Revisar antes de compartir</button>`;
+      body.querySelector("input").value=name;
+      body.querySelector("button").onclick=async()=>{
+        if(!valid()||busy)return;
+        const title=body.querySelector("input").value.trim();
+        if(!title){note.textContent="Indica un nombre para el diseño.";return}
+        block(true);note.textContent="Comprobando la versión guardada…";
+        try{
+          const info=await api.previewDesign(id,title);
+          if(!valid())return;
+          const {header:h,checkpoints:points,courses}=info.design;
+          const layer=({custom:"Plano propio",mapant:"MapAnt",ign:"IGN",pnoa:"PNOA"})[h.mapSelection.layer];
+          const coords=p=>p.lat.toFixed(5)+" · "+p.lon.toFixed(5);
+          const center=h.pdfPlanCenterManual||h.mapSelection.workCenter;
+          const extra=Object.values(h.premiumItineraries).reduce((n,r)=>n+r.points.length,0);
+          if(info.image)url=URL.createObjectURL(info.image);
+          body.innerHTML=`<small>REVISIÓN · ${info.key.slice(0,10)}</small>
+          <h3 style="overflow-wrap:anywhere">${esc(title)}</h3>
+          <p>${layer} · 1:${h.planScale===7500?"7.500":"10.000"} · ${h.controlCount} balizas · ${courses.length} rec.</p>
+          ${url?`<img alt="Plano completo que se compartirá" style="width:100%;max-height:200px;object-fit:contain" src="${url}"><p>Se incluye toda la imagen, incluso las zonas ocultas.</p>`:"<p>Se conserva el encuadre. La cartografía se consulta al proveedor.</p>"}
+          <p>Centro ${h.pdfPlanCenterManual?"del PDF":"de trabajo"} · ${coords(center)}</p>
+          <details><summary>Coordenadas · ${points.length} puntos</summary>${points.map(p=>`<p><b>${esc(p.checkpointId)}</b> · ${coords(p)}<br>${esc(p.utm)}</p>`).join("")}</details>
+          <details><summary>Recorridos · ${courses.length}</summary>${courses.map(c=>`<p><b>${esc(c.routeId)}</b><br>${esc(c.points.join(h.courseFormat==="linear"?" → ":" · "))}</p>`).join("")}</details>
+          <p>Todos los organizadores podrán copiar este diseño, incluidos sus símbolos IOF${extra?" y "+extra+" puntos de itinerario":""}. No incluye participantes, horarios, resultados, notas libres ni plantillas de pinzas.</p>
+          <p>Comparte solo ubicaciones y planos que puedas distribuir. Retirarlos después conserva las copias ya descargadas.</p>
+          <button type="button" data-primary>Compartir con organizadores</button>
+          <button type="button" data-edit>Volver a revisar</button>`;
+          dialog.scrollTop=0;note.textContent="";
+          body.querySelector("[data-edit]").onclick=()=>{note.textContent="";form(title)};
+          body.querySelector("[data-primary]").onclick=async()=>{
+            if(!valid()||busy)return;
+            block(true);note.textContent="Verificando que el diseño sigue igual…";
+            try{
+              const added=await api.publishDesign(id,title,progress,info.key);
+              if(!valid())return;
+              clearImage();body.textContent=added?"Diseño compartido. Cada organizador podrá crear su propio borrador.":"Este diseño ya está en el catálogo.";
+              note.textContent="";
+            }catch(e){if(valid()){form(title);note.textContent=issue(e)}}finally{block(false)}
+          };
+        }catch(e){if(valid())note.textContent=issue(e)}finally{block(false)}
+      };
+    }
+    form();
     return;
   }
   note.textContent="Consultando catálogo…";
@@ -468,7 +506,7 @@ async function openDesignPanel(id){
       for(const row of rows){
         const h=row.header,button=document.createElement("button");
         const layer=({custom:"Plano propio",mapant:"MapAnt",ign:"IGN",pnoa:"PNOA"})[h.mapSelection.layer];
-        button.type="button";button.innerHTML=`<b>${esc(h.eventName)}</b><span>${layer} · 1:${Number(h.planScale).toLocaleString("es-ES")} · ${(row.size/1048576).toFixed(2)} MiB</span><span>${({free:"Libre",mixed:"Mixta",score:"Score",linear:"Lineal"})[h.courseFormat]} · ${Number(h.controlCount)} balizas · ${h.punchMethod==="classic"?"Pinzas":"Móvil"}</span>`;
+        button.type="button";button.innerHTML=`<b>${esc(h.eventName)}</b><span>Versión · ${esc(row.id.slice(0,10))}</span><span>${layer} · 1:${Number(h.planScale).toLocaleString("es-ES")} · ${(row.size/1048576).toFixed(2)} MiB</span><span>${({free:"Libre",mixed:"Mixta",score:"Score",linear:"Lineal"})[h.courseFormat]} · ${Number(h.controlCount)} balizas · ${h.punchMethod==="classic"?"Pinzas":"Móvil"}</span>`;
         body.append(button);
         button.onclick=()=>{
           if(!valid()||busy)return;
