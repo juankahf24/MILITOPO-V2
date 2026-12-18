@@ -64,7 +64,7 @@ export function organizerModes(rows){
    const published=g.filter(r=>r.status==="published").length;
    const pins=g.filter(r=>method(r)==="classic").length;
    const phones=g.filter(r=>method(r)==="mobile").length;
-   return statsRow(k,g.length,g.length?done+(done===1?" finalizada":" finalizadas"):"—",g.length?[pending+" en preparación",published?published+(published===1?" publicada":" publicadas"):"",live?live+" en directo":"",punchCounts(phones,pins,g.length)].filter(Boolean).join(" · "):"");
+   return statsRow(k,g.length,g.length?done+(done===1?" finalizada":" finalizadas"):"—",g.length?[pending+" en preparación",published?published+(published===1?" publicada":" publicadas"):"",live?live+" en directo":"",punchCounts(phones,pins,g.length)].filter(Boolean).join(" · "):"")+byPunch(g,k,true);
  }).join("")+`<p>Incluye borradores. Las archivadas cuentan como finalizadas.</p></section>`;
 }
 function scoreText(m){
@@ -75,6 +75,51 @@ function scoreText(m){
 function controlText(m){
  return m.expected?m.detected+" / "+m.expected+" controles válidos":"";
 }
+// Cada línea usa únicamente las salidas con datos comparables del mismo grupo.
+function timeLabel(ms){
+ if(ms>0&&ms<1000)return "menos de 1 s";
+ const seconds=Math.round(ms/1000);
+ return seconds<60?seconds+" s":Math.floor(seconds/60)+" min "+String(seconds%60).padStart(2,"0")+" s";
+}
+function performanceDetails(rows,key,m){
+ const lines=[];
+ if(key==="score"){
+   lines.push(scoreText(m));
+   if(m.scores&&m.scores!==m.finished)lines.push(m.scores+" de "+m.finished+" finales con puntuación comparable");
+   if(m.deductions&&m.deductions<m.scores)lines.push(decimal(m.loss)+" pts descontados en "+m.deductions+" resultados con desglose");
+ }else{
+   if(m.expected)lines.push(controlText(m));
+   if(m.timed)lines.push("Penalización acumulada · "+timeLabel(m.penalty)+" en "+m.timed+(m.timed===1?" registro":" registros"));
+   if(m.discarded)lines.push(m.discarded+(m.discarded===1?" descarte":" descartes"));
+ }
+ if(key==="mixed"){
+   const split=rows.map(r=>mixedHits(r)).filter(Boolean);
+   if(split.length)lines.push("Bloques · "+split.length+"/"+rows.length+" con desglose · Lineal "+sum(split,"linear")+"/"+sum(split,"linearTotal")+" · Libre "+sum(split,"free")+"/"+sum(split,"freeTotal"));
+   if(m.cards)lines.push("Las pinzas acreditan marcas, sin verificar el orden");
+ }
+ const coverage=rows.filter(r=>method(r)==="mobile"&&number(r.gpsEvidence?.missingMs));
+ if(coverage.length){
+   const gaps=coverage.filter(r=>r.gpsEvidence.missingMs>0);
+   lines.push("Huecos GPS · "+gaps.length+" de "+coverage.length+" con cobertura analizada"+(gaps.length?" · "+timeLabel(gaps.reduce((n,r)=>n+r.gpsEvidence.missingMs,0))+" sin trazado":""));
+ }
+ if(m.gps)lines.push(decimal(m.km)+" km GPS");
+ return lines;
+}
+function byPunch(rows,key,organization=false){
+ if(!rows.length)return "";
+ const groups=["mobile","classic","unknown"].map(k=>[k,rows.filter(r=>method(r)===k)]).filter(([,g])=>g.length);
+ const lines=groups.map(([k,g])=>{
+   const title=methods[k]||"Fichaje sin indicar";
+   if(organization){
+     const count=states=>g.filter(r=>states.includes(r.status)).length;
+     return `<p><b>${title}</b> · ${g.length} en total<br>${count(["draft","prepared"])} en preparación · ${count(["published"])} publicadas · ${count(["live"])} en directo · ${count(["finished","archived"])} finalizadas</p>`;
+   }
+   const m=measures(g);
+   return `<p><b>${title}</b> · ${m.finished}/${m.starts} finalizadas · ${m.rate}<br>${performanceDetails(g,key,m).join("<br>")}</p>`;
+ });
+ return '<details class="mt53-method"><summary>Desglose por fichaje</summary>'+lines.join("")+'</details>';
+}
+
 export function runnerModes(rows){
  const all=measures(rows);
  if(!all.starts)return "";
@@ -82,20 +127,20 @@ export function runnerModes(rows){
  rowsByMode(rows.filter(started)).map(([k,g])=>{
    const m=measures(g);
    const detail=[k==="score"?scoreText(m):controlText(m),m.gps?decimal(m.km)+" km GPS":"",m.discarded?m.discarded+(m.discarded===1?" descarte":" descartes"):"",m.starts?punchCounts(m.mobile,m.cards,m.starts):""].filter(Boolean);
-   return statsRow(k,m.finished+" / "+m.starts,m.rate,m.starts?detail.join(" · "):"");
+   return statsRow(k,m.finished+" / "+m.starts,m.rate,m.starts?detail.join(" · "):"")+byPunch(g,k);
  }).join("")+`<p>Se excluyen las ausencias. Solo se suman distancias GPS registradas.${all.scores?" Score compara los puntos netos con el máximo de los recorridos finalizados.":""}${rows.length>=200?" Se muestran hasta 200 resultados.":""}</p></section>`;
 }
 // Aciertos por tipo de tramo, sin inferir un orden de visita a partir de una tarjeta.
-export function mixedHits(row,passes=row.controlPasses){
+export function mixedHits(row,passes=row?.controlPasses){
  const blocks=row.mixedBlocks;
- if(fmt(row)!=="mixed"||!Array.isArray(blocks)||blocks.length<2)return null;
+ if(!row||fmt(row)!=="mixed"||!Array.isArray(blocks)||blocks.length<2)return null;
  if(!Array.isArray(passes)&&Array.isArray(row.classicMarks)&&Array.isArray(row.routePoints)){
    passes=row.routePoints.map((checkpointId,i)=>({checkpointId,mark:row.classicMarks[i]}));
  }
  if(!Array.isArray(passes))return null;
  const byId=new Map(passes.map(p=>[p?.checkpointId,p])),seen=new Set();
  const result={linear:0,free:0,linearTotal:0,freeTotal:0};
- if(byId.size!==passes.length)return null;
+ if(byId.size!==passes.length||passes.some(p=>!p?.checkpointId))return null;
  for(const b of blocks){
    if(!["linear","free"].includes(b?.type)||!Array.isArray(b.controls)||!b.controls.length)return null;
    for(const id of b.controls){
@@ -115,15 +160,12 @@ export function raceInsights(rows){
  if(!m.starts)return "";
  const events=rows.filter(started),format=fmt(events[0]);
  const lines=["Finalizadas / salidas · "+m.finished+" / "+m.starts+" ("+m.rate+")"];
- if(events.every(r=>fmt(r)===format))lines.push(format==="score"?scoreText(m):controlText(m));
- if(format==="mixed"){
-   const split=events.map(r=>mixedHits(r)).filter(Boolean);
-   if(split.length)lines.push(`Desglose disponible para ${split.length} / ${events.length} salidas · Lineal ${sum(split,"linear")} / ${sum(split,"linearTotal")} · Libre ${sum(split,"free")} / ${sum(split,"freeTotal")}`);
-   if(m.cards)lines.push("En las tarjetas se comprueban las marcas, sin verificar el orden de paso.");
- }
+ const uniform=events.every(r=>fmt(r)===format&&method(r)===method(events[0]));
+ if(uniform)lines.push(...performanceDetails(events,format,m));
+ else lines.push("Resultados agrupados por modalidad y fichaje en el desglose.");
  const mobile=events.filter(r=>method(r)!=="classic"&&[r.controlGpsLiveCount,r.controlQrCount,r.controlTrackRecoveryCount].every(number));
  if(mobile.length)lines.push(`Fichajes registrados · GPS ${sum(mobile,"controlGpsLiveCount")} · QR ${sum(mobile,"controlQrCount")} · GPS recuperado ${sum(mobile,"controlTrackRecoveryCount")}`);
  if(m.cards)lines.push("Tarjetas válidas · "+events.filter(r=>r.classicOutcome==="valid").length+" · Incorrectas · "+events.filter(r=>r.classicOutcome==="invalid").length+" · Abandonos · "+events.filter(r=>r.classicOutcome==="withdrawn").length);
- return `<section class="mt-modes"><h3>Resumen de resultados</h3>${modeBadges(events[0])}${lines.filter(Boolean).map(line=>`<p>${line}</p>`).join("")}</section>`;
+ return `<section class="mt-modes"><h3>Resumen de resultados</h3>${uniform?modeBadges(events[0]):""}${lines.filter(Boolean).map(line=>`<p>${line}</p>`).join("")}${uniform?"":rowsByMode(events).map(([k,g])=>g.length?`<h4>${formats[k]||"Sin modalidad"}</h4>`+byPunch(g,k):"").join("")}</section>`;
 }
 
