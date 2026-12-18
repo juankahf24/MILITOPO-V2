@@ -811,7 +811,7 @@ async function fingerprint(bytes){
   return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),v=>v.toString(16).padStart(2,"0")).join("");
 }
 function designRow(id,m){
-  return {id:designKey(id),size:m.size,count:m.count,header:{eventName:m.title,courseFormat:m.format,
+  return {id:designKey(id),revision:recoveryJson(m.createdAt??null),size:m.size,count:m.count,header:{eventName:m.title,courseFormat:m.format,
     punchMethod:m.punch,controlCount:m.controls,planScale:m.scale,mapSelection:{layer:m.layer}}};
 }
 async function readDesigns(){
@@ -821,7 +821,8 @@ async function readDesigns(){
   assertRecoveryContext(ctx);
   return result.docs.map(s=>designRow(s.id,s.data())).sort((a,b)=>a.header.eventName.localeCompare(b.header.eventName,"es"));
 }
-async function publishDesign(id,title,progress=()=>{}){
+async function prepareDesign54(id,title){
+  if(localStorage.getItem("mt54:pending:"+encodeURIComponent(state.auth?.uid)+":"+encodeURIComponent(id)))throw Error("Sincroniza primero la copia local en Guardar y salir.");
   if(!isSuperAdmin())throw Error("Solo el súper administrador puede compartir diseños.");
   const ctx=recoveryContext(),packet=await fetchCloudEvent(id);
   assertRecoveryContext(ctx);
@@ -832,6 +833,17 @@ async function publishDesign(id,title,progress=()=>{}){
   const blob=new Blob(image?[prefix,meta,image.blob]:[prefix,meta]);
   if(blob.size>33554432)throw Error("El diseño con plano supera 32 MiB. Reduce la resolución del plano.");
   const bytes=new Uint8Array(await blob.arrayBuffer()),key=await fingerprint(bytes);
+  assertRecoveryContext(ctx);
+  return {ctx,design,image:image?.blob||null,key,bytes,packet};
+}
+async function previewDesign(id,title){
+  const {design,key,image}=await prepareDesign54(id,title);
+  return {design,key,image};
+}
+async function publishDesign(id,title,progress=()=>{},approved=""){
+  const {ctx,design,key,bytes,packet}=await prepareDesign54(id,title);
+  if(!approved||key!==approved)throw Error("El diseño ha cambiado. Revisa la versión actual antes de compartir.");
+  const h=design.header,layer=h.mapSelection.layer;
   const {firestore}=await services(),ref=doc(firestore,designRoot,key);
   const count=Math.ceil(bytes.length/designBlock);
   assertRecoveryContext(ctx);
@@ -854,7 +866,13 @@ async function publishDesign(id,title,progress=()=>{}){
     assertRecoveryContext(ctx);await setDoc(part,{payload});
   }
   assertRecoveryContext(ctx);
-  await updateDoc(ref,{status:"ready"});
+  await runTransaction(firestore,async tx=>{
+    await verifyRecoverySource(tx,firestore,recoveryProofs.get(packet),true);
+    const current=await tx.get(ref);
+    if(!current.exists()||current.data().status!=="staging")throw Error("El catálogo cambió. Vuelve a revisar.");
+    assertRecoveryContext(ctx);
+    tx.update(ref,{status:"ready"});
+  });
   return true;
 }
 async function eraseDesign(ref,count,ctx){
@@ -865,9 +883,12 @@ async function eraseDesign(ref,count,ctx){
 async function retireDesign(selected){
   if(!isSuperAdmin())throw Error("Solo el súper administrador puede retirar diseños.");
   const ctx=recoveryContext(),{firestore}=await services(),ref=doc(firestore,designRoot,designKey(selected.id));
-  const snap=await getDocFromServer(ref);assertRecoveryContext(ctx);
-  if(!snap.exists()||snap.data().status!=="ready")throw Error("El catálogo ha cambiado.");
-  await updateDoc(ref,{status:"retired"});
+  const snap=await runTransaction(firestore,async tx=>{
+    const current=await tx.get(ref);assertRecoveryContext(ctx);
+    if(!current.exists()||current.data().status!=="ready"||recoveryJson(designRow(current.id,current.data()))!==recoveryJson(selected))throw Error("El catálogo ha cambiado. Vuelve a abrir la lista.");
+    tx.update(ref,{status:"retired"});
+    return current;
+  });
   try{await eraseDesign(ref,snap.data().count,ctx)}catch(_){throw Error("Retirado. Quedan archivos privados pendientes de limpieza.")}
 }
 async function verifyDesign(ref,row,ctx){
@@ -1285,7 +1306,7 @@ function onApplied(event) {
 }
 
 globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
-  readDesigns, publishDesign, retireDesign, restoreSharedPlan, useDesign,
+  readDesigns, previewDesign, publishDesign, retireDesign, restoreSharedPlan, useDesign,
   recoverDirect: async (eventId, options = {}) => {
     if (!canManage()) return false;
     if (!state.events.some(row => row.eventId === String(eventId))) await loadEventList();

@@ -206,7 +206,19 @@ function rememberConfirmedRemote(eventId, remote) {
   state.remoteRecheck.delete(eventId);
   try { localStorage.setItem(baselineKey(eventId), remoteFingerprint(remote)); } catch (_) {}
 }
-async function loadRemoteIndex(firestore, eventId, verifyFresh = false, validateContext = () => {}) {
+// Una respuesta perdida puede dejar una marca de conflicto incluso tras un commit correcto.
+// Comparar todos los campos del diseño normalizado, incluidos los valores IOF vacíos.
+function sameDesign(remote, packet) {
+  return [["checkpoints",packet.checkpoints,"checkpointId",normalizeCheckpoint],
+          ["courses",packet.courses,"courseId",normalizeCourse]].every(([group,items,key,normalize])=>{
+    if(new Set(items.map(item=>item[key])).size!==items.length||remote[group].size!==items.length)return false;
+    return items.every(item=>{
+      const raw=remote.documents.get(group+"/"+item[key]);
+      return raw!==undefined&&stableJson(normalize(JSON.parse(raw)))===stableJson(item);
+    });
+  });
+}
+async function loadRemoteIndex(firestore, eventId, verifyFresh = false, validateContext = () => {}, packet=null) {
   validateContext();
   const known = state.remoteByEvent.get(eventId);
   if (known && !verifyFresh) return known;
@@ -220,7 +232,10 @@ async function loadRemoteIndex(firestore, eventId, verifyFresh = false, validate
   checkpointSnap.forEach(snap => { remote.checkpoints.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`checkpoints/${snap.id}`, stableJson(snap.data() || {})); });
   courseSnap.forEach(snap => { remote.courses.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`courses/${snap.id}`, stableJson(snap.data() || {})); });
   const expected = known ? remoteFingerprint(known) : savedFingerprint(eventId);
-  if (expected && expected !== remoteFingerprint(remote)) {
+  if (state.cloudConflicts.has(eventId) || (expected && expected !== remoteFingerprint(remote))) {
+    // Solo una solicitud expresa con contenido idéntico puede superar el bloqueo.
+    // La transacción aún debe comprobar la versión. No aceptar una base nueva aquí.
+    if(packet?.requestId && sameDesign(remote,packet))return remote;
     markConflict(eventId);
     throw new Error("Conflicto: las balizas o recorridos cambiaron en la nube. No se ha sobrescrito la versión remota. Conserva tu borrador local y revisa la carrera antes de volver a guardar.");
   }
@@ -249,12 +264,13 @@ async function syncLatest(review = null) {
   const current = () => state.epoch === epoch && String(state.auth?.uid || "") === uid &&
     state.latest?.eventId === packet?.eventId && canManage();
   const assertCurrent = () => { if (review) assertReviewCurrent(review); if (!current()) throw new Error("La carrera o la cuenta han cambiado. No se confirma este guardado."); };
+  if(!review && !state.saveQueue.length && packet && pendingHere(packet.eventId))return false;
   if (!packet?.armed || !packet.eventId) {
     confirmStructureSave(packet,false,"No hay una carrera activa para sincronizar");
     paintStatus("☁️ Estructura: confirma primero el PASO 1.", "warn");
     return false;
   }
-  if (state.cloudConflicts.has(packet.eventId) && !review) {
+  if (state.cloudConflicts.has(packet.eventId) && !review && !packet.requestId) {
     confirmStructureSave(packet,false,"Conflicto de edición con Firestore");
     paintStatus("⚠️ La carrera cambió en la nube. No se sobrescribirán balizas ni recorridos. Tu borrador sigue conservado en este dispositivo.", "err");
     return false;
@@ -313,7 +329,7 @@ async function syncLatest(review = null) {
       return false;
     }
     // Nunca preparar escrituras usando un índice de otra sesión o anterior.
-    const remote = review ? review.remote : await loadRemoteIndex(firestore, packet.eventId, true, assertCurrent);
+    const remote = review ? review.remote : await loadRemoteIndex(firestore, packet.eventId, true, assertCurrent,packet);
     assertCurrent();
     const wantedCheckpoints = desiredMap(packet.checkpoints, "checkpointId");
     const wantedCourses = desiredMap(packet.courses, "courseId");
@@ -352,7 +368,7 @@ async function syncLatest(review = null) {
     let mutations = 0;
 
     for (const [id, item] of wantedCheckpoints) {
-      if (remote.checkpoints.get(id) === item.hash && (!review || stableJson(normalizeCheckpoint(JSON.parse(remote.documents.get(`checkpoints/${id}`)))) === stableJson(item.payload))) continue;
+      if (remote.checkpoints.get(id) === item.hash && ((!review&&!packet.requestId) || stableJson(normalizeCheckpoint(JSON.parse(remote.documents.get(`checkpoints/${id}`)))) === stableJson(item.payload))) continue;
       const ref = doc(firestore, "events", packet.eventId, "checkpoints", id);
       const isNew = !remote.checkpoints.has(id);
       batch.set(ref, {
@@ -361,7 +377,7 @@ async function syncLatest(review = null) {
         schemaVersion: 1,
         ...(isNew ? { createdAt: serverTimestamp() } : {}),
         updatedAt: serverTimestamp()
-      }, { merge: true });
+      }, { mergeFields: [...Object.keys(item.payload),"contentHash","schemaVersion","updatedAt",...(isNew?["createdAt"]:[])] });
       mutations += 1;
     }
     for (const id of remote.checkpoints.keys()) {
@@ -413,7 +429,7 @@ async function syncLatest(review = null) {
       remote.checkpoints = new Map([...wantedCheckpoints].map(([id, item]) => [id, item.hash]));
       remote.courses = new Map([...wantedCourses].map(([id, item]) => [id, item.hash]));
       rememberConfirmedRemote(packet.eventId, remote);
-      if (review) clearConflict(packet.eventId);
+      if (review || packet.requestId) clearConflict(packet.eventId);
       state.confirmedPacket = packetSignature(packet);
       paintStatus(`✅ Estructura sincronizada · ${packet.checkpoints.length} puntos · ${packet.courses.length} recorridos`, "ok");
       try { globalThis.dispatchEvent(new CustomEvent("militopo:v2-orientation-structure-synced", { detail: { eventId: packet.eventId, checkpointCount: packet.checkpoints.length, courseCount: packet.courses.length, changed: true, reason: packet.reason } })); } catch (_) {}
@@ -424,7 +440,7 @@ async function syncLatest(review = null) {
     await commitChecked();
     assertCurrent();
     rememberConfirmedRemote(packet.eventId, remote);
-      if (review) clearConflict(packet.eventId);
+      if (review || packet.requestId) clearConflict(packet.eventId);
     state.confirmedPacket = packetSignature(packet);
     paintStatus(`☁️ Estructura al día · ${packet.checkpoints.length} puntos · ${packet.courses.length} recorridos`, "ok");
     try { globalThis.dispatchEvent(new CustomEvent("militopo:v2-orientation-structure-synced", { detail: { eventId: packet.eventId, checkpointCount: packet.checkpoints.length, courseCount: packet.courses.length, changed: false, reason: packet.reason } })); } catch (_) {}
@@ -434,7 +450,7 @@ async function syncLatest(review = null) {
     if (!current()) { confirmStructureSave(packet, false, "La carrera o la cuenta han cambiado"); return false; }
     state.remoteRecheck.add(packet.eventId);
     if (error?.structureConflict) markConflict(packet.eventId);
-    confirmStructureSave(packet, false, error?.message || "Error de Firestore");
+    confirmStructureSave(packet, false, state.cloudConflicts.has(packet.eventId)?"Conflicto de edición con Firestore":error?.code||error?.message||"Error de Firestore");
     if (state.cloudConflicts.has(packet.eventId)) {
       paintStatus("⚠️ Conflicto con otra edición en la nube. No se ha sobrescrito la carrera. Tu borrador sigue conservado en este dispositivo.", "err");
       return false;
@@ -457,6 +473,7 @@ function acceptPacket(detail) {
   }
   state.latest = next;
   try { if (localStorage.getItem(conflictKey(next.eventId))) state.cloudConflicts.add(next.eventId); } catch (_) {}
+  if(!next.requestId && pendingHere(next.eventId))return;
   if (!state.busy && !state.saveQueue.length && !next.requestId && next.armed && !state.remoteRecheck.has(next.eventId) &&
       !state.cloudConflicts.has(next.eventId) && packetSignature(next) === state.confirmedPacket) return;
   if (state.latest.requestId) state.saveQueue.push(state.latest);
@@ -592,8 +609,18 @@ function downloadReview(text, eventId) {
   document.body.appendChild(link); link.click(); link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
 }
-// F2.43: protección y copias internas conservadas; sin herramientas visibles
-// de conflictos, descargas o resolución. Los errores usan el estado de guardado.
+function pendingHere(id){
+  try{return !!localStorage.getItem("mt54:pending:"+encodeURIComponent(state.activeUid)+":"+encodeURIComponent(id))}
+  catch{return false}
+}
+// La vista solo expone una comparación de la carrera actual. La sustitución exige
+// confirmación expresa, respaldo verificable y una transacción sobre esa revisión.
+globalThis.MILITOPO_COMPARE_STRUCTURE=async function(eventId){
+  if(state.latest?.eventId!==eventId)throw Error("La carrera seleccionada ha cambiado.");
+  const review=await prepareConflictReview();
+  const differences=reviewDifferences(review);
+  return {differences:differences.map(r=>({id:r.id,local:!!r.local,cloud:!!r.cloud,text:"Dispositivo"+String.fromCharCode(10)+readableVersion(r.local)+String.fromCharCode(10,10)+"Firebase"+String.fromCharCode(10)+readableVersion(r.cloud)})),apply:()=>resolveReviewedLocal(review)};
+};
 function init() {
   ensureStatusNodes();
   globalThis.addEventListener("militopo:v2-auth-ready", onAuthReady);
