@@ -59,7 +59,9 @@ function pending55(id){
   if(!id||!canManage())return "";
   try{
     const key="mt54:pending:"+encodeURIComponent(state.auth.uid)+":"+encodeURIComponent(id);
-    return localStorage.getItem(key)?'<span style="display:block;color:#ffda8b;font-size:14px;line-height:1.45;margin:6px 0">Guardado en este dispositivo · pendiente de sincronizar</span>':"";
+    const conflict="militopo_c2_confirmed_"+encodeURIComponent(state.auth.uid)+"_"+encodeURIComponent(id)+"_conflict";
+    const note=localStorage.getItem(conflict)?"Cambios en otra copia · revisa el borrador":navigator.onLine?"Guardado en este dispositivo · pendiente de sincronizar":"Guardado aquí · sin conexión";
+    return localStorage.getItem(key)?'<span style="display:block;color:#ffda8b;font-size:14px;line-height:1.45;margin:6px 0">' + note + '</span>':"";
   }catch{return ""}
 }
 function currentCard(){const ctx=current(),id=String(ctx.eventId||"").trim(),s=status(ctx.status),name=id?ctx.eventName||"Carrera sin nombre":"Todavía no hay carrera activa";const p=primary({eventId:id,status:s});
@@ -106,7 +108,6 @@ function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-he
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
-function runnerStatusLabel(s){return ({finished:"FINALIZÓ",incomplete:"ABANDONO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||"RESULTADO"}
 function profileAvatar(user,a){const url=String(a.photoURL||user?.photoURL||"").trim();if(/^https:\/\//i.test(url))return `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;const name=String(user?.displayName||a.displayName||a.email||"M").trim(),parts=name.split(/\s+/);return esc(((parts[0]?.[0]||"")+(parts[1]?.[0]||"")).toUpperCase()||"M")}
 function profileMetric(value,label){return `<article><strong>${esc(value)}</strong><small>${esc(label)}</small></article>`}
 function runnerProfileSection(){
@@ -239,7 +240,6 @@ function operationsHtml(){
 }
 // Keep legacy entry points without restoring the old numbered wizard.
 function operationHtml(){return operationsHtml()}
-function showPackageNotice(title,message,{busy=false,error=false}={}){document.body.classList.add("r5-package-running");document.querySelector(".mpp-r5-package-notice")?.remove();const node=document.createElement("div");node.className=`mpp-r5-package-notice ${error?"is-error":""}`;node.setAttribute("role","status");node.setAttribute("aria-live","polite");node.innerHTML=`<div class="mpp-r5-package-card"><img alt="" src="../icons/militopo-512.png"><strong>${esc(title)}</strong><p>${esc(message)}</p>${busy?'<span class="mpp-r5-spinner" aria-hidden="true"></span>':""}</div>`;document.body.appendChild(node);if(!busy)setTimeout(()=>{node.remove();if(!document.querySelector(".mpp-r5-package-notice"))document.body.classList.remove("r5-package-running")},3400)}
 async function exportPackage(){return globalThis.MILITOPO_PACKAGE?.download();}
 
 let renderedView="",renderedScreen="";
