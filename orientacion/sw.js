@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.55";
+const BUILD_ID="2.1.56";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.55&militopo_mode=organizer",
+  "./centro.html?v=2.1.56&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.52",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -49,7 +49,7 @@ const CORE_ASSETS=[
   "./css/premium-builder.css?v=2.1.53",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
-  "./js/app.js?v=2.1.54",
+  "./js/app.js?v=2.1.56",
   "./js/premium/package-flow.js?v=2.1.46",
   "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -79,7 +79,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.1.52",
-  "./js/core/app-main.js?v=2.1.54",
+  "./js/core/app-main.js?v=2.1.56",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.48",
   "./js/premium/field-store.js?v=2.1.48",
@@ -235,10 +235,10 @@ async function canActivateMilitopoUpdate() {
 self.addEventListener("message",event=>{
   const data=event.data||{};
   if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.55"?[
-    "Guarda y vuelve al menú con un toque.",
-    "Tu borrador queda protegido si falla la conexión.",
-    "Mis carreras indica si queda algo por sincronizar."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.56"?[
+    "Las fichas IOF se abren con menos trabajo en el móvil.",
+    "Los cruces muestran una sola opción vacía en la columna E.",
+    "El ZIP prepara el fondo del plano una vez para todos los corredores."
   ]:[],scope:"orientacion"});
 });
 
