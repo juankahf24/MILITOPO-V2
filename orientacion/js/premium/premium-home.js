@@ -7,7 +7,7 @@ import {personalProfileHtml,openPersonalProfileEditor,openPersonalPhoto} from ".
 /* MILITOPO R5 · Centro de carreras, nuevo organizador a pantalla completa.
  * El mapa histórico queda como motor interno; solo se muestran pantallas del nuevo centro.
  * Roles/permisos vienen del auth real de Firebase, no del modo de navegación. */
-import {collection,getDocs,getDoc,doc,query,where} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import {collection,getDocsFromServer,getCountFromServer,getDocFromServer,doc,query,where,orderBy,limit,startAfter} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {fetchOrganizerUnifiedProfile} from "./organizer-profile-data.js?v=2.1.53";
 const premium=globalThis.MILITOPO_PREMIUM;
 if(!premium)throw new Error("MILITOPO Premium core no disponible");
@@ -63,14 +63,14 @@ function pending55(id){
   }catch{return ""}
 }
 function currentCard(){const ctx=current(),id=String(ctx.eventId||"").trim(),s=status(ctx.status),name=id?ctx.eventName||"Carrera sin nombre":"Todavía no hay carrera activa";const p=primary({eventId:id,status:s});
-  return `<article class="mpp-r3-current"><div class="mpp-r3-current-top"><small>CARRERA ACTUAL</small><span class="mpp-r3-status" data-status="${esc(s)}">${id?statusLabel(s):"SIN CARRERA"}</span></div><h2>${esc(name)}</h2><div class="mpp-r3-sub">${id?esc(id):"Tu próxima carrera empieza con un asistente guiado."}</div>${pending55(id)}${id?modeBadges(state.rows.find(row=>row.eventId===id))+raceInfoHtml({eventId:id,status:s},"dark"):""}
+  return `<article class="mpp-r3-current"><div class="mpp-r3-current-top"><small>CARRERA ACTUAL</small><span class="mpp-r3-status" data-status="${esc(s)}">${id?statusLabel(s):"SIN CARRERA"}</span></div><h2>${esc(name)}</h2><div class="mpp-r3-sub">${id?esc(id):"Tu próxima carrera empieza con un asistente guiado."}</div>${pending55(id)}${id?modeBadges(activeHeader(id))+raceInfoHtml({eventId:id,status:s},"dark"):""}
     <div class="mpp-r3-current-bottom"><p>${!id?"Diseña una carrera desde cero. MILITOPO guarda lo que avances.":isEditable(s)?"Diseño en curso · Revisa cada paso antes de publicar.":s==="published"?(p.action==="classic-finish"?"Registra salidas, llegadas y revisa las tarjetas.":p.action==="launch-live"?"Inscripciones cerradas · En Gestionar carrera puedes preparar los turnos y descargar el ZIP.":"Carrera publicada · Gestiona las invitaciones y participantes."):s==="live"?"Carrera en directo · Prioriza el seguimiento.":"Carrera completada · Consulta resultados e histórico."}</p>
     <button type="button" class="mpp-r5-open-flow" data-mpp-action="operations">${actionEmblem("manage")}<span class="mpp-current-label">Gestionar carrera</span>${icon("arrow")}</button>
     ${id&&!isEditable(s)?`<button type="button" class="mp-group-entry" data-mpp-action="race-chat" data-race-chat="${esc(id)}"><span class="mp-group-art" aria-hidden="true"></span><span class="mpp-current-label">Chat de la carrera</span>${icon("arrow")}</button>`:""}
     <button type="button" class="mpp-r3-main-action ${p.action==="launch-live"?"is-start-ready":""}" data-mpp-action="${p.action}">${p.action==="builder"?actionEmblem("builder"):icon(p.icon)}<span class="mpp-current-label">${p.label}</span>${icon("arrow")}</button>
     ${s==="published"&&p.action!=="launch-live"&&!globalThis.MILITOPO_PACKAGE?.isClassic?.(id)?`<button type="button" class="mpp-r3-live-entry" data-mpp-action="launch-live">${icon("radio")}<span class="mpp-current-label">Ir a LIVE para iniciar</span>${icon("arrow")}</button>`:""}</div></article>`;
 }
-function homeHtml(){const n=state.rows.length;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>`}
+function homeHtml(){const n=state.rowsLoaded?state.rows.length:0;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>`}
 // F2.26: usar EXCLUSIVAMENTE createdAt de Firestore. La última edición/publicación
 // nunca debe presentarse como fecha de creación. Registros legacy sin campo: al final.
 function createdLabel(ms){return ms?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric",timeZone:"Europe/Madrid"}).format(ms):"Fecha de creación no disponible"}
@@ -82,7 +82,17 @@ function filteredRows(){
     return matches&&(state.filter==="all"||state.filter==="draft"&&isEditable(value)||value===state.filter||state.filter==="closed"&&value==="finished");
   });
 }
-function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);return rows.length?rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${pending55(row.eventId)}${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Compartir plano y recorridos</button>`:""}</article>`).join("")+`<p class="mpp-r3-page-count">Mostrando ${rows.length} de ${all.length} carreras</p>${rows.length<all.length?'<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races">MOSTRAR 10 MÁS</button>':""}`:`<div class="mpp-r3-empty">${state.busy?"Cargando carreras…":state.rows.length?"No hay carreras con esos filtros.":state.rowsError?"Listado pendiente de actualizar.":navigator.onLine?"Aún no hay carreras disponibles. Puedes empezar con el asistente.":"Sin conexión. La carrera cargada localmente sigue disponible."}</div>`}
+function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);const cards=rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${pending55(row.eventId)}${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Compartir plano y recorridos</button>`:""}</article>`).join("");
+  const loading=state.busy||!!searchTimer,more=all.length>rows.length;
+  const empty=loading?"Buscando carreras…":!navigator.onLine?"Sin conexión. La carrera local sigue disponible.":
+    state.rowsError?"Listado pendiente de actualizar.":!page.done?"Cargando carreras…":state.rows.length?
+    "No hay carreras con esos filtros.":"Aún no hay carreras disponibles. Puedes empezar con el asistente.";
+  if(!rows.length)return `<div class="mpp-r3-empty" role="status">${empty}</div>`;
+  const total=page.done?" de "+all.length:"";
+  const note=loading&&!page.done?" · Buscando…":!page.done&&!navigator.onLine?" · Sin conexión":state.rowsError?" · Lista parcial":"";
+  return cards+`<p class="mpp-r3-page-count" role="status">Mostrando ${rows.length}${total} ${(page.done?all.length:rows.length)===1?"carrera":"carreras"}${note}</p>`+
+    (more?`<button type="button" class="mpp-r3-show-more" data-mpp-action="more-races" ${loading?"disabled":""}>MOSTRAR ${page.done?Math.min(all.length-rows.length,10):10} MÁS</button>`:"");
+}
 // Refrescar solo las tarjetas: Firebase, eventos LIVE y guardado del asistente
 // NO pueden sustituir el input enfocado ni cerrar el teclado virtual en Safari.
 let lastListTarget=null,lastListHtml="";
@@ -117,7 +127,7 @@ function profileHtml(){
   const active=tabs.some(([id])=>id===profileTab)?profileTab:"personal";
   let content;
   switch(active){
-    case "organization": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon is-gold">${icon("calendar")}</div><div><small>COMO ORGANIZADOR</small><h2>Mis carreras organizadas</h2></div></div>${statCards()}${state.rowsLoaded?organizerModes(state.rows):""}<p class="mpp-r3-muted">${state.rowsLoaded?`${state.rows.length} carreras propias encontradas en MILITOPO. Los estados reflejan la información de Firebase.`:state.rowsError||"Actualizando tus carreras propias desde Firebase…"}</p><button type="button" class="mpp-r4-secondary-action" data-mpp-action="races">VER MIS CARRERAS</button></article>`;break;
+    case "organization": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon is-gold">${icon("calendar")}</div><div><small>COMO ORGANIZADOR</small><h2>${role()==="super_admin"?"Todas las carreras":"Mis carreras organizadas"}</h2></div></div>${statCards()}${state.rowsLoaded?organizerModes(state.rows):""}<p class="mpp-r3-muted">${state.rowsLoaded?`${state.rows.length} ${role()==="super_admin"?"carreras de todos los organizadores":"carreras propias"} en MILITOPO.`:state.rowsError||"Actualizando las estadísticas de organización…"}</p><button type="button" class="mpp-r4-secondary-action" data-mpp-action="races">VER MIS CARRERAS</button></article>`;break;
     case "performance": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon">${icon("chart")}</div><div><small>COMO CORREDOR</small><h2>Mi rendimiento deportivo</h2></div></div>${runnerProfileSection()}<div class="mpp-r4-actions"><button type="button" class="mpp-r4-reload" data-mpp-action="profile-refresh">${icon("refresh")} ACTUALIZAR</button><button type="button" class="mpp-r4-secondary-action" data-mpp-action="runner-profile">VER PERFIL DE CORREDOR</button></div></article>
 <p class="mpp-r4-footnote">Las estadísticas deportivas proceden del histórico de la cuenta autenticada. El perfil es único y mantiene tus datos al cambiar de modo.</p>`;break;
     case "admin": content='<div data-profile-admin></div>';break;
@@ -253,63 +263,158 @@ function render(preserve=false){ensure();const body=$('[data-mpp-view]',state.ro
   }
   if(preserve&&scroll)scroll.scrollTop=y;else if(scroll)scroll.scrollTop=0;
 }
-function setScreen(screen){if(screen==="races"&&state.screen!=="races")state.raceLimit=10;state.screen=screen;render();globalThis.MILITOPO_TRANSITION?.soft($("[data-mpp-view]",state.root));if(screen==="profile"){void loadProfile();void fetchRows(false)}}
-let rowsEpoch=0;
-function fetchRows(force=false){
-  if(!canManage())return Promise.resolve(state.rows);
-  if(state.rowsTask)return state.rowsTask;
-  if(!navigator.onLine){
-    if(state.opened)message("Sin conexión: puedes continuar la carrera local que ya tengas cargada.");
-    return Promise.resolve(state.rows);
-  }
-  if(!force&&state.rowsLoaded&&!state.rowsError&&Date.now()-state.lastFetch<30000)return Promise.resolve(state.rows);
-  const epoch=rowsEpoch,ownerUid=state.auth.uid;
-  state.busy=true;
-  const task=fetchOwnerRows(ownerUid,epoch);
-  state.rowsTask=task;
-  const clear=()=>{if(state.rowsTask===task)state.rowsTask=null;};
-  void task.then(clear,clear);
-  return task;
+function activateScreen(){
+  if(state.screen==="profile")void loadProfile();
+  if(needsRaces())void fetchRows(Date.now()-state.lastFetch>=30000);
+  if(state.screen==="home")void updateCover();
 }
-async function fetchOwnerRows(ownerUid,epoch){
-  const admin=role()==="super_admin";
-  const currentRequest=()=>admin===(role()==="super_admin")&&rowsEpoch===epoch&&state.auth?.uid===ownerUid&&canManage();
+function setScreen(screen){
+  if(screen==="races"&&state.screen!=="races")state.raceLimit=10;
+  state.screen=screen;render();activateScreen();
+  globalThis.MILITOPO_TRANSITION?.soft($("[data-mpp-view]",state.root));
+}
+// Cada consulta y su cursor pertenecen a una única sesión. No persistir los listados.
+let rowsEpoch=0,searchTimer=0,cover=null,coverTask=null;
+function emptyPage(){return {cursor:null,totalRead:0,done:false}}
+let page=emptyPage();
+const statsVisible=()=>state.screen==="profile"&&profileTab==="organization";
+const needsRaces=()=>state.opened&&canManage()&&(state.screen==="races"||statsVisible());
+function rowFromHeader(snap,uid,admin){
+  const data=snap.data()||{};
+  if(!data.ownerUid||(!admin&&data.ownerUid!==uid)||(data.eventId&&data.eventId!==snap.id)||String(data.kind||"orientation")!=="orientation")return null;
+  return {own:data.ownerUid===uid,eventId:snap.id,eventName:String(data.eventName||data.name||"Carrera"),
+    status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,
+    punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,
+    courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute};
+}
+function activeHeader(id){
+  return cover?.eventId===id?cover:state.rows.find(row=>row.eventId===id);
+}
+// La portada solo necesita la modalidad y el método de la carrera activa.
+async function updateCover(){
+  const id=String(current().eventId||"").trim(),uid=state.auth?.uid,admin=role()==="super_admin";
+  if(!id||id.includes("/")||!canManage()||!navigator.onLine||!state.opened||state.screen!=="home"||
+     activeHeader(id)||coverTask===id)return;
+  const epoch=rowsEpoch;
+  coverTask=id;
+  const valid=()=>epoch===rowsEpoch&&canManage()&&state.auth.uid===uid&&admin===(role()==="super_admin")&&coverTask===id&&current().eventId===id;
   try{
     const {firestore}=await globalThis.MILITOPO_V2.firebase();
-    if(!currentRequest())return state.rows;
-    const snap=await getDocs(admin?collection(firestore,"events"):query(collection(firestore,"events"),where("ownerUid","==",ownerUid)));
-    if(!currentRequest())return state.rows;
-    const rows=[];
-    snap.forEach(doc=>{
-      const data=doc.data()||{};
-      if(!data.ownerUid||(!admin&&data.ownerUid!==ownerUid)||(data.eventId&&data.eventId!==doc.id)||String(data.kind||"orientation")!=="orientation")return;
-      rows.push({own:data.ownerUid===ownerUid,eventId:String(data.eventId||doc.id),eventName:String(data.eventName||data.name||"Carrera"),status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute});
-    });
-    rows.sort((a,b)=>b.createdMs-a.createdMs||a.eventName.localeCompare(b.eventName,"es")||a.eventId.localeCompare(b.eventId));
-    if(state.rowsError&&state.notice===state.rowsError&&state.opened)message("");
-    state.rows=rows;state.rowsLoaded=true;state.rowsError="";state.lastFetch=Date.now();
-  }catch(error){
-    if(currentRequest()){
-      console.warn("[MILITOPO R5] mis carreras",error);
-      state.rowsError="No se pudieron cargar tus carreras. Comprueba la conexión y vuelve a intentarlo.";
-      if(state.opened)message(state.rowsError);
-    }
-  }finally{
-    if(currentRequest()){
-      state.busy=false;
-      if(state.opened)render(true);
+    if(!valid())return;
+    const snap=await getDocFromServer(doc(firestore,"events",id));
+    if(!valid())return;
+    cover=snap.exists()?rowFromHeader(snap,uid,admin):null;
+    if(state.opened&&state.screen==="home")render(true);
+  }catch{/* La ficha local sigue disponible sin conexión. */}
+  finally{if(epoch===rowsEpoch&&coverTask===id)coverTask=null}
+}
+function wantsNext(){
+  if(!needsRaces()||page.done||searchTimer)return false;
+  if(statsVisible())return true;
+  const matches=filteredRows();
+  if(matches.length<=state.raceLimit)return true;
+  // Completar los empates de fecha antes de cerrar una página ordenada por nombre.
+  return matches[state.raceLimit-1].createdMs===state.rows.at(-1)?.createdMs;
+}
+const recentFirst=(a,b)=>b.createdMs-a.createdMs||a.eventName.localeCompare(b.eventName,"es")||a.eventId.localeCompare(b.eventId);
+async function readPage(ref,uid,admin,prev,valid){
+  // Los organizadores tienen un índice de propietario, sin índice compuesto de fecha.
+  if(!admin){
+    const snap=await getDocsFromServer(query(ref,where("ownerUid","==",uid)));
+    return {docs:snap.docs,next:{...emptyPage(),done:true}};
+  }
+  const size=statsVisible()||state.filter!=="all"||state.search.trim()?50:prev.cursor?10:11;
+  const constraints=[orderBy("createdAt","desc")];
+  if(prev.cursor)constraints.push(startAfter(prev.cursor));
+  const snap=await getDocsFromServer(query(ref,...constraints,limit(size)));
+  if(!valid())return null;
+  const totalRead=prev.totalRead+snap.size,done=snap.size<size;
+  // orderBy omite las cabeceras antiguas sin fecha. Verificar el total al llegar
+  // al final. Solo en caso de discrepancia se hace una lectura sin orden.
+  if(done){
+    const count=await getCountFromServer(ref);
+    if(!valid())return null;
+    if(totalRead!==count.data().count){
+      const full=await getDocsFromServer(ref);
+      return {docs:full.docs,replace:true,next:{...emptyPage(),done:true}};
     }
   }
-  return state.rows;
+  return {docs:snap.docs,next:{cursor:done?null:snap.docs.at(-1),totalRead,done}};
+}
+function fetchRows(force=false){
+  if(!needsRaces())return Promise.resolve();
+  if(state.rowsTask)return state.rowsTask;
+  if(!navigator.onLine){
+    message("Sin conexión. Puedes continuar la carrera que tienes abierta.");
+    return Promise.resolve();
+  }
+  const restart=force||!state.lastFetch;
+  if(!restart&&!wantsNext())return Promise.resolve();
+  const epoch=rowsEpoch,uid=state.auth.uid,admin=role()==="super_admin";
+  const valid=()=>epoch===rowsEpoch&&state.auth?.uid===uid&&admin===(role()==="super_admin")&&canManage();
+  state.busy=true;
+  if(state.rowsError&&state.notice===state.rowsError)message("");
+  state.rowsError="";
+  if(state.screen==="races")refreshRaceList();
+  const task=(async()=>{
+    try{
+      const {firestore}=await globalThis.MILITOPO_V2.firebase();
+      if(!valid()||!needsRaces())return;
+      const ref=collection(firestore,"events");
+      let reset=restart;
+      do{
+        const result=await readPage(ref,uid,admin,reset?emptyPage():page,valid);
+        if(!valid()||!result)return;
+        const byId=new Map(reset||result.replace?[]:state.rows.map(row=>[row.eventId,row]));
+        for(const snap of result.docs){
+          const row=rowFromHeader(snap,uid,admin);
+          if(row)byId.set(row.eventId,row);
+        }
+        page=result.next;
+        state.rows=[...byId.values()].sort(recentFirst);
+        state.rowsLoaded=page.done;
+        state.lastFetch=Date.now();
+        reset=false;
+        if(cover)cover=byId.get(cover.eventId)||(page.done?null:cover);
+        if(needsRaces()&&state.screen==="races")refreshRaceList();
+      }while(wantsNext());
+    }catch(error){
+      if(!valid())return;
+      if(String(error?.code||"").endsWith("permission-denied")){
+        state.rows=[];page=emptyPage();state.rowsLoaded=false;cover=null;
+      }
+      state.rowsError="No se pudo completar la lista. Revisa la conexión y vuelve a intentarlo.";
+      if(needsRaces())message(state.rowsError);
+    }
+  })();
+  state.rowsTask=task;
+  const finish=()=>{
+    if(state.rowsTask!==task)return;
+    state.busy=false;state.rowsTask=null;
+    if(state.opened)render(true);
+  };
+  void task.then(finish,finish);
+  return task;
+}
+function changeFilter(delay=0){
+  clearTimeout(searchTimer);
+  searchTimer=0;
+  if(delay&&!page.done)searchTimer=setTimeout(()=>{searchTimer=0;void fetchRows();if(needsRaces()&&state.screen==="races")refreshRaceList()},delay);
+  else void fetchRows();
+  refreshRaceList();
+}
+function invalidateList(){
+  rowsEpoch++;state.rowsTask=null;state.busy=false;state.lastFetch=0;coverTask=null;
+  clearTimeout(searchTimer);searchTimer=0;
 }
 async function getBuilder(){for(let i=0;i<22;i++){const builder=premium.get("event-builder");if(builder?.open)return builder;await new Promise(r=>setTimeout(r,90))}return null}
 async function openBuilder(fresh=false,requestedStep=null){if(!canManage())return false;const builder=await getBuilder();if(!builder){message("El asistente no está disponible. Comprueba que todos los archivos Premium están subidos.");return false}
   if(!fresh&&!current().eventId){setScreen("races");message("Primero selecciona una carrera o crea una nueva.");return false}
   const result=builder.open(fresh?{fresh:true}:{resumeCurrent:true,...(Number.isInteger(requestedStep)?{step:requestedStep}:{})});if(result===false){message("No se pudo abrir el asistente.");return false}close();return true}
-async function loadRace(id,options={}){if(!canManage()||!id)return false;const api=globalThis.MILITOPO_V2_ORGANIZER_CENTER;if(!api?.recoverDirect){message("El cargador de carreras aún no está listo.");return false}
+async function loadRace(id,options={}){if(!canManage()||!id||state.pendingRecoveryId)return false;const api=globalThis.MILITOPO_V2_ORGANIZER_CENTER;if(!api?.recoverDirect){message("El cargador de carreras aún no está listo.");return false}
   state.pendingRecoveryId=id;message(options.reuse?"Creando una copia nueva en Firebase…":"Preparando la carrera seleccionada…");
-  try{const result=await api.recoverDirect(id,options);if(result===false){state.pendingRecoveryId="";message("La selección se ha cancelado o no se ha podido cargar.");return false}return true}
-  catch(error){state.pendingRecoveryId="";message(String(error?.message||"No se pudo abrir la carrera"));return false}}
+  const identity=lastIdentity;try{const result=await api.recoverDirect(id,{...options,reportFailure:true});if(identity!==lastIdentity)return false;if(!result){state.pendingRecoveryId="";message("Selección cancelada. Tu carrera sigue igual.");return false}return true}
+  catch(error){if(identity!==lastIdentity)return false;state.pendingRecoveryId="";message(String(error?.message||"No se pudo abrir la carrera"));return false}}
 async function editPersonal(photo=false){
  try{const services=await globalThis.MILITOPO_V2.firebase();const options={app:services.app,firestore:services.firestore,user:services.auth.currentUser,onSaved:async saved=>{const user=services.auth.currentUser;if(!user||state.auth?.uid!==user.uid)return;if(saved){const data=state.profile.user||{};state.profile.user={...data,displayName:saved.displayName,preferences:{...data.preferences,personalProfile:saved.personal}};}else{const fresh=await getDoc(doc(services.firestore,"users",user.uid));if(state.auth?.uid!==user.uid)return;state.profile.user=fresh.data()||{};}if(state.opened&&state.screen==="profile")render(true);}};
  await (photo?openPersonalPhoto(options):openPersonalProfileEditor(options));
@@ -329,14 +434,15 @@ async function run(action){
     return true;
   }
   if(action==="profile-photo"){void editPersonal(true);return true}
-  if(action==="more-races"){state.raceLimit+=10;refreshRaceList();return true}if(!canManage())return false;
+  if(!canManage())return false;
+  if(action==="more-races"){if(!state.busy){state.raceLimit+=10;changeFilter()}return true}
   if(action==="mode-choice"){
     if(window.frameElement?.id==="runnerOrganizerFrame" && parent.MILITOPO_ORGANIZER_HOST?.leave(window))return true;
     close();
     return globalThis.MILITOPO_ORIENTATION_MODES?.open?.();
   }
   if(action==="home"){setScreen("home");return true}
-  if(action==="races"){setScreen("races");fetchRows(false);return true}
+  if(action==="races"){setScreen("races");return true}
   if(action==="operations"){setScreen("operations");return true}
   if(action==="refresh"){
     if(state.rowsError&&state.notice===state.rowsError)message("Cargando carreras…");
@@ -561,25 +667,25 @@ function onClick(e){
   const tab=e.target.closest("[data-mpp-profile-tab]");
   if(tab){
     profileTab=tab.dataset.mppProfileTab;
+    if(statsVisible())void fetchRows(Date.now()-state.lastFetch>=30000);
     render(true);
     state.root.querySelector("[data-mpp-profile-tab][aria-pressed=true]")?.focus({preventScroll:true});
     return;
   }
 if(e.target.closest("[data-personal-edit]")){void editPersonal(false);return}const op=e.target.closest("[data-mpp-operation]");if(op){if(op.disabled)return;state.operationKind=op.dataset.mppOperation;setScreen("operation");return}const reuse=e.target.closest("[data-mpp-reuse]");if(reuse&&!reuse.disabled){loadRace(reuse.dataset.mppReuse,{reuse:true});return}const load=e.target.closest("[data-mpp-load]");if(load){loadRace(load.dataset.mppLoad);return}const button=e.target.closest("[data-mpp-action]");if(button&&!button.disabled)run(button.dataset.mppAction)}
 function onInput(e){
-  if(e.target.matches("[data-mpp-filter]")){state.filter=e.target.value;state.raceLimit=10;render(true);return;}
-  if(e.target.matches("[data-mpp-search]")){
+  if(e.target.matches("[data-mpp-filter]")){if(state.filter===e.target.value)return;state.filter=e.target.value;state.raceLimit=10;changeFilter();return;}
+  if(e.type!=="change"&&e.target.matches("[data-mpp-search]")){
     // Nunca reconstruir el input al teclear: iOS Safari perdería teclado y foco.
+    if(state.search===e.target.value)return;
     state.search=e.target.value;state.raceLimit=10;
     const clear=state.root.querySelector("[data-clear-search]");
     if(clear)clear.hidden=!state.search;
-    refreshRaceList();
+    changeFilter(state.search.trim()?300:0);
   }
 }
-function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;globalThis.MILITOPO_V2.firebase().then(watchMessages).catch(()=>{});fetchRows(false);if(state.screen==="profile")void loadProfile();return true}
+function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;globalThis.MILITOPO_V2.firebase().then(watchMessages).catch(()=>{});activateScreen();return true}
 async function prepare(){
-  // open valida la cuenta y ya inicia fetchRows. El listado puede llegar
-  // después de la pantalla o reintentarse desde el propio Centro.
   if(open("home")!==true)throw new Error("No se pudo abrir el Centro de Carreras. Revisa tu sesión y el permiso de organizador.");
   return state.root;
 }
@@ -591,19 +697,40 @@ function onDraftSaved({eventId,eventName,courseFormat,punchMethod}={}){
   const row=state.rows.find(item=>item.eventId===id);
   if(row&&name)row.eventName=name;
   if(row&&courseFormat&&punchMethod)Object.assign(row,{courseFormat,punchMethod});
-  state.lastFetch=0; // la próxima apertura consultará el nombre confirmado en Firebase.
+  invalidateList();
+  if(courseFormat&&punchMethod&&String(current().eventId||"")===id)cover={eventId:id,courseFormat,punchMethod};
   if(state.opened){render(true);void fetchRows(true);}
 }
 premium.register("organizer-home",Object.freeze({open,close,prepare,refresh,onDraftSaved,isOpen:()=>state.opened,showRaces:()=>open("races"),showOperations:(kind)=>{if(kind){state.operationKind=kind;return open("operation")}return open("operations")},showOperation:(kind)=>{state.operationKind=kind||"publish";return open("operation")}}),{version:"r5",purpose:"r5-guided-operations-workspaces-and-official-engines"});
-addEventListener("militopo:v2-auth-ready",e=>{const priorRole=state.auth?.role,priorUid=String(state.auth?.uid||"");state.auth=e.detail||globalThis.MILITOPO_V2_AUTH||null;if(priorRole!==state.auth?.role||priorUid!==String(state.auth?.uid||"")){profileTab="personal";rowsEpoch++;state.rowsTask=null;state.busy=false;state.profileRequest++;state.profile={uid:"",busy:false,loadedAt:0,user:null,history:null,profileError:"",historyError:""};state.rows=[];state.rowsLoaded=false;state.rowsError="";state.lastFetch=0}if(!canManage())close();else if(state.opened&&state.screen==="profile")render(true)});
+const listIdentity=a=>JSON.stringify([a?.uid,a?.role,a?.emailVerified===true]);
+let lastIdentity=listIdentity(state.auth);
+function switchAccount(auth){
+  state.auth=auth;
+  if(listIdentity(auth)!==lastIdentity){
+    lastIdentity=listIdentity(auth);invalidateList();
+    profileTab="personal";state.profileRequest++;
+    state.profile={uid:"",busy:false,loadedAt:0,user:null,history:null,profileError:"",historyError:""};
+    page=emptyPage();cover=null;state.rows=[];state.rowsLoaded=false;state.rowsError="";
+    state.pendingRecoveryId=state.search=state.notice="";state.filter="all";state.raceLimit=10;
+    renderedView=lastListHtml="";lastListTarget=null;
+    if(state.root){
+      globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();
+      $("[data-mpp-view]",state.root)?.replaceChildren();message("");
+    }
+    if(canManage()&&state.opened){render(true);activateScreen()}
+  }
+  if(!canManage())close();else if(state.opened&&state.screen==="profile")render(true);
+}
+addEventListener("militopo:v2-auth-ready",e=>switchAccount(e.detail||globalThis.MILITOPO_V2_AUTH||null));
+addEventListener("militopo:v2-auth-signed-out",()=>switchAccount(null));
 addEventListener("militopo:v2-cloud-event-applied",e=>{const id=String(e.detail?.eventId||"");if(!e.detail?.ok){if(state.pendingRecoveryId)message("No se pudo recuperar la carrera; la anterior permanece guardada.");state.pendingRecoveryId="";return}
   const previousSelection=state.pendingRecoveryId;
   if(!previousSelection||!(previousSelection===id||(e.detail?.reusedAsNew===true&&previousSelection===String(e.detail.sourceEventId||"")))){refresh();return}
-  state.pendingRecoveryId="";fetchRows(true);setScreen("home");
+  state.pendingRecoveryId="";invalidateList();cover=null;setScreen("home");
   message(e.detail?.reusedAsNew===true?`BORRADOR NUEVO CREADO: ${id}. Diseño copiado, sin participantes ni resultados.`:"Carrera cargada correctamente. Ya puedes continuar.")});
 ["militopo:registration-state","militopo:v2-event-status","militopo:v2-event-status-changed","militopo:r5-reuse-complete","militopo:premium-builder-p2c-complete"].forEach(ev=>addEventListener(ev,()=>setTimeout(refresh,120)));
-addEventListener("offline",refresh);
-addEventListener("online",()=>{if(state.notice.startsWith("Sin conexión"))message("");refresh();if(state.opened)fetchRows(true)});
+addEventListener("offline",()=>{invalidateList();if(needsRaces())message("Sin conexión. Puedes continuar la carrera que tienes abierta.");refresh()});
+addEventListener("online",()=>{if(state.notice.startsWith("Sin conexión"))message("");refresh();if(needsRaces())void fetchRows(true);else void updateCover()});
 if(globalThis.MILITOPO_V2_AUTH)state.auth=globalThis.MILITOPO_V2_AUTH;
 
 // Reintentar la cola también al volver al Centro sin abrir el mapa.
