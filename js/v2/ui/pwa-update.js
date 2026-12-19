@@ -149,7 +149,7 @@
   }
   function accountScreenReady() {
     if(document.visibilityState==="hidden"||document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]'))return false;
-    if(document.documentElement.classList.contains("mp-update-hold"))return false;
+    if(document.body.classList.contains("militopo-premium-builder-open")||document.documentElement.classList.contains("mp-update-hold"))return false;
     if(manual&&orientation)return true;
     if(!globalThis.MILITOPO_V2_AUTH?.uid)return false;
     if(visible(document.getElementById("militopoV2AuthOverlay"))||visible(document.getElementById("militopoOrientationModes")))return false;
@@ -166,11 +166,22 @@
     const old=notice;notice=null;
     old?.close(animated===true);
   }
+  function askShell(worker,type,timeout=24000){
+    return new Promise(resolve=>{
+      const channel=new MessageChannel();
+      const finish=result=>{clearTimeout(timer);channel.port1.close();resolve(result);};
+      const timer=setTimeout(()=>finish({status:"timeout"}),timeout);
+      channel.port1.onmessage=e=>finish(e.data||{status:"incomplete"});
+      try{worker.postMessage({type},[channel.port2]);}catch(_){finish({status:"incomplete"});}
+    });
+  }
+  let installFailed=false;
   async function checkManually(){
-    if(checking||requested)return;
+    if(checking||requested||notice)return;
     checking=true;
     clearTimeout(manualTimeout);
     try{
+      if(document.body.classList.contains("militopo-premium-builder-open")){showVersion("Guarda y sal antes de actualizar");return;}
       if(!navigator.onLine){showVersion("Sin conexión · reintentar");return;}
       if(await hasActiveRace()){showVersion("Actualización aplazada · carrera activa");return;}
       showVersion("Buscando actualización…");
@@ -195,7 +206,19 @@
         showVersion(notice?"Actualización disponible":"Actualización aplazada");
       }else if(registration.active && registration.active!==navigator.serviceWorker.controller){
         showVersion("Nueva versión activa · vuelve a abrir");
-      }else showVersion(pageName+" · sin novedades");
+      }else if(installFailed){
+        showVersion("Descarga incompleta · pulsa para reintentar");
+      }else{
+        const worker=navigator.serviceWorker.controller;
+        if(!worker||worker.scriptURL!==workerUrl){showVersion(retryText);return;}
+        showVersion("Comprobando archivos…");
+        const result=await askShell(worker,"MILITOPO_VERIFY_SHELL");
+        if(notice||requested||navigator.serviceWorker.controller!==worker)return;
+        if(result.status==="race")showVersion("Actualización aplazada · carrera activa");
+        else if(result.status!=="ok")showVersion("Verificación pendiente · pulsa para reintentar");
+        else if(result.buildId!==pageRelease)showVersion("Versión distinta · guarda y vuelve a abrir");
+        else showVersion(pageName+(result.repaired?" · archivos recuperados":" · archivos verificados"));
+      }
     }catch(_){showVersion("No se pudo actualizar · reintentar");}
     finally{checking=false;manualTimeout=setTimeout(requestActiveVersion,6500);if(!notice)manual=false;}
   }
@@ -375,16 +398,21 @@
       requested=true;
       startedAt=Date.now();
       panel.busy(true);
-      function retry(){
-        if(reloading||notice!==panel)return;
-        if(!registration.waiting){requested=false;clearNotice();requestActiveVersion();return;}
+      function retry(message){
+        if(reloading||notice!==panel||!requested)return;
+        if(navigator.serviceWorker.controller===worker){reloadOnce();return;}
+        clearTimeout(activationTimer);
         requested=false;
-        panel.busy(false,"La actualización sigue pendiente. Puedes volver a intentarlo.");
+        if(!registration.waiting){clearNotice();requestActiveVersion();return;}
+        panel.busy(false,message||"Aún no se ha activado. Comprueba la conexión y vuelve a intentarlo.");
       }
-      try{
-        activationTimer=setTimeout(retry,12000);
-        worker.postMessage({type:"MILITOPO_ACTIVATE_UPDATE"});
-      }catch(_){clearTimeout(activationTimer);retry();}
+      activationTimer=setTimeout(retry,27000);
+      const result=await askShell(worker,"MILITOPO_ACTIVATE_UPDATE");
+      if(reloading||notice!==panel||!requested)return;
+      if(navigator.serviceWorker.controller===worker){reloadOnce();return;}
+      if(result.status==="race")retry("Hay una carrera en curso. Actualiza cuando haya terminado.");
+      else if(result.status==="incomplete")retry("Faltan archivos de esta versión. Comprueba la conexión y pulsa Actualizar para recuperarlos.");
+      else if(result.status==="timeout")retry();
     });
     // Pedir primero los textos al SW en espera. Si es antiguo, conservar el aviso genérico.
     try{worker.postMessage({type:"MILITOPO_GET_SW_VERSION"});}catch(_){}
@@ -400,10 +428,12 @@
       installing?.addEventListener("statechange", () => {
         watchAccountIfUpdating();
         if (installing.state === "installed") {
+          installFailed=false;
           void showIfWaiting();
           setTimeout(refreshNotice,500);
         }
         if(orientation && installing.state==="redundant" && !registration.waiting && !requested){
+          installFailed=true;
           hasActiveRace().then(active=>showVersion(active?"Actualización aplazada · carrera activa":pageName+" · reintentar ↻"));
         }
       });
@@ -411,21 +441,27 @@
     reg.addEventListener("updatefound", watchInstalling);
     watchInstalling();
   }
+  function reloadOnce(){
+    if(reloading||!requested||navigator.serviceWorker.controller!==notice?.worker)return;
+    clearTimeout(activationTimer);
+    reloading=true;
+    const wait=reducedMotion()?0:Math.max(0,3000-(Date.now()-startedAt));
+    setTimeout(async()=>{
+      if(await hasActiveRace()||!accountScreenReady()||navigator.serviceWorker.controller!==notice?.worker){
+        reloading=requested=false;
+        clearNotice();
+        showVersion("Recarga aplazada · vuelve a abrir al terminar");
+        return;
+      }
+      try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname,
+        mode:orientation?(workerUrl.includes("/participante/")?"runner":"organizer"):"",
+        uid:globalThis.MILITOPO_V2_AUTH?.uid||"",build:notice?.buildId||""}));}catch(_){}
+      location.reload();
+    },wait);
+  }
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     releaseNews=null;
-    if (requested && navigator.serviceWorker.controller?.scriptURL === workerUrl) {
-      clearTimeout(activationTimer);
-      if(reloading)return;
-      reloading=true;
-      const wait=reducedMotion()?0:Math.max(0,3000-(Date.now()-startedAt));
-      setTimeout(()=>{
-        try{sessionStorage.setItem("militopo.update.resume",JSON.stringify({time:Date.now(),path:location.pathname,
-          mode:orientation?(workerUrl.includes("/participante/")?"runner":"organizer"):"",
-          uid:globalThis.MILITOPO_V2_AUTH?.uid||"",build:notice?.buildId||""}));}catch(_){}
-        location.reload();
-      },wait);
-      return;
-    }
+    if(requested&&navigator.serviceWorker.controller===notice?.worker){reloadOnce();return;}
     if (!registration?.waiting) clearNotice();
     watchAccountIfUpdating();
     showVersion(unconfirmed);
