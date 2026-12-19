@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.58";
+const BUILD_ID="2.1.59";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -118,9 +118,9 @@ const pinned=new Map(Object.entries({
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
   "./runner-home-v4.js?v=2.1.53": "xQbjcf2ra6gM3CGYjlzCUwHlaGBNbKHB19F27GyKrqo=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "wG3RVbz6ZDAoNwUz6+/vws2HUkmO5fcZexq/RPOKonY=",
-  "./index.html": "wG3RVbz6ZDAoNwUz6+/vws2HUkmO5fcZexq/RPOKonY=",
-  "./runner.html": "68gqtfiQ0ODYkRT1s9STkSarNsD5DU+5L5pqzDIMmhA=",
+  "./": "2JFaFxkvErVPIocv4VTmgObqWNg9KFYvgzXjjKX3Xsk=",
+  "./index.html": "2JFaFxkvErVPIocv4VTmgObqWNg9KFYvgzXjjKX3Xsk=",
+  "./runner.html": "CSnxNXCf1GwLSKzajkBfKZtr3ycaW08kSsUXe39mwHQ=",
   "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
@@ -338,10 +338,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.58"?[
-    "Se comprueban los archivos principales antes de cambiar de versión.",
-    "Pulsa la versión en tu menú para revisar y recuperar archivos.",
-    "Si hay una carrera en curso, la actualización se aplaza."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.59"?[
+    "Mis carreras muestra el avance al abrir la carrera elegida.",
+    "Los planos y las tarjetas se preparan con menos esperas.",
+    "El ZIP se monta por bloques y se mantiene la escala del plano."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
