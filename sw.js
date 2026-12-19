@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.58";
+const BUILD_ID="2.1.59";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -131,8 +131,8 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "sMN57H48ORIibskRLnOx2KsYPnX15frMiYqwOyoBbNw=",
-  "./index.html": "sMN57H48ORIibskRLnOx2KsYPnX15frMiYqwOyoBbNw=",
+  "./": "VnYM2ZnCl/p7Mto+Khm3lbeIeYwK58vsE3mmpeRE9NQ=",
+  "./index.html": "VnYM2ZnCl/p7Mto+Khm3lbeIeYwK58vsE3mmpeRE9NQ=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
@@ -308,10 +308,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.58"?[
-    "Se comprueban los archivos principales antes de cambiar de versión.",
-    "Pulsa la versión en tu menú para revisar y recuperar archivos.",
-    "Si hay una carrera en curso, la actualización se aplaza."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.59"?[
+    "Mis carreras muestra el avance al abrir la carrera elegida.",
+    "Los planos y las tarjetas se preparan con menos esperas.",
+    "El ZIP se monta por bloques y se mantiene la escala del plano."
   ]:[],scope:"root"});
 });
 
