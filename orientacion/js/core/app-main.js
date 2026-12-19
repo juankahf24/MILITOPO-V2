@@ -7300,7 +7300,8 @@ async function participantBackgroundImage(batch,printer,b,layer){
             await imageUrlToDataUrlForPdf(pdfBackgroundImageUrlForExport(b,w,h,layer));
         const image=await printer.flatten(data,mask,w,h);
         checkPlanBatch(batch);
-        batch.image=image;
+        // jsPDF admite el mismo JPEG binario. Evitar decodificar Base64 por dorsal.
+        batch.image=batch.binaryJpeg?atob(image.slice(image.indexOf(",")+1)):image;
     }
     return batch.image;
 }
@@ -7692,7 +7693,52 @@ async function buildPrintScaleCalibrationPdfBlob(){
 
 
 
-function zipUiYield(){return new Promise(r=>setTimeout(r,80));}
+function zipUiYield(){
+    return new Promise(resolve=>{
+        if(document.hidden||typeof requestAnimationFrame!=="function"){setTimeout(resolve,16);return;}
+        const timeout=setTimeout(resolve,100);
+        requestAnimationFrame(()=>{clearTimeout(timeout);resolve()});
+    });
+}
+// El PDF ya lleva las imágenes comprimidas. Mantener el formato STORE con
+// encabezados normales para Archivos de iOS, sin concatenar todo en un ArrayBuffer.
+function organizerZipBlob(zip,progress){
+    if(typeof zip.generateInternalStream!=="function")return zip.generateAsync({type:"blob"},progress);
+    return new Promise((resolve,reject)=>{
+        const parts=[];
+        let pieces=[],size=0,previous=-1,failed=false;
+        const stream=zip.generateInternalStream({type:"uint8array",streamFiles:false,compression:"STORE"});
+        function flush(){
+            if(!size)return;
+            parts.push(new Blob(pieces));
+            pieces=[];size=0;
+        }
+        function fail(error){
+            if(failed)return;
+            failed=true;pieces=[];parts.length=0;
+            reject(error);
+        }
+        stream.on("data",(bytes,meta)=>{
+            if(failed)return;
+            try{
+                pieces.push(bytes);size+=bytes.byteLength;
+                if(size>=1048576)flush();
+                // La tarjeta de progreso se reconstruye al cambiar el porcentaje.
+                const value=Math.floor(meta.percent);
+                if(value!==previous){previous=value;progress?.(meta);}
+            }catch(error){fail(error);stream.pause();}
+        }).on("error",fail).on("end",()=>{
+            if(failed)return;
+            try{
+                flush();
+                const blob=new Blob(parts,{type:"application/zip"});
+                if(blob.size<22)throw Error("El paquete está incompleto. Vuelve a generarlo.");
+                resolve(blob);
+            }catch(error){fail(error);}
+        }).resume();
+    });
+}
+
 function ensureZipProgressUi(){
     let box=document.getElementById("zipProgressBox");
     if(box)return box;
@@ -8199,6 +8245,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
 
         const roster=globalThis.MILITOPO_PACKAGE.roster();
         const participantBackground=planBatchKey(String(state.eventId),getSelectedPdfLayerKey(),getPlanPdfPreviewGeometry()?.bounds);
+        participantBackground.binaryJpeg=roster.length>1;
         const materialRoutes=roster.map(member=>{
             const route=state.routes.find(r=>String(r.participantId)===member.participantId&&String(r.routeId)===member.routeId);
             if(!route||isRouteSkipped(route)||JSON.stringify(route.points)!==JSON.stringify(member.points))throw new Error("Las asignaciones locales no coinciden con Firebase. Vuelve a cargar la carrera antes de descargar.");
@@ -8310,9 +8357,8 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         const printableParticipantQrItems=[];
 
         for(const route of materialRoutes){
-            updateZipProgress(++zipWorkDone,totalZipWork,`Preparando participante ${participantQrCount+1}/${materialRoutes.length}`);
-            await zipUiYield();
-            setZipStatus("warn",`Generando PDF y QR de participantes... ${participantQrCount+1}/${materialRoutes.length}`);
+            // Un turno de interfaz por corredor, sin dos esperas fijas de 80 ms.
+            zipWorkDone++;
 
             const payload=paper?null:participantPayload(route.participantId);
             if(typeof participantPlanPdfBlob==="function"){
@@ -8334,11 +8380,11 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             if(!paper&&!isRouteSkipped(route)&&typeof addPrintableParticipantQrItem==="function"){
                 printableParticipantQrItems.push(await addPrintableParticipantQrItem(route,payload));
             }
+            cardMaterials?.delete(route.participantId);
             participantQrCount++;
-            await new Promise(r=>setTimeout(r,0));
         }
         if(participantBackground.settings)checkPlanBatch(participantBackground);
-        participantBackground.image=participantBackground.source=null;
+        participantBackground.image=null;
         cardMaterials?.clear();
 
         if(!paper&&typeof participantAccessWebQrPdfBlob==="function"){
@@ -8402,7 +8448,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         if(audit.warnings.length)console.warn("MILITOPO · materiales opcionales con incidencias",audit.warnings);
         updateZipProgress(totalZipWork-1,totalZipWork,"Comprimiendo ZIP");
         setZipStatus("warn","Comprimiendo ZIP...");
-        const blob=await zip.generateAsync({type:"blob"},meta=>globalThis.MILITOPO_PACKAGE?.compression(meta.percent));
+        const blob=await organizerZipBlob(zip,meta=>globalThis.MILITOPO_PACKAGE?.compression(meta.percent));
 
         const eventNameForZip=String(document.getElementById("eventName")?.value||state.eventName||state.eventId||"MILITOPO_ORIENTACION").trim();
         const safeEventNameForZip=eventNameForZip
@@ -8412,7 +8458,8 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             .replace(/[. ]+$/g,"")
             .slice(0,120)
             || `MILITOPO_V2_ORIENTACION_${state.eventId||"EVENTO"}`;
-        const privateBlob=paper?await privateZip.generateAsync({type:"blob"}):null;
+        const privateBlob=paper?await organizerZipBlob(privateZip):null;
+        checkPlanBatch(participantBackground);
         if(paper)globalThis.MILITOPO_PACKAGE.checkPrintedGrid(design);
         const filename=`${safeEventNameForZip}.zip`;
 
