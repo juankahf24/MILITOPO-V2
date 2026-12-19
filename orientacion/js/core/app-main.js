@@ -196,7 +196,7 @@ function init(){
 
         renderPointSelectors();
         renderPointsTable();
-        renderIofDescriptionsEditor();
+        ensureIofDescriptions();
         updateParticipantSelect();
         updateRouteCountInfo();
         bindStrongAutosave();
@@ -257,8 +257,7 @@ function goStep(n,opts={}){
 
     if(currentAppStep===2){
         cleanupStep2ImportAndTableUi();
-        renderIofDescriptionsEditor();
-        validateIofDescriptions();
+        ensureIofDescriptions();
         setTimeout(()=>{if(map)map.invalidateSize();renderMapMarkers();cleanupStep2ImportAndTableUi()},200);
     }
     if(currentAppStep===3){
@@ -362,7 +361,7 @@ function militopoR2ApplyRulesLive(reason="step1-confirmed"){
     const routesResult=militopoR2SyncRoutesWithCurrentRules();
     renderPointSelectors();
     renderPointsTable();
-    try{renderIofDescriptionsEditor()}catch(_){}
+    try{ensureIofDescriptions()}catch(_){}
     updateParticipantSelect();
     updateRouteCountInfo();
     try{renderMapMarkers()}catch(error){console.warn("R2H · actualización inmediata del mapa",error)}
@@ -612,7 +611,7 @@ function saveSelectedPoint(){
     militopoR2OnPointGeometryChanged(p.id);
     renderPointsTable();
     renderMapMarkers();
-    renderIofDescriptionsEditor();
+    ensureIofDescriptions();
     saveState();
     toast(`${p.id} guardado`);
 }
@@ -1125,7 +1124,7 @@ function renderPointsTable(){
         }
         renderPointsTable();
         renderMapMarkers();
-        renderIofDescriptionsEditor();
+        ensureIofDescriptions();
         saveState();
     }))
 }
@@ -3562,7 +3561,7 @@ function finishAtakImport(imported,total,unmatched){
     renderPointSelectors();
     renderPointsTable();
     renderMapMarkers();
-    renderIofDescriptionsEditor();
+    ensureIofDescriptions();
     updateParticipantSelect();
     updateRouteCountInfo();
     setTimeout(()=>{if(map){map.invalidateSize();fitAllPoints()}},180);
@@ -7110,8 +7109,6 @@ function pdfBackgroundImageUrlForExport(bounds,widthPx=2200,heightPx=1580,layerK
 }
 
 async function imageUrlToDataUrlForPdf(url){
-    if(!window._militopoPdfBgCache)window._militopoPdfBgCache={};
-    if(window._militopoPdfBgCache[url])return window._militopoPdfBgCache[url];
     const res=await fetch(url,{mode:"cors",cache:"force-cache"});
     if(!res.ok)throw new Error("El servidor del fondo PDF no respondió: "+res.status);
     const blob=await res.blob();
@@ -7121,7 +7118,6 @@ async function imageUrlToDataUrlForPdf(url){
         fr.onerror=()=>reject(new Error("No se pudo convertir el fondo seleccionado a imagen"));
         fr.readAsDataURL(blob);
     });
-    window._militopoPdfBgCache[url]=dataUrl;
     return dataUrl;
 }
 
@@ -7280,23 +7276,48 @@ function assertPlanPhysicalLayout(frame){
     return {widthMm:actualW,heightMm:actualH,scale:Number(bounds.scale)};
 }
 
-// Una única geometría para el paso 6, el WMS, la máscara y los símbolos del PDF.
-async function participantPlanPdfBlob(route,member,cardMaterials){
+// El lote conserva solo el fondo ya compuesto. Rutas, fichas y nombres se dibujan aparte.
+function planBatchKey(event,layer,bounds){
+    const raster=layer==="custom"?orientationGeoTiffRuntime:null;
+    return {
+        settings:JSON.stringify([event,window.MILITOPO_V2_AUTH?.uid,layer,bounds,state.planMask,
+            raster&&[state.customGeoTiffMeta?.id,raster.ready,raster.id,raster.bounds]]),
+        source:raster&&(raster.dataUrl||raster.url)
+    };
+}
+function checkPlanBatch(batch){
+    const key=planBatchKey(String(state.eventId),getSelectedPdfLayerKey(),getPlanPdfPreviewGeometry()?.bounds);
+    if(key.settings!==batch.settings||key.source!==batch.source){
+        throw Object.assign(Error("La carrera o el plano ha cambiado. Vuelve a generar el paquete."),{changedPlan:true});
+    }
+}
+async function participantBackgroundImage(batch,printer,b,layer){
+    checkPlanBatch(batch);
+    if(!batch.image){
+        const mask=state.planMask?globalThis.MilitopoPlanMask.pdfImage(state.planMask,b):"";
+        const w=2400,h=Math.round(w*b.paperHeightMm/b.paperWidthMm);
+        const data=layer==="custom"?await orientationGeoTiffDataUrlForBounds(b,w,h):
+            await imageUrlToDataUrlForPdf(pdfBackgroundImageUrlForExport(b,w,h,layer));
+        const image=await printer.flatten(data,mask,w,h);
+        checkPlanBatch(batch);
+        batch.image=image;
+    }
+    return batch.image;
+}
+async function participantPlanPdfBlob(route,member,cardMaterials,batch={}){
     const geometry=getPlanPdfPreviewGeometry();
     if(!geometry)throw Error("Faltan coordenadas para el plano.");
     const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
+    if(!batch.settings)Object.assign(batch,planBatchKey(event,layer,b));
+    checkPlanBatch(batch);
     const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.52"),ensureJsPdf(),ensurePlanAssets()]);
     const m={...route,...member,points:route.points};
     const a=cardMaterials?cardMaterials.get(m.participantId):
         await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
     if(!a||a.m.routeId!==m.routeId)throw Error("La tarjeta no coincide con el recorrido.");
     const layout=printer.layout(a,geometry,state.points);
-    const mask=state.planMask?globalThis.MilitopoPlanMask.pdfImage(state.planMask,b):"";
-    const w=2400,h=Math.round(w*b.paperHeightMm/b.paperWidthMm);
-    const data=layer==="custom"?await orientationGeoTiffDataUrlForBounds(b,w,h):
-       await imageUrlToDataUrlForPdf(pdfBackgroundImageUrlForExport(b,w,h,layer));
-    const bg=await printer.flatten(data,mask,w,h);
-    if(event!==String(state.eventId)||layer!==getSelectedPdfLayerKey())throw Error("La carrera o el plano ha cambiado. Vuelve a generar el paquete.");
+    const bg=await participantBackgroundImage(batch,printer,b,layer);
+    checkPlanBatch(batch);
     const doc=new JsPDF({orientation:"landscape",unit:"mm",format:"a4",compress:true,precision:5});
     const source={custom:"Plano propio",mapant:"MapAnt / Trailmap",ign:"IGN · MTN",pnoa:"PNOA · IGN"}[layer];
     printer.render(doc,a,geometry,layout,bg,source,printContourText(layer,state.customGeoTiffMeta?.id,state.planContourLegend),planPdfLegendLandscapeLeftDataUrl());
@@ -8177,6 +8198,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         }
 
         const roster=globalThis.MILITOPO_PACKAGE.roster();
+        const participantBackground=planBatchKey(String(state.eventId),getSelectedPdfLayerKey(),getPlanPdfPreviewGeometry()?.bounds);
         const materialRoutes=roster.map(member=>{
             const route=state.routes.find(r=>String(r.participantId)===member.participantId&&String(r.routeId)===member.routeId);
             if(!route||isRouteSkipped(route)||JSON.stringify(route.points)!==JSON.stringify(member.points))throw new Error("Las asignaciones locales no coinciden con Firebase. Vuelve a cargar la carrera antes de descargar.");
@@ -8298,9 +8320,10 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
                     updateZipProgress(++zipWorkDone,totalZipWork,`Generando PDF de plano ${participantQrCount+1}/${materialRoutes.length}`);
                     await zipUiYield();
                     setZipStatus("warn",`Generando PDF fiel de plano... ${participantQrCount+1}/${materialRoutes.length}`);
-                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route,membersBySlot.get(route.participantId),cardMaterials),`plano de ${route.participantId}`);
+                    const pdfBlob=await checkedPdfExport(await participantPlanPdfBlob(route,membersBySlot.get(route.participantId),cardMaterials,participantBackground),`plano de ${route.participantId}`);
                     pdfFolder.file(`Plano_${route.participantId}_${route.routeId}.pdf`,pdfBlob);
                 }catch(pdfErr){
+                    if(pdfErr?.changedPlan)throw pdfErr;
                     if(design.courseFormat==="mixed")throw new Error("No se pudo preparar el plano mixto de "+route.participantId+". "+(pdfErr?.message||pdfErr));
                     if(paper)throw new Error("No se pudo preparar el plano y la tarjeta de "+route.participantId+": "+(pdfErr?.message||pdfErr));
                     console.warn("PDF plano no generado",route,pdfErr);
@@ -8314,6 +8337,9 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
             participantQrCount++;
             await new Promise(r=>setTimeout(r,0));
         }
+        if(participantBackground.settings)checkPlanBatch(participantBackground);
+        participantBackground.image=participantBackground.source=null;
+        cardMaterials?.clear();
 
         if(!paper&&typeof participantAccessWebQrPdfBlob==="function"){
             try{
@@ -8659,11 +8685,6 @@ function iofEUsesDOptions(desc){
     const d=desc||{};
     return iofFUsesSecondObject(effectiveIofFValue(d)) || iofGUsesSecondObject(d.g);
 }
-function iofEOptionsForPoint(id){
-    const desc=(state.iofDescriptions&&state.iofDescriptions[id])||{};
-    if(iofEUsesDOptions(desc)) return [["","—"],...(IOF_OPTIONS.d||[])];
-    return IOF_OPTIONS.e||[];
-}
 function iofESymbol(desc){
     const d=desc||{};
     return iofSymbol(iofEUsesDOptions(d)?"d":"e",d.e);
@@ -8712,28 +8733,27 @@ function iofComboSymbolSvg(key){
     return "";
 }
 
+// Normalizar solo la fila consultada al dibujar, sin editar el borrador al exportar.
+function checkedIofRow(row){
+    if(!row||typeof row!=="object")return {c:"",d:"",e:"",f:"",g:"",h:"",combo:"",text:"",complete:false};
+    let checked=row;
+    for(const field of ["c","d","e","f","g","h","combo"]){
+        const value=row[field];
+        if(!value||iofOptionIndex.get(field)?.has(value))continue;
+        if(field==="f"&&readIofDimension(value)?.filled)continue;
+        if(field==="e"&&iofOptionIndex.get("d").has(value))continue;
+        if(checked===row)checked={...row};
+        checked[field]="";
+    }
+    return checked;
+}
 function ensureIofDescriptions(){
     if(!state.iofDescriptions)state.iofDescriptions={};
-    const validFields=["c","d","e","f","g","h","combo"];
-    const isValid=(field,value)=>{
-        if(!value)return true;
-        if(field==="f" && readIofDimension(value)?.filled)return true;
-        if(field==="e"){
-            return (IOF_OPTIONS.e||[]).some(x=>x[0]===value) || (IOF_OPTIONS.d||[]).some(x=>x[0]===value);
-        }
-        return (IOF_OPTIONS[field]||[]).some(x=>x[0]===value);
-    };
-
-    Object.keys(state.points||{}).forEach(id=>{
-        if(!state.iofDescriptions[id]){
-            state.iofDescriptions[id]={c:"",d:"",e:"",f:"",g:"",h:"",combo:"",text:"",complete:false};
-        }
-        validFields.forEach(field=>{
-            if(!isValid(field,state.iofDescriptions[id][field])){
-                state.iofDescriptions[id][field]="";
-            }
-        });
-    });
+    const rows=state.iofDescriptions;
+    for(const id of Object.keys(state.points||{})){
+        const valid=checkedIofRow(rows[id]);
+        if(valid!==rows[id])rows[id]=valid;
+    }
 }
 
 const IOF_SYMBOLS={"c":{},"d":{},"e":{},"f":{},"g":{},"h":{},"combo":{}};
@@ -8762,7 +8782,27 @@ const MILITOPO_BAKED_IOF_SYMBOLS=window.MILITOPO_BAKED_IOF_SYMBOLS||{};
 
 
 window.MilitopoIofCatalog?.init(IOF_OPTIONS,IOF_SYMBOLS);
-
+// Índice construido tras incorporar los símbolos publicados y los locales.
+const iofOptionIndex=new Map();
+const iofChoiceLists=new Map();
+for(const [group,items] of Object.entries(IOF_OPTIONS)){
+    const index=new Map();
+    for(const item of items)if(!index.has(item[0]))index.set(item[0],item);
+    iofOptionIndex.set(group,index);
+}
+function iofChoices(group){
+    if(!iofChoiceLists.has(group)){
+        const choices=(IOF_OPTIONS[group]||[]).map(([value])=>Object.freeze({
+            value:String(value||""),
+            manual:group==="f"&&!!readIofDimension(value),
+            label:iofOptionLabel(group,value),
+            text:iofOptionTextOnly(group,value),
+            get symbol(){return iofSymbol(group,value)}
+        }));
+        iofChoiceLists.set(group,Object.freeze(choices));
+    }
+    return iofChoiceLists.get(group);
+}
 function cleanIofLabel(label){
     return String(label||"")
         .replace(/^C\d+\s+/,"")
@@ -8827,7 +8867,7 @@ function iofSelectOptionSymbol(group,value){
 }
 
 function iofOptionLabel(group,value){
-    const item=(IOF_OPTIONS[group]||[]).find(x=>x[0]===value);
+    const item=iofOptionIndex.get(group)?.get(value);
     if(!item)return "";
     if(group==="g")return cleanIofLabel(item[1]);
     const txt=shortIofTextForSelect(cleanIofLabel(item[1]));
@@ -8837,7 +8877,7 @@ function iofOptionLabel(group,value){
 }
 
 function iofOptionTextOnly(group,value){
-    const item=(IOF_OPTIONS[group]||[]).find(x=>x[0]===value);
+    const item=iofOptionIndex.get(group)?.get(value);
     return item?cleanIofLabel(item[1]).replace(/^—$/,""):"";
 }
 
@@ -8871,163 +8911,6 @@ function loadCustomIofSymbols(){
         customIofSymbols={combo:{},f:{},g:{}};
     }
 }
-function saveCustomIofSymbols(){
-    try{
-        localStorage.setItem(STORAGE_KEY_IOF_CUSTOM_SYMBOLS,JSON.stringify(customIofSymbols||{combo:{},f:{},g:{}}));
-    }catch(e){}
-}
-function sanitizeCustomSvg(svg){
-    const s=String(svg||"").trim();
-    if(!s)return "";
-    if(!/^<svg[\s>]/i.test(s)||!/<\/svg>$/i.test(s))throw new Error("Debe empezar por <svg y terminar en </svg>");
-    if(/<script|on\w+\s*=|javascript:/i.test(s))throw new Error("SVG bloqueado por seguridad");
-    return s;
-}
-
-function currentIofOptionValue(group){
-    ensureIofDescriptions();
-    const d=(state.iofDescriptions&&state.iofDescriptions[selectedIofPointId])||{};
-    const value=d[group]||"";
-    if(value && (IOF_OPTIONS[group]||[]).some(x=>x[0]===value))return value;
-    return ((IOF_OPTIONS[group]||[]).find(x=>x[0])||[""])[0];
-}
-function groupTitleForCustomEditor(group){
-    if(group==="combo")return "COMBINACIÓN";
-    return group.toUpperCase();
-}
-function renderCustomIofSymbolEditors(){
-    const box=document.getElementById("iofCustomSvgEditors");
-    if(box)box.remove();
-}
-function renderCustomIofSymbolEditor(group){return "";}
-function loadCustomIofSymbolForEdit(group,value){}
-function previewCustomIofSymbol(group){}
-function saveCustomIofSymbol(group){}
-function resetCustomIofSymbol(group){}
-
-async function exportFullIofCHBackup(){
-    const groups=["c","d","e","f","g","h"];
-    const now=new Date();
-    const stamp=now.toISOString().replace(/[:.]/g,"-").slice(0,19);
-
-    const escapeCsvValue=value=>`"${String(value??"").replace(/"/g,'""')}"`;
-    const stripHtml=value=>String(value??"").replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim();
-    const htmlEscapeLocal=value=>String(value??"")
-        .replace(/&/g,"&amp;")
-        .replace(/</g,"&lt;")
-        .replace(/>/g,"&gt;")
-        .replace(/"/g,"&quot;")
-        .replace(/'/g,"&#39;");
-    const saveBlob=(filename,blob)=>{
-        if(typeof saveAs==="function"){
-            saveAs(blob,filename);
-            return;
-        }
-        const url=URL.createObjectURL(blob);
-        const a=document.createElement("a");
-        a.href=url;
-        a.download=filename;
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},800);
-    };
-
-    const options={};
-    const officialSymbols={};
-    const customSymbols={};
-    const effectiveSymbols={};
-    const summary=[];
-
-    groups.forEach(group=>{
-        const groupOptions=IOF_OPTIONS[group]||[];
-        options[group]=groupOptions.map(([value,label])=>({
-            value,
-            label:cleanIofLabel(label),
-            selectLabel:iofOptionLabel(group,value)
-        }));
-
-        officialSymbols[group]={...(IOF_SYMBOLS[group]||{})};
-        customSymbols[group]=(group==="f")?{}:{...((customIofSymbols&&customIofSymbols[group])||{})};
-        effectiveSymbols[group]={};
-
-        groupOptions.forEach(([value,label])=>{
-            if(!value)return;
-            const official=iofOfficialSymbol(group,value)||officialSymbols[group][value]||"";
-            const custom=customSymbols[group][value]||"";
-            const finalSvg=custom||official;
-            if(finalSvg)effectiveSymbols[group][value]=finalSvg;
-            summary.push({
-                group:group.toUpperCase(),
-                value,
-                label:cleanIofLabel(label),
-                selectLabel:iofOptionLabel(group,value),
-                hasSymbol:!!finalSvg,
-                source:custom?"custom":"official"
-            });
-        });
-    });
-
-    const data={
-        type:"MILITOPO_V2_IOF_SYMBOL_LIBRARY_BACKUP",
-        version:3,
-        scope:"C-H",
-        exportedAt:now.toISOString(),
-        app:"MILITOPO_ORIENTACION",
-        description:"Backup mejorado de la biblioteca IOF C-H. Incluye opciones, SVG efectivos usados por la app, SVG oficiales, SVG personalizados compatibles y resumen.",
-        notes:[
-            "La columna F usa los SVG fijos actuales de MILITOPO; el editor manual F está desactivado.",
-            "El bloque effectiveSymbols contiene los símbolos que debe usar la app en la tabla previa y en PDFs.",
-            "El bloque options conserva etiquetas y valores de los desplegables C-H."
-        ],
-        counts:{
-            groups:groups.length,
-            options:Object.fromEntries(groups.map(g=>[g,(options[g]||[]).length])),
-            effectiveSymbols:Object.fromEntries(groups.map(g=>[g,Object.keys(effectiveSymbols[g]||{}).length])),
-            customSymbols:Object.fromEntries(groups.map(g=>[g,Object.keys(customSymbols[g]||{}).length]))
-        },
-        options,
-        effectiveSymbols,
-        officialSymbols,
-        customSymbols,
-        summary
-    };
-
-    const json=JSON.stringify(data,null,2);
-    const csv=[
-        ["grupo","valor","etiqueta","etiqueta_desplegable","tiene_svg","origen"].map(escapeCsvValue).join(","),
-        ...summary.map(r=>[r.group,r.value,r.label,r.selectLabel,r.hasSymbol?"sí":"no",r.source].map(escapeCsvValue).join(","))
-    ].join("\n");
-
-    const previewRows=summary.map(r=>{
-        const svg=(effectiveSymbols[r.group.toLowerCase()]||{})[r.value]||"";
-        return `<tr><td>${htmlEscapeLocal(r.group)}</td><td>${htmlEscapeLocal(r.value)}</td><td>${htmlEscapeLocal(r.label)}</td><td class="symbol">${svg||"—"}</td><td>${htmlEscapeLocal(r.source)}</td></tr>`;
-    }).join("\n");
-    const previewHtml=`<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MILITOPO · Backup IOF C-H</title><style>body{font-family:Arial,sans-serif;background:#f4efe2;color:#151515;margin:24px}h1{font-size:24px}.meta{background:#fff;border:1px solid #ccb98e;border-radius:12px;padding:12px;margin:12px 0 18px}table{border-collapse:collapse;width:100%;background:#fff}th,td{border:1px solid #999;padding:7px 8px;vertical-align:middle;font-size:13px}th{background:#25331d;color:#fff}.symbol{width:90px;height:56px;text-align:center}.symbol svg{max-width:42px;max-height:42px;stroke:#000;fill:none;stroke-width:6}.symbol svg.filled{fill:#000;stroke:#000}</style></head><body><h1>MILITOPO · Backup símbolos IOF C-H</h1><div class="meta"><b>Exportado:</b> ${htmlEscapeLocal(now.toLocaleString("es-ES"))}<br><b>Grupos:</b> C, D, E, F, G, H<br><b>Nota:</b> columna F con símbolos fijos actuales; editor manual F desactivado.</div><table><thead><tr><th>Grupo</th><th>Valor</th><th>Etiqueta</th><th>Símbolo</th><th>Origen</th></tr></thead><tbody>${previewRows}</tbody></table></body></html>`;
-
-    const readme=`MILITOPO · Backup símbolos IOF C-H\n\nExportado: ${now.toISOString()}\n\nContenido:\n- simbolos_IOF_C-H_backup.json: backup completo para conservar/restaurar biblioteca.\n- resumen_simbolos_C-H.csv: listado rápido de opciones.\n- vista_previa_simbolos_C-H.html: vista visual de los símbolos.\n\nNotas:\n- El editor SVG F se ha eliminado.\n- La columna F usa símbolos fijos oficiales/embebidos, incluyendo combinación: cruce, unión y curva.\n`;
-
-    try{
-        if(typeof JSZip==="function"){
-            const zip=new JSZip();
-            zip.file("simbolos_IOF_C-H_backup.json",json);
-            zip.file("resumen_simbolos_C-H.csv",csv);
-            zip.file("vista_previa_simbolos_C-H.html",previewHtml);
-            zip.file("LEEME_BACKUP_IOF_C-H.txt",readme);
-            const blob=await zip.generateAsync({type:"blob",compression:"DEFLATE",compressionOptions:{level:6}});
-            saveBlob(`MILITOPO_backup_simbolos_IOF_C-H_${stamp}.zip`,blob);
-            toast("Backup C-H exportado en ZIP con JSON, CSV y vista previa");
-            return;
-        }
-    }catch(e){
-        console.warn("No se pudo crear ZIP de backup IOF; se descarga JSON:",e);
-    }
-
-    downloadText(`MILITOPO_backup_simbolos_IOF_C-H_${stamp}.json`,json);
-    toast("Backup C-H exportado en JSON");
-}
-
-function syncIofEventName(){if(rejectProtectedRaceMutation("cambiar el nombre o descripción IOF"))return;const input=document.getElementById("iofEventName");if(input&&input.value.trim()){state.eventName=input.value.trim();const main=document.getElementById("eventName");if(main)main.value=state.eventName;scheduleSaveState()}}
-
 function iofPointIds(){
     return Object.keys(state.points||{}).sort((a,b)=>{
         const order=id=>id==="START"?0:id==="FINISH"?9999:Number(String(id).replace(/\D/g,""))||5000;
@@ -9035,10 +8918,6 @@ function iofPointIds(){
     });
 }
 
-function isIofComplete(id){
-    ensureIofDescriptions();
-    return iofCompleteAfterSync(id);
-}
 
 // En las consultas de grupo, normalizar la carrera una sola vez antes del bucle.
 function iofCompleteAfterSync(id){
@@ -9048,168 +8927,6 @@ function iofCompleteAfterSync(id){
     return d.complete===true;
 }
 
-function iofDisplayStatus(id){
-    const base=pointBaseStatus(id);
-    if(!base.ok)return "⚠️ pendiente base";
-    return iofCompleteAfterSync(id)?"✅ completo":"⚠️ pendiente IOF";
-}
-
-// En el Centro, el paso 6 ya tiene un editor propio. El editor previo
-// solo se pinta si se ha trasladado a una vista que lo utiliza.
-function iofEditorInHiddenShell(){
-    return !!document.getElementById("iofDescriptionsBlock")?.closest("body > .app");
-}
-function renderIofPointSelector(){
-    const sel=document.getElementById("iofPointSelector");
-    if(!sel)return;
-
-    const ids=iofPointIds();
-    if(!ids.length)return;
-
-    if(!selectedIofPointId || !ids.includes(selectedIofPointId)) selectedIofPointId=ids[0];
-
-    sel.innerHTML=ids.map(id=>{
-        const p=state.points[id]||{};
-        const label=`${id} · ${iofDisplayStatus(id)} · ${p.desc||""}`;
-        return `<option value="${escapeHtml(id)}" ${id===selectedIofPointId?"selected":""}>${escapeHtml(label)}</option>`;
-    }).join("");
-}
-
-function renderIofDescriptionsEditor(){
-    ensureIofDescriptions();
-
-    const eventNameInput=document.getElementById("iofEventName");
-    if(eventNameInput) eventNameInput.value=state.eventName||"";
-
-    const ids=iofPointIds();
-    if(!ids.length)return;
-    if(!selectedIofPointId || !ids.includes(selectedIofPointId)) selectedIofPointId=ids[0];
-
-    if(iofEditorInHiddenShell())return;
-
-    const box=document.getElementById("iofDescriptionsEditor");
-    if(!box) return;
-
-    const id=selectedIofPointId;
-    const p=state.points[id]||{};
-    const d=(state.iofDescriptions&&state.iofDescriptions[id])||{};
-    const kind=id==="START"?"Salida":id==="FINISH"?"Llegada":"Control";
-
-    const title=document.getElementById("iofCurrentTitle");
-    if(title)title.textContent=id;
-    const kindEl=document.getElementById("iofCurrentKind");
-    if(kindEl)kindEl.textContent=kind;
-
-    box.innerHTML=`<div class="iof-row">
-        <div class="iof-code">${escapeHtml(id)}</div>
-        <div>
-            <div class="iof-fields">
-                ${iofSelectHtml(id,"c","C · SIMILAR",d.c)}
-                ${iofSelectHtml(id,"d","D · elemento",d.d)}
-                ${iofSelectHtml(id,"e","E · aspecto",d.e)}
-                ${iofSelectHtml(id,"f","F · dimensión",effectiveIofFValue(d))}
-                ${iofSelectHtml(id,"g","G · situación",d.g)}
-                ${iofSelectHtml(id,"h","H · info extra",d.h)}
-
-            </div>
-            <div id="iofPreview_${id}" class="iof-preview">${iofPreviewCells(id)}</div>
-        </div>
-    </div>`;
-
-    validateIofDescriptions();
-}
-
-function iofSelectHtml(id,field,label,value){
-    const sourceOptions=field==="e"?iofEOptionsForPoint(id):(IOF_OPTIONS[field]||[]);
-    const optionGroup=field==="e"&&iofEUsesDOptions((state.iofDescriptions&&state.iofDescriptions[id])||{})?"d":field;
-    const dimension=field==="f" && readIofDimension(value);
-    const selected=dimension ? dimension.kind : value;
-    const options=sourceOptions.map(([val,txt])=>{
-        return `<option value="${escapeHtml(val)}" ${val===(selected||"")?"selected":""}>${escapeHtml(iofOptionLabel(optionGroup,val))}</option>`;
-    }).join("");
-    const cSvg=`<svg class="iof-c-letter-svg" viewBox="0 0 28 28" aria-label="C" role="img"><path d="M19.2 7.7C17.9 6.6 16.2 6 14.3 6C10.4 6 7.7 9.2 7.7 14C7.7 18.8 10.4 22 14.3 22C16.3 22 18 21.4 19.3 20.3" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg>`;
-    const labelHtml=field==="c"?`<label class="iof-c-label-fixed">${cSvg}<span class="iof-c-dot">·</span><span>SIMILAR</span></label>`:`<label>${escapeHtml(label)}</label>`;
-    const fEditButton=dimension ? `<button type="button" data-point="${escapeHtml(id)}" data-kind="${dimension.kind}" onclick="editIofDimension(this.dataset.point,this.dataset.kind)">Editar medida</button>` : "";
-    return `<div>${labelHtml}<select onchange="if('${field}'==='f' && readIofDimension(this.value)){const kind=this.value; this.value=this.dataset.previous; editIofDimension('${id}',kind)}else updateIofDescription('${id}','${field}',this.value)" data-previous="${escapeHtml(selected||"")}">${options}</select>${fEditButton}</div>`;
-}
-
-
-/* Editor manual SVG F eliminado: la columna F usa ahora símbolos fijos embebidos. */
-function openIofFManualSvgEditor(id){toast("El editor SVG F ya no está disponible: F usa símbolos fijos.");}
-function previewIofFManualSvgEditor(){}
-function saveIofFManualSvg(){}
-function resetIofFManualSvg(){}
-function closeIofFManualSvgEditor(){
-    const panel=document.getElementById("iofFManualSvgEditor");
-    if(panel)panel.style.display="none";
-}
-
-
-function renderIofStatus(counts){
-    if(iofEditorInHiddenShell())return;
-    const {complete,total}=counts||militopoPremiumIofSummary();
-    const summary=document.getElementById("iofCompactSummary");
-    if(summary){
-        summary.className=complete===total?"iof-status-pill ok":"iof-status-pill warn";
-        summary.textContent=`${complete}/${total} puntos completos`;
-    }
-    const current=document.getElementById("iofCurrentStatus");
-    if(current){
-        const base=pointBaseStatus(selectedIofPointId);
-        const done=iofCompleteAfterSync(selectedIofPointId);
-        current.className=done?"iof-status-pill ok":"iof-status-pill warn";
-        current.textContent=done?`${selectedIofPointId}: completa`:`${selectedIofPointId}: pendiente${base.ok?" IOF":" · "+base.missing.join(", ")}`;
-    }
-    renderIofPointSelector();
-}
-
-function selectIofPoint(id){
-    selectedIofPointId=id;
-    renderIofDescriptionsEditor();
-    scheduleSaveState();
-}
-
-function moveIofPoint(delta){
-    const ids=iofPointIds();
-    if(!ids.length)return;
-    let idx=ids.indexOf(selectedIofPointId);
-    if(idx<0)idx=0;
-    idx=Math.max(0,Math.min(ids.length-1,idx+delta));
-    selectedIofPointId=ids[idx];
-    renderIofDescriptionsEditor();
-    scheduleSaveState();
-}
-
-function markCurrentIofComplete(){
-    if(rejectProtectedRaceMutation("editar descripciones IOF"))return;
-    ensureIofDescriptions();
-    if(!selectedIofPointId)return;
-    const base=pointBaseStatus(selectedIofPointId);
-    if(!base.ok){
-        toast(selectedIofPointId+" pendiente: falta "+base.missing.join(", "));
-        renderIofStatus();
-        return;
-    }
-    state.iofDescriptions[selectedIofPointId]={...(state.iofDescriptions[selectedIofPointId]||{}),complete:true};
-    renderIofDescriptionsEditor();
-    scheduleSaveState();
-    toast(selectedIofPointId+" marcada como completa");
-}
-
-function markCurrentIofPending(){
-    if(rejectProtectedRaceMutation("editar descripciones IOF"))return;
-    ensureIofDescriptions();
-    if(!selectedIofPointId)return;
-    state.iofDescriptions[selectedIofPointId]={...(state.iofDescriptions[selectedIofPointId]||{}),complete:false};
-    renderIofDescriptionsEditor();
-    scheduleSaveState();
-    toast(selectedIofPointId+" marcada como pendiente");
-}
-
-function iofPreviewCells(id){
-    ensureIofDescriptions();
-    return fieldIofCells(id,state.iofDescriptions[id]||{});
-}
 function fieldIofCells(id,d){
     const code=id==="START"?"▶":id==="FINISH"?"◎":escapeHtml(id);
     const cSymbol=iofSymbol("c",d.c);
@@ -9223,7 +8940,7 @@ function fieldIofCells(id,d){
 }
 
 function updateIofDescription(id,field,value){
-    if(rejectProtectedRaceMutation("editar descripciones IOF")){renderIofDescriptionsEditor();return;}
+    if(rejectProtectedRaceMutation("editar descripciones IOF"))return;
     ensureIofDescriptions();
     const desc=state.iofDescriptions[id];
     if(field==="f"){
@@ -9237,117 +8954,12 @@ function updateIofDescription(id,field,value){
     // E usa la biblioteca de D cuando F es cruce/unión o cuando G es "Entre".
     // Al cambiar F o G se elimina cualquier valor de E que ya no sea compatible.
     if(field==="f" || field==="g"){
-        const allowedLibrary=iofEUsesDOptions(desc)?IOF_OPTIONS.d:IOF_OPTIONS.e;
-        const allowedE=(allowedLibrary||[]).some(x=>x[0]===desc.e);
+        const allowedE=iofOptionIndex.get(iofEUsesDOptions(desc)?"d":"e").has(desc.e);
         if(desc.e&&!allowedE)desc.e="";
     }
 
     if(field!=="complete") desc.complete=false;
-    if(field==="f" || field==="g"){
-        renderIofDescriptionsEditor();
-    }else{
-        const preview=document.getElementById("iofPreview_"+id);
-        if(preview)preview.innerHTML=iofPreviewCells(id);
-        renderIofStatus();
-    }
     scheduleSaveState();
-}
-
-function pickRandom(arr){
-    const values=(arr||[]).map(x=>x[0]).filter(Boolean);
-    return values[Math.floor(Math.random()*values.length)]||"";
-}
-
-
-
-function autofillRandomIofDescriptions(){
-    if(rejectProtectedRaceMutation("rellenar descripciones IOF"))return;
-    ensureIofDescriptions();
-    Object.keys(state.points||{}).forEach(id=>{
-        const p=state.points[id]||{};
-        if(id==="START"){
-            state.iofDescriptions[id]={c:"",d:"",e:"",f:"",g:"",h:"",combo:"",text:p.desc||"SALIDA",complete:true};
-            return;
-        }
-        if(id==="FINISH"){
-            state.iofDescriptions[id]={c:"",d:"",e:"",f:"",g:"",h:"",combo:"",text:p.desc||"LLEGADA",complete:true};
-            return;
-        }
-        state.iofDescriptions[id]={
-            c:Math.random()<0.15?pickRandom(IOF_OPTIONS.c):"",
-            d:pickRandom(IOF_OPTIONS.d),
-            e:Math.random()<0.45?pickRandom(IOF_OPTIONS.e):"",
-            f:Math.random()<0.20?pickRandom(IOF_OPTIONS.f):"",
-            g:pickRandom(IOF_OPTIONS.g),
-            h:Math.random()<0.12?pickRandom(IOF_OPTIONS.h):"",
-            combo:"",
-            text:p.desc||"",
-            complete:true
-        };
-    });
-    renderIofDescriptionsEditor();
-    renderMapMarkers();
-    saveState();
-    toast("Descripciones IOF de prueba completadas");
-}
-
-function autofillOfficialIofDescriptions(){
-    if(rejectProtectedRaceMutation("rellenar descripciones IOF"))return;
-    ensureIofDescriptions();
-    const terrain=["terraza","espolon_saliente","vaguada_entrante","talud","colina","cota_monticulo","collado","depresion","foso_hoyo"];
-    const rock=["cortado_rocoso","pilar_rocoso","cueva_gruta","roca","campo_piedras","grupo_piedras","pedregal","afloramiento_rocoso"];
-    const water=["lago","charca","hoyo_agua","rio_curso_agua","cauce_agua_arroyo","pantano_estrecho","pantano","fuente_pozo","manantial"];
-    const veg=["campo_abierto","campo_semiabierto","esquina_bosque","claro","matorral_vegetacion_espesa","seto_matorral_lineal","linde_vegetacion","bosquecillo","arbol_peculiar","raiz_tocon"];
-    const built=["carretera","camino_pista","cortafuegos","puente","linea_electrica","poste_electrico","muro_tapia","cerca_valla","punto_paso","edificio_pilar","ruina","escaleras"];
-    const pools=[terrain,rock,water,veg,built];
-    const rand=a=>a[Math.floor(Math.random()*a.length)];
-    const values=field=>(IOF_OPTIONS[field]||[]).map(x=>x[0]).filter(Boolean);
-    const randOption=field=>rand(values(field));
-    Object.keys(state.points||{}).forEach(id=>{
-        const p=state.points[id]||{};
-        if(id==="START"){
-            state.iofDescriptions[id]={...(state.iofDescriptions[id]||{}),text:(state.iofDescriptions[id]?.text||p.desc||"SALIDA"),complete:true};
-            return;
-        }
-        if(id==="FINISH"){
-            state.iofDescriptions[id]={...(state.iofDescriptions[id]||{}),text:(state.iofDescriptions[id]?.text||p.desc||"LLEGADA"),complete:true};
-            return;
-        }
-        state.iofDescriptions[id]={c:Math.random()<0.12?randOption("c"):"",d:rand(rand(pools)),e:Math.random()<0.40?randOption("e"):"",f:Math.random()<0.15?randOption("f"):"",g:randOption("g"),h:"",combo:"",text:"",complete:true};
-    });
-    renderIofDescriptionsEditor();
-    if(typeof validateIofDescriptions==="function") validateIofDescriptions();
-    scheduleSaveState();
-    toast("Descripciones oficiales generadas");
-}
-
-function applyIofTemplateToEmpty(){
-    if(rejectProtectedRaceMutation("aplicar una plantilla IOF"))return;
-    ensureIofDescriptions();
-    const template=document.getElementById("iofQuickTemplate")?.value;
-    if(!template)return toast("Elige una plantilla");
-
-    const presets={
-        terreno:{d:"vaguada_entrante",g:"al_pie",text:""},
-        rocas:{d:"roca",g:"al_pie_norte",text:""},
-        agua:{d:"rio_curso_agua",g:"borde_este",text:""},
-        vegetacion:{d:"linde_vegetacion",g:"en_curva",text:""},
-        construido:{d:"cerca_valla",g:"esquina_este_fuera",text:""},
-        especial:{d:"elemento_especial_x",g:"entre_dos_objetos",text:""}
-    };
-    const preset=presets[template]||{};
-
-    Object.keys(state.points||{}).forEach(id=>{
-        if(id==="START"||id==="FINISH")return;
-        const d=state.iofDescriptions[id]||{};
-        if(!d.d&&!d.g&&!d.text){
-            state.iofDescriptions[id]={...d,...preset};
-        }
-    });
-    renderIofDescriptionsEditor();
-    validateIofDescriptions();
-    scheduleSaveState();
-    toast("Plantilla oficial aplicada a balizas vacías");
 }
 
 function renderIofCellSymbol(symbol){
@@ -9356,7 +8968,7 @@ function renderIofCellSymbol(symbol){
     return escapeHtml(s);
 }
 
-function getIofDescription(id){ensureIofDescriptions();const d=state.iofDescriptions[id]||{},p=state.points[id]||{};const fValue=effectiveIofFValue(d);return {c:d.c||"",d:d.d||"",e:d.e||"",f:fValue,g:d.g||"",h:d.h||"",combo:d.combo||"",text:d.text||p.desc||"",cSymbol:iofSymbol("c",d.c),dSymbol:iofSymbol("d",d.d),eSymbol:iofESymbol(d),fSymbol:iofSymbol("f",fValue)||iofSymbol("combo",d.combo),gSymbol:iofSymbol("g",d.g),gText:iofText("g",d.g)||"",hSymbol:iofSymbol("h",d.h),dText:iofText("d",d.d)||p.desc||"",eText:iofEText(d),fText:iofText("f",fValue)||iofText("combo",d.combo),hText:iofText("h",d.h)}}
+function getIofDescription(id){const d=checkedIofRow(state.iofDescriptions?.[id]),p=state.points[id]||{};const fValue=effectiveIofFValue(d);return {c:d.c||"",d:d.d||"",e:d.e||"",f:fValue,g:d.g||"",h:d.h||"",combo:d.combo||"",text:d.text||p.desc||"",cSymbol:iofSymbol("c",d.c),dSymbol:iofSymbol("d",d.d),eSymbol:iofESymbol(d),fSymbol:iofSymbol("f",fValue)||iofSymbol("combo",d.combo),gSymbol:iofSymbol("g",d.g),gText:iofText("g",d.g)||"",hSymbol:iofSymbol("h",d.h),dText:iofText("d",d.d)||p.desc||"",eText:iofEText(d),fText:iofText("f",fValue)||iofText("combo",d.combo),hText:iofText("h",d.h)}}
 
 
 function iofSymbolBox(symbol, extraClass=""){
@@ -9368,40 +8980,6 @@ function iofSymbolBox(symbol, extraClass=""){
 function buildIofDescriptionText(id){
     const io=getIofDescription(id);
     return [io.dText,io.eText,io.fText,io.gText,io.hText].filter(Boolean).join(" · ");
-}
-
-function validateIofDescriptions(){
-    const counts=militopoPremiumIofSummary();
-    const missing=counts.pending;
-    if(iofEditorInHiddenShell())return missing.length===0;
-    const status=document.getElementById("iofValidationStatus");
-    if(status){
-        if(missing.length){
-            status.className="status warn";
-            status.innerHTML=`⚠️ Pendientes ${missing.length} baliza(s): <b>${missing.slice(0,12).join(", ")}${missing.length>12?"...":""}</b>`;
-        }else{
-            status.className="status ok";
-            status.innerHTML=`✅ Todas las descripciones están completas.`;
-        }
-    }
-    renderIofStatus(counts);
-    return missing.length===0;
-}
-
-async function clearIofDescriptions(){
-    if(rejectProtectedRaceMutation("borrar descripciones IOF"))return;
-    if(!await globalThis.MILITOPO_CONFIRM("¿Limpiar todas las descripciones IOF?",{title:"LIMPIAR DESCRIPCIONES",confirmText:"LIMPIAR",danger:true}))return;
-    state.iofDescriptions={};
-    Object.keys(state.points||{}).forEach(id=>{
-        const p=state.points[id]||{};
-        state.iofDescriptions[id]={c:"",d:"",e:"",f:"",g:"",h:"",combo:"",text:(id==="START"?(p.desc||"SALIDA"):id==="FINISH"?(p.desc||"LLEGADA"):""),complete:false};
-    });
-    ensureIofDescriptions();
-    selectedIofPointId="START";
-    renderIofDescriptionsEditor();
-    validateIofDescriptions();
-    scheduleSaveState();
-    toast("Descripciones limpiadas: todos los puntos quedan pendientes");
 }
 
 function downloadIofDescriptionsCsv(){
@@ -10179,8 +9757,6 @@ async function applyMilitopoCloudRecoveredEvent(detail){
     if(inputId)inputId.value=eventId;
     const inputName=document.getElementById("eventName");
     if(inputName)inputName.value=state.eventName;
-    const inputIof=document.getElementById("iofEventName");
-    if(inputIof)inputIof.value=state.eventName;
     if(reuseAsNew){
         try{
             const detailStatus={eventId,status:"draft",exists:true,lockedDesign:false,label:"BORRADOR"};
@@ -10198,8 +9774,7 @@ async function applyMilitopoCloudRecoveredEvent(detail){
     try{syncPlanScaleSettingUi()}catch(_){}
     renderPointSelectors();
     renderPointsTable();
-    renderIofDescriptionsEditor();
-    try{validateIofDescriptions()}catch(_){}
+    ensureIofDescriptions();
     updateParticipantSelect();
     updateRouteCountInfo();
     try{renderRoutes()}catch(error){console.warn("C3 · render recorridos",error)}
@@ -10364,7 +9939,7 @@ async function importReusableExerciseFile(file){
         syncPlanScaleSettingUi();
         renderPointSelectors();
         renderPointsTable();
-        renderIofDescriptionsEditor();
+        ensureIofDescriptions();
         updateParticipantSelect();
         updateRouteCountInfo();
         // Aunque la importación abra directamente el paso 5, dejamos preparados
@@ -10396,7 +9971,7 @@ async function importReusableExerciseFile(file){
             syncPlanScaleSettingUi();
             renderPointSelectors();
             renderPointsTable();
-            renderIofDescriptionsEditor();
+            ensureIofDescriptions();
             updateParticipantSelect();
             updateRouteCountInfo();
             goStep(beforeStep,{silent:true,noScroll:true});
@@ -10555,7 +10130,7 @@ async function recoverDurableOrganizerStateAfterBoot(localRestoreInfo,expectedEp
         rebuildPointsFromConfig(true);
         renderPointSelectors();
         renderPointsTable();
-        renderIofDescriptionsEditor();
+        ensureIofDescriptions();
         updateParticipantSelect();
         updateRouteCountInfo();
         goStep(normalizeAppStep(recovered.step||1),{silent:true,noScroll:true});
@@ -10884,8 +10459,6 @@ async function prepareFreshOrganizerEvent(previousEventId, options={}){
     if(eventIdInput)eventIdInput.value=state.eventId;
     const eventNameInput=document.getElementById("eventName");
     if(eventNameInput)eventNameInput.value=state.eventName;
-    const iofEventName=document.getElementById("iofEventName");
-    if(iofEventName)iofEventName.value=state.eventName;
 
     __militopoCloudHeaderArmed=false;
     // Desbloqueo inmediato del ciclo de vida local: este id todavía no existe
@@ -10909,8 +10482,6 @@ async function prepareFreshOrganizerEvent(previousEventId, options={}){
 
     renderPointSelectors();
     renderPointsTable();
-    renderIofDescriptionsEditor();
-    validateIofDescriptions();
     updateParticipantSelect();
     updateRouteCountInfo();
     if(typeof renderRoutes==="function")renderRoutes();
@@ -11728,7 +11299,6 @@ async function scanStep5ResultQrCameraLoop(){
 }
 
 function downloadText(filename,content){const blob=new Blob([content],{type:"text/plain;charset=utf-8"});saveAs(blob,filename)}function csvEscape(v){const s=String(v??"");return /[",\n;]/.test(s)?`"${s.replaceAll('"','""')}"`:s}function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[ch]))}
-const __renderPointsTableBase=renderPointsTable;renderPointsTable=function(){__renderPointsTableBase();renderIofDescriptionsEditor()};
 
 
 
@@ -11988,24 +11558,13 @@ function militopoR2OnPointGeometryChanged(pointId){
    El asistente Premium usa exactamente el mismo estado legacy que los PDF,
    evitando duplicar estructuras o perder compatibilidad con eventos existentes. */
 function militopoPremiumIofModel(id){
-    ensureIofDescriptions();
     id=String(id||"");
     const point=state.points?.[id]||null;
     if(!point)return null;
-    const desc=state.iofDescriptions[id]||{};
+    const desc=checkedIofRow(state.iofDescriptions?.[id]);
     const fValue=effectiveIofFValue(desc);
     const options={};
-    const optionModel=field=>{
-        const source=field==="e"?iofEOptionsForPoint(id):(IOF_OPTIONS[field]||[]);
-        const symbolGroup=field==="e"&&iofEUsesDOptions(desc)?"d":field;
-        return source.map(([value,label])=>({
-            value:String(value||""),
-            manual:field==="f" && !!readIofDimension(value),
-            label:iofOptionLabel(symbolGroup,value),
-            text:iofOptionTextOnly(symbolGroup,value),
-            get symbol(){return iofSymbol(symbolGroup,value)}
-        }));
-    };
+    const optionModel=field=>iofChoices(field==="e"&&iofEUsesDOptions(desc)?"d":field);
     const base=pointBaseStatus(id);
     return {
         id,
@@ -12021,7 +11580,7 @@ function militopoPremiumIofModel(id){
             f:String(readIofDimension(fValue)?.kind||fValue||""),g:String(desc.g||""),h:String(desc.h||""),
             combo:String(desc.combo||""),text:String(desc.text||point.desc||"")
         },
-        previewHtml:iofPreviewCells(id),
+        previewHtml:fieldIofCells(id,desc),
         readableText:buildIofDescriptionText(id),
         options:{
             get c(){return options.c??=optionModel("c")},
@@ -12056,7 +11615,6 @@ function militopoPremiumSetIofComplete(id,complete=true){
     const base=pointBaseStatus(id);
     if(complete&&!base.ok)return {ok:false,error:`${id} pendiente: falta ${(base.missing||[]).join(", ")}`};
     state.iofDescriptions[id]={...(state.iofDescriptions[id]||{}),complete:complete===true};
-    try{renderIofDescriptionsEditor()}catch(_){ }
     saveState();
     try{publishMilitopoCloudStructure(complete?"premium-iof-complete":"premium-iof-pending")}catch(_){ }
     try{window.dispatchEvent(new CustomEvent("militopo:premium-iof-updated",{detail:{pointId:id,complete:complete===true}}))}catch(_){ }
@@ -12158,7 +11716,6 @@ window.MILITOPO_R2_BRIDGE={
             try{renderPointSelectors()}catch(_){ }
             try{renderPointsTable()}catch(_){ }
             try{renderMapMarkers()}catch(_){ }
-            try{renderIofDescriptionsEditor()}catch(_){ }
             saveState();try{publishMilitopoCloudStructure("premium-atak-import")}catch(_){ }
             try{window.dispatchEvent(new CustomEvent("militopo:premium-controls-updated",{detail:{reason:"atak",count:matches.length}}))}catch(_){ }
             return {ok:true,imported:matches.length};
@@ -12191,7 +11748,7 @@ window.MILITOPO_R2_BRIDGE={
         if(!state.points?.[selectedPointId])selectedPointId="START";
         try{renderPointSelectors()}catch(_){ }
         try{renderPointsTable()}catch(_){ }
-        try{renderIofDescriptionsEditor()}catch(_){ }
+        try{ensureIofDescriptions()}catch(_){ }
         try{renderMapMarkers()}catch(_){ }
         saveState();
         try{publishMilitopoCloudStructure("premium-control-count")}catch(_){ }
@@ -12710,7 +12267,7 @@ function hideOrientationGeoTiffOverlay(){if(map&&orientationGeoTiffRuntime.overl
 function setOrientationGeoTiffOpacity(value){state.customGeoTiffOpacity=Math.max(0,Math.min(1,Number(value)/100));if(orientationGeoTiffRuntime.overlay)orientationGeoTiffRuntime.overlay.setOpacity(state.customGeoTiffOpacity);const label=document.getElementById("orientationGeoTiffOpacityValue");if(label)label.textContent=Math.round(state.customGeoTiffOpacity*100)+" %";saveState()}
 function fitOrientationGeoTiff(){if(map&&orientationGeoTiffRuntime.bounds){map.fitBounds(orientationGeoTiffRuntime.bounds,{padding:[18,18]});setTimeout(()=>map.invalidateSize(),80)}}
 async function removeOrientationGeoTiff(){if(!orientationGeoTiffRuntime.ready)return;if(!await globalThis.MILITOPO_CONFIRM(`¿Eliminar "${orientationGeoTiffRuntime.name}" de la biblioteca local de este dispositivo?`,{title:"ELIMINAR PLANO",confirmText:"ELIMINAR",danger:true}))return;const removedId=orientationGeoTiffRuntime.id;hideOrientationGeoTiffOverlay();await deleteOrientationGeoTiffRecord(removedId);if(orientationGeoTiffRuntime.url)URL.revokeObjectURL(orientationGeoTiffRuntime.url);Object.assign(orientationGeoTiffRuntime,{ready:false,url:null,dataUrl:null,bounds:null,imageWidth:0,imageHeight:0,overlay:null,name:"",epsg:null,id:null,format:null,builtin:false});state.customGeoTiffMeta=null;const records=await listOrientationMapRecords();if(records.length){await saveOrientationGeoTiffRecord(records[0]);applyOrientationGeoTiffRecord(records[0])}else{if(state.selectedMapLayer==="custom")switchLayer("mapant");await refreshOrientationMapLibrary();updateOrientationGeoTiffUi();setOrientationGeoTiffStatus("No hay ningún plano propio cargado.","warn");notifyOrientationCustomMapChanged()}saveState()}
-async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(state.customGeoTiffMeta?.id?.startsWith("shared-")&&orientationGeoTiffRuntime.id!==state.customGeoTiffMeta.id)throw Error("Vuelve a abrir la carrera para cargar el plano correcto.");if(!orientationGeoTiffRuntime.ready)throw new Error("No hay plano propio cargado");let src=orientationGeoTiffRuntime.dataUrl||orientationGeoTiffRuntime.url;if(!src){const record=await orientationDbGet(orientationGeoTiffRuntime.id);src=record&&record.dataUrl;if(!src)throw new Error("No se pudo leer la imagen guardada")}const b=orientationGeoTiffRuntime.bounds,sw=b[0],ne=b[1],west=sw[1],south=sw[0],east=ne[1],north=ne[0],inter={west:Math.max(west,bounds.west),east:Math.min(east,bounds.east),south:Math.max(south,bounds.south),north:Math.min(north,bounds.north)};if(inter.west>=inter.east||inter.south>=inter.north)throw new Error("El marco PDF queda fuera del plano importado");const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("No se pudo abrir el plano para el PDF"));i.src=src});const sx=(inter.west-west)/(east-west)*img.naturalWidth,sy=(north-inter.north)/(north-south)*img.naturalHeight,swp=(inter.east-inter.west)/(east-west)*img.naturalWidth,shp=(inter.north-inter.south)/(north-south)*img.naturalHeight,c=document.createElement("canvas");c.width=width;c.height=height;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);const dx=(inter.west-bounds.west)/(bounds.east-bounds.west)*width,dy=(bounds.north-inter.north)/(bounds.north-bounds.south)*height,dw=(inter.east-inter.west)/(bounds.east-bounds.west)*width,dh=(inter.north-inter.south)/(bounds.north-bounds.south)*height;ctx.drawImage(img,sx,sy,swp,shp,dx,dy,dw,dh);return c.toDataURL("image/png")}
+async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(state.customGeoTiffMeta?.id?.startsWith("shared-")&&orientationGeoTiffRuntime.id!==state.customGeoTiffMeta.id)throw Error("Vuelve a abrir la carrera para cargar el plano correcto.");if(!orientationGeoTiffRuntime.ready)throw new Error("No hay plano propio cargado");let src=orientationGeoTiffRuntime.dataUrl||orientationGeoTiffRuntime.url;if(!src){const record=await orientationDbGet(orientationGeoTiffRuntime.id);src=record&&record.dataUrl;if(!src)throw new Error("No se pudo leer la imagen guardada")}const b=orientationGeoTiffRuntime.bounds,sw=b[0],ne=b[1],west=sw[1],south=sw[0],east=ne[1],north=ne[0],inter={west:Math.max(west,bounds.west),east:Math.min(east,bounds.east),south:Math.max(south,bounds.south),north:Math.min(north,bounds.north)};if(inter.west>=inter.east||inter.south>=inter.north)throw new Error("El marco PDF queda fuera del plano importado");const img=await new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error("No se pudo abrir el plano para el PDF"));i.src=src});const sx=(inter.west-west)/(east-west)*img.naturalWidth,sy=(north-inter.north)/(north-south)*img.naturalHeight,swp=(inter.east-inter.west)/(east-west)*img.naturalWidth,shp=(inter.north-inter.south)/(north-south)*img.naturalHeight,c=document.createElement("canvas");c.width=width;c.height=height;const ctx=c.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,width,height);const dx=(inter.west-bounds.west)/(bounds.east-bounds.west)*width,dy=(bounds.north-inter.north)/(bounds.north-bounds.south)*height,dw=(inter.east-inter.west)/(bounds.east-bounds.west)*width,dh=(inter.north-inter.south)/(bounds.north-bounds.south)*height;try{ctx.drawImage(img,sx,sy,swp,shp,dx,dy,dw,dh);return c.toDataURL("image/png")}finally{c.width=c.height=1}}
 /* ===== FIN BIBLIOTECA DE PLANOS GEOTIFF / KMZ V2 ===== */
 
 /* =========================================================
@@ -13536,7 +13093,7 @@ async function orientationGeoTiffDataUrlForBounds(bounds,width,height){if(state.
     try{saveState();const payload=archivePayload();const safe=(state.eventName||state.eventId||'carrera').replace(/[^a-z0-9_-]+/gi,'_');if(typeof JSZip!=='undefined'){const zip=new JSZip();zip.file('carrera.json',JSON.stringify(payload));zip.file('LEER_PRIMERO.txt','Archivo completo de carrera MILITOPO. Ábrelo desde PASO 7 > ARCHIVO.');const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:6}});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`MILITOPO_CARRERA_${safe}.militopo`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}else downloadText(`MILITOPO_CARRERA_${safe}.militopo`,JSON.stringify(payload));const st=document.getElementById('raceArchiveStatus');if(st){st.className='status ok';st.textContent='Carrera completa guardada correctamente.'}toast('Archivo completo de carrera guardado')}catch(e){console.error(e);toast('No se pudo guardar la carrera: '+(e.message||e))}
   };
   window.importMilitopoRaceArchive=async function(file){
-    if(!file)return;const st=document.getElementById('raceArchiveStatus');try{if(st){st.className='status warn';st.textContent='Abriendo archivo de carrera...'}let text='';const buf=await file.arrayBuffer();const bytes=new Uint8Array(buf);if(bytes[0]===0x50&&bytes[1]===0x4b&&typeof JSZip!=='undefined'){const zip=await JSZip.loadAsync(buf);const entry=zip.file('carrera.json')||Object.values(zip.files).find(x=>x.name.endsWith('.json'));if(!entry)throw new Error('El archivo no contiene carrera.json');text=await entry.async('string')}else text=new TextDecoder().decode(bytes);const payload=JSON.parse(text);if(payload.format!=='MILITOPO_RACE_ARCHIVE'||!payload.state)throw new Error('No es un archivo de carrera MILITOPO válido');if(!await globalThis.MILITOPO_CONFIRM(`Se reemplazará el ejercicio abierto por "${payload.eventName||payload.eventId||'Carrera guardada'}". ¿Continuar?`,{title:"ABRIR ARCHIVO DE CARRERA",confirmText:"ABRIR"}))return;Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,payload.state);ensureRaceAnalysisState();syncConfigToUi();rebuildPointsFromConfig(true);renderPointSelectors();renderPointsTable();renderIofDescriptionsEditor();updateParticipantSelect();updateRouteCountInfo();renderMapMarkers();saveState();buildRaceSegmentsEditor(false);renderResultsControl();renderRaceAnalysis();goStep(7,{silent:true});if(st){st.className='status ok';st.textContent=`Carrera cargada: ${payload.eventName||payload.eventId}`};toast('Carrera completa restaurada')}catch(e){console.error(e);if(st){st.className='status err';st.textContent='No se pudo abrir: '+(e.message||e)}toast('Archivo de carrera no válido')}finally{const input=document.getElementById('militopoRaceArchiveInput');if(input)input.value=''}
+    if(!file)return;const st=document.getElementById('raceArchiveStatus');try{if(st){st.className='status warn';st.textContent='Abriendo archivo de carrera...'}let text='';const buf=await file.arrayBuffer();const bytes=new Uint8Array(buf);if(bytes[0]===0x50&&bytes[1]===0x4b&&typeof JSZip!=='undefined'){const zip=await JSZip.loadAsync(buf);const entry=zip.file('carrera.json')||Object.values(zip.files).find(x=>x.name.endsWith('.json'));if(!entry)throw new Error('El archivo no contiene carrera.json');text=await entry.async('string')}else text=new TextDecoder().decode(bytes);const payload=JSON.parse(text);if(payload.format!=='MILITOPO_RACE_ARCHIVE'||!payload.state)throw new Error('No es un archivo de carrera MILITOPO válido');if(!await globalThis.MILITOPO_CONFIRM(`Se reemplazará el ejercicio abierto por "${payload.eventName||payload.eventId||'Carrera guardada'}". ¿Continuar?`,{title:"ABRIR ARCHIVO DE CARRERA",confirmText:"ABRIR"}))return;Object.keys(state).forEach(k=>delete state[k]);Object.assign(state,payload.state);ensureRaceAnalysisState();syncConfigToUi();rebuildPointsFromConfig(true);renderPointSelectors();renderPointsTable();ensureIofDescriptions();updateParticipantSelect();updateRouteCountInfo();renderMapMarkers();saveState();buildRaceSegmentsEditor(false);renderResultsControl();renderRaceAnalysis();goStep(7,{silent:true});if(st){st.className='status ok';st.textContent=`Carrera cargada: ${payload.eventName||payload.eventId}`};toast('Carrera completa restaurada')}catch(e){console.error(e);if(st){st.className='status err';st.textContent='No se pudo abrir: '+(e.message||e)}toast('Archivo de carrera no válido')}finally{const input=document.getElementById('militopoRaceArchiveInput');if(input)input.value=''}
   };
 
   const oldGoStep=goStep;
