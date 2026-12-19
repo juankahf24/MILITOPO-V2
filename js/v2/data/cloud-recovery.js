@@ -971,16 +971,24 @@ function assertRecoveryContext(context) {
 async function verifyRecoverySource(tx, firestore, proof, forCopy = false) {
   assertRecoveryContext(proof.context);
   const ref = doc(firestore, "events", proof.eventId);
-  const header = await tx.get(ref);
+  const paths = [...proof.documents.keys()];
+  const reads=()=>Promise.all([
+    tx.get(ref),
+    proof.punchKey!==undefined?tx.get(doc(ref,"private","classicPunches")):null,
+    Promise.all(paths.map(path => tx.get(doc(firestore,"events",proof.eventId,...path.split("/")))))
+  ]);
+  // La consulta de origen ya validó la cuenta. Las transacciones de copia
+  // conservan la comprobación secuencial antes de leer los documentos.
+  const group=forCopy?null:await reads();
+  const header = group?group[0]:await tx.get(ref);
   if (!header.exists() || recoveryJson(header.data()) !== proof.header) throw new Error("La carrera cambió mientras se preparaba. Vuelve a cargarla antes de continuar.");
   if (!header.data().ownerUid || (!isSuperAdmin() && header.data().ownerUid !== state.auth.uid)) throw new Error("La carrera pertenece a otra cuenta.");
   if (forCopy && String(header.data().status).toLowerCase() === "live") throw new Error("No se puede copiar una carrera EN DIRECTO.");
   if(proof.punchKey!==undefined){
-    const snap=await tx.get(doc(ref,"private","classicPunches"));
+    const snap=group?group[1]:await tx.get(doc(ref,"private","classicPunches"));
     if(recoveryJson(snap.data()??null)!==proof.punchKey)throw new Error("Las pinzas cambiaron. Vuelve a cargar la carrera.");
   }
-  const paths = [...proof.documents.keys()];
-  const snapshots = await Promise.all(paths.map(path => tx.get(doc(firestore, "events", proof.eventId, ...path.split("/")))));
+  const snapshots = group?group[2]:await Promise.all(paths.map(path => tx.get(doc(firestore, "events", proof.eventId, ...path.split("/")))));
   snapshots.forEach((snap, i) => {
     if (!snap.exists() || recoveryJson(snap.data()) !== proof.documents.get(paths[i])) throw new Error("Las balizas o recorridos cambiaron mientras se preparaba la carrera. Vuelve a cargarla.");
   });
@@ -1002,9 +1010,10 @@ async function fetchCloudEvent(eventId) {
   if (!header.ownerUid || (!isSuperAdmin() && header.ownerUid !== state.auth.uid)) {
     throw new Error("Este evento no pertenece a la cuenta actual.");
   }
-  const [checkpointSnap, courseSnap] = await Promise.all([
+  const [checkpointSnap, courseSnap, secret] = await Promise.all([
     getDocsFromServer(collection(firestore, "events", eventId, "checkpoints")),
-    getDocsFromServer(collection(firestore, "events", eventId, "courses"))
+    getDocsFromServer(collection(firestore, "events", eventId, "courses")),
+    header.punchMethod==="classic"?getDocFromServer(doc(eventRef,"private","classicPunches")):null
   ]);
   assertRecoveryContext(context);
   const checkpoints = [];
@@ -1021,8 +1030,7 @@ async function fetchCloudEvent(eventId) {
   }
   const proof = {context, eventId, header: recoveryJson(eventSnap.data()), documents: new Map()};
   if(header.punchMethod==="classic"){
-    const secret=await getDocFromServer(doc(eventRef,"private","classicPunches"));
-    assertRecoveryContext(context);
+
     const entries=secret.exists()?secret.data().assignments:eventSnap.data().classicPunchAssignments;
     if(secret.exists()&&!Array.isArray(entries))throw new Error("Revisa la plantilla privada antes de editar.");
     header.classicPunchAssignments=Array.isArray(entries)?entries:[];
@@ -1184,6 +1192,16 @@ async function createIndependentRaceCopy(packet) {
   return {eventId:id,eventName:name,designMeta};
 }
 
+// Solo se limita la espera de lecturas. Una respuesta tardía no confirma,
+// aplica ni crea una carrera. No interrumpir escrituras ni la copia local.
+async function waitForRaceRead(read,ms){
+  let timer;
+  try{
+    return await Promise.race([read,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(Object.assign(Error("La conexión está tardando demasiado. Conservas tu carrera anterior. Comprueba la cobertura y vuelve a intentarlo."),{raceReadTimeout:true})),ms);
+    })]);
+  }finally{clearTimeout(timer)}
+}
 async function recoverEvent(eventId, options = {}, selected = null) {
   if (state.busy || state.confirming) return false;
   const row = selected || state.events.find(item => item.eventId === eventId);
@@ -1208,6 +1226,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
 ¿Continuar?`;
   const context = recoveryContext();
   const previousEventId = String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId || "");
+  options.progress?.("confirm");
   state.confirming = true;
   let ok;
   try {
@@ -1223,7 +1242,9 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
   paintStatus(`☁️ Descargando ${row.eventId}…`, "warn");
   try {
     assertRecoveryContext(context);
-    const packet = await fetchCloudEvent(eventId);
+    options.progress?.("design");
+    const packet = selected ? await waitForRaceRead(fetchCloudEvent(eventId),40000) : await fetchCloudEvent(eventId);
+    assertRecoveryContext(context);
     // F2.23: el estado de la lista puede estar desactualizado. Una carrera
     // que acaba de entrar EN DIRECTO no puede reutilizarse aunque su botón
     // estuviera habilitado cuando se abrió el selector.
@@ -1233,6 +1254,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
     if (!packet.checkpoints.some(point => point.checkpointId === "START") || !packet.checkpoints.some(point => point.checkpointId === "FINISH")) {
       throw new Error("La copia de nube no contiene salida y llegada completas.");
     }
+    if(reuse)options.progress?.("copy");
     const copy = reuse ? await createIndependentRaceCopy(packet) : null;
     assertRecoveryContext(context);
     if (String(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId || "") !== previousEventId) throw new Error("La carrera abierta cambió. No se sustituirá su diseño.");
@@ -1248,6 +1270,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
       const timer=setTimeout(cleanup,60000);
       globalThis.addEventListener("militopo:v2-cloud-event-applied",applied);
     }
+    options.progress?.("apply");
     const requestId = `c3_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     globalThis.dispatchEvent(new CustomEvent("militopo:v2-cloud-event-loaded", {
       detail: {
@@ -1265,6 +1288,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
     state.openResultsAfterRecover = "";
     console.error("[MILITOPO C3] recover", error);
     if(selected && options?.reportFailure===true){
+      if(error?.raceReadTimeout)throw error;
       if(reuse){
         if(/EN DIRECTO/i.test(error?.message||""))throw Error("La carrera está en directo. No se puede reutilizar ahora.");
         if(/origen ha cambiado|destino cambió|destino ya contiene/i.test(error?.message||""))
@@ -1334,9 +1358,11 @@ globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
     const id = String(eventId || "");
     if (!id || id.includes("/") || state.busy || state.confirming) return false;
     const context = recoveryContext();
-    const {firestore} = await services();
-    assertRecoveryContext(context);
-    const snap = await getDocFromServer(doc(firestore, "events", id));
+    const snap = await waitForRaceRead((async()=>{
+      const {firestore}=await services();
+      assertRecoveryContext(context);
+      return getDocFromServer(doc(firestore,"events",id));
+    })(),16000);
     assertRecoveryContext(context);
     const data = snap.exists() ? snap.data() : null;
     if (!data?.ownerUid || (!isSuperAdmin() && data.ownerUid !== state.auth.uid) ||
