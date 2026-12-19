@@ -23,14 +23,9 @@
 @media print{.sheet{background:#f8efd8!important}.map-wrap{box-shadow:none!important}.iof{box-shadow:none!important}}
 `;
 
-    const iofSheetCss=`
-/* MILITOPO IOF GENERAL PROFESIONAL V1 */
-@page{size:A4 portrait;margin:7mm}body{background:#ddd!important;color:#111!important}.page{background:#fff!important;max-width:none!important;min-height:calc(297mm - 14mm);box-shadow:0 8px 30px rgba(0,0,0,.18);border:1px solid #cfcfcf;padding:12mm!important}.title{font-size:25px!important;color:#18230f!important;letter-spacing:1.2px!important;border-bottom:4px solid #d8a94f!important;padding-bottom:5px!important}.meta{background:#f8efd8!important;border:1px solid #c7a25b!important;border-radius:8px!important;padding:8px 10px!important;font-size:12px!important;color:#21170b!important}table{font-size:10.5px!important;border:2px solid #000!important}th{background:#18230f!important;color:#fff2d2!important;border:1px solid #000!important;font-size:9px!important}td{border:1px solid #222!important;color:#000!important;background:#fff!important;padding:4px!important}.symbol{font-size:15px!important}.toolbar button{background:#18230f!important;color:#fff2d2!important}tbody tr:nth-child(even) td{background:#f7f7f7!important}@media print{body{background:white!important}.page{box-shadow:none!important;border:0!important;padding:0!important}.title{font-size:22px!important}.meta{font-size:10.5px!important}table{font-size:9px!important}th{font-size:8px!important}.toolbar{display:none!important}}
-`;
-
     function injectBeforeStyleClose(html,css){
         if(typeof html!=="string")return html;
-        const marker=css.includes("IOF GENERAL")?"MILITOPO IOF GENERAL PROFESIONAL V1":"MILITOPO PDF PROFESIONAL V1";
+        const marker="MILITOPO PDF PROFESIONAL V1";
         if(html.includes(marker))return html;
         if(html.includes("</style></head>"))return html.replace("</style></head>",css+"</style></head>");
         if(html.includes("</style>"))return html.replace("</style>",css+"</style>");
@@ -48,15 +43,6 @@
         };
     }
 
-    if(typeof iofDescriptionsSheetHtml==="function"){
-        const __iofDescriptionsSheetHtmlBase=iofDescriptionsSheetHtml;
-        iofDescriptionsSheetHtml=function(){
-            let html=__iofDescriptionsSheetHtmlBase();
-            html=injectBeforeStyleClose(html,iofSheetCss);
-            html=html.replace('Descripciones de control ·','DESCRIPCIONES IOF ·');
-            return html;
-        };
-    }
 })();
 
 
