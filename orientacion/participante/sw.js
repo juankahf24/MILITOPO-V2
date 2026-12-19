@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.57";
+const BUILD_ID="2.1.58";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -40,7 +40,7 @@ const APP_SHELL=[
   "../../js/v2/bootstrap.js?v=v2-f3a-runner-sessionfix-20260923",
   "../../js/v2/auth/roles.js",
 
-  "../../js/v2/ui/pwa-update.js?v=2.1.52",
+  "../../js/v2/ui/pwa-update.js?v=2.1.58",
   "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.24","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.1.28",
   "./runner-mode-switch.css?v=2.0.42",
@@ -109,39 +109,147 @@ function usableVersionedAsset(response,url){
 // la PWA cerrada: runner-resilience-v2 guarda un lock en Cache Storage.
 // Descargas limitadas con reintento para no saturar conexiones móviles.
 // Una instalación incompleta nunca sustituye a la caché activa.
-async function installShell(cache,paths){
-  const pending=[...new Set(paths)];
-  async function download(){
-    while(pending.length){
-      const path=pending.shift();
-      for(let attempt=0;;attempt++){
-        try{
-          const url=new URL(path,self.registration.scope);
-          const response=await fetch(url.href,{cache:"no-store"});
-          if(!response.ok||response.status===206)throw Error(path);
-          if(path==="./"||path==="./index.html"||path==="./runner.html"){
-            if(!(await response.clone().text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+path);
-          }
-          if(/\.(js|css)$/.test(url.pathname)&&/text\/html/i.test(response.headers.get("content-type")||""))throw Error(path);
-          if(/\.(js|css)$/.test(url.pathname)&&
-             !(await response.clone().text()).trim())throw Error("Archivo vacío "+path);
-          await cache.put(url.href,response);
-          break;
-        }catch(error){
-          if(attempt>=2)throw error;
-          await new Promise(resolve=>setTimeout(resolve,500*(attempt+1)));
-        }
-      }
+// Cada ámbito trabaja solo con los recursos de su versión. Las rutas de esta
+// lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
+const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
+const pinned=new Map(Object.entries({
+  "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
+  "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
+  "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
+  "./runner-home-v4.js?v=2.1.53": "xQbjcf2ra6gM3CGYjlzCUwHlaGBNbKHB19F27GyKrqo=",
+  "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
+  "./": "wG3RVbz6ZDAoNwUz6+/vws2HUkmO5fcZexq/RPOKonY=",
+  "./index.html": "wG3RVbz6ZDAoNwUz6+/vws2HUkmO5fcZexq/RPOKonY=",
+  "./runner.html": "68gqtfiQ0ODYkRT1s9STkSarNsD5DU+5L5pqzDIMmhA=",
+  "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk="
+}).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
+const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
+const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
+const receiptUrl=new URL("./__shell_checks__/"+BUILD_ID,self.registration.scope).href;
+let receiptTask;
+async function receipt(cache){
+  if(!cache)return {};
+  if(!receiptTask)receiptTask=cache.match(receiptUrl).then(r=>r?r.json():{}).catch(()=>({}));
+  return receiptTask;
+}
+async function fingerprint(response,url,expected){
+  if(!response?.ok||response.status===206)throw Error("Respuesta incompleta");
+  const path=new URL(url).pathname,type=response.headers.get("content-type")||"";
+  const code=/\.(?:js|css)$/.test(path);
+  const text=await response.clone().text();
+  if(!text.trim()||(code&&(/text\/html/i.test(type)||/^\s*<(?:!doctype|html)/i.test(text))))throw Error("Recurso no válido");
+  if((path.endsWith("/")||/\/(?:index|centro|runner)\.html$/.test(path))&&!text.includes('data-release="'+BUILD_ID+'"'))
+    throw Error("Entrada de otra versión");
+  const bytes=new TextEncoder().encode(text.replace(/\r\n?/g,"\n"));
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  const actual=btoa(String.fromCharCode(...new Uint8Array(hash)));
+  if(expected&&expected!==actual)throw Error("Archivo de otra versión");
+  return actual;
+}
+async function shellDownload(url){
+  const control=new AbortController(),timer=setTimeout(()=>control.abort(),16000);
+  try{
+    const response=await fetch(url,{cache:"no-store",signal:control.signal});
+    if(!response.ok||response.status===206||response.redirected)throw Error("Descarga incompleta");
+    return response;
+  }finally{clearTimeout(timer)}
+}
+async function inGroups(items,job){
+  const queue=items.slice();
+  let failed;
+  async function next(){
+    while(queue.length&&!failed){
+      try{await job(queue.shift())}catch(e){failed=e}
     }
   }
-  await Promise.all(Array.from({length:6},download));
+  await Promise.all(Array.from({length:6},next));
+  if(failed)throw failed;
+}
+async function installShell(cache){
+  const hashes={};
+  await inGroups(shellUrls,async url=>{
+    for(let i=0;;i++){
+      try{
+        const res=await shellDownload(url);
+        if(codeUrls.includes(url))hashes[url]=await fingerprint(res,url,pinned.get(url));
+        else if((await res.clone().blob()).size===0)throw Error("Recurso vacío");
+        await cache.put(url,res);
+        return;
+      }catch(err){
+        if(i===2)throw err;
+        await new Promise(ok=>setTimeout(ok,500*(i+1)));
+      }
+    }
+  });
+  await cache.put(receiptUrl,new Response(JSON.stringify(hashes),{headers:{"Content-Type":"application/json"}}));
+  receiptTask=Promise.resolve(hashes);
+}
+function localCode(url){
+  const canonical=canonicalCode.get(url.pathname);
+  return canonical&&(codeUrls.includes(url.href)?url.href:canonical);
+}
+async function verifiedCode(cache,url,stats){
+  const expected=pinned.get(url)||(await receipt(cache))[url];
+  async function read(key){
+    if(!cache)return null;
+    try{
+      const hit=await cache.match(key);
+      if(hit){await fingerprint(hit,url,expected);return hit}
+    }catch(_){}
+    return null;
+  }
+  const hit=await read(url);
+  if(hit)return hit;
+  // Si faltan los datos de validación, no mezclar con una publicación posterior.
+  if(!expected)throw Error("Falta la referencia de esta versión");
+  let restored;
+  if(pinned.has(url)){
+    for(const [key,hash] of pinned){
+      if(key!==url&&hash===expected&&(restored=await read(key)))break;
+    }
+  }
+  if(!restored){
+    restored=await shellDownload(url);
+    await fingerprint(restored,url,expected);
+  }
+  if(cache){
+    try{await cache.put(url,restored.clone())}catch(e){if(stats)throw e}
+  }
+  if(stats)stats.repaired++;
+  return restored;
+}
+async function serveCode(cache,key,req){
+  try{return await verifiedCode(cache,key)}
+  catch(_){
+    if(req.mode!=="navigate")return new Response("",{status:503,headers:{"Cache-Control":"no-store"}});
+    return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MILITOPO</title><body style="background:#07110b;color:#f5f1e6;font:17px/1.5 system-ui;margin:12vh 8vw"><small style="color:#f3d787">MILITOPO · ORIENTACIÓN</small><h2>No se pudo verificar esta pantalla</h2><p>Comprueba la conexión y vuelve a intentarlo. Conserva la aplicación y sus datos.</p><button style="background:#f3d787;padding:14px 22px;border:none;border-radius:12px;font:inherit" onclick="location.reload()">Reintentar</button></body></html>`,{status:503,headers:{"Content-Type":"text/html;charset=UTF-8","Cache-Control":"no-store"}});
+  }
+}
+let auditTask;
+function auditShell(){
+  if(!auditTask)auditTask=(async()=>{
+    const cache=await caches.open(shellName),stats={repaired:0};
+    await inGroups(codeUrls,url=>verifiedCode(cache,url,stats));
+    return stats;
+  })().finally(()=>{auditTask=null});
+  return auditTask;
+}
+async function handleMaintenance(event,activate){
+  const send=(status,extra={})=>event.ports?.[0]?.postMessage({status,buildId:BUILD_ID,...extra});
+  try{
+    if(!(await canActivateMilitopoUpdate()))return send("race");
+    const stats=await auditShell();
+    if(!(await canActivateMilitopoUpdate()))return send("race");
+    if(activate)await self.skipWaiting();
+    send("ok",stats);
+  }catch(_){send("incomplete")}
 }
 
 self.addEventListener("install",event=>{event.waitUntil((async()=>{
   if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
   const cache=await caches.open(CACHE_NAME);
   // Si falla un archivo local, conserva el SW anterior en vez de instalar una PWA parcial.
-  await installShell(cache,APP_SHELL);
+  await installShell(cache);
   // Pages puede responder 200 con un HTML vacío si la subida fue incompleta.
   // Comprueba las dos entradas del manifiesto antes de activar esta caché.
   for (const path of ["./","./index.html"]) {
@@ -169,7 +277,8 @@ self.addEventListener("install",event=>{event.waitUntil((async()=>{
       // Historial, QR y planos pueden completar su caché al abrir esa función.
     }
   }));
-})());});
+  if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
+  })());});
 self.addEventListener("activate",event=>{event.waitUntil((async()=>{
   const names=await caches.keys();
   /* El runner guarda rescates offline en militopo-v2-participante-page-...
@@ -229,14 +338,13 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.57"?[
-    "El Centro de carreras se abre sin descargar todo el listado.",
-    "Mis carreras carga por bloques para el súper administrador.",
-    "Abrir o reutilizar consulta solo la carrera elegida."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.58"?[
+    "Se comprueban los archivos principales antes de cambiar de versión.",
+    "Pulsa la versión en tu menú para revisar y recuperar archivos.",
+    "Si hay una carrera en curso, la actualización se aplaza."
   ]:[],scope:"participante"});
-  if (event.data?.type === "MILITOPO_ACTIVATE_UPDATE") {
-    event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  }
+  if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
+  if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
 });
 // Lote 1: el almacenamiento es opcional al servir red; nunca cachear errores HTTP.
 function cacheableResponse(response) {
@@ -258,6 +366,8 @@ self.addEventListener("fetch",event=>{
   if(url.origin!==self.location.origin&&!versionedAsset)return;
   event.respondWith((async()=>{
     const cache=await openServingCache(CACHE_NAME);
+    const key=url.origin===self.location.origin&&localCode(url);
+    if(key)return serveCode(cache,key,req);
     if(isParticipantCode(req,url)||versionedAsset){
       const current=await getCurrentBuild(cache,req,url).catch(()=>undefined);
       if(current)return current;
