@@ -9029,55 +9029,6 @@ function buildIofDescriptionText(id){
     return [io.dText,io.eText,io.fText,io.gText,io.hText].filter(Boolean).join(" · ");
 }
 
-function downloadIofDescriptionsCsv(){
-    ensureIofDescriptions();
-    const rows=[["Baliza","C","D_Elemento","E_Aspecto","F_Dimension","G_Situacion","H_Info","Combinacion","Texto"]];
-    Object.keys(state.points||{}).sort((a,b)=>{
-        const order=id=>id==="START"?0:id==="FINISH"?9999:Number(String(id).replace(/\D/g,""))||5000;
-        return order(a)-order(b);
-    }).forEach(id=>{
-        const d=state.iofDescriptions[id]||{};
-        rows.push([id,iofText("c",d.c),iofText("d",d.d),iofEText(d),iofText("f",effectiveIofFValue(d)),iofText("g",d.g),iofText("h",d.h),iofText("combo",d.combo),d.text||""]);
-    });
-    downloadText(`descripciones_IOF_${state.eventId}.csv`,rows.map(r=>r.map(csvEscape).join(";")).join("\n"));
-}
-
-function iofDescriptionsSheetHtml(){
-    ensureIofDescriptions();
-    const ids=Object.keys(state.points||{}).sort((a,b)=>{
-        const order=id=>id==="START"?0:id==="FINISH"?9999:Number(String(id).replace(/\D/g,""))||5000;
-        return order(a)-order(b);
-    });
-    const rows=ids.map((id,i)=>{
-        const p=state.points[id]||{};
-        const io=getIofDescription(id);
-        const symbol=id==="START"?"▶":id==="FINISH"?"◎":(io.dSymbol||"○");
-        return `<tr>
-            <td>${i+1}</td>
-            <td>${escapeHtml(id)}</td>
-            <td class="symbol">${String(io.cSymbol||"").startsWith("<svg")?io.cSymbol:escapeHtml(io.cSymbol||"")}</td>
-            <td class="symbol">${String(symbol||"").startsWith("<svg")?symbol:escapeHtml(symbol||"")}</td>
-            <td>${escapeHtml(io.dText||p.desc||"")}</td>
-            <td>${escapeHtml(io.eText||"")}</td>
-            <td class="symbol">${io.fSymbol ? renderIofCellSymbol(io.fSymbol) : escapeHtml(io.fText||"")}</td>
-            <td>${escapeHtml(io.gText||"")}</td>
-            <td>${escapeHtml(io.hText||"")}</td>
-            <td>${escapeHtml(io.text||"")}</td>
-        </tr>`;
-    }).join("");
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Descripciones_${state.eventId}</title><style>@page{size:A4 portrait;margin:8mm}body{font-family:Arial,Helvetica,sans-serif;margin:0;background:#eee;color:#111}.page{background:#fff;max-width:1260px;margin:0 auto;padding:18px}.title{font-size:36px;font-weight:900;color:#c000a0}.meta{margin:8px 0 16px;font-size:14px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #888;padding:6px;vertical-align:middle}th{background:#f4d7ef;color:#6d005d}.symbol{font-size:18px;text-align:center;font-weight:900}.symbol .iof-c-svg{width:18px;height:18px;color:#111;display:inline-block;vertical-align:middle}.symbol .iof-c-svg path,.symbol .iof-c-svg line,.symbol .iof-c-svg polyline{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:round}.symbol .iof-c-svg circle{fill:currentColor;stroke:none}.symbol .iof-c-svg{width:26px;height:26px;color:#111}.symbol .iof-c-svg line,.symbol .iof-c-svg polyline{fill:none;stroke:currentColor;stroke-width:8;stroke-linecap:round;stroke-linejoin:miter}.symbol .iof-c-svg circle{fill:currentColor;stroke:none}.symbol .iof-combo-svg{width:26px;height:26px;color:#111;display:inline-block;vertical-align:middle}.toolbar{margin:10px 0 14px}.toolbar button{border:0;border-radius:999px;background:#c000a0;color:white;font-weight:800;padding:9px 13px}@media print{body{background:white}.page{max-width:none;padding:0}.toolbar{display:none}.title{font-size:28px}table{font-size:10px}}</style></head><body><div class="page"><div class="title">Descripciones de control · ${escapeHtml(state.eventName||"Orientación")}</div><div class="meta"><b>Evento:</b> ${escapeHtml(state.eventId)} · <b>Formato:</b> IOF A-H · <b>Fecha:</b> ${new Date().toLocaleDateString("es-ES")}</div><div class="toolbar"><button onclick="window.print()">🖨️ Imprimir / guardar PDF</button></div><table><thead><tr><th>A<br>Nº</th><th>B<br>Código</th><th>C</th><th>D<br>Símbolo</th><th>D<br>Elemento</th><th>E<br>Aspecto</th><th>F<br>Dim.</th><th>G<br>Situación</th><th>H<br>Info</th><th>Texto</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
-}
-
-function openIofDescriptionsSheet(){
-    const w=window.open("","_blank");
-    if(!w)return toast("El navegador bloqueó la ventana");
-    w.document.write(iofDescriptionsSheetHtml());
-    w.document.close();
-}
-
-
-
-
 const ALL_CONTROLS_PLAN_FIRST_PAGE_IOF_MAX=21;
 const ALL_CONTROLS_IOF_TABLES_PER_BACK_PAGE=3;
 
