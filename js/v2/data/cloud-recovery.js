@@ -996,6 +996,7 @@ async function fetchCloudEvent(eventId) {
   const eventSnap = await getDocFromServer(eventRef);
   assertRecoveryContext(context);
   if (!eventSnap.exists()) throw new Error("El evento ya no existe en Firestore.");
+  if (String(eventSnap.data().kind || "orientation") !== "orientation") throw new Error("La carrera no es de orientación.");
   if (eventSnap.data().eventId && eventSnap.data().eventId !== eventId) throw new Error("La identificación de la carrera es inconsistente.");
   const header = normalizeHeader(eventSnap.id, eventSnap.data() || {});
   if (!header.ownerUid || (!isSuperAdmin() && header.ownerUid !== state.auth.uid)) {
@@ -1183,9 +1184,9 @@ async function createIndependentRaceCopy(packet) {
   return {eventId:id,eventName:name,designMeta};
 }
 
-async function recoverEvent(eventId, options = {}) {
-  if (state.busy || state.confirming) return;
-  const row = state.events.find(item => item.eventId === eventId);
+async function recoverEvent(eventId, options = {}, selected = null) {
+  if (state.busy || state.confirming) return false;
+  const row = selected || state.events.find(item => item.eventId === eventId);
   if (!row || !canManage() || !row.ownerUid || (!isSuperAdmin() && row.ownerUid !== state.auth.uid)) return;
   const openResults = options?.openResults === true;
   const reuse = options?.reuse === true;
@@ -1263,6 +1264,15 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
   } catch (error) {
     state.openResultsAfterRecover = "";
     console.error("[MILITOPO C3] recover", error);
+    if(selected && options?.reportFailure===true){
+      if(reuse){
+        if(/EN DIRECTO/i.test(error?.message||""))throw Error("La carrera está en directo. No se puede reutilizar ahora.");
+        if(/origen ha cambiado|destino cambió|destino ya contiene/i.test(error?.message||""))
+          throw Error("El diseño ha cambiado. Conserva el borrador y revisa la carrera antes de volver a copiar.");
+        throw Error("Copia sin confirmar. No publiques el borrador. Comprueba la conexión y vuelve a reutilizar la misma carrera desde este dispositivo.");
+      }
+      throw Error("No se pudo abrir la carrera. Conservas la anterior. Actualiza la lista y vuelve a intentarlo.");
+    }
     paintStatus(`⚠️ ${error?.message || "No se pudo recuperar el evento."} El evento local sigue intacto.`, "warn");
     state.list?.querySelectorAll("button").forEach(button => { button.disabled = false; });
     return false;
@@ -1321,9 +1331,19 @@ globalThis.MILITOPO_V2_ORGANIZER_CENTER = Object.freeze({
   readDesigns, previewDesign, publishDesign, retireDesign, restoreSharedPlan, useDesign,
   recoverDirect: async (eventId, options = {}) => {
     if (!canManage()) return false;
-    if (!state.events.some(row => row.eventId === String(eventId))) await loadEventList();
-    if (!state.events.some(row => row.eventId === String(eventId))) throw new Error("La carrera no está disponible para tu cuenta.");
-    return recoverEvent(String(eventId), options);
+    const id = String(eventId || "");
+    if (!id || id.includes("/") || state.busy || state.confirming) return false;
+    const context = recoveryContext();
+    const {firestore} = await services();
+    assertRecoveryContext(context);
+    const snap = await getDocFromServer(doc(firestore, "events", id));
+    assertRecoveryContext(context);
+    const data = snap.exists() ? snap.data() : null;
+    if (!data?.ownerUid || (!isSuperAdmin() && data.ownerUid !== state.auth.uid) ||
+        (data.eventId && data.eventId !== id) || String(data.kind || "orientation") !== "orientation")
+      throw new Error("La carrera no está disponible para tu cuenta.");
+    // Solo la cabecera para confirmar. Tras aceptar, se vuelve a verificar el origen.
+    return recoverEvent(id, options, normalizeHeader(id, data));
   },
   open: (options = {}) => openCloudPicker(true, options),
   refresh: () => openCloudPicker(false, { returnToAdmin:state.adminReturn }),
