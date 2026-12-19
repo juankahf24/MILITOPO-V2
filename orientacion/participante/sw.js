@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.59";
+const BUILD_ID="2.1.60";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -33,7 +33,7 @@ const APP_SHELL=[
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.53","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.60","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -46,7 +46,7 @@ const APP_SHELL=[
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
   "../js/results/gps-viewer.js?v=2.1.27","../js/results/race-report.js?v=2.1.36",
-  "./runner-analysis.js?v=2.1.53","./runner-history-v2.js?v=2.1.36","./runner-live-loader.js?v=2.1.35","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-analysis.js?v=2.1.53","./runner-history-v2.js?v=2.1.36","./runner-live-loader.js?v=2.1.60","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -66,7 +66,7 @@ const APP_SHELL=[
   "../../js/v2/live/runner-track-v2.js?v=2.0.92",
   "../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
   "../../js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928",
-  "./runner-controls-v2.js?v=2.1.35",
+  "./runner-controls-v2.js?v=2.1.60",
   "../../js/v2/live/start-authorization.js?v=2.1.23",
   "./runner-race-v2.js?v=2.1.35"
 ];
@@ -116,12 +116,14 @@ const pinned=new Map(Object.entries({
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.53": "xQbjcf2ra6gM3CGYjlzCUwHlaGBNbKHB19F27GyKrqo=",
+  "./runner-home-v4.js?v=2.1.60": "Nf8bYWOBqv/Q2IthIpPzNxCnwqt9dvmRTL/wYiHxrf0=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "2JFaFxkvErVPIocv4VTmgObqWNg9KFYvgzXjjKX3Xsk=",
-  "./index.html": "2JFaFxkvErVPIocv4VTmgObqWNg9KFYvgzXjjKX3Xsk=",
-  "./runner.html": "CSnxNXCf1GwLSKzajkBfKZtr3ycaW08kSsUXe39mwHQ=",
-  "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk="
+  "./": "Q3imAAr3UrfN7blhVpofXuKgd/n3pddWzYSpo5obUw4=",
+  "./index.html": "Q3imAAr3UrfN7blhVpofXuKgd/n3pddWzYSpo5obUw4=",
+  "./runner.html": "/Sv50ykFHu91ChojrjqgYmmQvOVXZy0NCcADps/ZjGM=",
+  "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk=",
+  "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
+  "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -338,10 +340,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.59"?[
-    "Mis carreras muestra el avance al abrir la carrera elegida.",
-    "Los planos y las tarjetas se preparan con menos esperas.",
-    "El ZIP se monta por bloques y se mantiene la escala del plano."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.60"?[
+    "El asistente conserva mejor los cambios al perder cobertura.",
+    "Los borradores pendientes vuelven a intentar el envío al regresar.",
+    "El GPS comprueba las coordenadas antes de registrar una baliza."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));

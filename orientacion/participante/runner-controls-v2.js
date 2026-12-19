@@ -431,25 +431,43 @@
     return result;
   }
 
-  function handleFix(fix){
-    if(!fix)return;const lat=Number(fix.lat),lng=Number(fix.lng),accuracy=Math.max(0,Number(fix.accuracy||0));if(!Number.isFinite(lat)||!Number.isFinite(lng))return;
-    state.lastFix={lat,lng,accuracy,updatedAt:Number(fix.updatedAt||Date.now())};
-    let next=nextTarget();
-    if(next?.kind==="free"){
-      const available=next.stage?.available;let best=Infinity;next=null;
-      for(const point of pendingControls()){
+  // Cálculo sin interfaz, reloj ni almacenamiento. Solo candidatos del bloque activo.
+  function validPosition(point){
+    const valid=(x,limit)=>(typeof x==="number"||typeof x==="string"&&x.trim()!=="")&&
+      Number.isFinite(Number(x))&&Math.abs(Number(x))<=limit;
+    return valid(point?.lat,90)&&valid(point?.lng,180);
+  }
+  function evaluateFix(fix,target,pending){
+    if(!validPosition(fix)||!target)return null;
+    let next=target,distanceM=Infinity;
+    if(target.kind==="free"){
+      const available=target.stage?.available;
+      next=null;
+      for(const point of pending){
         if(available&&!available.includes(canonical(point.checkpointId)))continue;
-        if(!Number.isFinite(point.lat)||!Number.isFinite(point.lng))continue;
-        const distance=haversine({lat,lng},point);
-        if(distance<best){best=distance;next=point;}
+        if(!validPosition(point))continue;
+        const distance=haversine(fix,point);
+        if(distance<distanceM){distanceM=distance;next=point}
       }
-    }
-    if(!next||!["racing","started"].includes(state.raceStatus)){emit("gps",{distanceM:null});return;}
-    if(!Number.isFinite(Number(next.lat))||!Number.isFinite(Number(next.lng))){emit("gps",{distanceM:null,message:canonical(next.checkpointId)==="FINISH"?"La llegada no tiene coordenadas. Usa el QR de LLEGADA.":"Esta baliza no tiene coordenadas. Usa QR si es necesario."});return;}
-    const distanceM=haversine({lat,lng},{lat:Number(next.lat),lng:Number(next.lng)});const accuracyOk=Number.isFinite(accuracy)&&accuracy>0&&accuracy<=GPS_MAX_ACCURACY_M;
+    }else if(validPosition(target))distanceM=haversine(fix,target);
+    if(!next||!Number.isFinite(distanceM))return null;
+    const accuracy=Number(fix.accuracy);
+    const accuracyOk=Number.isFinite(accuracy)&&accuracy>0&&accuracy<=GPS_MAX_ACCURACY_M;
+    return {next,distanceM,accuracyOk,capture:accuracyOk&&distanceM<=GPS_CAPTURE_RADIUS_M};
+  }
+  function handleFix(fix){
+    if(!validPosition(fix))return;
+    const lat=Number(fix.lat),lng=Number(fix.lng);
+    const accuracy=(typeof fix.accuracy==="number"||typeof fix.accuracy==="string")&&Number.isFinite(+fix.accuracy)?Math.max(0,+fix.accuracy):0;
+    state.lastFix={lat,lng,accuracy,updatedAt:Number(fix.updatedAt||Date.now())};
+    const target=nextTarget();
+    if(!target||!["racing","started"].includes(state.raceStatus)){emit("gps",{distanceM:null});return;}
+    const evaluation=evaluateFix(state.lastFix,target,target.kind==="free"?pendingControls():[]);
+    if(!evaluation){emit("gps",{distanceM:null,message:canonical(target.checkpointId)==="FINISH"?"La llegada no tiene coordenadas. Usa el QR de LLEGADA.":"Sin coordenadas disponibles. Usa el QR de la baliza."});return}
+    const {next,distanceM,accuracyOk,capture}=evaluation;
     emit("gps",{distanceM:Math.round(distanceM),allowedRadiusM:GPS_CAPTURE_RADIUS_M,accuracyM:Math.round(accuracy*10)/10,accuracyOk,maxAccuracyM:GPS_MAX_ACCURACY_M,captureRadiusM:GPS_CAPTURE_RADIUS_M,targetKind:next.kind});
     if(Date.now()-state.lastAutoAt<PASS_COOLDOWN_MS)return;
-    if(accuracyOk&&distanceM<=GPS_CAPTURE_RADIUS_M)registerLocal(next.checkpointId,"gps",{passedAtMs:state.lastFix.updatedAt,distanceM,allowedRadiusM:GPS_CAPTURE_RADIUS_M,accuracy,lat,lng});
+    if(capture)registerLocal(next.checkpointId,"gps",{passedAtMs:state.lastFix.updatedAt,distanceM,allowedRadiusM:GPS_CAPTURE_RADIUS_M,accuracy,lat,lng});
   }
 
   function parseQr(raw){const value=String(raw||"").trim().toUpperCase(),parts=value.split("|");if(parts.length!==4||parts[0]!=="ORI"||parts[1]!=="CONTROL")return {ok:false,message:"QR no válido de MILITOPO."};if(String(parts[2])!==String(state.context?.eventId||"").toUpperCase())return {ok:false,message:"Este QR pertenece a otra carrera."};const id=canonical(parts[3]);

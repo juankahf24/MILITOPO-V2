@@ -8,7 +8,7 @@ import {bindPowerMenu} from "../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/race-info-ui.js?v=2.0.78";
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
-import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.35";
+import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.60";
 import "./runner-history-v2.js?v=2.1.36";
 // El historial también muestra el plano en carrera y debe estar disponible al iniciar.
 // El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
