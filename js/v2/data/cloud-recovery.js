@@ -1264,7 +1264,7 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
         if(e.detail?.eventId!==eventId)return;
         cleanup();
         if(!e.detail.ok||e.detail.reusedAsNew||!proof||state.auth?.uid!==uid||context.epoch!==state.authEpoch)return;
-        globalThis.dispatchEvent(new CustomEvent("militopo:verified-design-applied",{detail:{uid,eventId,documents:proof.documents}}));
+        globalThis.dispatchEvent(new CustomEvent("militopo:verified-design-applied",{detail:{uid,eventId,documents:proof.documents,revision:JSON.parse(proof.header).updatedAtLocal||""}}));
       };
       const cleanup=()=>{clearTimeout(timer);globalThis.removeEventListener("militopo:v2-cloud-event-applied",applied)};
       const timer=setTimeout(cleanup,60000);
