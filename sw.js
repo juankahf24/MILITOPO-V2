@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.57";
+const BUILD_ID="2.1.58";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -13,30 +13,6 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
    descarga mientras una carrera está EN CARRERA, su instalación se rechaza
    de forma deliberada. Así, incluso si el corredor cierra completamente la PWA,
    la siguiente apertura conserva la versión que inició la carrera. */
-const UPDATE_GUARD_CACHE="militopo-v2-update-guard";
-const UPDATE_GUARD_URLS=[
-  new URL("./__militopo_active_race_lock__",self.registration.scope).href,
-  // Las pantallas de corredor usan un scope propio y guardan allí su lock.
-  new URL("./orientacion/participante/__militopo_active_race_lock__",self.registration.scope).href
-];
-const UPDATE_GUARD_MAX_AGE_MS=36*60*60*1000;
-async function activeRaceUpdateLock(){
-  try{
-    const cache=await caches.open(UPDATE_GUARD_CACHE);
-    for(const url of UPDATE_GUARD_URLS){
-      const res=await cache.match(url);
-      if(!res)continue;
-      const data=await res.json();
-      const status=String(data?.status||"").toLowerCase();
-      const updatedAt=Number(data?.updatedAt||0);
-      const fresh=updatedAt>0&&(Date.now()-updatedAt)<=UPDATE_GUARD_MAX_AGE_MS;
-      if(fresh&&["racing","started"].includes(status)&&data?.eventId&&data?.runId)return data;
-      if(!fresh)await cache.delete(url);
-    }
-  }catch(_){}
-  return null;
-}
-
 /* Rutas EXACTAS que carga index.html o sus imports directos. No mezclar queries de otras fases. */
 const APP_SHELL=[
   "./js/v2/maps/mapant-layer.js?v=2.0.78",
@@ -60,7 +36,7 @@ const APP_SHELL=[
 
   "./",
   "./index.html",
-  "./js/v2/ui/pwa-update.js?v=2.1.52",
+  "./js/v2/ui/pwa-update.js?v=2.1.58",
   "./styles.css?v=2.0.78",
   "./app.js?v=2.1.30",
   "./manifest.webmanifest",
@@ -151,27 +127,153 @@ function isAppCode(url,req){
   return /\.(?:js|css|html?)$/i.test(url.pathname)||url.pathname.endsWith("/MILITOPO-V2/");
 }
 
+// Cada ámbito trabaja solo con los recursos de su versión. Las rutas de esta
+// lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
+const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
+const pinned=new Map(Object.entries({
+  "./": "sMN57H48ORIibskRLnOx2KsYPnX15frMiYqwOyoBbNw=",
+  "./index.html": "sMN57H48ORIibskRLnOx2KsYPnX15frMiYqwOyoBbNw=",
+  "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU="
+}).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
+const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
+const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
+const receiptUrl=new URL("./__shell_checks__/"+BUILD_ID,self.registration.scope).href;
+let receiptTask;
+async function receipt(cache){
+  if(!cache)return {};
+  if(!receiptTask)receiptTask=cache.match(receiptUrl).then(r=>r?r.json():{}).catch(()=>({}));
+  return receiptTask;
+}
+async function fingerprint(response,url,expected){
+  if(!response?.ok||response.status===206)throw Error("Respuesta incompleta");
+  const path=new URL(url).pathname,type=response.headers.get("content-type")||"";
+  const code=/\.(?:js|css)$/.test(path);
+  const text=await response.clone().text();
+  if(!text.trim()||(code&&(/text\/html/i.test(type)||/^\s*<(?:!doctype|html)/i.test(text))))throw Error("Recurso no válido");
+  if((path.endsWith("/")||/\/(?:index|centro|runner)\.html$/.test(path))&&!text.includes('data-release="'+BUILD_ID+'"'))
+    throw Error("Entrada de otra versión");
+  const bytes=new TextEncoder().encode(text.replace(/\r\n?/g,"\n"));
+  const hash=await crypto.subtle.digest("SHA-256",bytes);
+  const actual=btoa(String.fromCharCode(...new Uint8Array(hash)));
+  if(expected&&expected!==actual)throw Error("Archivo de otra versión");
+  return actual;
+}
+async function shellDownload(url){
+  const control=new AbortController(),timer=setTimeout(()=>control.abort(),16000);
+  try{
+    const response=await fetch(url,{cache:"no-store",signal:control.signal});
+    if(!response.ok||response.status===206||response.redirected)throw Error("Descarga incompleta");
+    return response;
+  }finally{clearTimeout(timer)}
+}
+async function inGroups(items,job){
+  const queue=items.slice();
+  let failed;
+  async function next(){
+    while(queue.length&&!failed){
+      try{await job(queue.shift())}catch(e){failed=e}
+    }
+  }
+  await Promise.all(Array.from({length:6},next));
+  if(failed)throw failed;
+}
+async function installShell(cache){
+  const hashes={};
+  await inGroups(shellUrls,async url=>{
+    for(let i=0;;i++){
+      try{
+        const res=await shellDownload(url);
+        if(codeUrls.includes(url))hashes[url]=await fingerprint(res,url,pinned.get(url));
+        else if((await res.clone().blob()).size===0)throw Error("Recurso vacío");
+        await cache.put(url,res);
+        return;
+      }catch(err){
+        if(i===2)throw err;
+        await new Promise(ok=>setTimeout(ok,500*(i+1)));
+      }
+    }
+  });
+  await cache.put(receiptUrl,new Response(JSON.stringify(hashes),{headers:{"Content-Type":"application/json"}}));
+  receiptTask=Promise.resolve(hashes);
+}
+function localCode(url){
+  const canonical=canonicalCode.get(url.pathname);
+  return canonical&&(codeUrls.includes(url.href)?url.href:canonical);
+}
+async function verifiedCode(cache,url,stats){
+  const expected=pinned.get(url)||(await receipt(cache))[url];
+  async function read(key){
+    if(!cache)return null;
+    try{
+      const hit=await cache.match(key);
+      if(hit){await fingerprint(hit,url,expected);return hit}
+    }catch(_){}
+    return null;
+  }
+  const hit=await read(url);
+  if(hit)return hit;
+  // Si faltan los datos de validación, no mezclar con una publicación posterior.
+  if(!expected)throw Error("Falta la referencia de esta versión");
+  let restored;
+  if(pinned.has(url)){
+    for(const [key,hash] of pinned){
+      if(key!==url&&hash===expected&&(restored=await read(key)))break;
+    }
+  }
+  if(!restored){
+    restored=await shellDownload(url);
+    await fingerprint(restored,url,expected);
+  }
+  if(cache){
+    try{await cache.put(url,restored.clone())}catch(e){if(stats)throw e}
+  }
+  if(stats)stats.repaired++;
+  return restored;
+}
+async function serveCode(cache,key,req){
+  try{return await verifiedCode(cache,key)}
+  catch(_){
+    if(req.mode!=="navigate")return new Response("",{status:503,headers:{"Cache-Control":"no-store"}});
+    return new Response(`<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>MILITOPO</title><body style="background:#07110b;color:#f5f1e6;font:17px/1.5 system-ui;margin:12vh 8vw"><small style="color:#f3d787">MILITOPO · ORIENTACIÓN</small><h2>No se pudo verificar esta pantalla</h2><p>Comprueba la conexión y vuelve a intentarlo. Conserva la aplicación y sus datos.</p><button style="background:#f3d787;padding:14px 22px;border:none;border-radius:12px;font:inherit" onclick="location.reload()">Reintentar</button></body></html>`,{status:503,headers:{"Content-Type":"text/html;charset=UTF-8","Cache-Control":"no-store"}});
+  }
+}
+let auditTask;
+function auditShell(){
+  if(!auditTask)auditTask=(async()=>{
+    const cache=await caches.open(shellName),stats={repaired:0};
+    await inGroups(codeUrls,url=>verifiedCode(cache,url,stats));
+    return stats;
+  })().finally(()=>{auditTask=null});
+  return auditTask;
+}
+async function handleMaintenance(event,activate){
+  const send=(status,extra={})=>event.ports?.[0]?.postMessage({status,buildId:BUILD_ID,...extra});
+  try{
+    if(!(await canActivateMilitopoUpdate()))return send("race");
+    const stats=await auditShell();
+    if(!(await canActivateMilitopoUpdate()))return send("race");
+    if(activate)await self.skipWaiting();
+    send("ok",stats);
+  }catch(_){send("incomplete")}
+}
+
 self.addEventListener("install",event=>{
   /* I4: si existe una carrera activa, ni siquiera instalamos la nueva versión.
      Si no existe, la nueva versión se instala y queda en espera hasta que el
      navegador pueda activarla de forma segura o el cliente lo solicite manualmente. */
   event.waitUntil((async()=>{
-    const lock=await activeRaceUpdateLock();
-    if(lock)throw new Error(`MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE:${lock.eventId}:${lock.runId}`);
+    if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
     const cache=await caches.open(CACHE_NAME);
     const runtime=await caches.open(RUNTIME_CACHE);
     /* El núcleo local sí es obligatorio. Si falta un archivo, no activamos una shell incompleta. */
-    await cache.addAll(APP_SHELL.map(u=>new Request(u,{cache:"reload"})));
-    for(const entry of ["./","./index.html"]){
-      const res=await cache.match(new URL(entry,self.registration.scope).href);
-      if(!res||!(await res.text()).includes('data-release="'+BUILD_ID+'"'))throw Error("Versión incompleta "+entry);
-    }
+    await installShell(cache);
     /* I2: dependencias remotas (incluido Firebase SDK) viven en el cache runtime que
        realmente consulta el fetch handler. Así un dispositivo que ya abrió MILITOPO
        online puede volver a arrancar el núcleo V2 sin descargar gstatic de nuevo. */
     await Promise.allSettled(REMOTE_ASSETS.map(u=>cacheRemote(runtime,u)));
     /* No se usa skipWaiting() automáticamente. Esto evita sustituir al SW activo
        durante una sesión abierta. La activación manual compatible se conserva abajo. */
+  if(!(await canActivateMilitopoUpdate()))throw new Error("MILITOPO_UPDATE_DEFERRED_ACTIVE_RACE");
   })());
 });
 
@@ -204,11 +306,12 @@ async function canActivateMilitopoUpdate() {
 }
 self.addEventListener("message",event=>{
   const data=event.data||{};
-  if (data.type === "MILITOPO_ACTIVATE_UPDATE") event.waitUntil(canActivateMilitopoUpdate().then(ok=>ok?self.skipWaiting():undefined));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.57"?[
-    "El Centro de carreras se abre sin descargar todo el listado.",
-    "Mis carreras carga por bloques para el súper administrador.",
-    "Abrir o reutilizar consulta solo la carrera elegida."
+  if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
+  if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.58"?[
+    "Se comprueban los archivos principales antes de cambiar de versión.",
+    "Pulsa la versión en tu menú para revisar y recuperar archivos.",
+    "Si hay una carrera en curso, la actualización se aplaza."
   ]:[],scope:"root"});
 });
 
@@ -246,6 +349,8 @@ self.addEventListener("fetch",event=>{
   event.respondWith((async()=>{
     const cacheName=same?CACHE_NAME:RUNTIME_CACHE;
     const cache=await openServingCache(cacheName);
+    const key=url.origin===self.location.origin&&localCode(url);
+    if(key)return serveCode(cache,key,req);
     const isNav=same&&req.mode==="navigate";
 
     /* I1: el código de una versión activa es INMUTABLE. Cache-first sin revalidar.
