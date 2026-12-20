@@ -355,3 +355,75 @@ html[data-mp-unread] #mtCommunity [data-do=messages]::after,#mtMail .dm-dot::aft
 #mtMail textarea:focus,#m2Invitations input[data-invite-search]:focus,#mpRegistrationReview input[data-review-search]:focus{outline:none!important;box-shadow:0 0 0 3px #8be5ba25!important;border-color:#86d3b2!important}
 #r1Workspace[data-premium-tool=participants] .r5-premium-tool-hero{margin-bottom:10px}
 @media(max-width:600px){#mtMail[open]{padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));position:fixed;inset:0 0 auto;margin:0}}
+
+/* C5 · Ayuda accesible sin abandonar el paso. */
+html body [data-version-row] button.mp-help-shortcut,
+html body #militopoPremiumBuilder button.hc-open,
+html body #r1Workspace .hc-tool-row button.hc-open{
+ display:inline-flex!important;align-items:center!important;justify-content:center;flex:none!important;gap:6px!important;
+ width:auto!important;margin:0 0 0 auto;padding:7px 11px!important;min-height:38px!important;max-height:none!important;
+ border-radius:14px!important;border:1px solid #87c6aa80!important;box-shadow:inset 0 1px #ffffff12,0 3px 8px #06120c24!important;
+ color:#f1fff7!important;background:linear-gradient(130deg,#295342,#153a33 65%,#163538)!important;
+ font:700 13px/1.1 system-ui,sans-serif!important;letter-spacing:0!important;text-transform:none!important;white-space:nowrap;cursor:pointer}
+html body [data-version-row] button.mp-help-shortcut{margin:0;padding:5px 8px!important;min-height:32px!important}
+html body #militopoPremiumBuilder .mpb-step-eyebrow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+html body #militopoPremiumBuilder button.hc-open::after,html body #r1Workspace button.hc-open::after{display:none!important}
+html body #r1Workspace .hc-tool-row{display:flex;align-items:center;justify-content:space-between;gap:6px}
+html body button.hc-open svg,html body [data-version-row] button.mp-help-shortcut svg{width:18px!important;height:18px!important;flex:none;color:#a6f1ce!important}
+#mtGuide{color-scheme:dark;box-sizing:border-box;position:fixed;inset:0;width:min(520px,96vw);height:min(820px,94dvh);max-height:100dvh;max-width:100%;margin:auto;padding:0;overflow:hidden;border:1px solid #91ad8e61;border-radius:26px;background:radial-gradient(ellipse at right top,#244038 0,transparent 55%),linear-gradient(155deg,#11261d,#08140f);box-shadow:0 22px 80px #0209069e;font:400 15px/1.5 system-ui,sans-serif;letter-spacing:0;text-transform:none;color:#f9f6ec;text-align:left}
+#mtGuide[open]{display:flex;flex-direction:column}
+#mtGuide [hidden]{display:none!important}
+#mtGuide::backdrop{background:#010a07c9;backdrop-filter:blur(4px)}
+#mtGuide *{min-width:0;box-sizing:border-box}
+#mtGuide svg{display:block;width:21px;height:21px;flex:none}
+#mtGuide button{display:inline-flex;align-items:center;justify-content:space-between;gap:8px;min-height:46px;width:100%;padding:11px 14px;border:1px solid #74b09457;border-radius:14px;box-shadow:none;background:#203d32;color:#e5f4e9;font:700 14px/1.35 system-ui;cursor:pointer;letter-spacing:0;text-transform:none;text-align:left;overflow-wrap:anywhere;white-space:normal;touch-action:manipulation}
+#mtGuide button::after,#mtGuide button::before{display:none!important}
+#mtGuide :is(button,input):focus-visible{outline:2px solid #94e8c1;outline-offset:1px}
+#mtGuide header{padding:18px 18px 14px;display:flex;align-items:center;gap:12px;flex:none}
+#mtGuide .hc-mark{display:grid;place-items:center;width:45px;height:45px;background:linear-gradient(145deg,#fae5a8,#d4a756);border-radius:16px;color:#112519;flex:none}
+#mtGuide .hc-mark svg{width:29px;height:29px}
+#mtGuide h2,#mtGuide h3{margin:0;color:#fff8e9;letter-spacing:-.04em;font:800 clamp(20px,5.9vw,25px)/1.14 system-ui;overflow-wrap:anywhere}
+#mtGuide small,#mtGuide h4{display:block;color:#f3d992;letter-spacing:.13em;text-transform:uppercase;font:800 10.5px/1.4 system-ui;margin:0 0 4px}
+#mtGuide header button{width:44px;min-height:44px;justify-content:center;padding:0;flex:none;margin-left:auto}
+#mtGuide nav{margin:0 15px 8px;padding:4px;display:grid;grid-template-columns:1fr 1fr 1.24fr;border:1px solid #91b9a530;background:#06140fab;border-radius:18px;gap:3px;flex:none}
+#mtGuide nav button{gap:6px;min-height:45px;font-size:13px;border:0;padding:5px 1px;background:none;color:#cee0d5;justify-content:center}
+#mtGuide nav svg{color:#8ce4bc;width:18px;height:18px}
+#mtGuide nav button:nth-of-type(2) svg{color:#edca89}
+#mtGuide nav button:nth-of-type(3) svg{color:#9fc4ef}
+#mtGuide nav button[aria-pressed=true]{color:white;background:linear-gradient(135deg,#405c41,#1a3b32);box-shadow:inset 0 0 0 1px #f4da9059}
+#mtGuide main{display:block;position:relative;flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;outline:none;padding:6px 16px 22px;scrollbar-width:thin}
+#mtGuide .hc-lead{isolation:isolate;position:relative;overflow:hidden;padding:20px 17px;border-radius:20px;border:1px solid #8cc9ad4a;background:linear-gradient(130deg,#254437,#132b23);margin:0 0 12px}
+#mtGuide .hc-lead:before{content:"";position:absolute;inset:-40% -55% -45% 28%;background:repeating-radial-gradient(ellipse at 68% 50%,transparent 0 8px,#ffe39820 9px,transparent 10px 14px);transform:rotate(-30deg);z-index:-1;pointer-events:none}
+#mtGuide .hc-lead h3{font-size:clamp(22px,6.6vw,29px);max-width:95%}
+#mtGuide .hc-lead small{margin-bottom:9px;color:#b6edcf}
+#mtGuide p{margin:8px 0 0;line-height:1.45;color:#d4dfd6;font-size:14px;overflow-wrap:anywhere;white-space:pre-line}
+#mtGuide .hc-note{padding:15px 16px;background:#1a3328;border-radius:17px;border:1px solid #9ed5ab40;margin:12px 0}
+#mtGuide .hc-note small{color:#9eeac0}
+#mtGuide .hc-note.is-pending{background:linear-gradient(125deg,#453a24,#2a291b);border-color:#ecc07080}
+#mtGuide .is-pending small{color:#ffda8b}
+#mtGuide .hc-note p{font-size:15px;color:#fff6e6;margin:4px 0 0}
+#mtGuide .hc-note button,#mtGuide main>button:not(.hc-link){margin-top:12px}
+#mtGuide button.hc-action{color:#142516;background:linear-gradient(115deg,#ffe4a6,#e4ab50);border:none;font-weight:800}
+#mtGuide h4{margin:20px 0 11px;color:#ddc992}
+#mtGuide ol{list-style:none;padding:0;margin:0;counter-reset:guide}
+#mtGuide ol li{counter-increment:guide;display:grid;grid-template-columns:28px 1fr;gap:11px;padding:12px 0;line-height:1.5;font-size:15px;color:#e3ede4;overflow-wrap:anywhere}
+#mtGuide ol li+li{border-top:1px solid #bfd4b922}
+#mtGuide ol li::before{content:counter(guide);display:grid;place-items:center;align-self:start;border-radius:50%;height:28px;border:1px solid #92d3b64a;background:#1c3e32;color:#b6f1d2;font-size:13px;font-weight:750}
+#mtGuide button.hc-link{padding:14px;border-radius:16px;margin-bottom:8px;background:linear-gradient(120deg,#1d342a,#122820)}
+#mtGuide .hc-link strong{display:block;font-size:15px}
+#mtGuide .hc-link svg{color:#9fdbc0}
+#mtGuide .hc-search{display:flex;align-items:center;position:sticky;top:0;gap:9px;background:#11251f;border:1px solid #87b79e77;border-radius:16px;padding:0 14px;box-shadow:0 4px 12px #05150c88;color:#acdeca;z-index:1}
+#mtGuide .hc-search:focus-within{border-color:#b3e8cd;box-shadow:0 0 0 3px #79c7a922}
+#mtGuide .hc-search input{appearance:none;-webkit-appearance:none;min-height:49px;flex:1;margin:0;padding:0;outline:0!important;background:none!important;box-shadow:none!important;border:0!important;color:#fff;font:400 16px system-ui;letter-spacing:0;text-transform:none;text-align:left}
+#mtGuide .hc-search input::placeholder{color:#b4c7bc}
+#mtGuide button.hc-back{background:transparent;justify-content:center;flex-direction:row-reverse;color:#b9e4ca}
+#mtGuide main>button.hc-back:first-child{margin:0 0 10px}
+#mtGuide [role=status]{padding:10px 14px;background:#243225;color:#ffde99}
+@media(max-width:600px){#mtGuide{width:100%;height:100dvh;max-height:100dvh;border:0;border-radius:0;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}}
+@media(max-width:360px){#mtGuide nav{margin-inline:9px}#mtGuide nav button{font-size:12px;gap:3px}#mtGuide header{padding:12px;gap:8px}#mtGuide .hc-mark{width:38px;height:38px}#mtGuide main{padding-inline:12px}}
+@media(max-height:500px){#mtGuide header{padding-block:3px}#mtGuide header small,#mtGuide .hc-mark{display:none}#mtGuide nav button{min-height:36px}}
+@media(prefers-reduced-motion:no-preference){#mtGuide[open]{animation:hcShow .22s ease-out}#mtGuide button,button.hc-open{transition:transform .15s,background .2s}#mtGuide button:active,button.hc-open:active{transform:scale(.965)}@keyframes hcShow{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}}
+
+#mtGuide .hc-other{margin:0 0 12px;color:#f6edd9;font-size:15px;line-height:1.45}
+#mtGuide .hc-other summary{cursor:pointer;padding:12px 8px;color:#f5d485;font-weight:700}
+#mtGuide .hc-other p{padding:9px 8px;margin:0;border-top:1px solid #e8e4ce27}
