@@ -146,15 +146,17 @@ async function loadProfile(force=false){
   const uid=String(state.auth.uid),p=state.profile;
   if(p.busy)return;
   if(!force&&p.uid===uid&&p.loadedAt&&Date.now()-p.loadedAt<45000)return;
-  const request=++state.profileRequest;
+  const request=++state.profileRequest,auth={...state.auth};
+  const current=()=>request===state.profileRequest&&canManage()&&listIdentity(state.auth)===listIdentity(auth);
   state.profile={...p,uid,busy:true,profileError:"",historyError:""};render(true);
   try{
     const services=await globalThis.MILITOPO_V2.firebase();
-    const result=await fetchOrganizerUnifiedProfile(state.auth,services);
-    if(request!==state.profileRequest||String(state.auth?.uid||"")!==uid)return;
+    if(!current())return;
+    const result=await fetchOrganizerUnifiedProfile(auth,services);
+    if(!current())return;
     state.profile={uid,busy:false,loadedAt:Date.now(),...result};
   }catch(error){
-    if(request!==state.profileRequest||String(state.auth?.uid||"")!==uid)return;
+    if(!current())return;
     state.profile={uid,busy:false,loadedAt:0,user:p.uid===uid?p.user:null,history:p.uid===uid?p.history:null,profileError:"",historyError:String(error?.message||"No se pudo consultar el histórico.")};
   }
   if(state.opened&&state.screen==="profile")render(true);

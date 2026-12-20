@@ -272,8 +272,34 @@ function pointDesignProblem(s=snapshot()){
   }
   return "";
 }
+function sameControls(a,b){
+  const key=ids=>JSON.stringify(freeOrder()&&!mixedMode()?[...ids].sort():ids);
+  return key(a)===key(b);
+}
+function routeEditIssue(id,d=routeDetails(id),per=controlsPerRoute()){
+  const draft=state.draft;
+  if(!draft)return "";
+  const saved=d?.controls||[];
+  let ids;
+  if(mixedMode()){
+    const blocks=draft.mixedEdits?.[id]?.blocks;
+    if(!Array.isArray(blocks)||JSON.stringify(blocks)===JSON.stringify(draft.mixedCourses?.[id]))return "";
+    ids=mixed.flatten(blocks);
+  }else{
+    const pending=draft.pendingRouteEditors?.[id]||draft.pendingRouteEditor;
+    if(pending?.id!==id||!Array.isArray(pending.controls)||sameControls(saved,pending.controls))return "";
+    ids=pending.controls;
+  }
+  const removed=saved.filter(x=>!ids.includes(x)),missing=per-ids.length;
+  const intro=removed.length?'Has quitado '+removed.join(', ')+'. ':'';
+  const adjust=missing>0?(missing===1?'Falta 1 baliza.':'Faltan '+missing+' balizas.'):
+    missing<0?'Selecciona exactamente '+per+' balizas.':mixedMode()?mixed.problem(draft.mixedEdits[id].blocks,per):'';
+  return id+' · '+intro+(adjust|| (d?'Actualiza el recorrido para continuar.':'Guarda el recorrido para continuar.'));
+}
 function routeDesignProblem(id,s=snapshot()){
   const d=routeDetails(id),per=controlsPerRoute();
+  const issue=routeEditIssue(id,d,per);
+  if(issue)return issue;
   if(!d||!Array.isArray(d.controls)||d.controls.length!==per)return `${id}: guarda exactamente ${per} balizas.`;
   const controls=d.controls.map(String),unique=new Set(controls);
   if(mixedMode()){
@@ -367,6 +393,10 @@ function restorePosition(requested){
   const route=pos?.route;
   state.selectedRouteId=typeof route==="string"&&/^R\d{2}$/.test(route)&&
     Number(route.slice(1))>=1&&Number(route.slice(1))<=routeTargetCount()?route:pendingResumeRoute(state.draft);
+  if(state.step>6){
+    const pending=Array.from({length:routeTargetCount()},(_,i)=>routeId(i+1)).find(id=>routeEditIssue(id));
+    if(pending){state.step=6;state.selectedRouteId=pending}
+  }
   loadRouteDraft(state.selectedRouteId);
   state.blockerMessage="";
   if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);
@@ -972,11 +1002,12 @@ function routeOrderHtml(){
   if(freeOrder())return `<div class="mpb-route-order"><span class="is-fixed">${scoreMode()?scoreMax(state.routeDraftControls)+" pts":"ORDEN LIBRE"}</span>${state.routeDraftControls.slice().sort().map(id=>`<button type="button" data-mpb-route-control="${esc(id)}">${esc(id)}<i>×</i></button>`).join("")}</div>`;
   const per=controlsPerRoute();return `<div class="mpb-route-order"><span class="is-fixed">SALIDA</span>${Array.from({length:per},(_,i)=>{const id=state.routeDraftControls[i];return id?`<button type="button" data-mpb-route-control="${esc(id)}"><b>${i+1}</b>${esc(id)}<i>×</i></button>`:`<span class="is-empty"><b>${i+1}</b>CONTROL</span>`}).join("")}<span class="is-fixed ${state.routeDraftControls.length===per?"is-connected":"is-waiting"}">${state.routeDraftControls.length===per?"✓ LLEGADA":"○ LLEGADA PENDIENTE"}</span></div>`}
 function routeControlsHtml(){const controls=(snapshot()?.controls||[]).filter(pointPlaced).sort((a,b)=>String(a.id).localeCompare(String(b.id),undefined,{numeric:true}));return `<div class="mpb-route-control-grid">${controls.map(p=>{const idx=state.routeDraftControls.indexOf(p.id);return `<button type="button" data-mpb-route-control="${esc(p.id)}" class="${idx>=0?"is-selected":""}"><span>${idx>=0?(freeOrder()?"✓":idx+1):"+"}</span><strong>${esc(p.id)}${scoreMode()?" · "+Number(scoreConfig().points[p.id])+" pts":""}</strong></button>`}).join("")}</div>`}
-function renderRoutesStep(){ensureRouteSelection();refreshMixed();const target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",mixedMode()?"Selecciona un bloque y toca sus balizas en el mapa o en la lista. La línea discontinua une solo los tramos lineales.":scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
+function renderRoutesStep(){ensureRouteSelection();refreshMixed();const issue=routeEditIssue(state.selectedRouteId),target=routeTargetCount(),existing=existingRouteCount(),per=controlsPerRoute(),complete=Array.from({length:target},(_,i)=>!routeDesignProblem(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-routes">${stepHead(7,"Crea los recorridos manualmente",mixedMode()?"Selecciona un bloque y toca sus balizas en el mapa o en la lista. La línea discontinua une solo los tramos lineales.":scoreMode()?"Selecciona qué balizas puntúan en cada recorrido. Cada corredor decide cuáles visitar.":freeOrder()?"Selecciona las balizas obligatorias de cada recorrido. El orden de selección no afecta a la carrera.":"Elige cada recorrido y añade las balizas en el orden exacto de paso. MILITOPO no genera recorridos automáticamente.","RECORRIDOS")}
   <div class="mpb-route-layout"><aside class="mpb-route-panel mpb-card">
     <div class="mpb-route-config"><label><span>Nº DE RECORRIDOS</span><input id="mpbRouteCount" type="number" min="1" max="${Math.max(1,Math.min(30,Number(state.draft.participantCount)||1))}" value="${target}"></label><label><span>BALIZAS / RECORRIDO</span><input id="mpbControlsPerRoute" type="number" min="1" max="${Math.max(1,state.draft.controlCount)}" value="${per}"></label></div>
     <div class="mpb-section-label"><span>RECORRIDOS</span><small>${complete}/${target} completos</small></div>${routeListHtml()}
     <div class="mpb-route-builder"><div class="mpb-route-builder-head"><div><span>EDITANDO</span><strong>${esc(state.selectedRouteId)}</strong></div><b>${state.routeDraftControls.length}/${per}</b></div>
+      ${issue?`<p role="status" class="mpb-route-pending">${esc(issue)}</p>`:""}
       <div class="mpb-route-edit-actions"><button type="button" data-mpb-route-undo ${state.routeDraftControls.length?"":"disabled"}>${mixedMode()?"QUITAR ÚLTIMA":"↶ DESHACER ÚLTIMO"}</button><button type="button" data-mpb-route-restore ${routeDetails(state.selectedRouteId)?"":"disabled"}>↺ RESTAURAR GUARDADO</button><button type="button" class="is-danger" data-mpb-route-clear ${state.routeDraftControls.length?"":"disabled"}>LIMPIAR RECORRIDO</button></div>
       <small class="mpb-route-edit-help">${mixedMode()?"El bloque dorado recibe las balizas. Arrastra por el asa o usa las flechas para mover bloques y balizas. Pulsa × para quitar una baliza. Guarda cada recorrido antes de salir para sincronizar sus bloques.":"Puedes editar un recorrido guardado: añade las balizas nuevas, toca una seleccionada para quitarla o pulsa DESHACER ÚLTIMO. Los cambios no sustituyen el recorrido guardado hasta pulsar ACTUALIZAR RECORRIDO. LIMPIAR elimina el recorrido completo solo con confirmación."}</small>${routeOrderHtml()}<div class="mpb-section-label"><span>AÑADIR BALIZAS</span><small>${mixedMode()?"Bloque "+(mixedEditor().active+1):freeOrder()?"Sin orden":"En orden"}</small></div>${routeControlsHtml()}
       <button type="button" class="mpb-btn mpb-btn-primary mpb-route-save" data-mpb-save-route ${state.routeDraftControls.length===per&&!state.routeBusy&&(!mixedMode()||!mixed.problem(mixedEditor().blocks,per))?"":"disabled"}>${state.routeBusy?"GUARDANDO RECORRIDO…":routeDetails(state.selectedRouteId)?"ACTUALIZAR RECORRIDO":"GUARDAR RECORRIDO"}</button>
@@ -1239,7 +1270,9 @@ async function next(){
     render();iofGuide();return;
   }
   if(state.step===4){if(!await ensureEventForControls())return}state.step=Math.min(steps.length-1,state.step+1);if(state.step===5)state.controlsPhase="placement";if(state.step===6){state.draft.controlsPerRoute=Math.min(state.draft.controlCount,controlsPerRoute());ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);saveDraft();render()}
-function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase==="iof"){state.controlsPhase="placement";state.blockerMessage="";render();return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);render()}
+function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase==="iof"){state.controlsPhase="placement";state.blockerMessage="";render();return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);
+  if(state.step===6){ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}
+  render()}
 async function jump(n,category=""){
   preservePendingEditor();syncInputs();n=Number(n);
   if(!Number.isInteger(n)||n<0||n>=steps.length||n===state.step)return;
@@ -1406,7 +1439,7 @@ function clearSelectedControl(){const api=r2();if(!api?.clearPoint)return;const 
 
 function renderKeepScroll(){const panel=state.root.querySelector(".mpb-route-panel")?.scrollTop||0;const body=$("[data-mpb-body]",state.root),y=body?.scrollTop||0;render();frameInView(()=>{const next=$("[data-mpb-body]",state.root);if(next)next.scrollTop=y;const side=state.root.querySelector(".mpb-route-panel");if(side)side.scrollTop=panel})}
 function loadRouteDraft(id){state.selectedRouteId=String(id||"R01");const d=routeDetails(state.selectedRouteId),pending=state.draft?.pendingRouteEditors?.[state.selectedRouteId]||(state.draft?.pendingRouteEditor?.id===state.selectedRouteId?state.draft.pendingRouteEditor:null);state.routeDraftControls=pending?.id===state.selectedRouteId&&Array.isArray(pending.controls)?[...pending.controls]:d?.controls?[...d.controls]:[];refreshMixed();saveDraft()}
-function toggleRouteControl(id){id=String(id||"");if(mixedMode())return updateMixed(e=>mixed.toggle(e,id,controlsPerRoute()));const idx=state.routeDraftControls.indexOf(id);if(idx>=0)state.routeDraftControls.splice(idx,1);else{const max=controlsPerRoute();if(state.routeDraftControls.length>=max){notify(`Este recorrido ya tiene ${max} balizas.`);return}state.routeDraftControls.push(id)}preservePendingEditor();renderKeepScroll()}
+function toggleRouteControl(id){if(state.routeBusy||state.busy||state.step!==6||!printEditable())return;id=String(id||"");if(mixedMode())return updateMixed(e=>mixed.toggle(e,id,controlsPerRoute()));const idx=state.routeDraftControls.indexOf(id);if(idx>=0)state.routeDraftControls.splice(idx,1);else{const max=controlsPerRoute();if(state.routeDraftControls.length>=max){notify(`Este recorrido ya tiene ${max} balizas.`);return}state.routeDraftControls.push(id)}preservePendingEditor();renderKeepScroll()}
 function undoRouteControl(){if(!state.routeDraftControls.length)return;if(mixedMode())return toggleRouteControl(state.routeDraftControls.at(-1));const removed=state.routeDraftControls.pop();preservePendingEditor();renderKeepScroll();notify(`${removed} retirada de la edición`)}
 async function restoreRouteDraft(){const d=routeDetails(state.selectedRouteId);if(!d?.controls?.length){notify("Este recorrido todavía no tiene una versión guardada.");return}const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM("Se descartarán los cambios que aún no has guardado y se restaurará la última versión guardada del recorrido.",{title:"RESTAURAR RECORRIDO",confirmText:"RESTAURAR"}):true;if(!ok)return;state.routeDraftControls=[...d.controls];if(mixedMode()){delete state.draft.mixedEdits?.[state.selectedRouteId];refreshMixed()}preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} restaurado desde la versión guardada`)}
 async function clearRouteDraft(){const saved=routeDetails(state.selectedRouteId),hasDraft=state.routeDraftControls.length>0;if(!saved&&!hasDraft){notify("Este recorrido ya está vacío.");return}const text=saved?`Se borrará ${state.selectedRouteId} guardado y quedará PENDIENTE para que puedas crearlo de nuevo desde cero.`:`Se limpiará la edición actual de ${state.selectedRouteId}.`;const ok=globalThis.MILITOPO_CONFIRM?await globalThis.MILITOPO_CONFIRM(text,{title:"LIMPIAR RECORRIDO",confirmText:saved?"BORRAR Y REHACER":"LIMPIAR",danger:true}):true;if(!ok)return;if(saved){const removed=r2()?.deleteManualRoute?.(state.selectedRouteId);if(removed!==true){notify("No se pudo borrar el recorrido guardado.");return}if(state.draft.itineraries?.[state.selectedRouteId])delete state.draft.itineraries[state.selectedRouteId]}mixed.forget(state.draft,state.selectedRouteId);state.routeDraftControls=[];preservePendingEditor();renderKeepScroll();notify(`${state.selectedRouteId} limpio · listo para rehacer`) }
@@ -1452,14 +1485,22 @@ function renderRouteMapContent(){
 }
 
 function initRoutesMap(){if(state.step!==6||!state.opened||!globalThis.L)return;const el=$("#mpbRouteMap",state.root);if(!el)return;let center=validCoords()?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=validCoords()?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);state.routeMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.routeBase=previewLayer();state.routeBase?.addTo?.(state.routeMap);state.routeMarkers=L.layerGroup().addTo(state.routeMap);renderRouteMapContent();if(!mapView(state.routeMap,"route")&&pts.length){try{state.routeMap.fitBounds(L.latLngBounds(pts.map(p=>[Number(p.lat),Number(p.lon)])),{padding:[38,38],maxZoom:17,animate:false})}catch(_){ }}laterInView(()=>state.routeMap?.invalidateSize?.(),80)}
-async function saveCurrentRoute(){if(state.routeBusy)return;syncInputs();const api=r2(),per=controlsPerRoute();
+async function saveCurrentRoute(){if(state.routeBusy||state.busy||state.step!==6||!printEditable())return;syncInputs();const api=r2(),per=controlsPerRoute();
   const draft=state.draft,id=state.selectedRouteId,blocks=mixedMode()?mixed.copy(mixedEditor().blocks):null;
   if(blocks){
     const error=mixed.problem(blocks,per);
     if(error||!printEditable()){notify(error||"Carrera bloqueada.");return}
     refreshMixed();
   }
-  if(state.routeDraftControls.length!==per){notify(`Selecciona exactamente ${per} balizas.`);return}if(api?.configureManualRoutes?.(routeTargetCount(),per)!==true){notify("No se pudo guardar la configuración de recorridos.");return}state.routeBusy=true;renderKeepScroll();try{const result=await api.createManualRoute?.(state.selectedRouteId,state.routeDraftControls);if(!result?.ok){notify(result?.error||"No se pudo guardar el recorrido.");return}if(draft!==state.draft||id!==state.selectedRouteId)return;
+  if(state.routeDraftControls.length!==per){notify(`Selecciona exactamente ${per} balizas.`);return}if(api?.configureManualRoutes?.(routeTargetCount(),per)!==true){notify("No se pudo guardar la configuración de recorridos.");return}
+  const owner=state.draftOwnerUid,eventId=state.eventId,ids=[...state.routeDraftControls];
+  const current=()=>state.opened&&state.step===6&&draft===state.draft&&id===state.selectedRouteId&&
+    eventId===state.eventId&&owner===currentDraftOwner()&&owner===state.draftOwnerUid&&canManage()&&printEditable()&&
+    per===controlsPerRoute()&&JSON.stringify(ids)===JSON.stringify(state.routeDraftControls);
+  state.routeBusy=true;renderKeepScroll();try{
+  const result=await api.createManualRoute?.(id,ids,current);
+  if(!current())return;
+  if(!result?.ok){notify(result?.error||"No se pudo guardar el recorrido.");return}if(draft!==state.draft||id!==state.selectedRouteId)return;
   if(blocks){(draft.mixedCourses??={})[id]=blocks;}
   else mixed.forget(draft,id);
   if(state.draft.pendingRouteEditor?.id===state.selectedRouteId)delete state.draft.pendingRouteEditor;
@@ -1726,7 +1767,7 @@ function preservePendingEditor(){
   if(!mixedMode()&&state.step===6&&Array.isArray(state.routeDraftControls)){
     const saved=routeDetails(id)?.controls||[];
     const drafts=state.draft.pendingRouteEditors||{};
-    if(JSON.stringify(saved)!==JSON.stringify(state.routeDraftControls)){
+    if(!sameControls(saved,state.routeDraftControls)){
       drafts[id]={id,controls:[...state.routeDraftControls]};
     }else{
       delete drafts[id];
