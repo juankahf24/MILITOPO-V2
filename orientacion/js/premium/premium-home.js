@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages} from "../ui/private-support.js?v=2.1.8";
+import {watchMessages} from "../ui/private-support.js?v=2.1.63";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -72,7 +72,7 @@ function currentCard(){const ctx=current(),id=String(ctx.eventId||"").trim(),s=s
     <button type="button" class="mpp-r3-main-action ${p.action==="launch-live"?"is-start-ready":""}" data-mpp-action="${p.action}">${p.action==="builder"?actionEmblem("builder"):icon(p.icon)}<span class="mpp-current-label">${p.label}</span>${icon("arrow")}</button>
     ${s==="published"&&p.action!=="launch-live"&&!globalThis.MILITOPO_PACKAGE?.isClassic?.(id)?`<button type="button" class="mpp-r3-live-entry" data-mpp-action="launch-live">${icon("radio")}<span class="mpp-current-label">Ir a LIVE para iniciar</span>${icon("arrow")}</button>`:""}</div></article>`;
 }
-function homeHtml(){const n=state.rowsLoaded?state.rows.length:0;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>`}
+function homeHtml(){const n=state.rowsLoaded?state.rows.length:0;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="community" aria-haspopup="dialog"><span class="mpp-r3-icon"><svg class="runner-nav-art" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#adacf9" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.7" fill="#8379cb"/><path d="M2 20c0-7.9 14-7.9 14 0m-1-16c4.8.4 4.8 7 0 7.3M18 14c3 1 4 3 4 5"/></svg></span><span><strong>Comunidad</strong><small>Amigos, solicitudes y mensajes</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>`}
 // F2.26: usar EXCLUSIVAMENTE createdAt de Firestore. La última edición/publicación
 // nunca debe presentarse como fecha de creación. Registros legacy sin campo: al final.
 function createdLabel(ms){return ms?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric",timeZone:"Europe/Madrid"}).format(ms):"Fecha de creación no disponible"}
@@ -492,6 +492,14 @@ async function editPersonal(photo=false){
  }catch(error){message(String(error?.message||error));}
 }
 async function run(action){
+  if(action==="community"){
+    try{
+      const {openCommunity}=await import("../ui/private-support.js?v=2.1.63");
+      const services=await globalThis.MILITOPO_V2.firebase();
+      if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity(services,()=>run("help"));
+    }catch{message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
+    return true;
+  }
   if(action==="logout"){
     if(state.logoutBusy)return false;state.logoutBusy=true;
     try{if(typeof globalThis.MILITOPO_V2_LOGOUT!=="function")throw new Error("El acceso todavía está cargando. Vuelve a intentarlo.");await globalThis.MILITOPO_V2_LOGOUT();}
@@ -500,7 +508,7 @@ async function run(action){
   }
   if(action==="help" || action==="contact-help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.8");await openSupport(await globalThis.MILITOPO_V2.firebase(),race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.63");await openSupport(await globalThis.MILITOPO_V2.firebase(),race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
