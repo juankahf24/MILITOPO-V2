@@ -1,6 +1,6 @@
 import {mixedHits,modeText,modeBadges,runnerModes,measures,organizerModes} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages} from "../js/ui/private-support.js?v=2.1.66";
+import {watchMessages} from "../js/ui/private-support.js?v=2.1.67";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.66&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.67&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -1489,16 +1489,23 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.66");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.67");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
-document.getElementById("rhHelp")?.addEventListener("click",()=>openRunnerSupport("contacts"));
+document.getElementById("rhHelp")?.addEventListener("click",async e=>{
+ const origin=e.currentTarget,uid=auth?.currentUser?.uid;
+ try{
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.67");
+  const topic=currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
+  openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
+ }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
+});
 document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSupport("messages"));
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.66");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.67");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });
