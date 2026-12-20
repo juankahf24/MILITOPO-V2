@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.60";
+const BUILD_ID="2.1.61";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -131,8 +131,8 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "3bc1jMmhZP94VdbgPDWw15gjepvLASsvntQalxUaCEQ=",
-  "./index.html": "3bc1jMmhZP94VdbgPDWw15gjepvLASsvntQalxUaCEQ=",
+  "./": "DG5SqmFKz349HZ6Wv0e1Y/dkBZgIypwPjG1OHUkfCj0=",
+  "./index.html": "DG5SqmFKz349HZ6Wv0e1Y/dkBZgIypwPjG1OHUkfCj0=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
@@ -308,10 +308,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.60"?[
-    "El asistente conserva mejor los cambios al perder cobertura.",
-    "Los borradores pendientes vuelven a intentar el envío al regresar.",
-    "El GPS comprueba las coordenadas antes de registrar una baliza."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
+    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
+    "La revisión comprueba los cambios de cada recorrido.",
+    "El histórico distingue tiempos, puntos y recorridos."
   ]:[],scope:"root"});
 });
 
