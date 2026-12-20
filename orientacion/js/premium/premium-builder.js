@@ -550,7 +550,70 @@ function footer(){
 }
 
 function field(id,label,type="text",value="",extra=""){return `<label class="mpb-field"><span>${label}</span><input id="${id}" type="${type}" value="${esc(value)}" ${extra}></label>`}
-function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span>${needsReview55()?'<button type="button" data-review55 style="display:block;padding:9px 0;background:none;color:#f5d992;border:0;text-decoration:underline">Revisar cambios pendientes</button>':""}<h2>${title}</h2><p>${copy}</p></div>`}
+
+// El diagnóstico solo lee el borrador. Corregir vuelve a validar antes de mover el foco.
+async function builderHelp(origin){
+ const step=state.step,uid=currentDraftOwner(),event=state.eventId,phase=state.controlsPhase;
+ const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
+ const disabled=()=>state.busy||state.routeBusy||state.publishing;
+ try{
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.67");
+  if(!valid())return;
+  const placing=step===5&&phase==="placement";
+  const topic=["type","data","map","time","place",placing?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
+  const note={extra:[formatLabel(state.draft),punchLabel(state.draft)].join(" · ")};
+  const items=step===8?preflightItems():[],pending=items.filter(x=>!x.ok),first=pending[0];
+  const reason=step===8?first?.detail:placing?controlsPlacementMessage():stepIssue(step);
+  if(step===6)note.extra+=" · "+state.selectedRouteId+" · "+state.routeDraftControls.length+"/"+controlsPerRoute()+" balizas";
+  if(step===5&&!placing){const io=iofSummary();note.extra+=" · "+io.complete+"/"+io.total+" fichas confirmadas"}
+  if(disabled()){
+   note.label="En curso";note.message="Espera a que termine la operación para continuar.";
+  }else if(step===8&&lifecycleStatus()==="published"){
+   note.label="Publicada";note.message="Ya puedes gestionar la carrera y consultar las inscripciones.";
+  }else if(first||reason){
+   note.pending=true;note.label=first?"Pendientes · "+pending.length+" de "+items.length:"Para continuar";
+   const describe=x=>{
+    if(x.step===2&&x.label==="Aviso · encuadre PDF")return "Paso 3 · Guarda el encuadre del PDF.";
+    if(x.label==="Datos de carrera")return "Paso 2 · Pon un nombre de al menos 3 caracteres.";
+    if(x.label==="Horario")return "Paso 4 · Indica el inicio y un final posterior.";
+    return "Paso "+(x.step+1)+" · "+x.label+" — "+x.detail;
+   };
+   note.message=first?describe(first):reason;
+   if(pending.length>1)note.others=pending.slice(1).map(describe);
+   note.action=first?"Revisar el paso "+(first.step+1):"Ver qué falta";
+   note.go=()=>{
+    if(!valid()||disabled())return;
+    if(first){
+     const issue=preflightItems().find(x=>!x.ok&&x.label===first.label&&x.step===first.step);
+     if(issue)void jump(issue.step,issue.label);
+     else notify("El requisito ya ha cambiado. Revisa la lista actual.");
+     return;
+    }
+    preservePendingEditor();
+    const problem=continueIssue();
+    if(!problem){notify("Paso completado.");return}
+    let category="";
+    if(step===5&&!placing&&!controlsPlacementMessage()){
+     if(scoreMode()&&scoreProblem(5)===problem)category="Score";
+     else if(state.draft.punchMethod==="classic"&&punchIssue(assignmentIds(),state.draft.classicPunches)===problem)category="Pinzas asignadas";
+    }
+    guideMissing(step,problem,category);
+   };
+  }else{
+   note.label=step===8?"Publicación":"En este paso";
+   note.message=step===8?publicationAvailability(true):placing?"Los puntos están colocados. Continúa a IOF para confirmar las fichas.":step===5?"Fichas completas. Puedes pasar a Recorridos.":"Sin requisitos pendientes. Puedes continuar.";
+  }
+  if([2,5,8].includes(step)){
+   const cov=pdfCoverage(),id=cov?.out[0]||cov?.near[0];
+   note.warning=pdfWarning(cov);
+   if(id&&placing&&!disabled())note.locate=()=>{if(valid()&&!disabled())locatePdfPoint(id)};
+  }
+  openGuide({topic,origin,valid,context:note,getServices:()=>globalThis.MILITOPO_V2.firebase()});
+ }catch{notify("No se pudo abrir la ayuda. Vuelve a intentarlo con conexión.")}
+}
+
+
+function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span>${needsReview55()?'<button type="button" data-review55 style="display:block;padding:9px 0;background:none;color:#f5d992;border:0;text-decoration:underline">Revisar cambios pendientes</button>':""}<h2>${title}</h2><p>${copy}</p></div>`}
 
 function renderType(){return `<section class="mpb-step">${stepHead(1,"Competición","Configuración del recorrido y de la tarjeta del corredor.","MODALIDAD")}
   <label class="mpb-field"><span>ORDEN DE LAS BALIZAS</span>
@@ -1117,7 +1180,9 @@ function syncInputs(){
   saveDraft();
 }
 function validateStep(step=state.step){
-  syncInputs();
+  syncInputs();return stepIssue(step);
+}
+function stepIssue(step){
 
   if(step===3&&scoreMode()&&scoreProblem(3))return scoreProblem(3);
   if(step===1&&state.draft.name.trim().length<3)return "Pon un nombre de al menos 3 caracteres.";
@@ -2173,6 +2238,7 @@ async function onInput(event){
   if(event?.type==="change"&&state.step===6&&target?.id==="mpbControlsPerRoute"){preservePendingEditor();r2()?.configureManualRoutes?.(routeTargetCount(),controlsPerRoute());ensureRouteSelection();renderKeepScroll()}
 }
 async function onClick(e){
+  const help=e.target.closest("[data-mpb-guide]");if(help){await builderHelp(help);return}
   const t=e.target.closest("button,a");if(!t)return;
   if(state.routeBusy&&state.step===6)return;
   if(t.matches("[data-score-workshop]")){openScoreWorkshop();return;}
@@ -2273,7 +2339,7 @@ function open(opts={}){if(!canManage())return false;stopExit60();acceptedCoverag
   if(recovered===null){state.hydrating=false;notify("No se pudo recuperar el diseño local. Conserva los datos de este dispositivo y revisa la sesión.");return false}
   if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}restorePosition(opts.step);if(recovered)draftSaveStatus("Copia local recuperada · pendiente de sincronizar",false,"pending");state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}rememberDesign60();return true}
 function resumeCurrent(){return open({resumeCurrent:true})}
-function close(){pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
+function close(){if(state.opened&&document.getElementById("mtGuide")?.open)document.getElementById("mtGuide").close();pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
 premium.register("event-builder",Object.freeze({open,resumeCurrent,close,getExportMapLayer,createIgnPreview,
   isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});

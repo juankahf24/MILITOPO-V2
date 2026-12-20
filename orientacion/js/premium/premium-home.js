@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages} from "../ui/private-support.js?v=2.1.66";
+import {watchMessages} from "../ui/private-support.js?v=2.1.67";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -41,7 +41,7 @@ function ensure(){if(state.root?.isConnected)return state.root;
   root.innerHTML=`<div class="mpp-home-scroll"><div class="mpp-home-inner">
     <header class="mpp-r3-header"><div class="mpp-r3-identity"><img src="../icons/militopo-512.png" alt="" width="48" height="48"><div><span>ORIENTACIÓN / MILITOPO</span><strong>Centro de carreras</strong></div></div>
     <div class="mpp-r3-tools"><button type="button" data-mpp-action="profile" aria-label="Mi perfil y estadísticas" title="Mi perfil">${icon("user")}</button><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
-    <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#659cf4"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round"/><circle cx="12" cy="17" r="1.25" fill="#fff"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
+    <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <button class="mc64-incoming" type="button" hidden data-mpp-action="incoming"><span></span>${icon("arrow")}</button>
     <div class="mpp-r3-notice" data-mpp-notice role="status" hidden></div>
     <main data-mpp-view class="mpp-r3-view"></main>
@@ -496,7 +496,7 @@ const ownChatRooms=()=>[...state.rows,current()].filter(r=>r?.eventId&&(r.own===
 async function run(action){
   if(action==="community"||action==="incoming"){
     try{
-      const {openCommunity}=await import("../ui/private-support.js?v=2.1.66");
+      const {openCommunity}=await import("../ui/private-support.js?v=2.1.67");
       const services=await globalThis.MILITOPO_V2.firebase();
       if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity({...services,manager:true,raceRooms:ownChatRooms()},()=>run("help"),action==="incoming");
     }catch{message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
@@ -508,9 +508,18 @@ async function run(action){
     catch(error){message("No se pudo cerrar sesión. "+String(error?.message||error));}
     finally{state.logoutBusy=false;}return true;
   }
-  if(action==="help" || action==="contact-help" || action==="race-chat"){
+  if(action==="contact-help"){
+    const uid=state.auth?.uid,screen=state.screen;
+    try{
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.67");
+     openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"friends"})[screen]||"organize",
+      getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
+    }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
+    return true;
+  }
+  if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.66");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.67");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
