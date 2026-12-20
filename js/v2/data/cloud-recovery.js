@@ -11,7 +11,6 @@ import {
   getDoc,
   getDocFromServer,
   getDocsFromServer,
-  getDocs,
   query,
   where,
   runTransaction,
@@ -92,17 +91,20 @@ function formatDuration(ms) {
   const sec = total % 60;
   return `${String(h).padStart(2,"0")}:${String(m).padStart(2,"0")}:${String(sec).padStart(2,"0")}`;
 }
-function resultPenaltyMs(row = {}) {
-  for (const value of [row.penaltyMs,row.controlPenaltyMs,row.totalPenaltyMs,row.discardPenaltyMs,row.discardPenaltyTotalMs]) {
-    const n=Number(value); if(Number.isFinite(n)&&n>=0)return n;
+function historyNumber(values,missing=NaN){
+  for(const value of values){
+    if(value==null||typeof value==="string"&&!value.trim())continue;
+    if(!["string","number"].includes(typeof value))return NaN;
+    const n=Number(value);
+    return Number.isFinite(n)&&n>=0?n:NaN;
   }
-  return 0;
+  return missing;
 }
-function officialDurationMs(row = {}) {
-  for (const value of [row.officialDurationMs,row.adjustedDurationMs,row.officialTimeMs]) {
-    const n=Number(value); if(Number.isFinite(n)&&n>=0)return n;
-  }
-  const real=Number(row.durationMs);return Number.isFinite(real)&&real>=0?real+resultPenaltyMs(row):NaN;
+function officialDurationMs(row={}){
+  if(row.classicOutcome&&row.classicOutcome!=="valid")return NaN;
+  const official=historyNumber([row.officialDurationMs,row.adjustedDurationMs,row.officialTimeMs],null);
+  if(official!==null)return official;
+  return historyNumber([row.durationMs])+historyNumber([row.penaltyMs,row.controlPenaltyMs,row.totalPenaltyMs,row.discardPenaltyMs,row.discardPenaltyTotalMs],0);
 }
 function resultName(row = {}) {
   const display = cleanString(row.displayName, 120);
@@ -344,7 +346,9 @@ function ensureOverlay() {
   state.list = overlay.querySelector("#m2CloudRecoveryList");
   return overlay;
 }
+let pickerSequence=0;
 function closeOverlay() {
+  pickerSequence++;
   if (!state.overlay) return;
   state.overlay.hidden = true;
   state.overlay.style.display = "none";
@@ -448,7 +452,7 @@ async function loadEventList() {
   const { firestore } = await services();
   assertRecoveryContext(context);
   const eventsRef = collection(firestore, "events");
-  const snap = await getDocs(isSuperAdmin()?eventsRef:query(eventsRef, where("ownerUid", "==", uid)));
+  const snap = await getDocsFromServer(isSuperAdmin()?eventsRef:query(eventsRef, where("ownerUid", "==", uid)));
   assertRecoveryContext(context);
   const rows = [];
   snap.forEach(docSnap => {
@@ -540,16 +544,30 @@ function renderEventList(rows) {
     button.addEventListener("click", () => recoverEvent(button.dataset.reuseEvent, { reuse:true }));
   });
 }
-async function loadHistorySummary(row) {
+async function loadHistorySummary(row,context=recoveryContext()) {
+  assertRecoveryContext(context);
+  if(!row.ownerUid||(!isSuperAdmin()&&row.ownerUid!==state.auth.uid))throw new Error("Carrera fuera de tu cuenta.");
   const { firestore } = await services();
-  const snap = await getDocs(collection(firestore, "events", row.eventId, "results"));
+  assertRecoveryContext(context);
+  const snap = await getDocsFromServer(collection(firestore, "events", row.eventId, "results"));
+  assertRecoveryContext(context);
   const results = snap.docs.map(d => ({ id:d.id, ...(d.data() || {}) }));
   const counts = { total: results.length, finished:0, incomplete:0, notStarted:0 };
-  let best = null;
+  const routes=new Set(),scoreMode=row.courseFormat==="score";
+  let best=null,topScore=null;
   for (const result of results) {
     const status = String(result.status || "not_started").toLowerCase();
+    if(status==="finished"&&result.classicOutcome&&result.classicOutcome!=="valid"){
+      counts.incomplete+=1;continue;
+    }
     if (status === "finished") {
       counts.finished += 1;
+      routes.add(cleanString(result.routeId,40));
+      if(scoreMode){
+        const points=historyNumber([result.score?.net]);
+        if(Number.isFinite(points)&&(topScore===null||points>topScore))topScore=points;
+        continue;
+      }
       const durationMs = officialDurationMs(result);
       if (Number.isFinite(durationMs) && durationMs >= 0 && (!best || durationMs < best.durationMs)) {
         best = { durationMs, name: resultName(result), routeId: cleanString(result.routeId, 40) };
@@ -561,7 +579,8 @@ async function loadHistorySummary(row) {
     counts.total = row.resultCount; counts.finished = row.resultFinishedCount;
     counts.incomplete = row.resultIncompleteCount; counts.notStarted = row.resultNotStartedCount;
   }
-  return { ...row, counts, best };
+  const byRoute=row.premiumRouteCount>1||row.courseSyncedCount>1||routes.size>1||routes.has("");
+  return { ...row, counts, byRoute, best:byRoute?null:best, topScore:byRoute?null:topScore };
 }
 
 async function loadHistoryRows() {
@@ -571,7 +590,8 @@ async function loadHistoryRows() {
   const concurrency = 6;
   for (let offset = 0; offset < rows.length; offset += concurrency) {
     const group = rows.slice(offset, offset + concurrency);
-    const summaries = await Promise.all(group.map(row => loadHistorySummary(row).catch(error => {
+    const summaries = await Promise.all(group.map(row => loadHistorySummary(row,context).catch(error => {
+      assertRecoveryContext(context);
       console.warn("[MILITOPO H7] resumen", row.eventId, error);
       return { ...row, counts:{ total:row.resultCount, finished:row.resultFinishedCount, incomplete:row.resultIncompleteCount, notStarted:row.resultNotStartedCount }, best:null, summaryError:true };
     })));
@@ -609,13 +629,16 @@ function renderHistoryList(rows = state.historyRows) {
     </div>
     <div class="m2-cloud-history-summary">
       <div class="m2-cloud-history-stat"><strong>${filtered.length}</strong><span>CARRERAS</span></div>
-      <div class="m2-cloud-history-stat"><strong>${aggregate.finished}</strong><span>CLASIFICADOS</span></div>
-      <div class="m2-cloud-history-stat"><strong>${aggregate.incomplete}</strong><span>ABANDONOS</span></div>
+      <div class="m2-cloud-history-stat"><strong>${aggregate.finished}</strong><span>FINALIZADOS</span></div>
+      <div class="m2-cloud-history-stat"><strong>${aggregate.incomplete}</strong><span>INCOMPLETOS</span></div>
       <div class="m2-cloud-history-stat"><strong>${aggregate.notStarted}</strong><span>NO SALIERON</span></div>
     </div>` + (filtered.length ? filtered.map(row => {
       const counts = row.counts || { total:0, finished:0, incomplete:0, notStarted:0 };
       const date = row.finishedAt || row.archivedAt || row.updatedAt;
-      const best = row.best ? `<div class="m2-cloud-history-best">MEJOR TIEMPO OFICIAL · <strong>${esc(formatDuration(row.best.durationMs))}</strong> · ${esc(row.best.name)}${row.best.routeId ? ` · ${esc(row.best.routeId)}` : ""}</div>` : `<div class="m2-cloud-history-best">Sin tiempo oficial finalizado disponible.</div>`;
+      const best = row.summaryError ? '<div class="m2-cloud-history-best">Resumen no disponible. Vuelve a abrir el histórico.</div>'
+        : row.byRoute ? '<div class="m2-cloud-history-best">Consulta los resultados por recorrido.</div>'
+        : row.courseFormat==="score" ? '<div class="m2-cloud-history-best">'+(Number.isFinite(row.topScore)?'MÁXIMA PUNTUACIÓN · <strong>'+row.topScore+' pts</strong>':'Sin puntuación disponible.')+'</div>'
+        : row.best ? `<div class="m2-cloud-history-best">MEJOR TIEMPO OFICIAL · <strong>${esc(formatDuration(row.best.durationMs))}</strong> · ${esc(row.best.name)}${row.best.routeId ? ` · ${esc(row.best.routeId)}` : ""}</div>` : `<div class="m2-cloud-history-best">Sin tiempo oficial finalizado disponible.</div>`;
       return `
         <article class="m2-cloud-event" data-status="${esc(row.status)}">
           <div class="m2-cloud-history-card-head"><h3>${esc(row.eventName)}</h3><span class="m2-cloud-event-status">${esc(statusLabel(row.status))}</span></div>
@@ -623,7 +646,7 @@ function renderHistoryList(rows = state.historyRows) {
           <div class="m2-cloud-history-metrics">
             <div class="m2-cloud-history-metric"><strong>${counts.total}</strong><span>RESULTADOS</span></div>
             <div class="m2-cloud-history-metric"><strong>${counts.finished}</strong><span>FINALIZADOS</span></div>
-            <div class="m2-cloud-history-metric"><strong>${counts.incomplete}</strong><span>ABANDONOS</span></div>
+            <div class="m2-cloud-history-metric"><strong>${counts.incomplete}</strong><span>INCOMPLETOS</span></div>
             <div class="m2-cloud-history-metric"><strong>${counts.notStarted}</strong><span>NO SALIERON</span></div>
             <div class="m2-cloud-history-metric"><strong>${row.participantCount}</strong><span>PLAZAS</span></div>
           </div>
@@ -639,7 +662,9 @@ function renderHistoryList(rows = state.historyRows) {
 
 async function openHistoryPicker() {
   const launcher = document.getElementById("m2OrganizerHistoryOpen");
-  if (state.busy) return;
+  if (state.busy||!canManage()) return;
+  const context=recoveryContext(),request=++pickerSequence;
+  const current=()=>request===pickerSequence&&context.epoch===state.authEpoch&&context.identity===recoveryIdentity();
   ensureOverlay();
   state.overlayMode = "history";
   state.historyFilter = "all";
@@ -659,24 +684,27 @@ async function openHistoryPicker() {
   if (state.list) state.list.innerHTML = `<div class="m2-cloud-recovery-empty">Construyendo histórico y resultados…</div>`;
   if (launcher) launcher.disabled = true;
   try {
-    const context = recoveryContext();
     const rows = await loadHistoryRows();
     assertRecoveryContext(context);
+    if(!current())return;
     state.historyRows = rows;
     renderHistoryList(rows);
     paintStatus(`📚 Histórico: ${rows.length} carrera${rows.length === 1 ? "" : "s"} finalizada${rows.length === 1 ? "" : "s"}.`, "ok");
   } catch (error) {
+    if(!current())return;
     console.error("[MILITOPO H7] histórico", error);
     if (state.list) state.list.innerHTML = `<div class="m2-cloud-recovery-empty">⚠️ ${esc(error?.message || "No se pudo cargar el histórico.")}</div>`;
     paintStatus("⚠️ No se pudo cargar el histórico del organizador.", "warn");
   } finally {
-    if (launcher) launcher.disabled = false;
+    if (launcher) launcher.disabled = !canManage();
   }
 }
 
 async function openCloudPicker(resetFilter = true, options = {}) {
   const launcher = document.getElementById("m2CloudRecoveryOpen");
-  if (state.busy) return;
+  if (state.busy||!canManage()) return;
+  const context=recoveryContext(),request=++pickerSequence;
+  const current=()=>request===pickerSequence&&context.epoch===state.authEpoch&&context.identity===recoveryIdentity();
   ensureOverlay();
   if (resetFilter) { state.filter = "all"; state.query = ""; }
   state.adminReturn = options?.returnToAdmin === true;
@@ -705,14 +733,16 @@ async function openCloudPicker(resetFilter = true, options = {}) {
   if (launcher) launcher.disabled = true;
   try {
     const rows = await loadEventList();
+    if(!current())return;
     renderEventList(rows);
     paintStatus(`☁️ ${rows.length} carrera${rows.length === 1 ? "" : "s"} disponible${rows.length === 1 ? "" : "s"}.`, "ok");
   } catch (error) {
+    if(!current())return;
     console.error("[MILITOPO R3A] list", error);
     if (state.list) state.list.innerHTML = `<div class="m2-cloud-recovery-empty">⚠️ ${esc(error?.message || "No se pudo consultar Firestore.")}</div>`;
     paintStatus("⚠️ No se pudo consultar la lista de carreras. El guardado local no se ha tocado.", "warn");
   } finally {
-    if (launcher) launcher.disabled = false;
+    if (launcher) launcher.disabled = !canManage();
   }
 }
 // F2.43: una recuperación/copia usa una revisión comprobada del servidor.
@@ -1305,10 +1335,11 @@ MILITOPO guardará primero una copia duradera del evento que tengas abierto en e
   }
 }
 
+let sessionIdentity = recoveryIdentity();
 function onAuthReady(event) {
-  const before = recoveryIdentity();
   state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
-  if (before !== recoveryIdentity()) {
+  if (sessionIdentity !== recoveryIdentity()) {
+    sessionIdentity = recoveryIdentity();
     state.authEpoch += 1;
     state.events = [];
     state.historyRows = [];
@@ -1341,7 +1372,10 @@ function onApplied(event) {
       state.openResultsAfterRecover = "";
       // R4F: después de recuperar desde HISTÓRICO, abrir directamente el
       // módulo profesional de RESULTADOS Y CLASIFICACIÓN del shell.
+      const context=recoveryContext();
       setTimeout(() => {
+        if(context.epoch!==state.authEpoch||context.identity!==recoveryIdentity()||!canManage())return;
+        if(globalThis.MILITOPO_V2_EVENT_STATUS?.eventId&&globalThis.MILITOPO_V2_EVENT_STATUS.eventId!==eventId)return;
         globalThis.dispatchEvent(new CustomEvent("militopo:r4-open-results-after-load", { detail:{ eventId } }));
       }, 180);
     }
