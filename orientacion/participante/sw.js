@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.65";
+const BUILD_ID="2.1.66";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -28,12 +28,12 @@ const APP_SHELL=[
   "../js/premium/experience-picker.js?v=2.1.39",
   "../js/premium/navigation-feedback.js?v=2.1.40",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.64",
-  "../css/private-support.css?v=2.1.64",
+  "../js/ui/private-support.js?v=2.1.66",
+  "../css/private-support.css?v=2.1.66",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.65","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.66","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -116,17 +116,17 @@ const pinned=new Map(Object.entries({
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.65": "ozDcGrAcJAD/RJw+MnbpwaKXGtvtZxyo1zyrrA0MhmY=",
+  "./runner-home-v4.js?v=2.1.66": "pg/0xLphwsAjHInPukTrSF6cezUQyWKCPjRrVik8X7E=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "DON20u04mmfSZxmie2ovbs37Lcje+AAXoJ61FhxVips=",
-  "./index.html": "DON20u04mmfSZxmie2ovbs37Lcje+AAXoJ61FhxVips=",
-  "./runner.html": "auwzys/SFvZkfDzu3ASI4ZBvQmlKJi7EXEzAJBqucVk=",
+  "./": "cX8Pni6AUc/0QOK8iY64jhy3FOYF/Ut6iRTbjd0UZNc=",
+  "./index.html": "cX8Pni6AUc/0QOK8iY64jhy3FOYF/Ut6iRTbjd0UZNc=",
+  "./runner.html": "O7NICZiJyhQq2ty9OeTXOUKMtzSasPwuB/t73qYTqiY=",
   "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.64": "kETtOFnCNs/9Xq2g12fxPMNGEPygxb/Xkdp6ODlgtYQ=",
-  "../css/private-support.css?v=2.1.64": "k+aCHm3oFPZHHq0w6NLccqDjGD8OzCT653dD4Vw3EgI="
+  "../js/ui/private-support.js?v=2.1.66": "YlsLh/TQ/avVF96H+roDneF6cqz4R7JHrDkj6Mhbxeo=",
+  "../css/private-support.css?v=2.1.66": "/+keh5fwYBSViK1mBhWj99sl6mgcomafmQjRS4Ir11g="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -343,10 +343,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.65"?[
-    "Invita desde Mis amigos o busca en Todos.",
-    "Combina varias personas en una única selección.",
-    "Revisa las plazas disponibles y las invitaciones pendientes antes de enviar."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.66"?[
+    "Mensajes privados entre amigos y consultas por carrera.",
+    "Participantes separa las invitaciones de la revisión de plazas y recorridos.",
+    "En Buscar, toca Amigo para abrir el perfil o enviar un mensaje."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
