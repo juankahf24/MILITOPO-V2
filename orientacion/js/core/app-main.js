@@ -11383,7 +11383,7 @@ async function militopoR2EnsureRealElevations(pointIds,timeoutMs=15000){
     return {realCount,total:routePoints.length,source:realCount===routePoints.length&&routePoints.length?"real":realCount?"partial":"unavailable"};
 }
 
-async function militopoR2CreateManualRoute(routeId,controlIds){
+async function militopoR2CreateManualRoute(routeId,controlIds,current){
     if(rejectProtectedRaceMutation("trazar el recorrido manualmente"))return {ok:false,error:"Carrera bloqueada"};
     syncConfigFromUi();
     routeId=String(routeId||"").trim().toUpperCase();
@@ -11394,7 +11394,10 @@ async function militopoR2CreateManualRoute(routeId,controlIds){
     if(ids.length!==target)return {ok:false,error:`Selecciona exactamente ${target} baliza${target===1?"":"s"}.`};
     if(ids.some(id=>!available.has(id)))return {ok:false,error:"Alguna baliza seleccionada no tiene coordenadas válidas."};
     const routePointIds=["START",...ids,"FINISH"];
+    const eventId=state.eventId;
     const elevationInfo=await militopoR2EnsureRealElevations(routePointIds,15000);
+    if(eventId!==state.eventId||(current&&!current())||currentMilitopoCloudDesignLock())
+      return {ok:false,error:"La carrera ha cambiado. Revisa el recorrido antes de guardarlo."};
     const built=buildManualRouteMetrics(ids);
     let designs=militopoR2ManualDesignSnapshots();
     const existed=designs.some(d=>d.routeId===routeId);
@@ -11801,7 +11804,7 @@ window.MILITOPO_R2_BRIDGE={
         militopoR2NotifyRouteUi(__militopoR2SavedRouteId,"elevation-repair");
         return info;
     },
-    createManualRoute(routeId,ids){return militopoR2CreateManualRoute(routeId,ids);},
+    createManualRoute(routeId,ids,current){return militopoR2CreateManualRoute(routeId,ids,current);},
     createFirstManualRoute(ids){return militopoR2CreateManualRoute("R01",ids);},
     openExistingRoute(routeId="R01"){
         const idx=(state.routes||[]).findIndex(r=>String(r.routeId||"")===String(routeId));
