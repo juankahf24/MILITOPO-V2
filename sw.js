@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.61";
+const BUILD_ID="2.1.62";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -17,7 +17,7 @@ const RUNTIME_CACHE=`${RUNTIME_PREFIX}${BUILD_ID}`;
 const APP_SHELL=[
   "./js/v2/maps/mapant-layer.js?v=2.0.78",
   "./js/v2/maps/runner-marker.js?v=2.0.78",
-  "./css/tactical-gold.css?v=2.0.78",
+  "./css/tactical-gold.css?v=2.1.62",
   "./assets/tactical-gold/google-maps.png",
   "./js/v2/ui/tactical-gold.js?v=2.0.50",
   "./assets/tactical-gold/terrain-orienteer.webp",
@@ -131,9 +131,10 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "DG5SqmFKz349HZ6Wv0e1Y/dkBZgIypwPjG1OHUkfCj0=",
-  "./index.html": "DG5SqmFKz349HZ6Wv0e1Y/dkBZgIypwPjG1OHUkfCj0=",
-  "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU="
+  "./": "pqQOzLe3FTWF+DJI8sKsuvW/42FQhuaT7iEc8e0lVYM=",
+  "./index.html": "pqQOzLe3FTWF+DJI8sKsuvW/42FQhuaT7iEc8e0lVYM=",
+  "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
+  "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -308,10 +309,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
-    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
-    "La revisión comprueba los cambios de cada recorrido.",
-    "El histórico distingue tiempos, puntos y recorridos."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.62"?[
+    "Menús de Corredor y Organizador con más contraste y fondos más suaves.",
+    "Textos más legibles en el asistente y en la revisión final.",
+    "Accesos y tarjetas adaptados a pantallas pequeñas."
   ]:[],scope:"root"});
 });
 
