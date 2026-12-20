@@ -264,7 +264,7 @@ function mountRaceLink(panel) {
       note.textContent = hint;
       busy = false;
     }
-    box.hidden = !valid;
+    box.hidden = !valid;box.parentElement.hidden=!valid;
     field.hidden = !secret;
     details.hidden=!secret;
     zone.disabled=busy;
@@ -370,8 +370,26 @@ function ensurePanel() {
   panel.id = "m2Invitations";
   panel.className = "m2-invites";
   panel.innerHTML = `
-    <div class="m2-invites-head"><div class="m2-invites-title">👥 PARTICIPANTES · INVITACIONES</div><div id="m2InviteChip" class="m2-invites-chip">SIN EVENTO</div></div>
-    <section id="m2RaceLink" hidden aria-labelledby="m2RaceLinkTitle">
+    <div class="m2-invites-head"><div class="m2-invites-title">INSCRIPCIONES</div><div id="m2InviteChip" class="m2-invites-chip">SIN EVENTO</div></div>
+    <section class="m2-user-picker" id="mtInvitePeople" hidden aria-labelledby="mi-title">
+      <div class="mi-top"><div><small>INVITACIÓN DIRECTA</small><h3 id="mi-title">Elige corredores</h3></div>
+        <button type="button" data-mi="refresh" aria-label="Actualizar plazas y personas"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 1M19 16a8 8 0 0 1-14-1"/></svg></button>
+      </div>
+      <div class="mi-cap" aria-live="polite"></div>
+      <div class="mi-tabs" role="group" aria-label="Dónde buscar">
+        <button type="button" data-mi="friends" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 13 0v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></svg>Mis amigos</button>
+        <button type="button" data-mi="all" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Todos</button>
+      </div>
+      <div class="mi-find"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" id="m2InviteUserSearch" aria-label="Nombre, apellido o usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" placeholder="Nombre o @usuario">
+      </div>
+      <div id="m2InviteUserResults" class="m2-user-results"></div>
+      <div class="mi-pick"><strong>Selección</strong><button type="button" data-mi="clear">Vaciar</button></div>
+      <div id="m2InviteSelected" class="m2-selected-users"></div>
+      <button id="m2InviteSelectedCreate" class="m2-selected-create" type="button" disabled>Invitar</button>
+      <div class="mi-note" role="status" aria-live="polite"></div>
+    </section>
+    <details class="mt66-share" hidden><summary>Enlace de inscripción y plano PDF</summary>    <section id="m2RaceLink" hidden aria-labelledby="m2RaceLinkTitle">
       <strong id="m2RaceLinkTitle"><svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14l4-4M7 11l-2 2a4 4 0 0 0 6 6l3-3M17 13l2-2a4 4 0 0 0-6-6l-3 3"/></svg>Invitar por enlace</strong>
       <p role="status"></p>
       <input type="text" readonly hidden aria-label="Enlace de la carrera">
@@ -391,30 +409,13 @@ function ensurePanel() {
         <button type="button" hidden data-link-action="disable">Desactivar enlace</button>
       </div>
     </section>
+</details>
     <div class="m2-invites-form">
       <label>@usuario o correo
         <input id="m2InviteTarget" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@corredor o participante@correo.com">
       </label>
       <button id="m2InviteCreate" class="m2-invites-create" type="button" disabled>INVITAR</button>
     </div>
-    <section class="m2-user-picker" id="mtInvitePeople" hidden aria-labelledby="mi-title">
-      <div class="mi-top"><div><small>INVITACIÓN DIRECTA</small><h3 id="mi-title">Elige corredores</h3></div>
-        <button type="button" data-mi="refresh" aria-label="Actualizar plazas y personas"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 1M19 16a8 8 0 0 1-14-1"/></svg></button>
-      </div>
-      <div class="mi-cap" aria-live="polite"></div>
-      <div class="mi-tabs" role="group" aria-label="Dónde buscar">
-        <button type="button" data-mi="friends" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 13 0v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></svg>Mis amigos</button>
-        <button type="button" data-mi="all" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Todos</button>
-      </div>
-      <div class="mi-find"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-        <input type="search" id="m2InviteUserSearch" aria-label="Nombre, apellido o usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" placeholder="Nombre o @usuario">
-      </div>
-      <div id="m2InviteUserResults" class="m2-user-results"></div>
-      <div class="mi-pick"><strong>Selección</strong><button type="button" data-mi="clear">Vaciar</button></div>
-      <div id="m2InviteSelected" class="m2-selected-users"></div>
-      <button id="m2InviteSelectedCreate" class="m2-selected-create" type="button" disabled>Invitar</button>
-      <div class="mi-note" role="status" aria-live="polite"></div>
-    </section>
     <div class="m2-invites-bulk">
       <label>Pegar lista de usuarios o correos
         <textarea id="m2InviteBulk" autocapitalize="none" spellcheck="false" placeholder="@juan\n@maria\npedro@correo.com"></textarea>
@@ -423,7 +424,7 @@ function ensurePanel() {
       <button id="m2InviteBulkCreate" type="button" disabled>INVITAR A TODOS</button>
     </div>
     <div id="m2InviteStatus" class="m2-invites-status">Publica el evento para habilitar las invitaciones.</div>
-    <div class="m2-invites-tracking"><strong>SEGUIMIENTO DE INVITACIONES</strong>
+    <div class="m2-invites-tracking"><strong>Seguimiento</strong><input type="search" data-invite-search aria-label="Buscar en invitaciones" placeholder="Buscar invitación…" autocomplete="off">
       <div class="m2-invites-filters" role="group" aria-label="Filtrar invitaciones">
         <button type="button" data-invite-filter="all" aria-controls="m2InviteList" aria-pressed="true">Todas <span data-invite-count="all">0</span></button>
         <button type="button" data-invite-filter="pending" aria-controls="m2InviteList" aria-pressed="false">Pendientes <span data-invite-count="pending">0</span></button>
@@ -453,6 +454,7 @@ function ensurePanel() {
   state.create.addEventListener("click", () => createTargets([state.target.value], false, "single"));
   state.bulkCreate.addEventListener("click", () => createTargets(parseBulk(state.bulk.value), true, "bulk"));
   state.picker=mountPicker();
+  panel.querySelector("[data-invite-search]").addEventListener("input",()=>renderList(state.rows));
   state.list.addEventListener("click", onListClick);
   panel.querySelector(".m2-invites-filters").addEventListener("click", event => {
     const button = event.target.closest("[data-invite-filter]");
@@ -492,7 +494,7 @@ async function loadEvent({ force = false } = {}) {
   if (!force && state.event?.eventId === eventId && state.loadedEventId === eventId) return true;
   if (state.loading) { state.retryLoad=true; return false; }
   const changedEvent = state.loadedEventId && state.loadedEventId !== eventId; state.loading = true;
-  if (changedEvent) { stopRealtimeInvitations(); state.event = null; state.rows = []; state.filter = "all"; renderList([]); state.list.innerHTML = `<div style="font-size:.82rem;opacity:.68">Cargando invitaciones…</div>`; paint("Cargando el evento seleccionado…"); }
+  if (changedEvent) { stopRealtimeInvitations(); state.event = null; state.rows = []; state.filter = "all"; if(state.panel)state.panel.querySelector("[data-invite-search]").value=""; renderList([]); state.list.innerHTML = `<div style="font-size:.82rem;opacity:.68">Cargando invitaciones…</div>`; paint("Cargando el evento seleccionado…"); }
   try {
     const { firestore } = await services(); const snap = await getDoc(doc(firestore, "events", eventId));
     if (actor!==state.auth?.uid||eventId!==currentEventId()||!canManage())return false;
@@ -584,12 +586,13 @@ function renderList(rows) {
     button.setAttribute("aria-pressed", String(button.dataset.inviteFilter === state.filter));
     button.querySelector("[data-invite-count]").textContent = counts[button.dataset.inviteFilter];
   });
-  const visible = state.filter === "all" ? rows : rows.filter(row => String(row.status || "pending") === state.filter);
+  const q=normalizeDirectorySearch(state.panel.querySelector("[data-invite-search]").value);
+  const visible = rows.filter(row=>(state.filter==="all"||String(row.status||"pending")===state.filter)&&(!q||normalizeDirectorySearch([targetLabel(row),row.targetUsername,row.targetEmail].join(" ")).includes(q)));
   state.panel.querySelector("[data-invite-summary]").textContent = rows.length
     ? `${visible.length} de ${rows.length} invitaciones · más recientes primero` : "";
   if (!rows.length) { state.list.innerHTML = `<div style="font-size:.82rem;opacity:.68">Aún no hay invitaciones para este evento.</div>`; return; }
   if (!visible.length) {
-    state.list.innerHTML = `<div class="m2-invites-empty">${state.filter === "accepted" ? "Todavía no hay invitaciones aceptadas." : "No hay invitaciones pendientes."}</div>`;
+    state.list.innerHTML = `<div class="m2-invites-empty">${q?"No hay coincidencias con estos filtros.":state.filter === "accepted" ? "Todavía no hay invitaciones aceptadas." : "No hay invitaciones pendientes."}</div>`;
     return;
   }
   state.list.innerHTML = visible.map(row => {
@@ -657,7 +660,7 @@ function mountPicker(){
    const tag=disabled||(on?"✓ Elegido":!ready?"…":picked.size>=available()?"Límite":"+ Añadir");
    return `<button type="button" data-person-id="${esc(u.id)}" aria-pressed="${on}" ${disabled||sending||!ready||(!on&&picked.size>=available())?"disabled":""}>
     <span class="mi-avatar" aria-hidden="true"><i>${esc(initials(u))}</i>${u.photo?`<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(u.photo)}">`:""}</span>
-    <span class="mi-name">${esc(name(u))}<small>${u.username?"@"+esc(u.username):""}${tab==="all"&&u.state==="friend"?" · Amistad":""}</small></span><span class="mi-tag">${tag}</span></button>`;
+    <span class="mi-name">${esc(name(u))}<small>${u.username?"@"+esc(u.username):""}${tab==="all"&&u.state==="friend"?" · Amigo":""}</small></span><span class="mi-tag">${tag}</span></button>`;
   }).join("")+(rows.length>page?'<button type="button" data-mi="more">Mostrar más</button>':"");
   if(!rows.length)results.innerHTML=`<div class="mi-empty">${loading?"Buscando…":!group.length&&tab==="friends"?"Todavía no tienes amigos disponibles.":"Sin coincidencias."}${tab==="friends"?'<button type="button" data-mi="all">Buscar en Todos →</button>':""}</div>`;
   results.scrollTop=old;
@@ -899,7 +902,7 @@ function scheduleLoad(delay = 250, force = false) {
 }
 function init() {
   ensurePanel();
-  globalThis.addEventListener("militopo:v2-auth-ready", event => { stopRealtimeInvitations(); const previousUid = state.auth?.uid; state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null; state.loadedEventId = ""; if (previousUid !== state.auth?.uid || !canManage()) { state.event = null; state.rows = []; state.filter = "all"; renderList([]); } state.picker?.sync(); scheduleLoad(150, true); });
+  globalThis.addEventListener("militopo:v2-auth-ready", event => { stopRealtimeInvitations(); const previousUid = state.auth?.uid; state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null; state.loadedEventId = ""; if (previousUid !== state.auth?.uid || !canManage()) { state.event = null; state.rows = []; state.filter = "all"; if(state.panel)state.panel.querySelector("[data-invite-search]").value=""; renderList([]); } state.picker?.sync(); scheduleLoad(150, true); });
   globalThis.addEventListener("militopo:v2-auth-signed-out",()=>{stopRealtimeInvitations();state.auth=null;state.event=null;state.loadedEventId="";state.rows=[];renderList([]);paint()});
   globalThis.addEventListener("militopo:v2-orientation-header", () => {state.picker?.sync();scheduleLoad(250, false)});
   globalThis.addEventListener("militopo:v2-cloud-event-applied", event => { if (event?.detail?.ok) scheduleLoad(180, true); });
