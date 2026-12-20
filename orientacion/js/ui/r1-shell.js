@@ -413,7 +413,7 @@
     state.workspace.dataset.premiumTool=kind;
     let hero=body.querySelector(".r5-premium-tool-hero");
     if(!hero){hero=document.createElement("section");hero.className="r5-premium-tool-hero";body.prepend(hero)}
-    hero.innerHTML=`<div><small>MILITOPO · ORGANIZADOR</small><h2>${cfg[0]}</h2><p>${cfg[1]}</p></div><button type="button" data-r5-back-center>← VOLVER AL CENTRO</button>${kind==="participants"?'<nav class="r5-participant-tabs" aria-label="Área de participantes"><button type="button" data-r5-p-tab="invitations"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M18 7v8m-4-4h8"/></svg>Invitar</button><button type="button" data-r5-p-tab="roster"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M15 10l2 2 5-6"/></svg>Lista y cierre</button></nav>':""}`;
+    hero.innerHTML=`<div>${kind==="participants"?'<div class="hc-tool-row"><small>MILITOPO · ORGANIZADOR</small><button type="button" data-hc-participants class="hc-open"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div>':'<small>MILITOPO · ORGANIZADOR</small>'}<h2>${cfg[0]}</h2><p>${cfg[1]}</p></div><button type="button" data-r5-back-center>← VOLVER AL CENTRO</button>${kind==="participants"?'<nav class="r5-participant-tabs" aria-label="Área de participantes"><button type="button" data-r5-p-tab="invitations"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M18 7v8m-4-4h8"/></svg>Invitar</button><button type="button" data-r5-p-tab="roster"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M15 10l2 2 5-6"/></svg>Lista y cierre</button></nav>':""}`;
     if(kind==="participants"){
       const tab=body.dataset.r5Tab||"invitations";body.dataset.r5Tab=tab;
       hero.querySelectorAll("[data-r5-p-tab]").forEach(button=>{button.classList.toggle("is-active",button.dataset.r5PTab===tab);button.setAttribute("aria-pressed",String(button.dataset.r5PTab===tab))});
@@ -428,6 +428,14 @@
     }
   }
   document.addEventListener("click",e=>{
+    const guide=e.target.closest("[data-hc-participants]");
+    if(guide){
+      const uid=globalThis.MILITOPO_V2_AUTH?.uid,tab=$("#r1WorkspaceBody")?.dataset.r5Tab;
+      import("./private-support.js?v=2.1.67").then(({openGuide})=>openGuide({
+       topic:tab==="roster"?"roster":"invite",origin:guide,getServices:()=>globalThis.MILITOPO_V2.firebase(),
+       valid:()=>guide.isConnected&&uid===globalThis.MILITOPO_V2_AUTH?.uid&&state.workspace?.classList.contains("is-open")
+      })).catch(()=>{guide.textContent="Reintentar"});return;
+    }
     const back=e.target.closest("[data-r5-back-center]");if(back){closeWorkspace(true);return}
     const tab=e.target.closest("[data-r5-p-tab]");if(tab){const body=$("#r1WorkspaceBody");if(body){body.dataset.r5Tab=tab.dataset.r5PTab;decoratePremiumModule("participants");body.scrollTop=0}}
   });

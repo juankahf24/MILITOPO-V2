@@ -538,7 +538,7 @@ export function openCommunity(services,openMessages,startRequests=false){
   if(tab==="safety"){
    view.innerHTML=title("Privacidad y bloqueos")+`<div class="mc-prefs"></div><h3>Personas bloqueadas</h3>`;privacy();
   }
-  if(tab==="messages")view.innerHTML=blank("messages","Tus conversaciones","Amigos, grupos de carrera, organización y soporte.",btn("inbox","Abrir conversaciones","main"));
+  if(tab==="messages")view.innerHTML=blank("messages","Tus conversaciones","Amigos, grupos de carrera, organización y soporte.",btn("inbox","Abrir conversaciones","main")+btn("guide","Ayuda de Comunidad"));
  }
  function face(u,idx){
   const initials=u.name.split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
@@ -743,6 +743,7 @@ export function openCommunity(services,openMessages,startRequests=false){
    list.innerHTML=k==="compare"?comparison(sporting):profileHTML(sporting);scroll.scrollTop=0;return;
   }
   if(k==="dm"&&detail?.state==="friend"){const peer=detail.id;stop();openMailbox(services,{peer});return}
+  if(k==="guide"){openGuide({topic:"friends",services,valid:()=>d.open&&auth.currentUser?.uid===uid,origin:b});return}
   if(k==="inbox"){stop();openMessages();return}
   if(k==="reload"){change(tab,kind);if(tab!=="safety"&&tab!=="requests")void status();return}
   if(k==="in"||k==="out")return change("requests",k);
@@ -962,7 +963,8 @@ function openMailbox(services,initial=null){
    if(tab==="org")enter({event:r.eventId});
    else void openSupport(services,{eventId:r.eventId,name:r.eventName||"Carrera"});return;
   }
-  if(k==="legacy"||k==="help"){void openSupport({...services,raceRooms:[]},null,k==="help"?"contacts":"support");return}
+  if(k==="help"){openGuide({topic:"chat",services,origin:b,valid:()=>dialog.open&&auth.currentUser?.uid===uid});return}
+  if(k==="legacy"){void openSupport({...services,raceRooms:[]},null,"support");return}
   if(k==="older"){void load(true);return}
   if(!info&&k!=="reports"&&k!=="done")return;
   if(k==="menu"){if(reporting){reporting=false;messages()}if(menu.hidden)options();else menu.hidden=true;return}
@@ -1003,4 +1005,221 @@ function openMailbox(services,initial=null){
  if(initial)enter(initial);else void inbox();
 }
 export {openMailbox};
+
+
+
+// C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
+const guideTopics=[
+ ["type","01 · Tipo","Elige cómo se compite","modalidad orden lineal libre mixta score gps qr tarjeta pinzas",[
+  "Elige Lineal para seguir una secuencia u Orden libre para visitar todas las balizas asignadas en cualquier orden.",
+  "En Score el corredor elige qué balizas visitar para sumar puntos. En Mixta completa los bloques en orden y respeta el tipo de cada bloque.",
+  "Elige Móvil para fichar por GPS o QR. Con pinzas prepara las marcas y entrega el plano y la tarjeta de control."]],
+ ["data","02 · Datos","Nombre y plazas","capacidad cupo descripción participantes",[
+  "Escribe un nombre de al menos tres caracteres. Añade una descripción si quieres dar indicaciones al corredor.",
+  "Indica las plazas previstas. La capacidad también limita el número de recorridos que puedes crear en el paso 7."]],
+ ["map","03 · Plano","Prepara el plano y el PDF","papel encuadre cartografía escala mapa kmz geotiff zona ign mapant ortofoto",[
+  "Indica el total de balizas y la escala. Elige una capa o carga un plano georreferenciado. Toca el mapa para fijar la zona de trabajo.",
+  "Ajusta el encuadre del PDF con el tirador central y guarda el encuadre. Comprueba los márgenes de salida y meta.",
+  "El zoom solo cambia lo que ves en pantalla. Para cubrir más terreno en el mismo papel, elige 1:10.000 en lugar de 1:7.500 y revisa el marco."]],
+ ["time","04 · Horario","Programa la carrera","inicio final fecha duración hora penalización desempate score",[
+  "Marca el inicio y un final posterior. Comprueba también el día si la actividad termina de madrugada.",
+  "En Score revisa el límite de tiempo, la penalización por minuto y el criterio de desempate.",
+  "La hora programada informa a los corredores. No sustituye la orden de inicio del organizador."]],
+ ["place","05 · Ubicación","Fija el punto de encuentro","salida llegar dirección marcador localización",[
+  "Busca el lugar con su municipio o pulsa Ajustar punto exacto. Sitúa el marcador donde debe reunirse el grupo y confirma el punto.",
+  "El punto de encuentro sirve para llegar a la actividad. La salida deportiva se coloca en el paso 6.",
+  "Pulsa Continuar con conexión para crear el borrador si todavía no existe."]],
+ ["points","06 · Colocación","Coloca los controles","balizas coordenadas plano limite borde salida meta llegada atak pinzas puntos score",[
+  "Selecciona la salida, cada baliza y la meta. Toca el mapa o utiliza la opción de coordenadas. Comprueba que cada punto queda en su sitio.",
+  "Revisa el borde del PDF. Si una baliza queda fuera, corrige el punto o cambia el encuadre en el paso 3. Continuar igualmente no modifica el PDF.",
+  "En Score revisa los puntos por baliza. Con pinzas asigna las marcas. Pulsa Continuar a IOF para revisar las fichas."]],
+ ["iof","06 · Descripciones IOF","Confirma cada ficha","ios símbolos croquis c d e f g h flecha situación pendiente pinza",[
+  "Comprueba el punto seleccionado. D identifica el elemento. G indica dónde está la baliza respecto a ese elemento. Usa los demás campos cuando correspondan.",
+  "Revisa la fila de símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
+  "Sigue el contador hasta completar las pendientes. Si el punto está mal situado, vuelve a Colocación."]],
+ ["routes","07 · Recorridos","Construye cada recorrido","ruta r01 quitado actualizar guardar restaurar balizas bloques mixta",[
+  "Indica cuántos recorridos necesitas y cuántas balizas tendrá cada uno. Selecciona un recorrido y toca las balizas en el plano o la lista.",
+  "En Lineal importa el orden. En Mixta selecciona primero el bloque que quieres editar. En Libre y Score importa qué balizas asignas.",
+  "Pulsa Guardar recorrido o Actualizar recorrido. Si quitas una baliza, completa la selección o usa Restaurar guardado para descartar esa edición."]],
+ ["path","08 · Itinerario","Traza el itinerario lineal","lineal recorrido distancia real camino ruta",[
+  "Elige el recorrido. La línea directa es el punto de partida. Ajusta el trazado sobre el mapa para que siga el camino previsto.",
+  "Guarda el itinerario de cada recorrido. Si has cambiado las balizas del paso 7, vuelve a comprobar el trazado."]],
+ ["review","08 · Revisión","Revisa la modalidad","libre mixta bloques orden score puntos itinerario",[
+  "En Orden libre se visitan todas las balizas asignadas sin una secuencia fija. En Score comprueba sus valores y recuerda que hay que validar la llegada.",
+  "En Mixta revisa el orden de los bloques. Las líneas solo indican tramos lineales. Si el primer bloque es lineal, enlaza con la salida. Si el último es lineal, enlaza con la meta.",
+  "Si hay un error de selección, corrígelo y actualiza el recorrido en el paso 7."]],
+ ["publish","09 · Preflight","Revisa antes de publicar","publicación pendiente bloqueo error invitar cierre",[
+  "Comprueba los requisitos. Corregir te lleva al paso correspondiente. Revisa también los avisos del encuadre aunque puedas continuar.",
+  "Cuando esté todo preparado, publica con conexión y confirma la operación. Publicar permite invitar. La carrera todavía no ha empezado.",
+  "Abre Gestionar carrera para revisar las inscripciones. Cierra la lista solo cuando estés seguro de quién correrá."]],
+ ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir",[
+  "Crea una carrera o abre un borrador de Mis carreras. Pulsa Ayuda en cualquiera de los nueve pasos para ver el requisito que te falta.",
+  "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
+  "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
+ ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar",[
+  "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
+  "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
+ ["manage","Gestionar carrera","De la publicación a la salida","organizador inscripciones turnos descarga cierre live",[
+  "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
+  "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
+  "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida."]],
+ ["invite","Participantes · Invitar","Envía invitaciones","amigos todos plazas compartir enlace buscar revocar",[
+  "Selecciona personas desde Mis amigos o Todos. Puedes combinar los dos grupos y buscar por parte del nombre o usuario.",
+  "Revisa Para invitar antes de enviar. Las pendientes reducen el margen disponible. La plaza se asigna al aceptar.",
+  "En Seguimiento filtra las respuestas. Para usar un enlace despliega Enlace de inscripción y plano PDF."]],
+ ["roster","Participantes · Lista y cierre","Comprueba las plazas","inscripciones confirmados pendientes mensaje recorrido bloqueo",[
+  "Busca por nombre, plaza o recorrido y comprueba las asignaciones. Si eres el propietario puedes pulsar Mensaje para hablar en privado con un inscrito.",
+  "Mis pendientes cuenta tus invitaciones aún sin responder. Los confirmados corresponden a la carrera.",
+  "Al cerrar ya no se podrá añadir ni retirar corredores y las invitaciones pendientes dejarán de ser válidas. Revisa el resumen antes de confirmar."]],
+ ["print","Material","Plano y tarjeta de pinzas","pdf imprimir escala reserva casillas recortar tijeras iof zip",[
+  "Después de cerrar participantes descarga el paquete. Comprueba que el nombre y el recorrido coinciden en el plano y la tarjeta.",
+  "Imprime al 100 % o tamaño real, sin ajustar a página. Comprueba una distancia conocida en papel antes de hacer copias. Un centímetro equivale a 75 m a 1:7.500 y a 100 m a 1:10.000.",
+  "Corta por la línea discontinua. Conserva las reservas de la tarjeta y evita utilizar las casillas anuladas."]],
+ ["field","Montaje y recogida","Localiza cada baliza","organizador gps centrar mapa colocada recoger",[
+  "En Montaje y recogida abre el mapa y la lista. Verifica la pestaña activa antes de marcar puntos.",
+  "Permite la ubicación y pulsa la diana para seguir tu posición. Selecciona la baliza en la lista o en el plano y registra la acción cuando la hayas realizado."]],
+ ["run","Correr","Prepara tu próxima carrera","inicio corredor entrar invitación activa",[
+  "Abre Carreras y revisa Invitaciones. Cuando aceptes una plaza, entra en Activas y comprueba el horario, el punto de encuentro y tu recorrido.",
+  "Antes de salir revisa el método de fichaje. Si usas móvil, permite la ubicación y comprueba el acceso a la carrera con cobertura."]],
+ ["invites","Carreras · Invitaciones","Acepta una plaza","corredor solicitud participar rechazar",[
+  "Abre la invitación y revisa la carrera y el horario. Acepta si vas a participar. No necesitas ser amigo del organizador.",
+  "Comprueba que aparece en Activas. Si la lista ya se cerró o no quedan plazas, consulta al organizador."]],
+ ["active","Carreras · Activas","Comprueba tu inscripción","cancelar mi plaza salir baja abandonar contacto",[
+  "Usa Ver detalles para consultar el punto de encuentro y tu recorrido. En Chat puedes abrir el grupo de la carrera o escribir en privado desde Organización.",
+  "Si no puedes asistir, busca Cancelar mi plaza debajo de Ver detalles. Revisa la carrera antes de confirmar. Si el cierre impide cancelar, avisa al organizador."]],
+ ["gps","En carrera","Ficha con GPS o QR","móvil señal ubicación pitido pantalla bloqueada modo avión sin conexión",[
+  "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
+  "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
+  "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
+ ["history","Histórico y perfil","Revisa tus resultados","rendimiento estadísticas tiempos puntos distancia reclamación",[
+  "Busca la carrera finalizada en Histórico. Revisa tu resultado, los controles registrados y la modalidad.",
+  "En Perfil consulta el rendimiento. Compara carreras de la misma modalidad y comprueba si el fichaje fue por móvil o por pinzas."]],
+ ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil solicitudes bloqueo",[
+  "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
+  "Revisa Solicitudes para aceptar o rechazar. En privacidad puedes gestionar los bloqueos y la visibilidad de tus datos deportivos."]],
+ ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar",[
+  "Usa Amigos para hablar en privado y Carreras para los grupos. En Organización están los mensajes privados sobre una inscripción. Soporte conecta con administración.",
+  "En un privado abre las opciones para silenciar avisos, bloquear o denunciar un mensaje recibido. Bloquear no cancela la plaza ni te saca del grupo."]],
+ ["update","Aplicación","Actualiza sin perder trabajo","pwa versión caché iPhone conexión pendiente borrador",[
+  "Termina la carrera o guarda el borrador. Espera a que se sincronicen los cambios antes de actualizar.",
+  "Con cobertura pulsa Actualizar cuando esté disponible. Comprueba la versión al volver a entrar. Si sigue pendiente, conserva la aplicación y apunta la versión y el aviso para soporte."]]
+];
+
+const hcArt={
+ book:"M12 6c-3-2-6-2-10-1v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14",
+ now:"M12 2a10 10 0 1 1-.01 0M16 8l-2.5 5.5L8 16l2.5-5.5Z",
+ chat:"M4 17a8 8 0 0 1-2-5c0-5 4-9 10-9s10 4 10 9-4 9-10 9a12 12 0 0 1-5-1l-5 2zM8 10h8m-8 4h5",
+ close:"M6 6l12 12M6 18 18 6",go:"M5 12h14m-6-6 6 6-6 6",back:"M19 12H5m6-6-6 6 6 6",
+ search:"M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0Zm-2 6 6 6",
+ help:"M12 2a10 10 0 1 1-.01 0M9 9a3 3 0 1 1 5 2.2q-2 1.2-2 2.8m0 3h.01"
+};
+const hcIcon=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${hcArt[k]}"/></svg>`;
+const hcNorm=x=>String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\d]+/gu," ").trim();
+const hcFind=k=>guideTopics.find(a=>a[0]===k);
+export function openGuide({topic="run",services=null,getServices=null,context=null,valid=()=>true,origin=document.activeElement}={}){
+ if(!valid()||document.getElementById("mtGuide"))return;
+ const initial=hcFind(topic)||hcFind("run"),dialog=document.createElement("dialog");
+ const el=s=>dialog.querySelector(s),esc=escape;
+ dialog.id="mtGuide";dialog.setAttribute("aria-labelledby","hc-title");
+ dialog.innerHTML=`<header><div class="hc-mark">${hcIcon("now")}</div><div><small>MILITOPO</small><h2 id="hc-title">Centro de ayuda</h2></div><button type="button" aria-label="Cerrar ayuda" data-hc="exit" autofocus>${hcIcon("close")}</button></header>
+ <nav aria-label="Apartados de ayuda">${[["now","Aquí"],["book","Guías"],["chat","Contacto"]].map(([key,title])=>`<button type="button" data-hc="${key}">${hcIcon(key)}${title}</button>`).join("")}</nav>
+ <main tabindex="-1"></main><p role="status" hidden></p>`;
+ document.body.append(dialog);
+ const main=el("main"),status=el("[role=status]");
+ let tab="now",q="",scroll=0,busy=false,stopAuth,restoreFocus=true,active=true;
+ const say=(text="")=>{status.hidden=!text;status.textContent=text};
+ const stop=()=>{active=false;if(dialog.open)dialog.close()};
+ const current=()=>active&&dialog.open&&valid();
+ const online=()=>{if(tab==="chat"&&current())contact()};
+ const check=()=>{if(!valid())stop()};
+ const clean=()=>{
+  active=false;stopAuth?.();window.removeEventListener("pagehide",stop);window.removeEventListener("online",online);window.removeEventListener("offline",online);
+  for(const name of ["militopo:v2-auth-signed-out","militopo:v2-auth-ready"])window.removeEventListener(name,name==="militopo:v2-auth-signed-out"?stop:check);
+  dialog.remove();
+  if(restoreFocus&&origin?.isConnected&&!document.querySelector("dialog[open]:not(#mtGuide)"))origin.focus({preventScroll:true});
+ };
+ dialog.addEventListener("close",clean,{once:true});
+ window.addEventListener("pagehide",stop);window.addEventListener("online",online);window.addEventListener("offline",online);
+ for(const name of ["militopo:v2-auth-signed-out","militopo:v2-auth-ready"])window.addEventListener(name,name==="militopo:v2-auth-signed-out"?stop:check);
+ dialog.showModal();
+ if(services?.auth){const uid=services.auth.currentUser?.uid;stopAuth=onAuthStateChanged(services.auth,u=>{if(u?.uid!==uid)stop()})}
+ const button=(key,title,icon="go",cls="")=>`<button type="button" class="${cls}" data-hc="${key}">${esc(title)}${hcIcon(icon)}</button>`;
+ function select(k){
+  tab=k;say();main.scrollTop=0;
+  for(const b of dialog.querySelectorAll("nav button"))b.setAttribute("aria-pressed",String(k===b.dataset.hc));
+ }
+ const card=a=>`<button type="button" data-hc="page-${a[0]}" class="hc-link"><span><small>${esc(a[1])}</small><strong>${esc(a[2])}</strong></span>${hcIcon("go")}</button>`;
+ function article(a,here=false){
+  select(here?"now":"book");
+  const [id,tag,title,,tips]=a;
+  const c=here?context:null;
+  const extra=c?.extra||"";
+  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","gps"],organize:["type","manage"],manage:["invite","print"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends"]})[id]||[];
+  main.innerHTML=`${here?"":button("return","Todas las guías","back","hc-back")}
+  <article class="hc-lead"><small>${esc(tag)}</small><h3>${esc(title)}</h3>
+  ${extra?`<p>${esc(extra)}</p>`:""}</article>
+  ${c?.message?`<section class="hc-note ${c.pending?"is-pending":""}"><small>${esc(c.label)}</small><p>${esc(c.message)}</p>${c.go?button("fix",c.action||"Ir al pendiente","go","hc-action"):""}</section>`:""}
+  ${c?.others?`<details class="hc-other"><summary>Ver los demás pendientes (${c.others.length})</summary>${c.others.map(text=>`<p>${esc(text)}</p>`).join("")}</details>`:""}
+  ${c?.warning?`<section class="hc-note is-pending"><small>Encuadre del PDF</small><p>${esc(c.warning)}</p>${c.locate?button("locate","Ver punto en el mapa","now"):""}</section>`:""}
+  <h4>Cómo hacerlo</h4><ol>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
+  ${here&&related.length?"<h4>También te puede servir</h4>"+related.map(k=>card(hcFind(k))).join(""):""}
+  ${here?button("exit",c?"Volver al paso":"Volver a MILITOPO","back","hc-back"):button("return","Volver a las guías","back","hc-back")}`;
+  main.scrollTop=0;
+ }
+ function results(){
+  const terms=hcNorm(q).split(" ").filter(Boolean);
+  const hits=guideTopics.map(a=>{
+   const title=hcNorm(a[1]+" "+a[2]),words=hcNorm(a.slice(1).flat().join(" "));
+   return {a,rank:terms.every(t=>words.includes(t))?terms.filter(t=>title.includes(t)).length:-1};
+  }).filter(x=>x.rank>=0).sort((a,b)=>b.rank-a.rank);
+  el(".hc-total").textContent=hits.length===1?"1 guía":hits.length+" guías";
+  el(".hc-hits").innerHTML=hits.length?hits.map(x=>card(x.a)).join(""):'<p>Prueba con «baliza», «plaza» o «GPS».</p>'+button("clear","Borrar búsqueda","close");
+ }
+ function library(restore=false){
+  select("book");
+  main.innerHTML=`<label class="hc-search">${hcIcon("search")}<input type="search" aria-label="Buscar en las guías" placeholder="Buscar por tema o paso" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100"></label><h4 class="hc-total" aria-live="polite"></h4><div class="hc-hits"></div>`;
+  const input=el("input");input.value=q;
+  input.oninput=()=>{q=input.value;results();main.scrollTop=0};
+  input.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();input.blur()}};
+  results();main.scrollTop=restore?scroll:0;
+ }
+ function contact(){
+  select("chat");
+  main.innerHTML=`<article class="hc-lead"><small>Soporte de MILITOPO</small><h3>¿Sigues con dudas?</h3><p>Indica qué pantalla estabas usando, qué pulsaste y qué aviso apareció.</p></article>
+  ${navigator.onLine?button("support","Conversaciones de soporte","chat","hc-action")+button("channels","Ver canales de contacto","go"):"<p>Necesitas conexión para contactar. Puedes seguir consultando las guías.</p>"}
+  <section class="hc-note"><small>Antes de enviarlo</small><p>Evita incluir contraseñas, códigos de acceso, enlaces privados o datos personales de otras personas.</p></section>
+  <p>Para consultar una inscripción, abre Chat → Organización y elige tu carrera.</p>`;
+ }
+ async function connect(btn,k){
+  if(busy)return;
+  busy=true;btn.disabled=true;say("Abriendo soporte…");
+  try{
+   const svc=services||await getServices?.();
+   if(!current()||tab!=="chat"||!btn.isConnected)return;
+   if(!svc?.auth?.currentUser||!svc.callable)throw Error();
+   await openSupport({...svc,raceRooms:[]},null,k==="channels"?"contacts":"support");
+  }catch{if(current()&&tab==="chat")say("No se pudo abrir soporte. Revisa la conexión y tu sesión.")}
+  finally{busy=false;btn.disabled=false;if(status.textContent==="Abriendo soporte…")say()}
+ }
+ dialog.addEventListener("click",e=>{
+  const b=e.target.closest("[data-hc]");if(!b)return;
+  const k=b.dataset.hc;
+  if(!current()||k==="exit"){stop();return}
+  if(k==="fix"||k==="locate"){
+   const fn=k==="fix"?context?.go:context?.locate;
+   if(fn){restoreFocus=false;stop();if(valid())fn()}return;
+  }
+  if(k==="now")article(initial,true);
+  if(k==="book"||k==="return")library(k==="return");
+  if(k==="clear"){q="";library();el("input").focus()}
+  if(k==="chat")contact();
+  if(k.startsWith("page-")){
+   scroll=tab==="book"?main.scrollTop:0;
+   article(hcFind(k.slice(5)));main.focus({preventScroll:true});
+  }
+  if(k==="channels"||k==="support")void connect(b,k);
+ });
+ article(initial,true);
+ return dialog;
+}
 
