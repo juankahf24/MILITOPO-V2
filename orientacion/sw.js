@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.64";
+const BUILD_ID="2.1.65";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.64&militopo_mode=organizer",
+  "./centro.html?v=2.1.65&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.58",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -104,7 +104,7 @@ const CORE_ASSETS=[
   "../js/v2/auth/end-session.js",
   "../js/v2/auth/auth-ui.js?v=2.1.24",
   "../js/v2/auth/organizer-guard.js?v=v2-r5a1-runner-routing-20261005",
-  "../js/v2/data/invitations.js?v=2.1.35",
+  "../js/v2/data/invitations.js?v=2.1.65",
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=2.1.60",
@@ -164,9 +164,9 @@ function isAppCode(url,req){
 const shellName=MILITOPO_CACHE, shellUrls=[...new Set(CORE_ASSETS.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "./": "rqCfEZwewBkgRAniEug1JE1W4ISaHknLC7HTfhZEUzY=",
-  "./index.html": "rqCfEZwewBkgRAniEug1JE1W4ISaHknLC7HTfhZEUzY=",
-  "./centro.html?v=2.1.64&militopo_mode=organizer": "rqCfEZwewBkgRAniEug1JE1W4ISaHknLC7HTfhZEUzY=",
+  "./": "CwPcXYjtKcNpJT0PIQ3oyio6hv6EJZ5IssTD5SBxNHs=",
+  "./index.html": "CwPcXYjtKcNpJT0PIQ3oyio6hv6EJZ5IssTD5SBxNHs=",
+  "./centro.html?v=2.1.65&militopo_mode=organizer": "CwPcXYjtKcNpJT0PIQ3oyio6hv6EJZ5IssTD5SBxNHs=",
   "../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/premium-builder.css?v=2.1.61": "6i9K4W+wn3hG2P5DI2SLv8jqpLXhARmtbJXRZOXvlZM=",
   "./js/app.js?v=2.1.61": "Q94/LZ1XvkdCwFjnzHKjgrR8u46O208bh5T2oKoGhBw=",
@@ -187,7 +187,8 @@ const pinned=new Map(Object.entries({
   "../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./js/ui/r8-super-admin.js?v=2.1.64": "xx6W9dFYljbbTYB0DSxp4IniSNIbnOEdH/UaRuZdaYI=",
   "./js/ui/private-support.js?v=2.1.64": "kETtOFnCNs/9Xq2g12fxPMNGEPygxb/Xkdp6ODlgtYQ=",
-  "./css/private-support.css?v=2.1.64": "k+aCHm3oFPZHHq0w6NLccqDjGD8OzCT653dD4Vw3EgI="
+  "./css/private-support.css?v=2.1.64": "k+aCHm3oFPZHHq0w6NLccqDjGD8OzCT653dD4Vw3EgI=",
+  "../js/v2/data/invitations.js?v=2.1.65": "o8XA8wesasJIF4m1nKR/zhNQolMWvBUDzzmp1Ymt2hg="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -362,10 +363,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.64"?[
-    "Busca personas por cualquier parte de su nombre o usuario.",
-    "Las solicitudes pendientes se ven desde Correr y Organizar.",
-    "Activa tus estadísticas para amigos desde el escudo de Comunidad."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.65"?[
+    "Invita desde Mis amigos o busca en Todos.",
+    "Combina varias personas en una única selección.",
+    "Revisa las plazas disponibles y las invitaciones pendientes antes de enviar."
   ]:[],scope:"orientacion"});
 });
 
