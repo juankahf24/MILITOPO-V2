@@ -408,12 +408,12 @@
     if(state.premiumModuleKind!==kind||!state.workspace?.classList.contains("is-open"))return;
     const body=$("#r1WorkspaceBody",state.workspace),title=$("#r1WorkspaceTitle",state.workspace);
     if(!body)return;
-    const cfg={participants:["PARTICIPANTES","Invita, asigna y comprueba quién participa."],live:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS DE CARRERA","Balizas, recorridos y rendimiento de los participantes."]}[kind];
+    const cfg={participants:["PARTICIPANTES","Invita a corredores y revisa sus recorridos."],live:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS DE CARRERA","Balizas, recorridos y rendimiento de los participantes."]}[kind];
     if(title)title.textContent=cfg[0];
     state.workspace.dataset.premiumTool=kind;
     let hero=body.querySelector(".r5-premium-tool-hero");
     if(!hero){hero=document.createElement("section");hero.className="r5-premium-tool-hero";body.prepend(hero)}
-    hero.innerHTML=`<div><small>MILITOPO · ORGANIZADOR</small><h2>${cfg[0]}</h2><p>${cfg[1]}</p></div><button type="button" data-r5-back-center>← VOLVER AL CENTRO</button>${kind==="participants"?'<nav class="r5-participant-tabs" aria-label="Área de participantes"><button type="button" data-r5-p-tab="invitations">01 · INVITACIONES</button><button type="button" data-r5-p-tab="roster">02 · CERRAR PARTICIPANTES</button></nav>':""}`;
+    hero.innerHTML=`<div><small>MILITOPO · ORGANIZADOR</small><h2>${cfg[0]}</h2><p>${cfg[1]}</p></div><button type="button" data-r5-back-center>← VOLVER AL CENTRO</button>${kind==="participants"?'<nav class="r5-participant-tabs" aria-label="Área de participantes"><button type="button" data-r5-p-tab="invitations"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M18 7v8m-4-4h8"/></svg>Invitar</button><button type="button" data-r5-p-tab="roster"><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="7" r="3.5"/><path d="M15 20v-1a6 5 0 0 0-13 0v1M15 10l2 2 5-6"/></svg>Lista y cierre</button></nav>':""}`;
     if(kind==="participants"){
       const tab=body.dataset.r5Tab||"invitations";body.dataset.r5Tab=tab;
       hero.querySelectorAll("[data-r5-p-tab]").forEach(button=>{button.classList.toggle("is-active",button.dataset.r5PTab===tab);button.setAttribute("aria-pressed",String(button.dataset.r5PTab===tab))});
