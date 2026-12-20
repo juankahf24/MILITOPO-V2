@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages} from "../ui/private-support.js?v=2.1.64";
+import {watchMessages} from "../ui/private-support.js?v=2.1.66";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -492,12 +492,13 @@ async function editPersonal(photo=false){
  await (photo?openPersonalPhoto(options):openPersonalProfileEditor(options));
  }catch(error){message(String(error?.message||error));}
 }
+const ownChatRooms=()=>[...state.rows,current()].filter(r=>r?.eventId&&(r.own===true||r.ownerUid===state.auth?.uid)&&["published","live","finished","archived"].includes(r.status));
 async function run(action){
   if(action==="community"||action==="incoming"){
     try{
-      const {openCommunity}=await import("../ui/private-support.js?v=2.1.64");
+      const {openCommunity}=await import("../ui/private-support.js?v=2.1.66");
       const services=await globalThis.MILITOPO_V2.firebase();
-      if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity(services,()=>run("help"),action==="incoming");
+      if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity({...services,manager:true,raceRooms:ownChatRooms()},()=>run("help"),action==="incoming");
     }catch{message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
     return true;
   }
@@ -509,7 +510,7 @@ async function run(action){
   }
   if(action==="help" || action==="contact-help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.64");await openSupport(await globalThis.MILITOPO_V2.firebase(),race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.66");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,action==="contact-help"?"contacts":"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }

@@ -132,7 +132,7 @@ async function watchReview(){
   const {firestore}=await globalThis.MILITOPO_V2.firebase();if(review.id!==id)return;
   const failed=()=>{if(review.id!==id)return;review.error='No se pudo comprobar el resumen. Revisa la conexión y vuelve a abrir esta pestaña.';refreshControls();};
   reviewUnsubs.push(onSnapshot(collection(firestore,'events',id,'members'),snap=>{if(review.id!==id)return;review.members=snap.docs.map(d=>({...d.data(),id:d.id}));review.membersReady=true;refreshControls();},failed));
-  reviewUnsubs.push(onSnapshot(query(collection(firestore,'invitations'),where('eventId','==',id)),snap=>{if(review.id!==id)return;review.invites=snap.docs.map(d=>({...d.data(),id:d.id}));review.invitesReady=true;refreshControls();},failed));
+  reviewUnsubs.push(onSnapshot(query(collection(firestore,'invitations'),globalThis.MILITOPO_V2_AUTH?.role==='super_admin'?where('eventId','==',id):where('createdBy','==',globalThis.MILITOPO_V2_AUTH.uid)),snap=>{if(review.id!==id)return;review.invites=snap.docs.filter(d=>d.data().eventId===id).map(d=>({...d.data(),id:d.id}));review.invitesReady=true;refreshControls();},failed));
  }catch(_){if(review.id===id){review.error='No se pudo cargar el resumen. Vuelve a abrir esta pestaña.';refreshControls();}}
 }
 function openLive(){
@@ -149,7 +149,16 @@ function registrationHtml(){
  const pending=review.invites.filter(i=>String(i.status||'pending')==='pending');
  const removed=review.members.length-active.length;
  const name=row=>row.displayName||row.targetDisplayName||(row.username?'@'+row.username:'')||(row.targetUsername?'@'+row.targetUsername:'')||row.email||row.targetEmail||row.uid||row.id;
- return `<header class="mp-close-heading"><small>REVISIÓN FINAL DE INSCRIPCIONES</small><h2>${closed?'Participantes cerrados':'Cerrar participantes'}</h2><p>Comprueba quién correrá y qué recorrido tiene asignado antes de habilitar el paquete del organizador.</p></header>${review.error?`<p role="alert">${esc(review.error)}</p>`:!loaded?'<p role="status">Comprobando participantes e invitaciones…</p>':`<div class="mp-close-stats"><article><strong>${active.length}</strong><span>Participantes confirmados</span></article><article><strong>${pending.length}</strong><span>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</span></article></div><h3>Participantes y recorridos</h3><div class="mp-close-table"><table><thead><tr><th>Participante</th><th>Plaza</th><th>Recorrido</th></tr></thead><tbody>${active.length?active.map(m=>`<tr><td>${esc(name(m))}${m.username&&m.displayName?`<br><small>@${esc(m.username)}</small>`:''}</td><td>${esc(m.participantId||m.webParticipantId||'Sin asignar')}</td><td>${esc(m.routeId||m.courseId||'Sin asignar')}</td></tr>`).join(''):'<tr><td colspan="3">Todavía no hay participantes confirmados.</td></tr>'}</tbody></table></div><h3>${closed?'Invitaciones bloqueadas':'Invitaciones pendientes'}</h3><div class="mp-close-table"><table><thead><tr><th>Usuario</th><th>Estado</th></tr></thead><tbody>${pending.length?pending.map(i=>`<tr><td>${esc(name(i))}</td><td>${closed?'Bloqueada por cierre':'Sin responder'}</td></tr>`).join(''):'<tr><td colspan="2">No quedan invitaciones pendientes.</td></tr>'}</tbody></table></div>${removed?`<p>${removed} participante(s) retirado(s): quedan fuera del ZIP.</p>`:''}`}
+ const own=header?.ownerUid===globalThis.MILITOPO_V2_AUTH?.uid,all=globalThis.MILITOPO_V2_AUTH?.role==="super_admin";
+ const row=(m,confirmed)=>`<li><div><strong>${esc(name(m))}</strong>${m.username&&m.displayName?`<small>@${esc(m.username)}</small>`:""}${confirmed?`<span>Plaza <b>${esc(m.participantId||m.webParticipantId||'Sin asignar')}</b> · Recorrido <b>${esc(m.routeId||m.courseId||'Sin asignar')}</b></span>`:`<span>${closed?'Bloqueada por cierre':'Sin responder'}</span>`}</div>${own&&confirmed&&m.id!==globalThis.MILITOPO_V2_AUTH?.uid?`<button type="button" data-contact-runner="${esc(m.id)}" aria-label="Enviar mensaje a ${esc(name(m))}">Mensaje</button>`:""}</li>`;
+ const title=closed?"Bloqueadas":"Pendientes";
+ return `<header class="mp-close-heading"><small>INSCRIPCIONES · ${closed?'CERRADAS':'REVISIÓN'}</small><h2>${closed?'Lista definitiva':'Revisa las plazas'}</h2><p>${closed?'Consulta las asignaciones del grupo.':'Comprueba las plazas y los recorridos antes de cerrar.'}</p></header>${review.error?`<p role="alert">${esc(review.error)}</p>`:!loaded?'<p role="status">Comprobando participantes e invitaciones…</p>':`<div class="mt-stat"><div><strong>${active.length}</strong>Confirmados</div><div><strong>${pending.length}</strong>${all?title:'Mis '+title.toLowerCase()}</div></div>
+ <input data-review-search type="search" aria-label="Buscar en la lista" autocomplete="off" placeholder="Nombre, plaza o recorrido">
+ <p data-result hidden role="status">Sin coincidencias en esta lista.</p>
+ <details open><summary>Confirmados · ${active.length}</summary><ul>${active.map(m=>row(m,true)).join('')||'<li>Sin plazas confirmadas.</li>'}</ul></details>
+ <details open><summary>${all?'Invitaciones':'Mis invitaciones'} ${title.toLowerCase()} · ${pending.length}</summary><ul>${pending.map(m=>row(m,false)).join('')||'<li>Ninguna en esta lista.</li>'}</ul></details>
+ ${removed?`<p>Fuera del paquete por retirada · ${removed}</p>`:''}`}
+
  <div class="mp-close-warning"><strong>${closed?'Inscripciones bloqueadas':'Qué ocurrirá al cerrar'}</strong><p>No se podrán añadir ni retirar participantes. Las invitaciones sin responder ya no podrán aceptarse. El ZIP incluirá a los participantes confirmados con recorrido; la carrera seguirá publicada hasta que la inicies.</p></div><button class="mp-close-danger" data-close-registration ${closed||!loaded||!active.length||header?.status!=='published'||running?'disabled':''}>${closed?'🔒 PARTICIPANTES CERRADOS':'CERRAR PARTICIPANTES'}</button>${closed&&header?.punchMethod==='classic'?'<p>En Gestionar carrera, configura 04 Turnos de salida si quieres imprimir las horas. Descarga las tarjetas en 05 Paquete del organizador.</p>':closed?'<p>Descarga el ZIP desde Gestionar carrera → Paquete del organizador.</p><button class="mp-live-shortcut" data-open-live>IR A LIVE PARA INICIAR →</button>':''}`;
 }
 function refreshControls(){
@@ -172,7 +181,37 @@ function refreshControls(){
   const label=panel.querySelector('.m2-user-picker>label');if(label?.firstChild?.nodeType===3)label.firstChild.textContent='BUSCAR USUARIOS';
   let box=document.getElementById('mpRegistrationReview');if(!box){box=document.createElement('section');box.id='mpRegistrationReview';box.className='mp-registration';}
   if(box.parentNode!==panel.parentNode||box.previousElementSibling!==panel)panel.insertAdjacentElement('afterend',box);
-  const html=registrationHtml();if(box._view!==html){box._view=html;box.innerHTML=html;box.querySelector('[data-close-registration]')?.addEventListener('click',closeRegistration);box.querySelector('[data-open-live]')?.addEventListener('click',openLive);}
+  const html=registrationHtml();if(box._view!==html){const old=box.querySelector('[data-review-search]'),val=box.dataset.race===eventId?old?.value||'':'',focused=old&&old===document.activeElement;
+  box.dataset.race=eventId;box._view=html;box.innerHTML=html;
+  const search=box.querySelector('[data-review-search]');
+  if(search){
+   const norm=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+   search.value=val;
+   search.oninput=()=>{
+    const q=norm(search.value);let matches=0;
+    for(const d of box.querySelectorAll('details')){
+     let hits=0;
+     for(const li of d.querySelectorAll('li')){
+      li.hidden=!!q&&(!li.firstElementChild||!norm(li.firstElementChild.innerText||li.firstElementChild.textContent).includes(q));
+      if(!li.hidden)hits++;
+     }
+     if(q&&hits)d.open=true;
+     d.hidden=!!q&&!hits;matches+=hits;
+    }
+    box.querySelector('[data-result]').hidden=!q||!!matches;
+   };
+   search.oninput();if(focused)search.focus({preventScroll:true});
+  }
+  for(const b of box.querySelectorAll('[data-contact-runner]'))b.onclick=async()=>{
+   const event=eventId,uid=globalThis.MILITOPO_V2_AUTH?.uid;b.disabled=true;
+   try{
+    const {openMailbox}=await import('../ui/private-support.js?v=2.1.66');
+    const svc=await globalThis.MILITOPO_V2.firebase();
+    if(b.isConnected&&event===currentId()&&uid===svc.auth.currentUser?.uid)openMailbox({...svc,manager:true},{event,peer:b.dataset.contactRunner});
+   }catch{if(b.isConnected)b.textContent="Reintentar"}finally{b.disabled=false}
+  };
+  
+box.querySelector('[data-close-registration]')?.addEventListener('click',closeRegistration);box.querySelector('[data-open-live]')?.addEventListener('click',openLive);}
   if(header?.registrationClosed===true){panel.querySelectorAll('#m2InviteCreate,#m2InviteSelectedCreate,#m2InviteBulkCreate').forEach(b=>b.disabled=true);const status=panel.querySelector('#m2InviteStatus');if(status)status.textContent='Inscripciones cerradas. Las invitaciones pendientes ya no podrán aceptarse.';}
  }
  document.querySelectorAll('[data-mpp-action="download-package"]').forEach(button=>{
