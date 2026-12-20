@@ -3756,3 +3756,220 @@ html[data-militopo-theme="tactical-gold"] body .mp-race-directions .mp-google-ma
 .m2-start-row small {margin-top:.25rem;color:var(--tg-muted)}
 #r4LiveHub [data-r4-live-jump="salidas"] {grid-column:1/-1}
 #r4LiveHub [data-r4-live-jump="salidas"][hidden],#m2StartPermissions[hidden] {display:none!important}
+
+/* 2.1.62 · Pantallas de acceso, carrera y preparación. Sólo pantalla.
+   Acotado a las vistas de gestión y descanso. Conservar señalización de estado,
+   las capas del mapa, la hoja IOF, el cronómetro y la salida impresa. */
+@media screen {
+@layer fieldFinish {
+ html[data-militopo-theme="tactical-gold"] {
+  --mt62-ground:linear-gradient(165deg,#0d241dd9,#07140ee6 68%,#07140ec4),var(--tg-contours) center top/510px auto repeat,#091712;
+  --mt62-panel:linear-gradient(125deg,#1b3028,#11251e 78%);
+  --mt62-inset:linear-gradient(120deg,#0f221b,#0b1c16);
+  --mt62-edge:#aacdb035;
+  --mt62-shadow:inset 0 1px #efffd607,0 5px 16px #020e0926;
+  --mt62-text:#f9f6ec;
+  --mt62-dim:#c4d2c8;
+  --mt62-gold:#f3d48a;
+  --mt62-action:linear-gradient(118deg,#ffe6a5,#f1c260 64%,#edb552);
+  --mt62-active:linear-gradient(115deg,#423b22,#2b3425);
+ }
+ html[data-militopo-theme] body:has(>main.runner-home),
+ #militopoPremiumHome .mpp-home-scroll,#militopoPremiumBuilder .mpb-shell,
+ #militopoV2AuthOverlay:not([hidden]) {background:var(--mt62-ground)!important}
+ #militopoPremiumBuilder :is(.mpb-body,.mpb-stage) {background:transparent!important}
+ #militopoPremiumBuilder .mpb-rail {background:#0b1e18!important}
+ #militopoPremiumHome .mpp-home-inner {gap:12px!important}
+ @media(max-width:600px){
+  #militopoPremiumHome .mpp-home-inner {padding-inline:0!important}
+  #militopoPremiumHome .mpp-home-scroll,html[data-militopo-theme] body main.runner-home {
+    padding-left:max(12px,env(safe-area-inset-left,0px))!important;
+    padding-right:max(12px,env(safe-area-inset-right,0px))!important;
+  }
+ }
+ /* Identidad y accesos */
+ #militopoOrientationModes.mor-mode-gate #morModeHeading {
+   font-weight:800!important;letter-spacing:-.047em!important;line-height:1.04!important;
+ }
+ #militopoOrientationModes.mor-mode-gate .mor-tile {
+   box-shadow:0 10px 24px #020d0a60,inset 0 1px #ffe4a720!important;
+   border-color:#e4c67f88!important;
+ }
+ #militopoOrientationModes.mor-mode-gate .mor-copy strong {
+   font-weight:770!important;letter-spacing:-.035em!important;line-height:1.12!important;
+ }
+ #militopoOrientationModes .mor-description {color:#ebf1e9!important}
+ #militopoOrientationModes .mor-account {color:#dbe7db!important}
+ #militopoV2AuthOverlay .m2-auth-card {
+   background:var(--mt62-panel)!important;border-color:var(--mt62-edge)!important;
+ }
+ #militopoV2AuthOverlay .m2-auth-tabs {background:#0a1c15!important}
+ #militopoV2AuthOverlay .m2-auth-field label {color:#e6eade!important;font-weight:650!important}
+ #militopoV2AuthOverlay .m2-auth-check {color:var(--mt62-dim)!important}
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) header.tg-header,
+ html[data-militopo-theme] #militopoV2AuthOverlay .m2-auth-brand {
+   background:linear-gradient(100deg,#05150f9e,#0a1c1666 55%,#0a1a1659),var(--tg-art) right 60%/cover no-repeat,#11261d!important;
+   border-color:#e4c67f60!important;box-shadow:var(--mt62-shadow)!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .tg-header :is(.runner-account,.tg-account){
+   border-color:#e6e6c940!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .tg-header :is(.tg-account-name,.runner-user){
+   font-size:clamp(14px,3.8vw,16px)!important;letter-spacing:-.012em!important;line-height:1.24!important;
+   overflow-wrap:anywhere!important;
+ }
+ #militopoPremiumHome .tg-header .mpp-r3-identity {gap:8px!important}
+ #militopoPremiumHome .tg-header .mpp-r3-tools {gap:5px!important;flex-wrap:nowrap!important}
+ #militopoPremiumHome .tg-header .mpp-r3-identity span {font-size:9px!important;letter-spacing:.085em!important}
+ @media(max-width:350px){
+  html[data-militopo-theme] body main.runner-home header.runner-head.tg-header .brand h1{font-size:14px!important;letter-spacing:.035em!important}
+ }
+ @media(max-width:375px){
+  #militopoPremiumHome .mpp-r3-header.tg-header {padding-inline:9px!important;column-gap:5px!important}
+  #militopoPremiumHome .tg-header .mpp-r3-identity img {width:39px!important;height:39px!important;flex:0 0 39px!important}
+  #militopoPremiumHome .tg-header .mpp-r3-identity strong {font-size:15px!important;letter-spacing:.03em!important}
+  #militopoPremiumHome .tg-header .mpp-r3-tools button {width:40px!important}
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .tg-header :is(.mp-power-trigger,#mppPowerBtn,#rhPowerBtn) {
+   color:#ffb5a2!important;border-color:#ffc6b748!important;background:#241a16b8!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .tg-header :is(.mor-runner-return,[data-mpp-action="mode-choice"]),
+ #militopoPremiumHome :is(.mpp-r5-open-flow,.mpp-r3-wide-create),
+ #militopoV2AuthOverlay :is(.m2-auth-tab.is-active,.m2-auth-primary),
+ #militopoPremiumBuilder .mpb-flow-btn.mpb-flow-next:not(.is-locked):enabled {
+   background:var(--mt62-action)!important;color:#201c10!important;border-color:#ffdc8c!important;
+   box-shadow:inset 0 1px #fff2ca6e,0 4px 10px #020e092e!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .mp-message-access {
+   gap:6px!important;align-items:center!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) .mp-message-access :is(.mp-help-shortcut,.mp-message-entry) {
+   min-height:34px!important;padding-inline:8px!important;
+   color:#e7efe6!important;background:#1a332b!important;border-color:#a9d8bd4d!important;border-radius:11px!important;
+ }
+ html[data-militopo-theme] :is(#militopoPremiumHome,main.runner-home) [data-version-row] [id^="militopo-active-version"]{
+   color:#bcd3c6!important;background:none!important;border-color:transparent!important;
+   padding:5px 0!important;line-height:1.35!important;margin:3px auto 3px 0!important;
+ }
+ /* Paneles de carrera */
+ html[data-militopo-theme] #militopoPremiumHome .mpp-r3-current,
+ html[data-militopo-theme] main.runner-home #rhDashboardHero {
+   background:linear-gradient(90deg,#081912f5,#0d211bc2 43%,#0b221b05 97%),linear-gradient(0deg,#07160fe0,transparent 68%),url('../assets/tactical-gold/race-ridgeline.webp') center 53%/cover no-repeat,#162b20!important;
+   border-color:#eac67e66!important;box-shadow:var(--mt62-shadow)!important;
+ }
+ #militopoPremiumHome .mpp-r3-current h2,#militopoPremiumHome .mpp-r3-page-head h1,
+ main.runner-home #rhDashboardHero .hero-title,#militopoPremiumBuilder .mpb-step-copy h2 {
+   color:var(--mt62-text)!important;font-size:clamp(23px,6.6vw,33px)!important;
+   font-weight:780!important;letter-spacing:-.036em!important;line-height:1.1!important;
+   text-shadow:none!important;text-wrap:balance;overflow-wrap:anywhere;
+ }
+ main.runner-home #rhDashboardHero .hero-title {font-size:clamp(21px,5.9vw,29px)!important}
+ #militopoPremiumHome .mpp-r3-current-top small,#militopoPremiumHome .mpp-r3-section-kicker,
+ main.runner-home :is(.hero-kicker,.dashboard-highlight small),#militopoPremiumBuilder .mpb-insight>span,
+ #militopoPremiumBuilder .mpb-step-eyebrow>span {
+   color:var(--mt62-gold)!important;font-size:10px!important;line-height:1.4!important;letter-spacing:.13em!important;font-weight:750!important;
+ }
+ #militopoPremiumHome .mpp-r3-current-bottom>p,main.runner-home #rhDashboardHero .hero-sub {
+   color:#f0f3ea!important;font-size:13px!important;line-height:1.42!important;text-shadow:0 1px 3px #04150d!important;
+ }
+ #militopoPremiumHome :is(.mpp-r3-section,.mpp-r3-actions,.mpp-r3-action:not(.is-gold),.mpp-r3-race-list>article,.mpp-r3-stats article,.mpp-r3-tools-grid button,.mpp-r3-ops-grid button),
+ main.runner-home :is(.dashboard-highlight,.dash-stat,.dashboard-action,.runner-panel:not([data-runner-panel=home])>.panel-shell,.profile-shell,.empty-card),
+ #militopoPremiumBuilder :is(.mpb-card,.mpb-insight,.mpb-preflight-list article) {
+   background:var(--mt62-panel)!important;border-color:var(--mt62-edge)!important;box-shadow:var(--mt62-shadow)!important;
+ }
+ #militopoPremiumHome :is(.mpp-r3-actions,.mpp-r3-section),main.runner-home .runner-panel:not([data-runner-panel=home])>.panel-shell {
+   background:var(--mt62-inset)!important;
+ }
+ #militopoPremiumHome .mpp-r3-race-list>article h3 {font-size:18px!important;line-height:1.2!important;letter-spacing:-.015em!important}
+ #militopoPremiumHome .mpp-r3-race-list>article small,#militopoPremiumHome .mpp-r3-sort-note {font-size:12px!important;line-height:1.45!important;color:var(--mt62-dim)!important}
+ #militopoPremiumHome .mpp-r3-action:not(.is-gold) .mpp-r3-icon {
+   color:var(--mt62-gold)!important;background:#ead08317!important;border-color:#ecd89535!important;
+ }
+ #militopoPremiumHome .mpp-r3-action:not(.is-gold) strong,main.runner-home .dashboard-highlight>strong {font-size:14px!important;line-height:1.25!important}
+ #militopoPremiumHome .mpp-r3-action:not(.is-gold) small,main.runner-home .dashboard-highlight>span,main.runner-home .empty-card span {
+   color:var(--mt62-dim)!important;font-size:12px!important;line-height:1.4!important;
+ }
+ #militopoPremiumHome .mpp-r3-page-head p,
+ #militopoPremiumBuilder .mpb-step-copy>p {font-size:13px!important;line-height:1.46!important;color:var(--mt62-dim)!important}
+ #militopoPremiumHome .mpp-r5-race-actions>button:not(:disabled) {
+   background:#19372d!important;color:#f6e5bb!important;border-color:#c8b87f80!important;
+ }
+ main.runner-home .dash-stat small {font-size:10px!important;line-height:1.2!important;letter-spacing:.055em!important;color:#cfddd4!important}
+ main.runner-home .dash-stat strong {font-size:21px!important;line-height:1.15!important;font-variant-numeric:tabular-nums}
+ main.runner-home :is(.dashboard-action,.dash-stat) svg.field-icon {color:var(--mt62-gold)!important}
+ main.runner-home .dash-stat:nth-child(2) svg.field-icon {color:#90dfba!important}
+ main.runner-home .dash-stat:nth-child(3) svg.field-icon {color:#8fcedf!important}
+ main.runner-home .dash-stat:nth-child(4) svg.field-icon {color:#f6b48a!important}
+ main.runner-home .dashboard-action {background:linear-gradient(120deg,#253b2d,#1b3027)!important;border-color:#ebcb805e!important}
+ main.runner-home .dashboard-action span {color:var(--mt62-dim)!important}
+ main.runner-home .dashboard-action strong {color:#ffebbe!important;line-height:1.22!important}
+ main.runner-home .runner-panel .empty-card strong {font-size:14px!important}
+ main.runner-home .runner-panel .section-title {font-size:14px!important;letter-spacing:.06em!important}
+ main.runner-home .runner-panel .panel-note {font-size:10px!important}
+ html[data-militopo-theme] main.runner-home nav.runner-tabs {
+   background:linear-gradient(115deg,#172e26,#0b201a 60%,#122b26)!important;
+   border-top-color:#c1d9c638!important;
+ }
+ html[data-militopo-theme] main.runner-home nav.runner-tabs button.is-active {
+   color:#ffe3a3!important;background:var(--mt62-active)!important;border-color:#fac96761!important;
+ }
+ /* Asistente */
+ #militopoPremiumBuilder .mpb-step-eyebrow b {font-size:11px!important;letter-spacing:.04em!important;color:#bfcec2!important}
+ #militopoPremiumBuilder .mpb-progress button.is-active {
+   color:#ffe2a1!important;border-color:#efc46e99!important;background:var(--mt62-active)!important;
+ }
+ #militopoPremiumBuilder .mpb-field>span:first-child {font-size:12px!important;font-weight:720!important;letter-spacing:.075em!important;color:#f4dfae!important}
+ #militopoPremiumBuilder .mpb-field>small,#militopoPremiumBuilder .mpb-preflight-list article small,
+ #militopoPremiumBuilder .mpb-preflight-hero p,#militopoPremiumBuilder .mpb-insight strong {
+   font-size:12px!important;line-height:1.45!important;color:var(--mt62-dim)!important;overflow-wrap:anywhere;
+ }
+ #militopoPremiumBuilder .mpb-field>:is(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]),select,textarea):not([aria-invalid=true],.mpb-missing),
+ #militopoV2AuthOverlay .m2-auth-field input:not([aria-invalid=true]),#militopoPremiumHome .mpp-r3-filters select {
+   background-color:#0b1c16!important;border-color:#94b2a25e!important;color:var(--mt62-text)!important;
+   font-size:16px!important;font-weight:600!important;
+ }
+ #militopoPremiumBuilder .mpb-field>:is(input,textarea)::placeholder,
+ #militopoV2AuthOverlay .m2-auth-field input::placeholder {color:#b4c6bc!important;font-weight:450!important;opacity:1!important}
+ #militopoPremiumBuilder .mpb-field>:is(input,select,textarea):focus:not([aria-invalid=true],.mpb-missing),
+ #militopoV2AuthOverlay .m2-auth-field input:focus:not([aria-invalid=true]){
+   border-color:#91dec1!important;box-shadow:0 0 0 3px #8bd1bb28!important;outline:none!important;
+ }
+ #militopoPremiumBuilder .mpb-flow-actions {border-color:#b9d1c137!important}
+ #militopoPremiumBuilder .mpb-flow-btn b {
+   font-size:clamp(11px,3vw,13px)!important;line-height:1.24!important;font-weight:750!important;letter-spacing:.035em!important;
+   white-space:normal!important;text-align:center;min-width:0;
+ }
+ #militopoPremiumBuilder .mpb-flow-btn:is(.mpb-flow-exit,.mpb-flow-back) {
+   color:#e7efe6!important;background:var(--mt62-panel)!important;border-color:#a9c5b357!important;
+ }
+ #militopoPremiumBuilder .mpb-flow-btn.mpb-flow-next.is-locked {
+   background:#392e1b!important;color:#ffdd99!important;border-color:#d6ad66a8!important;
+ }
+ #militopoPremiumBuilder .mpb-control-substeps button{font-size:clamp(10px,2.9vw,13px)!important;line-height:1.26!important}
+ #militopoPremiumBuilder :is(.mpb-route-list,.mpb-itinerary-route-list) button strong {font-size:13px!important}
+ #militopoPremiumBuilder :is(.mpb-route-list,.mpb-itinerary-route-list) button small {font-size:11px!important;line-height:1.36!important;white-space:normal!important}
+ #militopoPremiumBuilder .mpb-route-builder .mpb-route-pending {
+   border-left:3px solid #efc26e;padding:9px 12px;border-radius:4px 11px 11px 4px;background:#d9af5d14;
+ }
+ #militopoPremiumBuilder .mpb-preflight-list article strong{font-size:14px!important;line-height:1.3!important;color:var(--mt62-text)!important}
+ #militopoPremiumBuilder .mpb-preflight-list article.is-ok :is(b,article>span){color:#98e3be!important}
+ #militopoPremiumBuilder .mpb-preflight-list article.is-ok>b {font-size:10px!important;letter-spacing:.08em!important}
+ #militopoPremiumBuilder .mpb-preflight-list article.is-ok>span {background:#123d2e!important}
+ #militopoPremiumBuilder .mpb-preflight-list article.is-pending {border-color:#dbb66a87!important;background:linear-gradient(112deg,#302e20,#16271f)!important}
+ #militopoPremiumBuilder .mpb-preflight-list article.is-pending>span {background:#49381e!important;color:#ffda8b!important}
+ #militopoPremiumBuilder .mpb-preflight-list article>button {
+   color:#ffe3a3!important;background:#3c321e!important;border-color:#dab56e87!important;
+   font-size:11px!important;font-weight:750!important;min-height:40px!important;padding-inline:14px!important;
+ }
+ #militopoPremiumBuilder .mpb-preflight-hero span{font-size:10px!important}
+ @media(max-width:350px){
+  html[data-militopo-theme] body main.runner-home header.runner-head.tg-header .brand h1{font-size:14px!important;letter-spacing:.035em!important}
+ }
+ @media(max-width:375px){
+  #militopoPremiumBuilder .mpb-flow-btn {padding-inline:6px!important;gap:4px!important}
+  #militopoPremiumHome .mpp-profile-tabs button {font-size:10px!important;overflow-wrap:anywhere}
+  main.runner-home .dashboard-action strong {font-size:11px!important}
+  main.runner-home .dashboard-action span {font-size:10.5px!important}
+ }
+}
+}
