@@ -42,11 +42,7 @@ const state = {
   selectedBox: null,
   selectedCreate: null,
   selectedUsers: new Map(),
-  directoryCache: new Map(),
-  directoryIndex: [],
-  directoryIndexPromise: null,
-  directoryIndexLoadedAt: 0,
-  directorySearchTimer: null,
+  picker:null,
   loadedEventId: "",
   loading: false,
   realtimeUnsub: null,
@@ -70,7 +66,7 @@ function normalizeDirectorySearch(value) {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/\s+/g, " ")
-    .slice(0, 80);
+    .slice(0, 150);
 }
 function validUsername(value) { return /^[a-z0-9._-]{3,24}$/.test(normalizeUsername(value)); }
 function esc(value) {
@@ -141,6 +137,7 @@ function eventStatusLabelEs(value) {
 function statusLabel(row) {
   const status = String(row.status || "pending");
   if (status === "accepted") return "ACEPTADA";
+  if (status === "removed") return "RETIRADO";
   if (status === "revoked") return "REVOCADA";
   if (status === "withdrawn") return "PLAZA CANCELADA POR EL CORREDOR";
   if (status === "declined") return "RECHAZADA POR EL CORREDOR";
@@ -155,6 +152,53 @@ function injectStyle() {
   const style = document.createElement("style");
   style.id = "m2InviteStyle";
   style.textContent = `
+#mtInvitePeople[hidden],#mtInvitePeople [hidden][hidden]{display:none!important}
+#mtInvitePeople{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;color:#f8f3e7;margin:12px 0 18px;border:1px solid #dabe743d!important;border-radius:20px;padding:clamp(10px,3vw,16px);background:radial-gradient(ellipse at 10% 0%,#28433899,transparent 58%),linear-gradient(145deg,#13271e,#0b1711);text-align:left;font:500 14px/1.35 system-ui}
+#mtInvitePeople :is(button,input){margin:0!important;min-width:0!important;letter-spacing:0!important;text-transform:none!important;box-shadow:none!important;white-space:normal!important;text-shadow:none!important;height:auto!important}
+#mtInvitePeople button{padding:7px!important;color:inherit!important;font:bold 14px/1.25 system-ui!important;border:1px solid transparent!important;min-height:44px!important;border-radius:12px!important;background:transparent!important;transition:background .19s,transform .15s}
+#mtInvitePeople button::after,#mtInvitePeople button::before{display:none!important}
+#mtInvitePeople button:active:not(:disabled){transform:scale(.965)}
+#mtInvitePeople svg{width:21px;height:21px;flex:none;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#mtInvitePeople :is(.mi-top,.mi-pick,.mi-find,button,.mi-tabs){display:flex!important;align-items:center;gap:7px}
+#mtInvitePeople :is(.mi-top,.mi-pick){justify-content:space-between}
+#mtInvitePeople .mi-top small{color:#f3d787;font-size:10px;letter-spacing:1.6px;font-weight:850}
+#mtInvitePeople h3{margin:2px 0!important;font:bold 22px/1.15 system-ui!important;color:#fff9ef!important;text-transform:none!important;letter-spacing:-.6px!important}
+#mtInvitePeople [data-mi=refresh]{width:44px!important;justify-content:center;color:#fae3aa!important;border-color:#e4d69344!important}
+#mtInvitePeople .mi-cap{display:grid;grid-template-columns:repeat(3,1fr);padding:10px 0;border-radius:12px;background:#06140fb5;gap:2px;font-size:11px;text-align:center;color:#d7e2d9}
+#mtInvitePeople .mi-cap b{display:block;color:#ffdf91;font-size:20px}
+#mtInvitePeople .mi-cap span+span{border-left:1px solid #a9cdb531}
+#mtInvitePeople .mi-cap span:last-child b{color:#91ecce}
+#mtInvitePeople .mi-tabs{border-radius:16px;background:#08160f;padding:4px;gap:3px}
+#mtInvitePeople .mi-tabs button{flex:1;justify-content:center;width:auto!important;font-size:clamp(12px,3.55vw,15px)!important}
+#mtInvitePeople .mi-tabs svg{color:#84dec3}
+#mtInvitePeople .mi-tabs [aria-pressed=true]{color:#ffe19c!important;background:linear-gradient(110deg,#5b4a2c,#333623)!important;border-color:#eac4768c!important}
+#mtInvitePeople [aria-pressed=true] svg{color:inherit}
+#mtInvitePeople .mi-find{border:1px solid #bec8bd66;border-radius:14px;padding:0 12px;color:#afd5c7;background:#091710}
+#mtInvitePeople .mi-find:focus-within{border-color:#89dabe}
+#mtInvitePeople .mi-find input{flex:1;background:none!important;border:none!important;font:500 16px system-ui!important;color:#fff!important;padding:0!important;min-height:45px!important;outline:none!important;text-align:left!important}
+#mtInvitePeople .mi-find input::placeholder{color:#b4c3ba}
+#mtInvitePeople .m2-user-results{padding:0 3px;max-height:min(37dvh,350px);gap:1px;overscroll-behavior:contain;border:none;background:transparent}
+#mtInvitePeople .m2-user-results button{width:100%;text-align:left;justify-content:flex-start;padding:9px 5px!important;border-radius:10px!important;border-bottom-color:#b1ccbb21!important;opacity:1!important}
+#mtInvitePeople .m2-user-results button[aria-pressed=true]{background:#69e4bc17!important;border-color:#69e4bc78!important}
+#mtInvitePeople .mi-name{flex:1;overflow-wrap:anywhere;min-width:0}
+#mtInvitePeople .mi-name small{display:block;color:#b9c9bf;line-height:1.45;font-weight:500;font-size:12px}
+#mtInvitePeople .mi-avatar{background:#324a3b;display:grid;place-items:center;flex:none;color:#f4d184;width:35px;height:35px;border-radius:50%;overflow:hidden}
+#mtInvitePeople .mi-avatar img{grid-area:1/1;width:100%;height:100%;object-fit:cover}
+#mtInvitePeople .mi-avatar i{grid-area:1/1;font:700 13px system-ui}
+#mtInvitePeople .mi-tag{font-size:11px;color:#f7dca1;text-align:right;max-width:36%}
+#mtInvitePeople button[aria-pressed=true] .mi-tag{color:#8cf0c8}
+#mtInvitePeople button:disabled .mi-tag{color:#bebfb7}
+#mtInvitePeople .mi-pick button{width:auto!important;color:#fac799!important;font-size:13px!important}
+#mtInvitePeople .m2-selected-users{gap:6px;max-height:130px;overflow:auto;min-height:0}
+#mtInvitePeople .m2-selected-users button{width:auto!important;padding:7px 10px!important;font-size:13px!important;overflow-wrap:anywhere;border-color:#85e7bf66!important;background:#143d30!important;color:#abead3!important;min-height:38px!important}
+#mtInvitePeople .m2-selected-create{width:100%;min-height:48px!important;background:linear-gradient(115deg,#f9e3a9,#edb451)!important;color:#1b2015!important;font-size:16px!important;justify-content:center}
+#mtInvitePeople .m2-selected-create:disabled{opacity:.55!important}
+#mtInvitePeople .mi-note,#mtInvitePeople .mi-empty{font:500 13px/1.45 system-ui;color:#d2dfd5;overflow-wrap:anywhere}
+#mtInvitePeople .mi-note[data-result="true"]{font-weight:bold;color:#9ce7c8}
+#mtInvitePeople .mi-note[data-warn="true"]{font-weight:bold;color:#ffbd9d}
+#mtInvitePeople .mi-empty button{color:#f8d48a!important}
+@media(prefers-reduced-motion:reduce){#mtInvitePeople button{transition:none!important;transform:none!important}}
+
     #m2RaceLink{box-sizing:border-box;min-width:0;width:100%;margin:12px 0 18px;padding:14px;border:1px solid #977e46;border-radius:16px;background:linear-gradient(125deg,#2c3422,#101f16);color:#f5f1e6}
     #m2RaceLink[hidden],#m2RaceLink [hidden]{display:none!important}
     #m2RaceLink strong{display:flex;align-items:center;gap:8px;font-size:17px;color:#f3d787}
@@ -353,15 +397,24 @@ function ensurePanel() {
       </label>
       <button id="m2InviteCreate" class="m2-invites-create" type="button" disabled>INVITAR</button>
     </div>
-    <div class="m2-user-picker">
-      <label>Buscar usuarios registrados en MILITOPO
-        <input id="m2InviteUserSearch" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Nombre o @usuario: Marta, cala…">
-      </label>
-      <small>Busca por nombre o por @usuario. No hace falta escribirlo completo.</small>
-      <div id="m2InviteUserResults" class="m2-user-results" hidden></div>
+    <section class="m2-user-picker" id="mtInvitePeople" hidden aria-labelledby="mi-title">
+      <div class="mi-top"><div><small>INVITACIÓN DIRECTA</small><h3 id="mi-title">Elige corredores</h3></div>
+        <button type="button" data-mi="refresh" aria-label="Actualizar plazas y personas"><svg viewBox="0 0 24 24"><path d="M20 5v6h-6M4 19v-6h6M5 8a8 8 0 0 1 14 1M19 16a8 8 0 0 1-14-1"/></svg></button>
+      </div>
+      <div class="mi-cap" aria-live="polite"></div>
+      <div class="mi-tabs" role="group" aria-label="Dónde buscar">
+        <button type="button" data-mi="friends" aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 13 0v1M16 5a3 3 0 0 1 0 6M18 14q4 1 4 6"/></svg>Mis amigos</button>
+        <button type="button" data-mi="all" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>Todos</button>
+      </div>
+      <div class="mi-find"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input type="search" id="m2InviteUserSearch" aria-label="Nombre, apellido o usuario" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="100" placeholder="Nombre o @usuario">
+      </div>
+      <div id="m2InviteUserResults" class="m2-user-results"></div>
+      <div class="mi-pick"><strong>Selección</strong><button type="button" data-mi="clear">Vaciar</button></div>
       <div id="m2InviteSelected" class="m2-selected-users"></div>
-      <button id="m2InviteSelectedCreate" class="m2-selected-create" type="button" disabled>INVITAR USUARIOS SELECCIONADOS</button>
-    </div>
+      <button id="m2InviteSelectedCreate" class="m2-selected-create" type="button" disabled>Invitar</button>
+      <div class="mi-note" role="status" aria-live="polite"></div>
+    </section>
     <div class="m2-invites-bulk">
       <label>Pegar lista de usuarios o correos
         <textarea id="m2InviteBulk" autocapitalize="none" spellcheck="false" placeholder="@juan\n@maria\npedro@correo.com"></textarea>
@@ -399,11 +452,7 @@ function ensurePanel() {
   state.selectedCreate = panel.querySelector("#m2InviteSelectedCreate");
   state.create.addEventListener("click", () => createTargets([state.target.value], false, "single"));
   state.bulkCreate.addEventListener("click", () => createTargets(parseBulk(state.bulk.value), true, "bulk"));
-  state.selectedCreate.addEventListener("click", () => createTargets([...state.selectedUsers.keys()].map(key => `@${key}`), true, "selected"));
-  state.userSearch.addEventListener("focus", () => scheduleDirectorySearch(0));
-  state.userSearch.addEventListener("input", () => scheduleDirectorySearch(180));
-  state.userResults.addEventListener("click", onDirectoryClick);
-  state.selectedBox.addEventListener("click", onSelectedClick);
+  state.picker=mountPicker();
   state.list.addEventListener("click", onListClick);
   panel.querySelector(".m2-invites-filters").addEventListener("click", event => {
     const button = event.target.closest("[data-invite-filter]");
@@ -412,11 +461,12 @@ function ensurePanel() {
     renderList(state.rows);
   });
   renderList(state.rows);
-  renderSelectedUsers();
+  state.picker.sync();
   return panel;
 }
 function paint(message = "") {
   ensurePanel(); if (!state.panel) return;
+  state.picker.sync();
   state.refreshRaceLink();
   const chip = state.panel.querySelector("#m2InviteChip");
   if (!canManage()) {
@@ -425,7 +475,6 @@ function paint(message = "") {
     state.target.disabled = true; state.bulk.disabled = true; state.userSearch.disabled = true; return;
   }
   state.target.disabled = state.busy; state.bulk.disabled = state.busy; state.userSearch.disabled = state.busy;
-  renderSelectedUsers();
   if (!state.event) {
     chip.textContent = currentEventId() ? "COMPROBANDO" : "SIN EVENTO";
     state.status.textContent = message || "Publica el evento para habilitar las invitaciones."; state.create.disabled = true; state.bulkCreate.disabled = true; state.selectedCreate.disabled = true; return;
@@ -434,18 +483,20 @@ function paint(message = "") {
   const allowed = ALLOWED_EVENT_STATES.has(status) && state.event.registrationClosed !== true;
   state.create.disabled = state.busy || !allowed || !navigator.onLine;
   state.bulkCreate.disabled = state.busy || !allowed || !navigator.onLine;
-  state.selectedCreate.disabled = state.busy || !allowed || !navigator.onLine || state.selectedUsers.size === 0;
-  state.status.textContent = message || (state.event.registrationClosed === true ? "Inscripciones cerradas. Ya puedes descargar el ZIP antes de iniciar la carrera." : allowed ? "Busca por @usuario si ya tiene cuenta MILITOPO, o usa su correo si todavía no está registrado." : `Para invitar, la carrera debe estar PUBLICADA. Estado actual: ${eventStatusLabelEs(status)}.`);
+  state.status.textContent = message || (state.event.registrationClosed === true ? "Inscripciones cerradas. Ya puedes descargar el ZIP antes de iniciar la carrera." : allowed ? "También puedes invitar por enlace sin añadir a nadie como amigo." : `Para invitar, la carrera debe estar PUBLICADA. Estado actual: ${eventStatusLabelEs(status)}.`);
 }
 async function loadEvent({ force = false } = {}) {
-  ensurePanel(); const eventId = currentEventId();
+  ensurePanel(); const eventId = currentEventId(),actor=state.auth?.uid;
+  state.picker?.sync();
   if (!canManage() || !eventId || !navigator.onLine) { paint(); return false; }
   if (!force && state.event?.eventId === eventId && state.loadedEventId === eventId) return true;
-  if (state.loading) return false;
+  if (state.loading) { state.retryLoad=true; return false; }
   const changedEvent = state.loadedEventId && state.loadedEventId !== eventId; state.loading = true;
   if (changedEvent) { stopRealtimeInvitations(); state.event = null; state.rows = []; state.filter = "all"; renderList([]); state.list.innerHTML = `<div style="font-size:.82rem;opacity:.68">Cargando invitaciones…</div>`; paint("Cargando el evento seleccionado…"); }
   try {
     const { firestore } = await services(); const snap = await getDoc(doc(firestore, "events", eventId));
+    if (actor!==state.auth?.uid||eventId!==currentEventId()||!canManage())return false;
+    if (!snap.exists()||roleOf()!=="super_admin"&&snap.data()?.ownerUid!==actor){state.event=null;state.loadedEventId="";state.rows=[];renderList([]);stopRealtimeInvitations()}
     if (!snap.exists()) { if (changedEvent) state.list.innerHTML = ""; paint("El evento todavía no existe en Firestore."); return false; }
     const data = snap.data() || {};
     if (roleOf() !== "super_admin" && String(data.ownerUid || "") !== String(state.auth.uid || "")) { if (changedEvent) state.list.innerHTML = ""; paint("Este evento no pertenece a esta cuenta."); return false; }
@@ -467,7 +518,7 @@ async function loadEvent({ force = false } = {}) {
     }
     await loadInvitations(); return true;
   } catch (error) { console.error("[MILITOPO E2] load event", error); paint("No se pudo leer el evento. La aplicación local sigue intacta."); return false; }
-  finally { state.loading = false; }
+  finally { state.loading = false; if(state.retryLoad){state.retryLoad=false;scheduleLoad(120,true)} }
 }
 function stopRealtimeInvitations() {
   try { state.realtimeUnsub?.(); } catch (_) {}
@@ -487,7 +538,7 @@ function applyInvitationSnapshot(snap) {
   });
   rows.sort((a,b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
   state.rows = rows;
-  renderList(rows);
+  renderList(rows);state.picker?.schedule();
   try { globalThis.dispatchEvent(new CustomEvent("militopo:v2-invitations-realtime", { detail:{ eventId:state.event.eventId, rows:rows.map(row => ({ id:row.id, status:String(row.status || "pending"), targetUid:String(row.targetUid || ""), targetUsername:String(row.targetUsername || "") })) } })); } catch (_) {}
 }
 async function bindRealtimeInvitations() {
@@ -551,129 +602,190 @@ function renderList(rows) {
     </article>`;
   }).join("");
 }
-function renderSelectedUsers() {
-  if (!state.selectedBox || !state.selectedCreate) return;
-  const rows = [...state.selectedUsers.values()];
-  state.selectedBox.innerHTML = rows.map(row => `<span class="m2-selected-chip"><span>@${esc(row.username)}${row.displayName ? ` · ${esc(row.displayName)}` : ""}</span><button type="button" data-remove-user="${esc(row.username)}" aria-label="Quitar @${esc(row.username)}">×</button></span>`).join("");
-  const status = String(state.event?.status || "");
-  state.selectedCreate.disabled = state.busy || !ALLOWED_EVENT_STATES.has(status) || !navigator.onLine || rows.length === 0;
-}
-function renderDirectoryResults(rows, search = "") {
-  if (!state.userResults) return;
-  if (!rows.length) {
-    state.userResults.hidden = false;
-    state.userResults.innerHTML = `<div style="padding:8px;font-size:.8rem;opacity:.7">${search ? `No hay usuarios que coincidan con “${esc(search)}”.` : "Todavía no hay usuarios para mostrar."}</div>`;
-    return;
+// C3 · Los dos filtros comparten selección por UID, nunca por nombre.
+function mountPicker(){
+ const box=state.panel.querySelector("#mtInvitePeople"), find=s=>box.querySelector(s);
+ const results=state.userResults,search=state.userSearch,send=state.selectedCreate,picked=state.selectedUsers;
+ const note=find(".mi-note"),cap=find(".mi-cap");
+ let active="",epoch=0,visible=false,tab="friends",preview=null,sending=false,ready=false,loading=false,
+     version=0,previewSeq=0,page=30,timer,refreshTimer,notice="",warn=false;
+ const cache=new Map();
+ function context(){
+  const e=state.event;
+  return canManage()&&e?.eventId===currentEventId()&&e?.status==="published"&&!e.registrationClosed&&!e.liveRunId?
+   JSON.stringify([state.auth.uid,e.eventId]):"";
+ }
+ const valid=n=>n===epoch&&active&&active===context();
+ const available=()=>preview?Math.min(50,preview.available):0;
+ const name=u=>u.name||u.username||"Corredor";
+ const initials=u=>name(u).split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
+ function tell(message="",warning=false){notice=message;warn=warning}
+ function blocked(u){
+  const status=preview?.map.get(u.id);
+  if(status)return ({pending:"Pendiente",accepted:"Inscrito",removed:"Retirado"})[status]||"No disponible";
+  if(!u.username)return "Sin usuario";
+  return "";
+ }
+ function controls(){
+  const count=picked.size,full=count>available();
+  search.disabled=sending||!navigator.onLine;
+  for(const button of box.querySelectorAll("[data-mi]")){
+   button.disabled=sending;
+   if(["friends","all"].includes(button.dataset.mi))button.setAttribute("aria-pressed",String(tab===button.dataset.mi));
   }
-  state.userResults.hidden = false;
-  state.userResults.innerHTML = rows.map(row => {
-    const username = normalizeUsername(row.usernameKey || row.username || row.id);
-    const own = String(row.uid || "") === String(state.auth?.uid || "");
-    const selected = state.selectedUsers.has(username);
-    const label = own ? "TU CUENTA" : selected ? "AÑADIDO" : "AÑADIR";
-    return `<button class="m2-user-option" type="button" data-select-user="${esc(username)}" ${own || selected ? "disabled" : ""}>
-      <span class="m2-user-option-main"><span class="m2-user-option-name">${esc(row.displayName || `@${username}`)}</span><br><span class="m2-user-option-handle">@${esc(username)}</span></span>
-      <span class="m2-user-option-state">${label}</span>
-    </button>`;
-  }).join("");
-}
-async function loadDirectoryIndex({ force = false } = {}) {
-  const now = Date.now();
-  if (!force && state.directoryIndex.length && now - state.directoryIndexLoadedAt < 5 * 60 * 1000) return state.directoryIndex;
-  if (state.directoryIndexPromise) return state.directoryIndexPromise;
-  state.directoryIndexPromise = (async () => {
-    const { firestore } = await services();
-    const base = collection(firestore, "usernames");
-    const rows = [];
-    const pageSize = 250;
-    let last = null;
-    for (;;) {
-      const q = last
-        ? query(base, orderBy(documentId()), startAfter(last), limit(pageSize))
-        : query(base, orderBy(documentId()), limit(pageSize));
-      const snap = await getDocs(q);
-      snap.forEach(d => rows.push({ id:d.id, ...(d.data() || {}) }));
-      if (snap.size < pageSize) break;
-      last = snap.docs[snap.docs.length - 1];
-      if (!last) break;
-    }
-    state.directoryIndex = rows;
-    state.directoryIndexLoadedAt = Date.now();
-    return rows;
-  })();
-  try { return await state.directoryIndexPromise; }
-  finally { state.directoryIndexPromise = null; }
-}
-function directoryMatches(rows, raw) {
-  const needle = normalizeDirectorySearch(raw);
-  if (!needle) return rows.slice(0, 12);
-  return rows
-    .map(row => {
-      const username = normalizeDirectorySearch(row.usernameKey || row.username || row.id);
-      const name = normalizeDirectorySearch(row.displayName || "");
-      const usernameAt = username.indexOf(needle);
-      const nameAt = name.indexOf(needle);
-      if (usernameAt < 0 && nameAt < 0) return null;
-      let rank = 9;
-      if (usernameAt === 0) rank = 0;
-      else if (nameAt === 0) rank = 1;
-      else if (usernameAt > 0) rank = 2;
-      else if (nameAt > 0) rank = 3;
-      return { row, rank, username, name };
-    })
-    .filter(Boolean)
-    .sort((a,b) => a.rank - b.rank || a.name.localeCompare(b.name, "es") || a.username.localeCompare(b.username, "es"))
-    .slice(0, 20)
-    .map(item => item.row);
-}
-async function searchDirectory(raw = "") {
-  if (!canManage() || !navigator.onLine || !state.userResults) return;
-  const search = normalizeDirectorySearch(raw);
-  const cacheKey = search || "*";
-  if (state.directoryCache.has(cacheKey)) {
-    renderDirectoryResults(state.directoryCache.get(cacheKey), search);
-    return;
+  cap.innerHTML=[["Libres",preview?.free],["Pendientes",preview?.pending],["Para invitar",preview?.available]].map(([label,n])=>`<span><b>${n??"—"}</b>${label}</span>`).join("");
+  find(".mi-pick").hidden=state.selectedBox.hidden=!count;
+  find(".mi-pick strong").textContent=`Selección · ${count}`;
+  state.selectedBox.innerHTML=[...picked.values()].map(u=>`<button type="button" data-remove-user="${esc(u.id)}" aria-label="Quitar a ${esc(name(u))}" ${sending?"disabled":""}>@${esc(u.username)} <span aria-hidden="true">×</span></button>`).join("");
+  send.disabled=!count||!ready||sending||full||!navigator.onLine||!context()||active!==context();
+  send.textContent=sending?"Enviando…":count?"Invitar a "+count+(count===1?" persona":" personas"):"Selecciona corredores";
+  note.textContent=notice||(preview&&full?"Quita personas de la selección para ajustarte a las plazas.":count===50&&preview?.available>50?"Has seleccionado 50 personas. Puedes enviar otro grupo después.":preview&&!available()?"No quedan plazas para nuevas invitaciones. Revisa las pendientes.":"Restamos las pendientes para no invitar de más. La plaza y el recorrido se asignan al aceptar.");
+  note.dataset.warn=String(warn||(!notice&&!!preview&&full));
+  note.dataset.result=String(!!notice&&!warn);
+ }
+ function draw(){
+  controls();
+  const group=cache.get(tab);
+  if(!group){
+   results.innerHTML=`<div class="mi-empty">${loading?"Buscando corredores…":"Actualiza para consultar las personas."}</div>`;return;
   }
-  state.userResults.hidden = false;
-  state.userResults.innerHTML = `<div style="padding:8px;font-size:.8rem;opacity:.7">Buscando usuarios…</div>`;
-  try {
-    const rows = await loadDirectoryIndex();
-    const matches = directoryMatches(rows, search);
-    state.directoryCache.set(cacheKey, matches);
-    renderDirectoryResults(matches, search);
-  } catch (error) {
-    console.error("[MILITOPO E2] directory search", error);
-    state.userResults.hidden = false;
-    state.userResults.innerHTML = `<div style="padding:8px;font-size:.8rem;opacity:.75">No se pudo consultar el directorio de usuarios.</div>`;
+  const terms=normalizeDirectorySearch(search.value).split(" ");
+  const rows=group.filter(u=>terms.every(t=>normalizeDirectorySearch(u.name).includes(t)||normalizeDirectorySearch(u.username).includes(t)));
+  const old=results.scrollTop;
+  results.innerHTML=rows.slice(0,page).map(u=>{
+   const disabled=blocked(u),on=picked.has(u.id);
+   const tag=disabled||(on?"✓ Elegido":!ready?"…":picked.size>=available()?"Límite":"+ Añadir");
+   return `<button type="button" data-person-id="${esc(u.id)}" aria-pressed="${on}" ${disabled||sending||!ready||(!on&&picked.size>=available())?"disabled":""}>
+    <span class="mi-avatar" aria-hidden="true"><i>${esc(initials(u))}</i>${u.photo?`<img loading="lazy" referrerpolicy="no-referrer" alt="" src="${esc(u.photo)}">`:""}</span>
+    <span class="mi-name">${esc(name(u))}<small>${u.username?"@"+esc(u.username):""}${tab==="all"&&u.state==="friend"?" · Amistad":""}</small></span><span class="mi-tag">${tag}</span></button>`;
+  }).join("")+(rows.length>page?'<button type="button" data-mi="more">Mostrar más</button>':"");
+  if(!rows.length)results.innerHTML=`<div class="mi-empty">${loading?"Buscando…":!group.length&&tab==="friends"?"Todavía no tienes amigos disponibles.":"Sin coincidencias."}${tab==="friends"?'<button type="button" data-mi="all">Buscar en Todos →</button>':""}</div>`;
+  results.scrollTop=old;
+ }
+ function apply(data){
+  preview={...data,map:new Map(data.states)};
+  ready=true;
+  for(const id of picked.keys())if(preview.map.has(id))picked.delete(id);
+ }
+ async function api(args,n){
+  const svc=await services();
+  if(!valid(n)||!navigator.onLine||svc.auth?.currentUser?.uid!==state.auth.uid)throw Error("session");
+  return (await svc.callable("militopoCommunity",args)).data;
+ }
+ async function places(){
+  if(!visible||!active||sending||!navigator.onLine)return;
+  const n=epoch,seq=++previewSeq;
+  try{
+   const data=await api({action:"racePreview",eventId:state.event.eventId},n);
+   if(!valid(n)||seq!==previewSeq)return;
+   const before=picked.size;
+   apply(data);
+   if(before!==picked.size)tell("Hemos retirado de la selección a quienes ya tienen invitación o plaza.",true);
+   draw();
+  }catch(error){
+   if(!valid(n)||seq!==previewSeq)return;
+   ready=false;preview=null;tell(error.code==="functions/failed-precondition"?error.message:"No se pudieron comprobar las plazas. Pulsa actualizar.",true);draw();
   }
-}
-function scheduleDirectorySearch(delay = 180) {
-  clearTimeout(state.directorySearchTimer);
-  state.directorySearchTimer = setTimeout(() => searchDirectory(state.userSearch?.value || ""), delay);
-}
-function onDirectoryClick(event) {
-  const button = event.target.closest("[data-select-user]");
-  if (!button) return;
-  const username = normalizeUsername(button.dataset.selectUser);
-  if (!username) return;
-  const candidates = [...state.directoryCache.values()].flat();
-  const row = candidates.find(item => normalizeUsername(item.usernameKey || item.username) === username);
-  if (!row || String(row.uid || "") === String(state.auth?.uid || "")) return;
-  state.selectedUsers.set(username, {
-    username,
-    uid: String(row.uid || ""),
-    displayName: String(row.displayName || "").slice(0, 80)
-  });
-  renderSelectedUsers();
-  const search = normalizeDirectorySearch(state.userSearch?.value || "");
-  renderDirectoryResults((state.directoryCache.get(search || "*") || []), search);
-}
-function onSelectedClick(event) {
-  const button = event.target.closest("[data-remove-user]");
-  if (!button) return;
-  state.selectedUsers.delete(normalizeUsername(button.dataset.removeUser));
-  renderSelectedUsers();
-  scheduleDirectorySearch(0);
+ }
+ async function load(){
+  const n=epoch,seq=++version;
+  loading=false;
+  if(!visible||!valid(n)||!navigator.onLine)return;
+  if(cache.has(tab)){draw();return}
+  loading=true;draw();
+  try{
+   const group=new Map();let cursor=null;
+   do{
+    const data=await api(tab==="friends"?{action:"list",kind:"friend",cursor}:{action:"directory",cursor},n);
+    if(!valid(n)||seq!==version)return;
+    for(const u of data.rows)if(u.id!==state.auth.uid)group.set(u.id,u);
+    cursor=data.next;
+   }while(cursor);
+   cache.set(tab,[...group.values()].sort((a,b)=>name(a).localeCompare(name(b),"es",{sensitivity:"base"})));
+  }catch{
+   if(!valid(n)||seq!==version)return;
+   tell("No se pudo cargar la lista. Pulsa actualizar.",true);
+  }
+  loading=false;draw();
+ }
+ function refresh(){
+  if(sending||!active||!visible)return;
+  ready=false;preview=null;cache.clear();tell();controls();
+  if(!navigator.onLine){tell("Sin conexión. Recupera cobertura para invitar.",true);draw();return}
+  void places();void load();
+ }
+ function sync(){
+  const next=context();
+  box.hidden=!next;
+  if(next===active)return;
+  active=next;++epoch;++version;++previewSeq;clearTimeout(timer);clearTimeout(refreshTimer);
+  preview=null;ready=false;sending=false;loading=false;tab="friends";page=30;
+  search.value="";cache.clear();picked.clear();tell();draw();
+  if(visible&&next)refresh();
+ }
+ function schedule(){
+  if(!active||!visible||sending)return;
+  clearTimeout(timer);timer=setTimeout(places,280);
+ }
+ async function submit(){
+  if(send.disabled||sending||!valid(epoch)||!navigator.onLine||!picked.size||picked.size>available())return;
+  const n=epoch,ids=[...picked.keys()],eventId=state.event.eventId;
+  ++previewSeq;sending=true;tell("Comprobando plazas y destinatarios…");draw();
+  try{
+   const data=await api({action:"raceInvite",eventId,ids},n);
+   if(!valid(n))return;
+   if(data.skipped.some(([,reason])=>reason==="unavailable")){
+    for(const [key,group] of cache)cache.set(key,group.filter(u=>!data.skipped.some(([id,reason])=>id===u.id&&reason==="unavailable")));
+   }
+   const omitted=data.skipped.map(([id])=>name(picked.get(id)||{}));
+   apply(data);
+   for(const [id] of data.skipped)picked.delete(id);
+   if(data.overflow)tell("Las plazas han cambiado. No se ha enviado ninguna invitación. Ajusta la selección.",true);
+   else{
+    const k=data.created.length;
+    tell((k===1?"1 invitación enviada.":k+" invitaciones enviadas.")+(omitted.length?" Ya tenían invitación, plaza o no están disponibles: "+omitted.join(", ")+".":""),!!omitted.length);
+    globalThis.dispatchEvent(new CustomEvent("militopo:v2-roster-refresh"));
+   }
+  }catch(err){
+   if(!valid(n))return;
+   ready=false;preview=null;
+   tell(["functions/failed-precondition","functions/permission-denied","functions/resource-exhausted"].includes(err.code)?err.message:"No se pudo confirmar el envío. Actualiza para comprobar las pendientes antes de repetir.",true);
+  }finally{if(valid(n)){sending=false;draw()}}
+ }
+ search.addEventListener("input",()=>{page=30;results.scrollTop=0;draw()});
+ results.addEventListener("error",event=>{if(event.target.tagName==="IMG")event.target.remove()},true);
+ box.addEventListener("click",event=>{
+  const b=event.target.closest("button");if(!b||b.disabled||sending||!valid(epoch))return;
+  const {mi,personId,removeUser}=b.dataset;
+  if(b===send){void submit();return}
+  if(mi==="refresh"){refresh();return}
+  if(mi==="all"||mi==="friends"){
+   if(mi===tab)return;
+   tab=mi;page=30;results.scrollTop=0;void load();return;
+  }
+  if(mi==="more"){page+=30;draw();return}
+  if(mi==="clear")picked.clear();
+  else if(removeUser)picked.delete(removeUser);
+  else if(personId){
+   const u=cache.get(tab)?.find(u=>u.id===personId);if(!u||!ready||blocked(u))return;
+   if(picked.has(u.id))picked.delete(u.id);
+   else if(picked.size<available())picked.set(u.id,u);
+  }else return;
+  tell();draw();
+ });
+ const observer=new IntersectionObserver(entries=>{
+  const next=entries.at(-1).isIntersecting;
+  if(visible===next)return;
+  visible=next;
+  if(visible){clearTimeout(refreshTimer);if(!ready||!cache.has(tab))refresh();else schedule()}
+  else refreshTimer=setTimeout(()=>{if(!visible&&!sending){cache.clear();ready=false;++version;draw()}},15000);
+ });
+ observer.observe(box);
+ globalThis.addEventListener("militopo:v2-roster-changed",e=>{if(e.detail?.eventId===state.event?.eventId)schedule()});
+ globalThis.addEventListener("offline",()=>{ready=false;++version;++previewSeq;loading=false;tell("Sin conexión. Tu selección sigue aquí.",true);draw()});
+ globalThis.addEventListener("online",refresh);
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&visible)refresh()});
+ return {sync,schedule};
 }
 function parseBulk(text) {
   return [...new Set(String(text || "").split(/[\s,;]+/).map(x => x.trim()).filter(Boolean))].slice(0, 200);
@@ -743,7 +855,6 @@ async function createTargets(rawTargets, bulkMode, origin = bulkMode ? "bulk" : 
     for (const target of fresh) { await createOne(target); created += 1; }
     if (origin === "single" && created) state.target.value = "";
     if (origin === "bulk" && created) state.bulk.value = "";
-    if (origin === "selected") { state.selectedUsers.clear(); renderSelectedUsers(); }
     await loadInvitations();
     const pieces = [`✅ ${created} invitación${created === 1 ? "" : "es"} creada${created === 1 ? "" : "s"}`];
     if (alreadyJoined) pieces.push(`ℹ️ ${alreadyJoined} ya estaba${alreadyJoined === 1 ? "" : "n"} unido${alreadyJoined === 1 ? "" : "s"} al evento`);
@@ -788,8 +899,9 @@ function scheduleLoad(delay = 250, force = false) {
 }
 function init() {
   ensurePanel();
-  globalThis.addEventListener("militopo:v2-auth-ready", event => { stopRealtimeInvitations(); const previousUid = state.auth?.uid; state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null; state.loadedEventId = ""; if (previousUid !== state.auth?.uid || !canManage()) { state.event = null; state.rows = []; state.filter = "all"; renderList([]); } state.directoryCache.clear(); state.selectedUsers.clear(); renderSelectedUsers(); scheduleLoad(150, true); });
-  globalThis.addEventListener("militopo:v2-orientation-header", () => scheduleLoad(250, false));
+  globalThis.addEventListener("militopo:v2-auth-ready", event => { stopRealtimeInvitations(); const previousUid = state.auth?.uid; state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null; state.loadedEventId = ""; if (previousUid !== state.auth?.uid || !canManage()) { state.event = null; state.rows = []; state.filter = "all"; renderList([]); } state.picker?.sync(); scheduleLoad(150, true); });
+  globalThis.addEventListener("militopo:v2-auth-signed-out",()=>{stopRealtimeInvitations();state.auth=null;state.event=null;state.loadedEventId="";state.rows=[];renderList([]);paint()});
+  globalThis.addEventListener("militopo:v2-orientation-header", () => {state.picker?.sync();scheduleLoad(250, false)});
   globalThis.addEventListener("militopo:v2-cloud-event-applied", event => { if (event?.detail?.ok) scheduleLoad(180, true); });
   globalThis.addEventListener("militopo:registration-state", () => { if (state.panel && !state.panel.hidden) scheduleLoad(150, true); });
   globalThis.addEventListener("militopo:v2-event-status-changed", () => scheduleLoad(180, true));
