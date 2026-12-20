@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.61";
+const BUILD_ID="2.1.62";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -10,7 +10,7 @@ const APP_SHELL=[
   "../js/table-sort.js?v=2.0.95",
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
   "../../js/v2/maps/runner-marker.js?v=2.0.78",
-  "../../css/tactical-gold.css?v=2.0.78",
+  "../../css/tactical-gold.css?v=2.1.62",
   "../../js/v2/ui/tactical-gold.js?v=2.0.50",
   "../../assets/tactical-gold/terrain-orienteer.webp",
   "../../assets/tactical-gold/race-ridgeline.webp",
@@ -118,12 +118,13 @@ const pinned=new Map(Object.entries({
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
   "./runner-home-v4.js?v=2.1.60": "Nf8bYWOBqv/Q2IthIpPzNxCnwqt9dvmRTL/wYiHxrf0=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "LkV9e2U0sz3kzzntwXcrrOiMF64uje8HCo4nCF58POM=",
-  "./index.html": "LkV9e2U0sz3kzzntwXcrrOiMF64uje8HCo4nCF58POM=",
-  "./runner.html": "lZxV2JlUvM2IaShnfadcPt8fRJ+6YVDMjZatPGYopT0=",
+  "./": "B5MQGmhcCriy5XfmIVNVrgvQ1VMSxHrjlao2LlVdfGs=",
+  "./index.html": "B5MQGmhcCriy5XfmIVNVrgvQ1VMSxHrjlao2LlVdfGs=",
+  "./runner.html": "W40qfmNfSsHR7snS8cHIVavHTviiiBYk35azq3viJBs=",
   "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
-  "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc="
+  "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
+  "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -340,10 +341,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
-    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
-    "La revisión comprueba los cambios de cada recorrido.",
-    "El histórico distingue tiempos, puntos y recorridos."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.62"?[
+    "Menús de Corredor y Organizador con más contraste y fondos más suaves.",
+    "Textos más legibles en el asistente y en la revisión final.",
+    "Accesos y tarjetas adaptados a pantallas pequeñas."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
