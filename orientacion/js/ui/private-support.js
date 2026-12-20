@@ -54,7 +54,7 @@ function watchRaceButtons(auth,callable){
 }
 export function watchMessages({auth, callable}) {
   if(!auth)return;
-  if (monitor?.auth === auth) { monitor.refresh(); return; }
+  if (monitor?.auth === auth) { monitor.refresh(); monitor.requests.check();return; }
   monitor?.stop();
   let epoch=0, inFlight=false, activeUid="", lastCheck=0;
   const paint=unread=>{
@@ -77,10 +77,11 @@ export function watchMessages({auth, callable}) {
   }
   const timer=setInterval(refresh,30000);
   document.addEventListener("visibilitychange",refresh);window.addEventListener("online",refresh);
+  const requests=watchRequests(auth,callable);
   const groups=watchRaceButtons(auth,callable);
   const unsubscribe=onAuthStateChanged(auth,()=>{groups.sweep();refresh();});
   groups.sweep();
-  monitor={auth,refresh,groups,stop(){groups.stop();epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
+  monitor={auth,refresh,groups,requests,stop(){requests.stop();groups.stop();epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
   refresh();
 }
 const whatsappIcon=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="#128c48"><path d="M20.52 3.45A11.88 11.88 0 0 0 12.06 0C5.48 0 .13 5.34.13 11.91c0 2.1.55 4.15 1.59 5.95L.03 24l6.32-1.66a11.97 11.97 0 0 0 5.7 1.45h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.46-8.43zM12.06 21.78a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.15 6.46 6.6 2 12.07 2a9.85 9.85 0 0 1 7 2.9 9.82 9.82 0 0 1 2.9 7c0 5.46-4.45 9.88-9.91 9.88zm5.44-7.4c-.3-.15-1.76-.87-2.03-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.41-1.49-.89-.79-1.49-1.77-1.66-2.07-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.68-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.3 1.26.48 1.69.62.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>`;
@@ -405,9 +406,62 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
 }
 
 
+
 // C1. Sin persistencia de relaciones, fotos o búsquedas en el dispositivo.
 let activeCommunity=null;
-export function openCommunity({auth,callable},openMessages){
+
+// C2 · Recibidas en todos los puntos de acceso, sin mezclar invitaciones.
+let mcOwner="",mcCount=0,mcRevision=0;
+function mcPaint(){
+ for(const button of document.querySelectorAll('#rhCommunity,#militopoPremiumHome [data-mpp-action="community"],#militopoPremiumHome [data-mpp-action="home"],#mtCommunity [data-do="in"]')){
+  let count=button.querySelector(".mc64-count");
+  if(!mcCount){count?.remove();continue}
+  if(!count){count=document.createElement("span");count.className="mc64-count";button.appendChild(count)}
+  const text=mcCount>99?"99+":String(mcCount);
+  if(count.textContent!==text)count.textContent=text;
+  count.setAttribute("aria-label",mcCount===1?"1 solicitud de amistad":mcCount+" solicitudes de amistad");
+ }
+ const alert=document.querySelector("#militopoPremiumHome .mc64-incoming");
+ if(alert){
+  alert.hidden=!mcCount;
+  const target=alert.querySelector("span");
+  if(target)target.textContent=mcCount===1?"Tienes una solicitud de amistad":mcCount+" solicitudes de amistad";
+ }
+ const inside=document.querySelector("#mtCommunity .mc-tab b");
+ if(inside){inside.hidden=!mcCount;inside.textContent=mcCount>99?"99+":String(mcCount)}
+}
+function mcBadge(uid,n){
+ ++mcRevision;mcOwner=uid;mcCount=Math.max(0,Number(n)||0);mcPaint();
+}
+function watchRequests(auth,callable){
+ let busy=false,closed=false;
+ const region=document.querySelector("#militopoPremiumHome [data-mpp-view]");
+ const observer=new MutationObserver(records=>{if(records.some(r=>r.target===region))mcPaint()});
+ if(region)observer.observe(region,{childList:true});
+ async function check(){
+  const uid=auth.currentUser?.uid||"";
+  if(uid!==mcOwner){mcBadge(uid,0);busy=false}
+  if(!uid||closed||busy||document.hidden||!navigator.onLine)return;
+  if(!document.querySelector('#rhCommunity,#militopoPremiumHome.is-open [data-version-row],#mtCommunity[open]')?.getClientRects().length&&!activeCommunity?.open)return;
+  busy=true;
+  const rev=mcRevision;
+  try{
+   const {data}=await callable("militopoCommunity",{action:"badge"});
+   if(closed||rev!==mcRevision||auth.currentUser?.uid!==uid)return;
+   const changed=mcCount!==data.incoming;
+   mcBadge(uid,data.incoming);
+   if(changed)activeCommunity?.dispatchEvent(new Event("mc-incoming"));
+  }catch(e){if(!closed&&rev===mcRevision&&["functions/permission-denied","functions/unauthenticated"].includes(e.code))mcBadge(uid,0)}
+  finally{busy=false}
+ }
+ const timer=setInterval(check,30000);
+ const off=onAuthStateChanged(auth,check);
+ document.addEventListener("visibilitychange",check);window.addEventListener("online",check);
+ check();
+ return {check,stop(){closed=true;clearInterval(timer);off();observer.disconnect();document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check);mcBadge("",0)}};
+}
+
+export function openCommunity({auth,callable},openMessages,startRequests=false){
  if(activeCommunity?.open)return;
  const uid=auth?.currentUser?.uid;
  if(!uid)throw new Error("Inicia sesión para abrir Comunidad.");
@@ -430,6 +484,7 @@ export function openCommunity({auth,callable},openMessages){
  <div class="mc-tabs" role="group" aria-label="Secciones de Comunidad">${Object.entries(tabs).map(([k,v])=>btn(k,ico(k)+v+(k==="requests"?"<b hidden></b>":""),"mc-tab")).join("")}</div>
  <div class="mc-scroll"><div class="mc-view"></div><div class="mc-status" role="status" aria-live="polite"></div><div class="mc-list"></div></div></div>`;
  const $=s=>d.querySelector(s),view=$(".mc-view"),list=$(".mc-list"),notice=$(".mc-status"),scroll=$(".mc-scroll");
+ let browse=[],finished=false,shown=30,statsPage=false;
  let tab="friends",kind="friend",people=[],query="",cursor=null,ticket=0,writing=false,detail=null,confirmAction="",large=false,restore=0,settings=null,serial=0;
  const valid=()=>d.open&&auth.currentUser?.uid===uid;
  const stop=()=>{if(d.open)d.close()};
@@ -451,6 +506,7 @@ export function openCommunity({auth,callable},openMessages){
   return call({action:"summary"}).then(data=>{
    if(!valid()||serial!==i)return;
    settings=data;
+   mcBadge(uid,data.incoming);
    const b=$(".mc-tab b");
    b.hidden=!data.incoming;b.textContent=data.incoming>99?"99+":String(data.incoming||"");
    if(tab==="safety"&&!detail)privacy();
@@ -459,9 +515,9 @@ export function openCommunity({auth,callable},openMessages){
  const title=(t,action="reload")=>`<div class="mc-row"><h3>${t}</h3>${action?iconButton(action,"Actualizar lista"):""}</div>`;
  function privacy(){
   const node=$(".mc-prefs");if(!node)return;
-  node.innerHTML=`<p>En Comunidad pueden buscarte por tu usuario y ver tu nombre. Tus recorridos y datos de contacto quedan fuera de tu ficha.</p>
-   ${settings?`<button type="button" data-do="pref" role="switch" aria-checked="${settings.requests}">Recibir solicitudes <i></i></button><button type="button" data-do="photoPref" role="switch" aria-checked="${settings.friendsPhoto}">Foto solo para amigos <i></i></button>`:btn("reload","Consultar preferencias")}
-   <p>Estos ajustes se aplican a nuevas solicitudes y a la foto en Comunidad. Las fotos de otros apartados y las invitaciones a carreras se gestionan por separado.</p>`;
+  node.innerHTML=`<p>Las cuentas verificadas de MILITOPO pueden encontrarte por tu nombre, apellidos o @usuario. Tus recorridos y datos de contacto quedan fuera de tu ficha.</p>
+   ${settings?`<button type="button" data-do="pref" role="switch" aria-checked="${settings.requests}">Recibir solicitudes <i></i></button><button type="button" data-do="photoPref" role="switch" aria-checked="${settings.friendsPhoto}">Foto solo para amigos <i></i></button><button type="button" data-do="sportsPref" role="switch" aria-checked="${settings.sports===true}">Estadísticas para amigos <i></i></button>`:btn("reload","Consultar preferencias")}
+   <p>Al activar las estadísticas, tus amigos verán tus totales, logros, mes de alta y comparaciones. Nunca se muestran mapas, ubicaciones ni nombres de carreras. Los ajustes solo afectan a Comunidad.</p>`;
  }
  const blank=(icon,name,text,action="")=>`<div class="mc-empty"><div>${ico(icon)}</div><h3>${name}</h3><p>${text}</p>${action}</div>`;
  function head(){
@@ -472,8 +528,9 @@ export function openCommunity({auth,callable},openMessages){
   $('[data-do=safety]').setAttribute("aria-pressed",String(tab==="safety"));
   if(tab==="friends")view.innerHTML=title("Mis amigos");
   if(tab==="requests")view.innerHTML=title("Solicitudes")+`<div class="mc-pair">${btn("in","Recibidas",kind==="in"?"on":"")}${btn("out","Enviadas",kind==="out"?"on":"")}</div>`;
+  if(tab==="requests")mcPaint();
   if(tab==="search"){
-   view.innerHTML=title("Buscar personas","")+`<form class="mc-search">${ico("search")}<input type="search" placeholder="@usuario" aria-label="Nombre de usuario" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="25" value="${escape(query)}"><button class="main" type="submit">Buscar</button></form><p>Escribe al menos 3 caracteres del inicio del usuario.</p>`;
+   view.innerHTML=title("Directorio")+`<form class="mc-search">${ico("search")}<input type="search" placeholder="Nombre o @usuario" aria-label="Nombre, apellido o usuario" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="100" value="${escape(query)}"><button class="main" type="submit">Buscar</button></form><p>Busca por cualquier parte del nombre o usuario.</p>`;
   }
   if(tab==="safety"){
    view.innerHTML=title("Privacidad y bloqueos")+`<div class="mc-prefs"></div><h3>Personas bloqueadas</h3>`;privacy();
@@ -485,16 +542,45 @@ export function openCommunity({auth,callable},openMessages){
   const content=escape(initials)+(u.photo?`<img src="${escape(u.photo)}" alt="" referrerpolicy="no-referrer">`:"");
   return u.photo?`<button type="button" class="mc-face" data-photo="${idx}" aria-label="Ampliar foto de ${escape(u.name)}">${content}</button>`:`<span class="mc-face">${content}</span>`;
  }
- const labels={in:"Recibida",out:"Enviada",friend:"Amistad",blocked:"Bloqueado",none:"Perfil privado"};
+ const labels={self:"Tú",in:"Recibida",out:"Enviada",friend:"Amistad",blocked:"Bloqueado",none:"Perfil privado"};
+
+ const normalize=v=>String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/@/g,"").trim();
+ function filter(){
+  const terms=normalize(query).split(/\s+/);
+  people=browse.filter(u=>terms.every(t=>normalize(u.name+" "+u.username).includes(t)));
+  people.sort((x,y)=>x.name.localeCompare(y.name,"es",{sensitivity:"base"})||x.username.localeCompare(y.username,"es"));
+  render();
+ }
+ async function directory(n,msg){
+  browse=[];finished=false;shown=30;
+  let next=null;
+  try{
+   do{
+    const page=await call({action:"directory",cursor:next});
+    if(!valid()||n!==ticket)return;
+    next=page.next;
+    browse.push(...page.rows);finished=!next;
+    filter();
+    if(next)say("Cargando directorio…");
+   }while(next);
+   say(msg);
+  }catch(e){if(valid()&&n===ticket){say(navigator.onLine?error(e):"Conéctate para consultar Comunidad.",true);list.innerHTML=btn("reload","Reintentar","wide")}}
+ }
  function render(){
-  list.innerHTML=people.map((u,i)=>`<div class="mc-person">${face(u,i)}<button type="button" class="mc-info" data-person="${i}"><span><strong>${escape(u.name)}</strong><small>${u.username?"@"+escape(u.username):""}${kind==="search"?" · "+labels[u.state]:""}</small></span>${ico("more")}</button>${u.state==="in"?`<div class="mc-pair">${btn("decline:"+i,"Rechazar")}${btn("accept:"+i,"Aceptar","main")}</div>`:""}</div>`).join("");
+  const browsing=kind==="search";
+  if(browsing){
+   const hint=view.querySelector("p");
+   hint.textContent=finished?(query?people.length+" de "+browse.length+" perfiles":browse.length+" perfiles · Filtra por nombre, apellido o usuario"):"Buscando en el directorio…";
+  }
+  list.innerHTML=people.slice(0,browsing?shown:people.length).map((u,i)=>`<div class="mc-person">${face(u,i)}<button type="button" class="mc-info" data-person="${i}"><span><strong>${escape(u.name)}</strong><small>${u.username?"@"+escape(u.username):""}${kind==="search"?" · "+labels[u.state]:""}</small></span>${ico("more")}</button>${u.state==="in"?`<div class="mc-pair">${btn("decline:"+i,"Rechazar")}${btn("accept:"+i,"Aceptar","main")}</div>`:""}</div>`).join("");
+  if(browsing&&people.length>shown)list.insertAdjacentHTML("beforeend",btn("extend","Mostrar más","wide"));
   if(cursor)list.insertAdjacentHTML("beforeend",btn("more","Ver más","wide"));
-  if(!people.length&&!cursor){
+  if(!people.length&&!cursor&&(!browsing||finished)){
    const info={
     friend:["friends","Aquí empieza tu equipo","Busca a alguien por su usuario de MILITOPO y envíale una solicitud.",btn("search","Buscar personas","main")],
     in:["requests","Todo al día","No tienes solicitudes pendientes."],
     out:["requests","Sin solicitudes enviadas","Aquí podrás cancelar las solicitudes que envíes."],
-    search:["search","Sin coincidencias","Comprueba el usuario o prueba con menos letras."],
+    search:["search","Sin coincidencias","Prueba con otras letras del nombre, apellido o usuario."],
     blocked:["safety","Sin bloqueos","Puedes bloquear a alguien desde su ficha."]
    };
    list.innerHTML=blank(...info[kind]);
@@ -503,10 +589,11 @@ export function openCommunity({auth,callable},openMessages){
  async function load(more=false,msg=""){
   const n=++ticket;
   if(!more){people=[];cursor=null;list.replaceChildren();scroll.scrollTop=0;}
-  if(tab==="messages"||(tab==="search"&&!query)){say(msg);return}
+  if(tab==="search")return directory(n,msg);
+  if(tab==="messages"){say(msg);return}
   say("Cargando…");
   try{
-   const data=await call({action:kind==="search"?"search":"list",kind,query,cursor});
+   const data=await call({action:"list",kind,cursor});
    if(!valid()||n!==ticket)return;
    cursor=data.next;
    people=Array.from(new Map([...people,...data.rows].map(u=>[u.id,u])).values());
@@ -514,39 +601,107 @@ export function openCommunity({auth,callable},openMessages){
   }catch(e){if(valid()&&n===ticket){say(navigator.onLine?error(e):"Conéctate para consultar Comunidad.",true);if(!more)list.innerHTML=btn("reload","Reintentar","wide")}}
  }
  function change(next,sub,msg=""){
+  statsPage=false;sporting=null;browse=[];
   tab=next;kind=sub||({friends:"friend",requests:"in",search:"search",safety:"blocked"})[tab];
   detail=null;large=false;confirmAction="";head();void load(false,msg);
   if(tab==="requests"||tab==="safety")void status();
-  if(tab==="search"&&!query)$("input")?.focus();
+
  }
  const verbs={request:"Enviar solicitud",cancel:"Cancelar solicitud",accept:"Aceptar",decline:"Rechazar",remove:"Eliminar amistad",block:"Bloquear",unblock:"Desbloquear"};
  const done={request:"Solicitud enviada.",cancel:"Solicitud cancelada.",accept:"Amistad confirmada.",decline:"Solicitud rechazada.",remove:"Amistad eliminada.",block:"Persona bloqueada.",unblock:"Persona desbloqueada."};
  function show(u,photo=false,confirm=""){
   if(!detail)restore=scroll.scrollTop;
-  ++ticket;detail=u;large=photo;confirmAction=confirm;
+  statsPage=false;sporting=null;++ticket;detail=u;large=photo;confirmAction=confirm;
   say("");list.replaceChildren();scroll.scrollTop=0;
-  const options={in:["accept","decline"],out:["cancel"],friend:["remove"],blocked:["unblock"],none:u.canRequest?["request"]:[]};
-  const text={in:"Quiere añadirte como amigo.",out:"Pendiente de respuesta.",friend:"Ya sois amigos en MILITOPO.",none:"Para ver el perfil deportivo es necesario ser amigos."+(u.canRequest?"":" Ahora no admite nuevas solicitudes."),blocked:"Al desbloquear no se recupera la amistad."};
+  const options={self:[],in:["accept","decline"],out:["cancel"],friend:["remove"],blocked:["unblock"],none:u.canRequest?["request"]:[]};
+  const text={self:"Esta es tu ficha en Comunidad.",in:"Quiere añadirte como amigo.",out:"Pendiente de respuesta.",friend:"Ya sois amigos en MILITOPO.",none:"Para ver sus estadísticas debéis ser amigos y tener permiso."+(u.canRequest?"":" Ahora no admite nuevas solicitudes."),blocked:"Al desbloquear no se recupera la amistad."};
   const warning={remove:"Tendréis que enviar una nueva solicitud para volver a ser amigos.",block:"Se eliminará la amistad o solicitud pendiente. Dejaréis de veros en Comunidad. Las carreras y sus grupos son independientes.",decline:"La solicitud se retirará de tu lista.",unblock:"Podréis volver a encontraros en Comunidad."};
   view.innerHTML=`<div class="mc-row">${iconButton("back","Volver")}<h3>${photo?"Foto de perfil":confirm?verbs[confirm]:labels[u.state]}</h3></div><div class="mc-card">
   ${photo?`<img class="mc-large" alt="Foto de perfil" referrerpolicy="no-referrer" src="${escape(u.photo)}">`:face(u,people.indexOf(u))}
   <h3>${escape(u.name)}</h3><small>${u.username?"@"+escape(u.username):""}</small>
   ${photo?"":confirm?`<p>${warning[confirm]}</p>${btn("confirm",verbs[confirm],confirm==="unblock"?"main":"danger")}${btn("back","Volver")}`:
-    `<p>${text[u.state]}</p>${options[u.state].map(k=>btn(k,verbs[k],["accept","request"].includes(k)?"main":"")).join("")}${u.state==="blocked"?"":btn("block","Bloquear","danger")}`}</div>`;
+    `<p>${text[u.state]}</p>${["friend","self"].includes(u.state)?btn("sports",u.state==="self"?"Ver mis estadísticas":"Ver perfil deportivo","main"):""}${options[u.state].map(k=>btn(k,verbs[k],["accept","request"].includes(k)?"main":"")).join("")}${["blocked","self"].includes(u.state)?"":btn("block","Bloquear","danger")}`}</div>`;
  }
+ // Ficha deportiva agregada. No se guarda al cerrar ni al cambiar de cuenta.
+ const pct=(n,total)=>total?Math.round(n*100/total)+" %":"—";
+ const kms=r=>r.gps?(r.meters/1000).toLocaleString("es-ES",{maximumFractionDigits:2}):"—";
+ function hours(ms){
+  const sec=Math.floor(ms/1000);
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,"0")).join(":");
+ }
+ const finish=r=>pct(r.finished,r.starts);
+ const hits=r=>r.expected?r.detected+" / "+r.expected:"—";
+ const score=r=>r.maximum?r.net+" / "+r.maximum:"—";
+ function profileHTML(data){
+  const r=data.peer;
+  const row=(caption,value)=>`<div><small>${caption}</small><strong>${value}</strong></div>`;
+  const modes=Object.entries({linear:"Lineal",free:"Libre",mixed:"Mixta",score:"Score",unknown:"Sin modalidad"}).map(([k,name])=>{
+   const counts=r.modes[k];if(!counts.starts&&k==="unknown")return "";
+   return `<div class="mc-mode"><span>${name}</span><meter aria-label="${name}" min="0" max="${counts.starts||1}" value="${counts.finished}"></meter><b>${counts.finished} / ${counts.starts}</b></div>`;
+  }).join("");
+  const joined=data.joined?new Date(data.joined+"-01T12:00:00Z").toLocaleDateString("es-ES",{month:"long",year:"numeric"}):"";
+  const awards=[r.finished>=1?"Primera meta":"",r.finished>=10?"10 metas":"",r.detected>=100?"100 balizas":"",r.meters>=100000?"100 km GPS":"",["linear","free","mixed","score"].every(k=>r.modes[k].finished)?"Cuatro modalidades":""].filter(Boolean);
+  return `<div class="mc-stats">
+   <small>${joined?"En MILITOPO desde "+escape(joined):"Perfil deportivo"}</small>
+   ${!data.mine?`<p>${data.enabled?"Tus amigos pueden ver este resumen.":"Solo tú puedes ver este resumen."}</p>`:""}
+   ${!r.starts?'<h3>Sin participaciones todavía</h3><p>Los resultados aparecerán cuando se cierren las carreras.</p>':`
+   <div class="mc-total"><span><strong>${r.finished}</strong> de ${r.starts} finalizadas</span><b>${finish(r)}</b></div>
+   <div class="mc-grid">${row("Km con GPS",kms(r))}${row("Balizas",hits(r))}${row("Con pinzas",r.classic)}${row("Puntos Score",score(r))}</div>
+   <h4>Finalizadas / iniciadas</h4>${modes}
+   ${r.trend?`<p>Últimas cinco · ${r.trend[1]} metas. Cinco anteriores · ${r.trend[0]}.</p>`:""}
+   ${awards.length?`<h4>Logros</h4><div class="mc-awards">${awards.map(v=>`<span>${v}</span>`).join("")}</div>`:""}`}
+   ${data.match?`<p>${data.match.common===1?"1 carrera en común":data.match.common+" carreras en común"}</p>${btn("compare","Comparar conmigo","main")}`:btn("safety","Privacidad deportiva")}
+   <p>Solo carreras cerradas. El guion indica que faltan datos.</p>
+  </div>`;
+ }
+ function comparison(data){
+  const {mine:a,peer:b,match:m}=data;
+  const line=(t,x,y)=>`<div class="mc-versus"><span>${t}</span><b>${x}</b><b>${y}</b></div>`;
+  return `<div class="mc-stats">
+    <h3>Comparación deportiva</h3>
+    ${line("Histórico","Tú",escape(detail.name.split(/\s+/)[0]))}
+    ${line("Salidas",a.starts,b.starts)}${line("Metas",a.finished,b.finished)}
+    ${line("Finalización",finish(a),finish(b))}${line("Km GPS",kms(a),kms(b))}
+    ${line("Balizas",hits(a),hits(b))}
+    ${["Lineal","Libre","Mixta","Score"].map((t,i)=>{const k=["linear","free","mixed","score"][i];return line(t,pct(a.modes[k].finished,a.modes[k].starts),pct(b.modes[k].finished,b.modes[k].starts))}).join("")}
+    <p>Porcentaje de carreras finalizadas en cada modalidad.</p>
+    <h4>En el mismo recorrido</h4>
+    ${m.timed?`<p>Tiempo oficial acumulado en ${m.timed} pruebas comparables, con penalizaciones.</p>${line("Tiempo",hours(m.myTime),hours(m.peerTime))}`:""}
+    ${m.scores?`<p>Puntos netos en ${m.scores} pruebas Score comparables.</p>${line("Score",m.myPoints,m.peerPoints)}`:""}
+    ${!m.timed&&!m.scores?"<p>Aún no hay resultados comparables. Debéis terminar la misma carrera y recorrido con la misma modalidad y método de fichaje.</p>":""}
+    ${btn("summary","Volver al resumen")}
+   </div>`;
+ }
+ let sporting=null;
+ async function sports(){
+  const u=detail,n=++ticket;
+  sporting=null;
+  view.innerHTML=`<div class="mc-row">${iconButton("back","Volver")}<h3>Perfil deportivo</h3></div><div class="mc-athlete">${face(u,people.indexOf(u))}<div><strong>${escape(u.name)}</strong><small>${u.username?"@"+escape(u.username):""}</small></div></div>`;
+  list.replaceChildren();say("Consultando perfil…");scroll.scrollTop=0;
+  try{
+   const data=await call({action:"sports",id:u.id,rev:u.rev});
+   if(!valid()||n!==ticket)return;
+   say("");
+   if(data.private){list.innerHTML=blank("safety","Estadísticas privadas","Esta persona todavía no ha activado la visibilidad de sus estadísticas.");return}
+   sporting=data;list.innerHTML=profileHTML(data);
+  }catch(e){if(valid()&&n===ticket){say(error(e),true);list.innerHTML=btn("reload","Actualizar lista","wide")}}
+ }
+
  function back(){
+  if(statsPage){show(detail);return}
+  if(tab==="search"&&!finished&&!large&&!confirmAction){change("search");return}
   if(large||confirmAction){show(detail);return}
   detail=null;head();render();say("");scroll.scrollTop=restore;
  }
  async function write(action){
   const u=detail;
-  writing=true;++ticket;++serial;const key=action==="pref"?"requests":action==="photoPref"?"friendsPhoto":null;const v=key?!settings[key]:null;
+  writing=true;++ticket;++serial;const key=action==="pref"?"requests":action==="photoPref"?"friendsPhoto":action==="sportsPref"?"sports":null;const v=key?!settings[key]:null;
   say("Guardando…");notice.scrollIntoView({block:"nearest"});
   d.setAttribute("aria-busy","true");
   try{
    await call(key?{action:"preferences",key,value:v}:{action,id:u.id,rev:u.rev});
    if(!valid())return;
-   if(key){settings[key]=v;privacy();say(key==="requests"?(v?"Solicitudes activadas.":"Solicitudes desactivadas."):"Privacidad de foto actualizada.");return}
+   if(key){settings[key]=v;privacy();say(key==="requests"?(v?"Solicitudes activadas.":"Solicitudes desactivadas."):key==="sports"?"Privacidad deportiva actualizada.":"Privacidad de foto actualizada.");return}
    change(tab,kind,done[action]);if(tab!=="requests"&&tab!=="safety")void status();
   }catch(e){
    if(!valid())return;
@@ -555,11 +710,16 @@ export function openCommunity({auth,callable},openMessages){
    list.innerHTML=btn("reload","Actualizar lista","wide");
   }finally{writing=false;d.removeAttribute("aria-busy")}
  }
+ d.addEventListener("input",e=>{
+  if(!e.target.matches(".mc-search input"))return;
+  query=e.target.value;shown=30;scroll.scrollTop=0;filter();
+ });
  d.addEventListener("submit",e=>{
   e.preventDefault();if(writing)return;
-  const term=$("input").value.trim().toLowerCase().replace(/^@/,"");
-  if(!/^[a-z0-9._-]{3,24}$/.test(term)){++ticket;say("Usa de 3 a 24 letras, números, puntos, guiones o guiones bajos.",true);list.replaceChildren();return}
-  query=term;$("input").blur();void load();
+  query=$("input").value;$("input").blur();shown=30;filter();
+ });
+ d.addEventListener("mc-incoming",()=>{
+  if(tab==="requests"&&kind==="in"&&!detail&&!writing)void load();
  });
  d.addEventListener("error",e=>{if(e.target.tagName==="IMG"){if(e.target.classList.contains("mc-large"))say("No se pudo cargar la foto.",true);e.target.remove()}},true);
  d.addEventListener("click",e=>{
@@ -574,12 +734,17 @@ export function openCommunity({auth,callable},openMessages){
   if(b.dataset.person!=null)return show(people[b.dataset.person]);
   if(b.dataset.photo!=null)return show(people[b.dataset.photo],true);
   if(!k)return;
+  if(k==="extend"){shown+=30;render();return}
+  if(k==="sports"){statsPage=true;void sports();return}
+  if((k==="compare"||k==="summary")&&sporting){
+   list.innerHTML=k==="compare"?comparison(sporting):profileHTML(sporting);scroll.scrollTop=0;return;
+  }
   if(k==="inbox"){stop();openMessages();return}
   if(k==="reload"){change(tab,kind);if(tab!=="safety"&&tab!=="requests")void status();return}
   if(k==="in"||k==="out")return change("requests",k);
   if(k==="more"){b.disabled=true;void load(true).finally(()=>{b.disabled=false});return}
   if(k==="back")return back();
-  if(k==="pref"||k==="photoPref")return void write(k);
+  if(k==="pref"||k==="photoPref"||k==="sportsPref")return void write(k);
   if(k==="confirm")return void write(confirmAction);
   const [cmd,index]=k.split(":");
   if(index!=null)show(people[index]);
@@ -587,9 +752,17 @@ export function openCommunity({auth,callable},openMessages){
   if(["request","accept","cancel"].includes(cmd))void write(cmd);
  });
  d.addEventListener("cancel",e=>{if(detail&&!writing){e.preventDefault();back()}});
+ if(mcOwner!==uid)mcBadge(uid,0);
  document.body.append(d);activeCommunity=d;d.showModal();
  const off=onAuthStateChanged(auth,user=>{if(user?.uid!==uid)stop()});
+ const visibility=()=>{
+  if(!valid()||writing)return;
+  if(document.hidden&&statsPage){++ticket;sporting=null;list.replaceChildren();say("")}
+  else if(!document.hidden&&statsPage)void sports();
+  else if(!document.hidden&&!detail&&tab==="search")void load();
+ };
+ document.addEventListener("visibilitychange",visibility);
  window.addEventListener("pagehide",stop);
- d.addEventListener("close",()=>{off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
- change("friends");void status();
+ d.addEventListener("close",()=>{document.removeEventListener("visibilitychange",visibility);off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
+ if(startRequests)change("requests");else{change("friends");void status()}
 }
