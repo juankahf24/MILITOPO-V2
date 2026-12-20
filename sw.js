@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.63";
+const BUILD_ID="2.1.64";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -131,8 +131,8 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "m6dQlw/2kwZNIINGlZyunmaFpVXg3wn9IAtxn0H8Wzo=",
-  "./index.html": "m6dQlw/2kwZNIINGlZyunmaFpVXg3wn9IAtxn0H8Wzo=",
+  "./": "Qrg6ISKVe12FBFuXAwk17zOtCXFkp5ReaHRwf4Wh910=",
+  "./index.html": "Qrg6ISKVe12FBFuXAwk17zOtCXFkp5ReaHRwf4Wh910=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
@@ -309,10 +309,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.63"?[
-    "Comunidad llega a Correr y Organizar con la misma lista de amigos.",
-    "Busca por @usuario, envía solicitudes y gestiona las recibidas.",
-    "Elige si recibes solicitudes y administra tus bloqueos desde el escudo."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.64"?[
+    "Busca personas por cualquier parte de su nombre o usuario.",
+    "Las solicitudes pendientes se ven desde Correr y Organizar.",
+    "Activa tus estadísticas para amigos desde el escudo de Comunidad."
   ]:[],scope:"root"});
 });
 
