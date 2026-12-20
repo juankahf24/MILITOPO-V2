@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.61";
+const BUILD_ID="2.1.62";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -16,7 +16,7 @@ const CORE_ASSETS=[
   "./js/table-sort.js?v=2.0.95",
   "../js/v2/maps/mapant-layer.js?v=2.1.5",
   "../js/v2/maps/runner-marker.js?v=2.0.78",
-  "../css/tactical-gold.css?v=2.0.78",
+  "../css/tactical-gold.css?v=2.1.62",
   "../js/v2/ui/tactical-gold.js?v=2.0.50",
   "../assets/tactical-gold/terrain-orienteer.webp",
   "../assets/tactical-gold/race-ridgeline.webp",
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.61&militopo_mode=organizer",
+  "./centro.html?v=2.1.62&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.58",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -164,9 +164,9 @@ function isAppCode(url,req){
 const shellName=MILITOPO_CACHE, shellUrls=[...new Set(CORE_ASSETS.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "./": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
-  "./index.html": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
-  "./centro.html?v=2.1.61&militopo_mode=organizer": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
+  "./": "o1cUlqCFZZCKduhWfl289kZZepH37GRwMm0KLxKiNNw=",
+  "./index.html": "o1cUlqCFZZCKduhWfl289kZZepH37GRwMm0KLxKiNNw=",
+  "./centro.html?v=2.1.62&militopo_mode=organizer": "o1cUlqCFZZCKduhWfl289kZZepH37GRwMm0KLxKiNNw=",
   "../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/premium-builder.css?v=2.1.61": "6i9K4W+wn3hG2P5DI2SLv8jqpLXhARmtbJXRZOXvlZM=",
   "./js/app.js?v=2.1.61": "Q94/LZ1XvkdCwFjnzHKjgrR8u46O208bh5T2oKoGhBw=",
@@ -183,7 +183,8 @@ const pinned=new Map(Object.entries({
   "../js/v2/data/orientation-structure.js?v=2.1.60": "qYz5pEpITjQowuo/8iWdYP8Xo/fBfmzSFsYLnl+p690=",
   "../js/v2/data/cloud-recovery.js?v=2.1.61": "Yu3d6loLylCYiyVtG/JkAEvYo8i/8OkVwzFtQfLUGuk=",
   "../js/v2/data/event-results.js?v=2.1.53": "Ak/N4yS5oJ4dHKseqsgw/talr2i9GeLRUH6PnJi6JW0=",
-  "./js/pdf/pdf-professional.js?v=2.1.60": "BiplHHbMnU+oX9eViAFRuVnsSt5SNk2NCSkSDQXTNDc="
+  "./js/pdf/pdf-professional.js?v=2.1.60": "BiplHHbMnU+oX9eViAFRuVnsSt5SNk2NCSkSDQXTNDc=",
+  "../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -358,10 +359,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
-    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
-    "La revisión comprueba los cambios de cada recorrido.",
-    "El histórico distingue tiempos, puntos y recorridos."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.62"?[
+    "Menús de Corredor y Organizador con más contraste y fondos más suaves.",
+    "Textos más legibles en el asistente y en la revisión final.",
+    "Accesos y tarjetas adaptados a pantallas pequeñas."
   ]:[],scope:"orientacion"});
 });
 
