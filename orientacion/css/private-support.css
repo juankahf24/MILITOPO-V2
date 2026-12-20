@@ -209,3 +209,50 @@ html:has(#mtCommunity[open]),body:has(#mtCommunity[open]){overflow:hidden!import
 @media(prefers-reduced-motion:reduce){#mtCommunity * ,#mtCommunity .mc-tabs:before{transition:none!important}}
 
 #mtCommunity [role=switch]+[role=switch]{margin-top:8px}
+
+
+/* C2 · Solicitudes pendientes y resumen deportivo */
+#rhCommunity .mc64-count,#militopoPremiumHome .mc64-count,#mtCommunity .mc64-count{
+ background:#ffb08b;color:#271a10;border-radius:20px;min-width:18px;line-height:18px;
+ text-align:center;font-size:11px;font-weight:800;letter-spacing:0;padding:0 4px;box-shadow:0 0 0 2px #17281f
+}
+#rhCommunity .mc64-count{position:absolute;top:3px;left:calc(50% + 10px);z-index:3}
+#militopoPremiumHome [data-mpp-action=community]{position:relative}
+#militopoPremiumHome .mpp-r3-action[data-mpp-action=community] .mc64-count{position:absolute;right:32px;top:8px}
+#militopoPremiumHome .mc64-incoming[hidden]{display:none!important}
+#militopoPremiumHome .mc64-incoming:not([hidden]){
+ display:flex;align-items:center;justify-content:space-between;gap:8px;
+ width:100%;border:1px solid #f3cb8b66;background:linear-gradient(112deg,#4b3923,#243325);
+ color:#ffe4ad;min-height:44px;font:650 13px/1.3 system-ui;text-transform:none;
+ letter-spacing:0;text-align:left;border-radius:14px;padding:8px 14px;
+}
+#militopoPremiumHome .mc64-incoming svg{width:18px;height:18px;flex:none}
+#mtCommunity .mc-athlete{display:flex;align-items:center;gap:13px;border-top:var(--rim);padding:14px 0}
+#mtCommunity .mc-athlete strong{display:block;font-size:18px;letter-spacing:-.02em;overflow-wrap:anywhere}
+#mtCommunity .mc-athlete .mc-face{flex-shrink:0}
+#mtCommunity .mc-stats{border:var(--rim);background:linear-gradient(142deg,#1d382e,#0e231d);border-radius:20px;padding:clamp(12px,4vw,20px)}
+#mtCommunity .mc-stats>small{font-size:13px;color:var(--gold)}
+#mtCommunity .mc-stats h3{margin:10px 0}
+#mtCommunity .mc-stats h4{margin:19px 0 10px;text-transform:uppercase;letter-spacing:.085em;font:750 11px/1.3 system-ui;color:var(--gold)}
+#mtCommunity .mc-stats button{width:100%;margin-top:8px}
+#mtCommunity .mc-stats p{font-size:13px;line-height:1.45}
+#mtCommunity .mc-total{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:12px 0 18px;font-size:14px}
+#mtCommunity .mc-total strong{font:800 31px/1.1 system-ui;letter-spacing:-.035em;color:#ffdd97}
+#mtCommunity .mc-total b{color:#8ce4c1;font-size:18px}
+#mtCommunity .mc-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#mtCommunity .mc-grid div{background:#0d211add;border:var(--rim);border-radius:13px;padding:10px 12px}
+#mtCommunity .mc-grid strong{display:block;font-size:18px;line-height:1.3;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#mtCommunity .mc-mode{display:flex;gap:12px;align-items:center;font-size:13px;margin:9px 0}
+#mtCommunity .mc-mode span{min-width:44px}
+#mtCommunity .mc-mode meter{display:block;flex:1;min-width:0;height:12px;accent-color:#83dfbe}
+#mtCommunity .mc-mode meter::-webkit-meter-bar{background:#325043;border:0}
+#mtCommunity .mc-mode meter::-webkit-meter-optimum-value{background:linear-gradient(90deg,#50a889,#9ce1bf)}
+#mtCommunity .mc-mode b{min-width:42px;text-align:right}
+#mtCommunity .mc-awards{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+#mtCommunity .mc-awards span{color:#f8da9c;display:inline-flex;font-weight:680;gap:7px;align-items:center;padding:5px 9px;border-radius:14px;background:#d1a15314;border:1px solid #f0bf6255;font-size:12px}
+#mtCommunity .mc-awards span::before{content:"";width:6px;height:6px;transform:rotate(45deg);background:#f2c271}
+#mtCommunity .mc-versus{display:grid;grid-template-columns:1.2fr 1fr 1fr;gap:5px;padding:10px 0;border-bottom:var(--rim);font-size:clamp(11px,3.3vw,14px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#mtCommunity .mc-versus b{text-align:right;color:#9beaca}
+#mtCommunity .mc-versus b:last-child{color:#ffe0a2}
+#mtCommunity .mc-search input{min-height:35px}
+
