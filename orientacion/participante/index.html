@@ -249,7 +249,7 @@ body.runner-organizing {overflow:hidden}
 <script defer src="../js/premium/navigation-feedback.js?v=2.1.40"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.1.53">
-<link rel="stylesheet" href="../css/private-support.css?v=2.1.9">
+<link rel="stylesheet" href="../css/private-support.css?v=2.1.63">
 
 <style>
 @media(prefers-reduced-motion:no-preference){
@@ -302,13 +302,16 @@ body.runner-organizing {overflow:hidden}
    background:linear-gradient(var(--accent),var(--accent)) center bottom / 60% 3px no-repeat;
  }
  html[data-militopo-theme] .runner-home nav.runner-tabs::before{
-   top:5px;left:5px;height:36px;width:calc((100% - 10px) / 3);
+   top:3px;left:5px;height:44px;width:calc((100% - 10px) / 4);
    border-radius:16px;background:linear-gradient(115deg,#ffd9952b,#ffe4a511)!important;
    box-shadow:inset 0 0 0 1px #f4cf836b,inset 0 1px 5px #fff3cc0c;
  }
  html[data-militopo-theme] .runner-home [data-runner-tab="home"]{--ink-tab:#ffdb89}
  html[data-militopo-theme] .runner-home [data-runner-tab="races"]{--ink-tab:#7fe8bd}
  html[data-militopo-theme] .runner-home [data-runner-tab="profile"]{--ink-tab:#92cdff}
+ html[data-militopo-theme] .runner-home nav.runner-tabs {--cols:4}
+ html[data-militopo-theme] .runner-home nav.runner-tabs>button {flex-direction:column!important;gap:2px!important;font-size:clamp(10.5px,2.95vw,12px)!important;min-height:48px!important}
+ html[data-militopo-theme] .runner-home nav.runner-tabs #rhCommunity {--ink-tab:#c2baff}
  html[data-militopo-theme] .runner-home nav.runner-tabs>button.is-active{color:var(--ink-tab)!important}
  @media(max-width:355px){
    html[data-militopo-theme] .runner-home nav.runner-tabs>button{gap:3px!important;font-size:11px!important}
@@ -358,6 +361,7 @@ body.runner-organizing {overflow:hidden}
         <i class="runner-tab-notice" id="rhRaceNotice" hidden aria-label="Invitación nueva"></i>
         <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3" stroke="#eaf7eb" stroke-width="2.1"/><path d="M5 4c5-4 9 4 16 0v11c-6 4-11-4-16 0Z" fill="#2f8169"/><path d="M5 4q2-1.7 5.3-.5V9Q7 7.8 5 9.5Zm5.3 5 5.3 1.5V16l-5.3-1.5Zm5.3-4q3 .7 5.4-1v5.5q-2.4 1.6-5.4 1Z" stroke="none" fill="#acf8d9"/></svg><span>Carreras</span>
       </button>
+      <button type="button" id="rhCommunity" aria-haspopup="dialog"><svg class="runner-nav-art" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#adacf9" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.7" fill="#8379cb"/><path d="M2 20c0-7.9 14-7.9 14 0m-1-16c4.8.4 4.8 7 0 7.3M18 14c3 1 4 3 4 5"/></svg>Comunidad</button>
       <button type="button" data-runner-tab="profile" aria-label="Mi perfil" aria-pressed="false">
         <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4.25" fill="#628fca" stroke="#bce1ff"/><path d="M3.3 20.2c0-4.1 3.7-6.7 8.7-6.7s8.7 2.6 8.7 6.7q0 .9-1.1.9H4.4q-1.1 0-1.1-.9Z" fill="#446fb0"/><path d="M6.5 18.1q1.6-2 5.5-2" stroke="#c6e8ff"/></svg><span>Perfil</span>
       </button>
@@ -507,8 +511,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.60"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.63"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.62" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.63" data-sw="./sw.js"></script>
 </body>
 </html>
