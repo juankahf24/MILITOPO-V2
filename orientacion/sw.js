@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.60";
+const BUILD_ID="2.1.61";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.60&militopo_mode=organizer",
+  "./centro.html?v=2.1.61&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.58",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -46,10 +46,10 @@ const CORE_ASSETS=[
   "./css/premium-base.css?v=premium-p0a-20261011",
   "./css/premium-home.css?v=2.1.48",
   "./css/orientation-modes.css?v=2.1.52",
-  "./css/premium-builder.css?v=2.1.53",
+  "./css/premium-builder.css?v=2.1.61",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
-  "./js/app.js?v=2.1.60",
+  "./js/app.js?v=2.1.61",
   "./js/premium/package-flow.js?v=2.1.46",
   "./js/ui/r1-shell.js?v=2.1.42",
   "./js/ui/r8-super-admin.js?v=2.1.8",
@@ -57,7 +57,7 @@ const CORE_ASSETS=[
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.60",
+  "./js/premium/premium-builder.js?v=2.1.61",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
@@ -69,7 +69,7 @@ const CORE_ASSETS=[
   "./js/core/race-facts.js?v=2.0.107",
   "./js/core/race-modes.js?v=2.1.53",
   "./css/race-facts.css?v=2.1.53",
-  "./js/premium/premium-home.js?v=2.1.60",
+  "./js/premium/premium-home.js?v=2.1.61",
   "./js/premium/start-grid.js?v=2.1.48",
   "./js/premium/organizer-profile-data.js?v=2.1.53",
   "./js/premium/experience-picker.js?v=2.1.39",
@@ -79,7 +79,7 @@ const CORE_ASSETS=[
   "./js/config/iof-symbols-baked.js?v=2.0.103",
   "./js/config/iof-catalogue-published.js?v=2.0.103",
   "./js/config/iof-g-editor.js?v=2.1.52",
-  "./js/core/app-main.js?v=2.1.60",
+  "./js/core/app-main.js?v=2.1.61",
   "./js/premium/field-gps.js?v=2.1.33",
   "./js/premium/field-operations.js?v=2.1.48",
   "./js/premium/field-store.js?v=2.1.48",
@@ -108,7 +108,7 @@ const CORE_ASSETS=[
   "../js/v2/data/participants-admin.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/data/events.js?v=militopo-f246-recuperacion-20261103",
   "../js/v2/data/orientation-structure.js?v=2.1.60",
-  "../js/v2/data/cloud-recovery.js?v=2.1.60",
+  "../js/v2/data/cloud-recovery.js?v=2.1.61",
   "./js/ui/event-lifecycle.js?v=2.0.8",
   "../js/v2/data/event-edit-lock.js?v=militopo-f231-sin-archivado-20261102",
   "../js/v2/live/realtime-foundation.js?v=militopo-f231-sin-archivado-20261102",
@@ -164,24 +164,24 @@ function isAppCode(url,req){
 const shellName=MILITOPO_CACHE, shellUrls=[...new Set(CORE_ASSETS.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "./": "h7k0Wxp1juMBPTaHThJHm0043t5KqxgEmSEaJ4H3AD8=",
-  "./index.html": "h7k0Wxp1juMBPTaHThJHm0043t5KqxgEmSEaJ4H3AD8=",
-  "./centro.html?v=2.1.60&militopo_mode=organizer": "h7k0Wxp1juMBPTaHThJHm0043t5KqxgEmSEaJ4H3AD8=",
+  "./": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
+  "./index.html": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
+  "./centro.html?v=2.1.61&militopo_mode=organizer": "VGiD9Dn+Gj/rYDEZYRn3hIPUpYZUwKS5oyEORIFV3v4=",
   "../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./css/premium-builder.css?v=2.1.53": "WAbqAQ0TVkbddWOL9sqZY2aPnFyRq0iMe2Tvb51bivk=",
-  "./js/app.js?v=2.1.60": "7iJYBn82Cf4c+vUuI3Y28KmzM4UNAMMCyGV2b5jZLWE=",
-  "./js/premium/premium-builder.js?v=2.1.60": "a0YZW8eaDVMKK64jVVOCmqXs1L4aQnVn577sriQ46YY=",
+  "./css/premium-builder.css?v=2.1.61": "6i9K4W+wn3hG2P5DI2SLv8jqpLXhARmtbJXRZOXvlZM=",
+  "./js/app.js?v=2.1.61": "Q94/LZ1XvkdCwFjnzHKjgrR8u46O208bh5T2oKoGhBw=",
+  "./js/premium/premium-builder.js?v=2.1.61": "vWGIUKvPnpfUd//a5SoBUZ2jE2QDByGWeCyFwnyk+X8=",
   "./js/pdf/runner-print.js?v=2.1.52": "Crx88JjsRGAywYRkiF7+MGregmXKlqDyWEcynkpHj1M=",
   "./js/premium/classic-cards.js?v=2.1.52": "i4jGiHsH6Kn9pxxjMmvCCiyYHHam8uZ35+CkgBHu4AQ=",
   "./js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "./css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./js/premium/premium-home.js?v=2.1.60": "lysRMGk97/dRzsfr47Wjt38/YmePK5x6UhboTS2Vui8=",
+  "./js/premium/premium-home.js?v=2.1.61": "5tNqWf2d6nJCIAudWmD9xNmaMd6dBRxSYw0//zSamgs=",
   "./js/premium/organizer-profile-data.js?v=2.1.53": "48wBG5OaaSxG2hMq7n/ZZgbT2+7OXu7kFgJina8rByU=",
   "./js/premium/orientation-modes.js?v=2.1.52": "guHtGF+kUY4EypKzk2K0X/g7AzhYdJ8VR7cAyCmehds=",
   "./js/config/iof-g-editor.js?v=2.1.52": "k8kmOd0ljfTkAYwpx7dhyuOuhA0KyQc1xSUeIE0H9qI=",
-  "./js/core/app-main.js?v=2.1.60": "Y9Xhk9kKGqCHFfy/50KeUIWWwyykDH5GPcdGFu0G3j8=",
+  "./js/core/app-main.js?v=2.1.61": "Vx5bmAS7U6l6iTLG2qjqif2hUZDayncmmluhQk2v/OM=",
   "../js/v2/data/orientation-structure.js?v=2.1.60": "qYz5pEpITjQowuo/8iWdYP8Xo/fBfmzSFsYLnl+p690=",
-  "../js/v2/data/cloud-recovery.js?v=2.1.60": "FNjRa0NmLpFgg9CV0tUbOm8jUNWpqvoRHewDkF9xUis=",
+  "../js/v2/data/cloud-recovery.js?v=2.1.61": "Yu3d6loLylCYiyVtG/JkAEvYo8i/8OkVwzFtQfLUGuk=",
   "../js/v2/data/event-results.js?v=2.1.53": "Ak/N4yS5oJ4dHKseqsgw/talr2i9GeLRUH6PnJi6JW0=",
   "./js/pdf/pdf-professional.js?v=2.1.60": "BiplHHbMnU+oX9eViAFRuVnsSt5SNk2NCSkSDQXTNDc="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
@@ -358,10 +358,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.60"?[
-    "El asistente conserva mejor los cambios al perder cobertura.",
-    "Los borradores pendientes vuelven a intentar el envío al regresar.",
-    "El GPS comprueba las coordenadas antes de registrar una baliza."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
+    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
+    "La revisión comprueba los cambios de cada recorrido.",
+    "El histórico distingue tiempos, puntos y recorridos."
   ]:[],scope:"orientacion"});
 });
 
