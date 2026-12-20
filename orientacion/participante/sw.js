@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.60";
+const BUILD_ID="2.1.61";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -118,9 +118,9 @@ const pinned=new Map(Object.entries({
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
   "./runner-home-v4.js?v=2.1.60": "Nf8bYWOBqv/Q2IthIpPzNxCnwqt9dvmRTL/wYiHxrf0=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "Q3imAAr3UrfN7blhVpofXuKgd/n3pddWzYSpo5obUw4=",
-  "./index.html": "Q3imAAr3UrfN7blhVpofXuKgd/n3pddWzYSpo5obUw4=",
-  "./runner.html": "/Sv50ykFHu91ChojrjqgYmmQvOVXZy0NCcADps/ZjGM=",
+  "./": "LkV9e2U0sz3kzzntwXcrrOiMF64uje8HCo4nCF58POM=",
+  "./index.html": "LkV9e2U0sz3kzzntwXcrrOiMF64uje8HCo4nCF58POM=",
+  "./runner.html": "lZxV2JlUvM2IaShnfadcPt8fRJ+6YVDMjZatPGYopT0=",
   "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc="
@@ -340,10 +340,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.60"?[
-    "El asistente conserva mejor los cambios al perder cobertura.",
-    "Los borradores pendientes vuelven a intentar el envío al regresar.",
-    "El GPS comprueba las coordenadas antes de registrar una baliza."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.61"?[
+    "El paso 7 te indica qué baliza has quitado y qué falta por guardar.",
+    "La revisión comprueba los cambios de cada recorrido.",
+    "El histórico distingue tiempos, puntos y recorridos."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
