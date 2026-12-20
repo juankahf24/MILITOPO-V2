@@ -403,3 +403,193 @@ export async function openSupport({auth, callable, raceRooms}, recipient, initia
     timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }
+
+
+// C1. Sin persistencia de relaciones, fotos o búsquedas en el dispositivo.
+let activeCommunity=null;
+export function openCommunity({auth,callable},openMessages){
+ if(activeCommunity?.open)return;
+ const uid=auth?.currentUser?.uid;
+ if(!uid)throw new Error("Inicia sesión para abrir Comunidad.");
+ const d=document.createElement("dialog");
+ d.id="mtCommunity";d.setAttribute("aria-label","Comunidad MILITOPO");
+ const icons={
+  friends:'<circle cx="9" cy="8" r="3.7"/><path d="M2 20c0-7.9 14-7.9 14 0m-1-16c4.8.4 4.8 7 0 7.3M18 14c3 1 4 3 4 5"/>',
+  requests:'<circle cx="8" cy="8" r="3.7"/><path d="M1.5 20c0-8.3 13-8.3 13 0m4-13v8M14.5 11h8"/>',
+  search:'<circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5.2 5.2"/>',
+  messages:'<path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-9l-6 4v-4H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/>',
+  safety:'<path d="M12 2 3.5 5.5V11c0 6 6 10 8.5 11 2.5-1 8.5-5 8.5-11V5.5Z"/><path d="m8 12 3 3 5-6"/>',
+  back:'<path d="m14 5-7 7 7 7M7 12h14"/>',close:'<path d="m6 6 12 12M6 18 18 6"/>',
+  more:'<path d="m9 6 6 6-6 6"/>',reload:'<path d="M20 9a8 8 0 1 0-1 8M20 4v6h-6"/>'
+ };
+ const ico=k=>`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${icons[k]}</svg>`;
+ const tabs={friends:"Amigos",requests:"Solicitudes",search:"Buscar",messages:"Mensajes"};
+ const btn=(act,text,style="")=>`<button type="button" class="${style}" data-do="${act}">${text}</button>`;
+ const iconButton=(act,label)=>`<button type="button" class="mc-symbol" aria-label="${label}" data-do="${act}">${ico(act)}</button>`;
+ d.innerHTML=`<div class="mc-frame"><div class="mc-top">${iconButton("close","Cerrar Comunidad")}<div><small>MILITOPO</small><h2>Comunidad</h2></div>${iconButton("safety","Privacidad y bloqueos")}</div>
+ <div class="mc-tabs" role="group" aria-label="Secciones de Comunidad">${Object.entries(tabs).map(([k,v])=>btn(k,ico(k)+v+(k==="requests"?"<b hidden></b>":""),"mc-tab")).join("")}</div>
+ <div class="mc-scroll"><div class="mc-view"></div><div class="mc-status" role="status" aria-live="polite"></div><div class="mc-list"></div></div></div>`;
+ const $=s=>d.querySelector(s),view=$(".mc-view"),list=$(".mc-list"),notice=$(".mc-status"),scroll=$(".mc-scroll");
+ let tab="friends",kind="friend",people=[],query="",cursor=null,ticket=0,writing=false,detail=null,confirmAction="",large=false,restore=0,settings=null,serial=0;
+ const valid=()=>d.open&&auth.currentUser?.uid===uid;
+ const stop=()=>{if(d.open)d.close()};
+ const say=(text,bad=false)=>{notice.textContent=text;notice.classList.toggle("bad",bad)};
+ const error=e=>({
+  "functions/permission-denied":"Comprueba que tu cuenta esté activa y verificada.",
+  "functions/unauthenticated":"Vuelve a iniciar sesión.",
+  "functions/not-found":"Comunidad aún no está disponible. Inténtalo más tarde.",
+  "functions/failed-precondition":"La relación ha cambiado. Actualiza la lista.",
+  "functions/invalid-argument":"Revisa el nombre de usuario.",
+  "functions/resource-exhausted":"Has alcanzado el límite temporal. Inténtalo más tarde."
+ })[e?.code]||"No se pudo confirmar la operación. Comprueba la conexión y actualiza.";
+ async function call(data){
+  if(!valid()||!navigator.onLine)throw new Error();
+  return (await callable("militopoCommunity",data)).data;
+ }
+ function status(){
+  const i=++serial;
+  return call({action:"summary"}).then(data=>{
+   if(!valid()||serial!==i)return;
+   settings=data;
+   const b=$(".mc-tab b");
+   b.hidden=!data.incoming;b.textContent=data.incoming>99?"99+":String(data.incoming||"");
+   if(tab==="safety"&&!detail)privacy();
+  }).catch(()=>{if(valid()&&i===serial&&tab==="safety"&&!detail){settings=null;privacy()}});
+ }
+ const title=(t,action="reload")=>`<div class="mc-row"><h3>${t}</h3>${action?iconButton(action,"Actualizar lista"):""}</div>`;
+ function privacy(){
+  const node=$(".mc-prefs");if(!node)return;
+  node.innerHTML=`<p>En Comunidad pueden buscarte por tu usuario y ver tu nombre. Tus recorridos y datos de contacto quedan fuera de tu ficha.</p>
+   ${settings?`<button type="button" data-do="pref" role="switch" aria-checked="${settings.requests}">Recibir solicitudes <i></i></button><button type="button" data-do="photoPref" role="switch" aria-checked="${settings.friendsPhoto}">Foto solo para amigos <i></i></button>`:btn("reload","Consultar preferencias")}
+   <p>Estos ajustes se aplican a nuevas solicitudes y a la foto en Comunidad. Las fotos de otros apartados y las invitaciones a carreras se gestionan por separado.</p>`;
+ }
+ const blank=(icon,name,text,action="")=>`<div class="mc-empty"><div>${ico(icon)}</div><h3>${name}</h3><p>${text}</p>${action}</div>`;
+ function head(){
+  for(const [i,t] of [...d.querySelectorAll(".mc-tab")].entries()){
+   const active=t.dataset.do===tab;t.setAttribute("aria-pressed",String(active));if(active)$(".mc-tabs").style.setProperty("--mc-index",i);
+  }
+  $(".mc-tabs").classList.toggle("mc-away",tab==="safety");
+  $('[data-do=safety]').setAttribute("aria-pressed",String(tab==="safety"));
+  if(tab==="friends")view.innerHTML=title("Mis amigos");
+  if(tab==="requests")view.innerHTML=title("Solicitudes")+`<div class="mc-pair">${btn("in","Recibidas",kind==="in"?"on":"")}${btn("out","Enviadas",kind==="out"?"on":"")}</div>`;
+  if(tab==="search"){
+   view.innerHTML=title("Buscar personas","")+`<form class="mc-search">${ico("search")}<input type="search" placeholder="@usuario" aria-label="Nombre de usuario" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="25" value="${escape(query)}"><button class="main" type="submit">Buscar</button></form><p>Escribe al menos 3 caracteres del inicio del usuario.</p>`;
+  }
+  if(tab==="safety"){
+   view.innerHTML=title("Privacidad y bloqueos")+`<div class="mc-prefs"></div><h3>Personas bloqueadas</h3>`;privacy();
+  }
+  if(tab==="messages")view.innerHTML=blank("messages","Tus conversaciones","Abre los grupos de tus carreras y el chat privado con administración.",btn("inbox","Abrir conversaciones","main"))+"<p>El chat privado entre amigos estará disponible más adelante.</p>";
+ }
+ function face(u,idx){
+  const initials=u.name.split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
+  const content=escape(initials)+(u.photo?`<img src="${escape(u.photo)}" alt="" referrerpolicy="no-referrer">`:"");
+  return u.photo?`<button type="button" class="mc-face" data-photo="${idx}" aria-label="Ampliar foto de ${escape(u.name)}">${content}</button>`:`<span class="mc-face">${content}</span>`;
+ }
+ const labels={in:"Recibida",out:"Enviada",friend:"Amistad",blocked:"Bloqueado",none:"Perfil privado"};
+ function render(){
+  list.innerHTML=people.map((u,i)=>`<div class="mc-person">${face(u,i)}<button type="button" class="mc-info" data-person="${i}"><span><strong>${escape(u.name)}</strong><small>${u.username?"@"+escape(u.username):""}${kind==="search"?" · "+labels[u.state]:""}</small></span>${ico("more")}</button>${u.state==="in"?`<div class="mc-pair">${btn("decline:"+i,"Rechazar")}${btn("accept:"+i,"Aceptar","main")}</div>`:""}</div>`).join("");
+  if(cursor)list.insertAdjacentHTML("beforeend",btn("more","Ver más","wide"));
+  if(!people.length&&!cursor){
+   const info={
+    friend:["friends","Aquí empieza tu equipo","Busca a alguien por su usuario de MILITOPO y envíale una solicitud.",btn("search","Buscar personas","main")],
+    in:["requests","Todo al día","No tienes solicitudes pendientes."],
+    out:["requests","Sin solicitudes enviadas","Aquí podrás cancelar las solicitudes que envíes."],
+    search:["search","Sin coincidencias","Comprueba el usuario o prueba con menos letras."],
+    blocked:["safety","Sin bloqueos","Puedes bloquear a alguien desde su ficha."]
+   };
+   list.innerHTML=blank(...info[kind]);
+  }
+ }
+ async function load(more=false,msg=""){
+  const n=++ticket;
+  if(!more){people=[];cursor=null;list.replaceChildren();scroll.scrollTop=0;}
+  if(tab==="messages"||(tab==="search"&&!query)){say(msg);return}
+  say("Cargando…");
+  try{
+   const data=await call({action:kind==="search"?"search":"list",kind,query,cursor});
+   if(!valid()||n!==ticket)return;
+   cursor=data.next;
+   people=Array.from(new Map([...people,...data.rows].map(u=>[u.id,u])).values());
+   render();say(data.refine?"Escribe más caracteres del usuario para afinar la búsqueda.":msg);
+  }catch(e){if(valid()&&n===ticket){say(navigator.onLine?error(e):"Conéctate para consultar Comunidad.",true);if(!more)list.innerHTML=btn("reload","Reintentar","wide")}}
+ }
+ function change(next,sub,msg=""){
+  tab=next;kind=sub||({friends:"friend",requests:"in",search:"search",safety:"blocked"})[tab];
+  detail=null;large=false;confirmAction="";head();void load(false,msg);
+  if(tab==="requests"||tab==="safety")void status();
+  if(tab==="search"&&!query)$("input")?.focus();
+ }
+ const verbs={request:"Enviar solicitud",cancel:"Cancelar solicitud",accept:"Aceptar",decline:"Rechazar",remove:"Eliminar amistad",block:"Bloquear",unblock:"Desbloquear"};
+ const done={request:"Solicitud enviada.",cancel:"Solicitud cancelada.",accept:"Amistad confirmada.",decline:"Solicitud rechazada.",remove:"Amistad eliminada.",block:"Persona bloqueada.",unblock:"Persona desbloqueada."};
+ function show(u,photo=false,confirm=""){
+  if(!detail)restore=scroll.scrollTop;
+  ++ticket;detail=u;large=photo;confirmAction=confirm;
+  say("");list.replaceChildren();scroll.scrollTop=0;
+  const options={in:["accept","decline"],out:["cancel"],friend:["remove"],blocked:["unblock"],none:u.canRequest?["request"]:[]};
+  const text={in:"Quiere añadirte como amigo.",out:"Pendiente de respuesta.",friend:"Ya sois amigos en MILITOPO.",none:"Para ver el perfil deportivo es necesario ser amigos."+(u.canRequest?"":" Ahora no admite nuevas solicitudes."),blocked:"Al desbloquear no se recupera la amistad."};
+  const warning={remove:"Tendréis que enviar una nueva solicitud para volver a ser amigos.",block:"Se eliminará la amistad o solicitud pendiente. Dejaréis de veros en Comunidad. Las carreras y sus grupos son independientes.",decline:"La solicitud se retirará de tu lista.",unblock:"Podréis volver a encontraros en Comunidad."};
+  view.innerHTML=`<div class="mc-row">${iconButton("back","Volver")}<h3>${photo?"Foto de perfil":confirm?verbs[confirm]:labels[u.state]}</h3></div><div class="mc-card">
+  ${photo?`<img class="mc-large" alt="Foto de perfil" referrerpolicy="no-referrer" src="${escape(u.photo)}">`:face(u,people.indexOf(u))}
+  <h3>${escape(u.name)}</h3><small>${u.username?"@"+escape(u.username):""}</small>
+  ${photo?"":confirm?`<p>${warning[confirm]}</p>${btn("confirm",verbs[confirm],confirm==="unblock"?"main":"danger")}${btn("back","Volver")}`:
+    `<p>${text[u.state]}</p>${options[u.state].map(k=>btn(k,verbs[k],["accept","request"].includes(k)?"main":"")).join("")}${u.state==="blocked"?"":btn("block","Bloquear","danger")}`}</div>`;
+ }
+ function back(){
+  if(large||confirmAction){show(detail);return}
+  detail=null;head();render();say("");scroll.scrollTop=restore;
+ }
+ async function write(action){
+  const u=detail;
+  writing=true;++ticket;++serial;const key=action==="pref"?"requests":action==="photoPref"?"friendsPhoto":null;const v=key?!settings[key]:null;
+  say("Guardando…");notice.scrollIntoView({block:"nearest"});
+  d.setAttribute("aria-busy","true");
+  try{
+   await call(key?{action:"preferences",key,value:v}:{action,id:u.id,rev:u.rev});
+   if(!valid())return;
+   if(key){settings[key]=v;privacy();say(key==="requests"?(v?"Solicitudes activadas.":"Solicitudes desactivadas."):"Privacidad de foto actualizada.");return}
+   change(tab,kind,done[action]);if(tab!=="requests"&&tab!=="safety")void status();
+  }catch(e){
+   if(!valid())return;
+   if(key){settings=null;privacy()}
+   say(navigator.onLine?error(e):"Sin conexión. No se ha confirmado el cambio.",true);
+   list.innerHTML=btn("reload","Actualizar lista","wide");
+  }finally{writing=false;d.removeAttribute("aria-busy")}
+ }
+ d.addEventListener("submit",e=>{
+  e.preventDefault();if(writing)return;
+  const term=$("input").value.trim().toLowerCase().replace(/^@/,"");
+  if(!/^[a-z0-9._-]{3,24}$/.test(term)){++ticket;say("Usa de 3 a 24 letras, números, puntos, guiones o guiones bajos.",true);list.replaceChildren();return}
+  query=term;$("input").blur();void load();
+ });
+ d.addEventListener("error",e=>{if(e.target.tagName==="IMG"){if(e.target.classList.contains("mc-large"))say("No se pudo cargar la foto.",true);e.target.remove()}},true);
+ d.addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const k=b.dataset.do;
+  if(k==="close")return stop();
+  if(writing||!valid())return;
+  if(Object.hasOwn(tabs,k)||k==="safety"){
+   if(b.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches)b.animate([{transform:"scale(1)"},{transform:"scale(.92)"},{transform:"scale(1)"}],{duration:245});
+   change(k);return;
+  }
+  if(b.dataset.person!=null)return show(people[b.dataset.person]);
+  if(b.dataset.photo!=null)return show(people[b.dataset.photo],true);
+  if(!k)return;
+  if(k==="inbox"){stop();openMessages();return}
+  if(k==="reload"){change(tab,kind);if(tab!=="safety"&&tab!=="requests")void status();return}
+  if(k==="in"||k==="out")return change("requests",k);
+  if(k==="more"){b.disabled=true;void load(true).finally(()=>{b.disabled=false});return}
+  if(k==="back")return back();
+  if(k==="pref"||k==="photoPref")return void write(k);
+  if(k==="confirm")return void write(confirmAction);
+  const [cmd,index]=k.split(":");
+  if(index!=null)show(people[index]);
+  if(["remove","block","decline","unblock"].includes(cmd))return show(detail,false,cmd);
+  if(["request","accept","cancel"].includes(cmd))void write(cmd);
+ });
+ d.addEventListener("cancel",e=>{if(detail&&!writing){e.preventDefault();back()}});
+ document.body.append(d);activeCommunity=d;d.showModal();
+ const off=onAuthStateChanged(auth,user=>{if(user?.uid!==uid)stop()});
+ window.addEventListener("pagehide",stop);
+ d.addEventListener("close",()=>{off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
+ change("friends");void status();
+}
