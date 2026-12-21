@@ -568,19 +568,40 @@ html:root.mp-welcome-canvas {
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
-@media (prefers-reduced-motion: no-preference) {
+/* Solo se anima el contenido en el documento de destino. */
+#mpPremiumTransition.mp-welcome .mp-welcome-title { max-height:84%;overflow:auto;min-width:0 }
+#mpPremiumTransition.mp-welcome .mp-welcome-title strong {min-width:0;line-height:1.16}
+#mpPremiumTransition.mp-welcome .mp-welcome-title strong:empty {display:none}
+html:root.mp-orientation-canvas,
+#mpPremiumTransition.mp-orientation {
+  background:radial-gradient(ellipse at 50% 40%,#203326,#0b1c13 53%,#06100c 98%)!important;
+}
+#mpPremiumTransition.mp-orientation:not(.has-error) .mp-loader-copy {
+  animation:none;transition:none;opacity:0;visibility:hidden;
+}
+#mpPremiumTransition.mp-orientation.is-orientation-ready:not(.has-error) .mp-loader-copy {
+  visibility:visible;opacity:1;
+}
+#mpPremiumTransition.mp-orientation .mp-loading-logo,
+#mpPremiumTransition.mp-orientation .mp-loader-status strong::after {animation:none!important}
+#mpPremiumTransition.mp-orientation:not(.has-error) .mp-loader-status {
+  font-size:clamp(16px,4.6vw,22px);letter-spacing:.025em;line-height:1.38;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #mpPremiumTransition.is-welcome-ready .mp-welcome-title::before,
   #mpPremiumTransition.is-welcome-ready .mp-welcome-title span,
   #mpPremiumTransition.is-welcome-ready .mp-welcome-title strong {
-    animation: mp-welcome-arrive 640ms cubic-bezier(.2,.7,.2,1) both;
-    animation-delay: calc(0ms - var(--welcome-elapsed));
+    animation:mp-welcome-arrive 740ms cubic-bezier(.22,.62,.27,1) both;
   }
-  #mpPremiumTransition.is-welcome-ready .mp-welcome-title strong {
-    animation-delay: calc(130ms - var(--welcome-elapsed));
+  #mpPremiumTransition.is-welcome-ready .mp-welcome-title span {animation-delay:90ms}
+  #mpPremiumTransition.is-welcome-ready .mp-welcome-title strong {animation-delay:390ms;animation-duration:820ms}
+  #mpPremiumTransition.mp-orientation.is-orientation-ready:not(.has-error) .mp-loader-copy {
+    animation:mp-welcome-arrive 600ms ease-out both;
   }
 }
 @keyframes mp-welcome-arrive {
-  from { opacity: 0; transform: translateY(.35em); }
-  to { opacity: 1; transform: translateY(0); }
+  from {opacity:0;transform:translate3d(0,7px,0)}
+  to {opacity:1;transform:translate3d(0,0,0)}
 }
 
 /* Campos táctiles de acceso y Orientación. Mantiene el zoom manual. */
