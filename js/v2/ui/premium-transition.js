@@ -15,7 +15,9 @@
   } catch (_) {}
   const canvas = document.documentElement;
   const welcomeEntry = typeof incoming?.welcome?.name === 'string';
+  const orientationEntry = incoming?.orientation === true;
   if (welcomeEntry) canvas.classList.add('mp-welcome-canvas');
+  if (orientationEntry) canvas.classList.add('mp-orientation-canvas');
   if (incoming?.inline && !reduced()) canvas.classList.add('mp-cross-hold');
   standalone.addEventListener?.('change', syncDisplayMode);
   addEventListener('pageshow', syncDisplayMode);
@@ -61,7 +63,7 @@
   let retainedFrame = false;
   addEventListener('pagereveal', event => {
     retainedFrame = Boolean(event.viewTransition && canvas.classList.contains('mp-cross-hold') && !reduced());
-    if (!retainedFrame && !(welcomeEntry && !reduced())) event.viewTransition?.skipTransition();
+    if (!retainedFrame) event.viewTransition?.skipTransition();
   });
   const revealDocument = () => {
     retainedFrame = false;
@@ -180,7 +182,7 @@
       root.setAttribute('open', '');
       if (!entering) {
         guardFocus(state);
-        startWelcome(state);
+        // El título arranca después del primer repintado estable.
       }
       canvas.classList.remove('mp-welcome-canvas');
     } else if (modeEntry) {
@@ -220,8 +222,7 @@
   }
 
   function startWelcome(state) {
-    state.welcome.start ??= Date.now();
-    state.root.style.setProperty('--welcome-elapsed', Math.max(0, Date.now() - state.welcome.start) + 'ms');
+    state.welcome.start = performance.now();
     state.root.classList.add('is-welcome-ready');
   }
 
@@ -260,10 +261,18 @@
     state.root.setAttribute('aria-label','Cerrando sesión en MILITOPO');
   }
 
-  function coverReady(state) {
-    if (!state.welcome) return;
+  async function coverReady(state, signal) {
+    if (state.orientation && !state.leaving) {
+      const img = state.root.querySelector('.mp-loading-logo');
+      if (img?.decode) await Promise.race([img.decode().catch(()=>{}),delay(1200,signal)]);
+      await painted(signal);
+      state.root.classList.add('is-orientation-ready');
+      return;
+    }
+    if (!state.welcome || state.leaving) return;
+    await painted(signal);
     guardFocus(state);
-    if (!state.leaving && !state.root.classList.contains('is-welcome-ready')) startWelcome(state);
+    if (!state.root.classList.contains('is-welcome-ready')) startWelcome(state);
   }
 
   function release(state, result) {
@@ -292,7 +301,7 @@
     else {
       const name = document.createElement('strong');
       name.textContent = 'MILITOPO';
-      status.replaceChildren(state.logout ? 'Cerrando sesión' : 'Cargando ', name);
+      status.replaceChildren(state.logout ? 'Cerrando sesión' : state.orientation ? 'Entrando en Orientación' : 'Cargando ', name);
     }
     return controller.signal;
   }
@@ -393,13 +402,14 @@
     state.root.querySelector('.mp-loader-copy').style.removeProperty('opacity');
     try {
       if (!state.splash && state.root.isConnected) {
-        await fade(state.root, 1, state.welcome ? 240 : 120, signal);
+        await fade(state.root, 1, state.welcome ? 380 : 120, signal);
         await coverReady(state, signal);
         await painted(signal);
       }
       state.intro = state.splash ? Promise.all([
         playScene(state, signal), delay(reduced() ? 0 : CONFIG.minimumMs, signal)
-      ]) : state.welcome ? delay(Math.max(0, state.welcome.start + (reduced() ? 450 : 1600) - Date.now()), signal) : Promise.resolve();
+      ]) : state.welcome ? delay(Math.max(0, (reduced() ? 620 : 2260) - (performance.now() - state.welcome.start)), signal)
+        : state.orientation ? delay(reduced() ? 450 : 1840, signal) : Promise.resolve();
       const ready = Promise.resolve().then(() => task(signal)).then(async view => {
         if (signal.aborted) throw signal.reason;
         state.entryPending = false;
@@ -409,7 +419,7 @@
       const [view] = await untilAborted(signal, Promise.all([ready, state.intro]));
       if (state.leaving) return;
       if (state.root.isConnected && !retainedFrame) {
-        await fade(state.root, 0, state.logout ? 580 : state.splash || state.welcome ? CONFIG.exitMs : 260, signal);
+        await fade(state.root, 0, state.logout || state.orientation || state.welcome ? 580 : state.splash ? CONFIG.exitMs : 260, signal);
       }
       release(state, {ok:true, value:view});
     } catch (error) {
@@ -421,7 +431,7 @@
     }
   }
 
-  async function navigate(target, {replace=false, beforeLeave, button, welcome=null, logout=false}={}) {
+  async function navigate(target, {replace=false, beforeLeave, button, welcome=null, logout=false, retry=null}={}) {
     const url = new URL(target, location.href);
     if (window.frameElement?.id === 'runnerOrganizerFrame' && parent.MILITOPO_ORGANIZER_HOST) {
       return parent.MILITOPO_TRANSITION.navigate(url.href, {replace, beforeLeave, button, welcome, logout});
@@ -429,7 +439,9 @@
     if (url.origin !== location.origin) throw new Error('La transición solo admite pantallas internas.');
     if (active?.leaving || document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]')) return false;
     if (pendingButton) return false;
-    if ((button || welcome) && !active && !beforeLeave) {
+    const orientation = button?.id === 'startupOriBtn';
+    if (orientation && active && active !== retry) return false;
+    if (button && !orientation && !active && !beforeLeave) {
       const stop = button ? lockButton(button) : () => {};
       const handoff = {stop, leaving:true};
       pendingButton = handoff;
@@ -457,6 +469,11 @@
     }
     const state = active || mount({entering:true, welcome});
     if (logout) configureLogout(state, false);
+    if (orientation) {
+      state.orientation = true;
+      state.root.classList.add('mp-orientation');
+      state.root.setAttribute('aria-label','Entrando en Orientación');
+    }
     state.leaving = true;
     if (state.splash && state.intro) {
       try {
@@ -477,12 +494,12 @@
         };
         await untilAborted(signal, Promise.all([show(),Promise.resolve().then(beforeLeave)]));
       } else {
-        await fade(state.root, 1, state.welcome ? 240 : 120, signal);
+        await fade(state.root, 1, state.welcome || orientation ? 370 : 120, signal);
         await coverReady(state, signal);
         await painted(signal);
         if (beforeLeave) await untilAborted(signal, beforeLeave());
       }
-      commitNavigation(url, replace, false, welcome, logout);
+      commitNavigation(url, replace, false, welcome, logout, orientation);
       const stalled = () => fail(signal.reason);
       signal.addEventListener('abort', stalled, {once:true});
       return true;
@@ -493,7 +510,7 @@
       state.leaving = false;
       globalThis.__MILITOPO_AUTH_NAVIGATING = false;
       try { sessionStorage.removeItem('militopo_v2_allow_navigation_once'); } catch (_) {}
-      showError(state, error, () => { void navigate(url.href, {replace, beforeLeave, welcome, logout}); });
+      showError(state, error, () => { void navigate(url.href, {replace, beforeLeave, welcome, logout, button:orientation ? button : undefined, retry:state}); });
     }
   }
 
@@ -504,9 +521,9 @@
     } catch (_) {}
   }
 
-  function commitNavigation(url, replace, inline, welcome=null, logout=false) {
+  function commitNavigation(url, replace, inline, welcome=null, logout=false, orientation=false) {
     try {
-      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, logout, source:location.pathname}));
+      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, logout, orientation, source:location.pathname}));
       sessionStorage.setItem('militopo_v2_allow_navigation_once', '1');
     } catch (_) {}
     globalThis.__MILITOPO_AUTH_NAVIGATING = true;
@@ -565,6 +582,7 @@
     }
     loginViewportReady = null;
     const welcome = {name:String(name || '').trim(), start:null};
+    if (active || pendingButton) return false;
     if (target) return navigate(target, {replace:true, welcome});
     const state = mount({kind:entryKind, welcome, entering:true});
     void present(state, signal => {
@@ -601,6 +619,12 @@
     const modeEntry = handoff?.inline && ((kind === 'runner' && from === modes) || (kind === 'orientation' && from === runner));
     const state = mount({kind, splash:!internal, welcome, modeEntry});
     if (kind === 'access' && handoff?.logout) configureLogout(state, true);
+    if (orientationEntry && handoff?.orientation) {
+      state.orientation = true;
+      state.root.classList.add('mp-orientation');
+      state.root.setAttribute('aria-label','Entrando en Orientación');
+      canvas.classList.remove('mp-orientation-canvas');
+    }
     void present(state, signal => entryTask(kind, signal));
     return state.promise;
   }
