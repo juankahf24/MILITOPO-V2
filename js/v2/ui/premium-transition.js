@@ -253,6 +253,13 @@
     });
   }
 
+  function configureLogout(state, arriving) {
+    state.logout = true;
+    state.root.classList.add('mp-signing-out');
+    state.root.classList.toggle('mp-returning', arriving);
+    state.root.setAttribute('aria-label','Cerrando sesión en MILITOPO');
+  }
+
   function coverReady(state) {
     if (!state.welcome) return;
     guardFocus(state);
@@ -285,7 +292,7 @@
     else {
       const name = document.createElement('strong');
       name.textContent = 'MILITOPO';
-      status.replaceChildren('Cargando ', name);
+      status.replaceChildren(state.logout ? 'Cerrando sesión' : 'Cargando ', name);
     }
     return controller.signal;
   }
@@ -402,7 +409,7 @@
       const [view] = await untilAborted(signal, Promise.all([ready, state.intro]));
       if (state.leaving) return;
       if (state.root.isConnected && !retainedFrame) {
-        await fade(state.root, 0, state.splash || state.welcome ? CONFIG.exitMs : 260, signal);
+        await fade(state.root, 0, state.logout ? 580 : state.splash || state.welcome ? CONFIG.exitMs : 260, signal);
       }
       release(state, {ok:true, value:view});
     } catch (error) {
@@ -414,10 +421,10 @@
     }
   }
 
-  async function navigate(target, {replace=false, beforeLeave, button, welcome=null}={}) {
+  async function navigate(target, {replace=false, beforeLeave, button, welcome=null, logout=false}={}) {
     const url = new URL(target, location.href);
     if (window.frameElement?.id === 'runnerOrganizerFrame' && parent.MILITOPO_ORGANIZER_HOST) {
-      return parent.MILITOPO_TRANSITION.navigate(url.href, {replace, beforeLeave, button, welcome});
+      return parent.MILITOPO_TRANSITION.navigate(url.href, {replace, beforeLeave, button, welcome, logout});
     }
     if (url.origin !== location.origin) throw new Error('La transición solo admite pantallas internas.');
     if (active?.leaving || document.querySelector('#m2RaceV2.m2race-is-racing,[data-militopo-runner-active="true"]')) return false;
@@ -449,6 +456,7 @@
       }
     }
     const state = active || mount({entering:true, welcome});
+    if (logout) configureLogout(state, false);
     state.leaving = true;
     if (state.splash && state.intro) {
       try {
@@ -458,11 +466,23 @@
     }
     const signal = newAttempt(state);
     try {
-      await fade(state.root, 1, state.welcome ? 240 : 120, signal);
-      await coverReady(state, signal);
-      await painted(signal);
-      if (beforeLeave) await untilAborted(signal, beforeLeave());
-      commitNavigation(url, replace, false, welcome);
+      if (logout) {
+        // La salida real se inicia enseguida. La espera es solo visual.
+        const logo = state.root.querySelector('.mp-loading-logo');
+        const show = async () => {
+          await fade(state.root, 1, 450, signal);
+          if (logo?.decode) await Promise.race([logo.decode().catch(()=>{}),delay(500,signal)]);
+          await painted(signal);
+          await delay(reduced() ? 400 : 1500, signal);
+        };
+        await untilAborted(signal, Promise.all([show(),Promise.resolve().then(beforeLeave)]));
+      } else {
+        await fade(state.root, 1, state.welcome ? 240 : 120, signal);
+        await coverReady(state, signal);
+        await painted(signal);
+        if (beforeLeave) await untilAborted(signal, beforeLeave());
+      }
+      commitNavigation(url, replace, false, welcome, logout);
       const stalled = () => fail(signal.reason);
       signal.addEventListener('abort', stalled, {once:true});
       return true;
@@ -473,7 +493,7 @@
       state.leaving = false;
       globalThis.__MILITOPO_AUTH_NAVIGATING = false;
       try { sessionStorage.removeItem('militopo_v2_allow_navigation_once'); } catch (_) {}
-      showError(state, error, () => { void navigate(url.href, {replace, beforeLeave, welcome}); });
+      showError(state, error, () => { void navigate(url.href, {replace, beforeLeave, welcome, logout}); });
     }
   }
 
@@ -484,9 +504,9 @@
     } catch (_) {}
   }
 
-  function commitNavigation(url, replace, inline, welcome=null) {
+  function commitNavigation(url, replace, inline, welcome=null, logout=false) {
     try {
-      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, source:location.pathname}));
+      sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, logout, source:location.pathname}));
       sessionStorage.setItem('militopo_v2_allow_navigation_once', '1');
     } catch (_) {}
     globalThis.__MILITOPO_AUTH_NAVIGATING = true;
@@ -580,6 +600,7 @@
     const runner = new URL('orientacion/participante/', base).pathname;
     const modeEntry = handoff?.inline && ((kind === 'runner' && from === modes) || (kind === 'orientation' && from === runner));
     const state = mount({kind, splash:!internal, welcome, modeEntry});
+    if (kind === 'access' && handoff?.logout) configureLogout(state, true);
     void present(state, signal => entryTask(kind, signal));
     return state.promise;
   }
