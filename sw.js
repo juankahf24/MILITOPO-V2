@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.70";
+const BUILD_ID="2.1.71";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -25,8 +25,8 @@ const APP_SHELL=[
   "./assets/tactical-gold/field-contours.webp",
   "./orientacion/assets/militopo-logo.png",
 
-  "./css/premium-transition.css?v=2.1.70",
-  "./js/v2/ui/premium-transition.js?v=2.1.70",
+  "./css/premium-transition.css?v=2.1.71",
+  "./js/v2/ui/premium-transition.js?v=2.1.71",
   "./assets/transition/militopo-portrait.webp",
   "./assets/transition/militopo-landscape.webp",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
@@ -131,12 +131,12 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "VOl90aREZPRLmPZkfTWJefMmVkCllE4pXHpps7JlOF0=",
-  "./index.html": "VOl90aREZPRLmPZkfTWJefMmVkCllE4pXHpps7JlOF0=",
+  "./": "dsXZWdokau0F08mKCWriHV6lb9VanPx7FIG3AEljOzk=",
+  "./index.html": "dsXZWdokau0F08mKCWriHV6lb9VanPx7FIG3AEljOzk=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "./css/premium-transition.css?v=2.1.70": "ncH1jN56Nt5OQtE6WlN2HI94v3oK7gIMESZy+nQ3Uw0=",
-  "./js/v2/ui/premium-transition.js?v=2.1.70": "MdMVGyv0v+ga/zMl0zQR/w6PoZ9XqNfm0jaJfKWsZrs=",
+  "./css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
+  "./js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
   "./js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU=",
   "./js/v2/auth/auth-ui.js?v=2.1.70": "E+DxQEAW19QVITw1gtLCqNqi87qGIudQwX+pfI31bsA="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
@@ -313,10 +313,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.70"?[
-    "Punto de mensajes en Comunidad, junto al contador de solicitudes.",
-    "Los avisos se revisan al volver a Correr. Abre Ayuda para conocer cada indicador.",
-    "Cierre de sesión más suave y menos consultas repetidas en Comunidad y grupos."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.71"?[
+    "Bienvenida progresiva con tu nombre al iniciar sesión.",
+    "Entrada en Orientación con el logo visible hasta que la pantalla esté lista.",
+    "Transiciones más breves con Reducir movimiento y guía de acceso actualizada."
   ]:[],scope:"root"});
 });
 
