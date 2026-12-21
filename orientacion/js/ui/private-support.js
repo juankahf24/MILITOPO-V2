@@ -734,7 +734,10 @@ export function openCommunity(services,openMessages,startRequests=false){
   const options={self:[],in:["accept","decline"],out:["cancel"],friend:["remove"],blocked:["unblock"],none:u.canRequest?["request"]:[]};
   const text={self:"Esta es tu ficha en Comunidad.",in:"Quiere añadirte como amigo.",out:"Pendiente de respuesta.",friend:"Ya sois amigos en MILITOPO.",none:"Para ver sus estadísticas debéis ser amigos y tener permiso."+(u.canRequest?"":" Ahora no admite nuevas solicitudes."),blocked:"Al desbloquear no se recupera la amistad."};
   const warning={remove:"Tendréis que enviar una nueva solicitud para volver a ser amigos.",block:"Se eliminará la amistad o solicitud pendiente. Dejaréis de veros en Comunidad. Las carreras y sus grupos son independientes.",decline:"La solicitud se retirará de tu lista.",unblock:"Podréis volver a encontraros en Comunidad."};
-  view.innerHTML=`<div class="mc-row">${iconButton("back","Volver")}<h3>${photo?"Foto de perfil":confirm?verbs[confirm]:labels[u.state]}</h3></div><div class="mc-card">
+  const privateCard=!photo&&!confirm&&u.state==="none";
+  const heading=privateCard?"":`<div class="mc-row">${iconButton("back","Volver")}<h3>${photo?"Foto de perfil":confirm?verbs[confirm]:labels[u.state]}</h3></div>`;
+  view.innerHTML=`${heading}<div class="mc-card">
+  ${privateCard?`<button type="button" class="mc-symbol mc-dismiss" data-do="back" aria-label="Cerrar perfil privado">${ico("close")}</button>`:""}
   ${photo?`<img class="mc-large" alt="Foto de perfil" referrerpolicy="no-referrer" src="${escape(u.photo)}">`:face(u,people.indexOf(u))}
   <h3>${escape(u.name)}</h3><small>${u.username?"@"+escape(u.username):""}</small>
   ${photo?"":confirm?`<p>${warning[confirm]}</p>${btn("confirm",verbs[confirm],confirm==="unblock"?"main":"danger")}${btn("back","Volver")}`:
@@ -1214,10 +1217,11 @@ const guideTopics=[
  ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar",[
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
- ["manage","Gestionar carrera","De la publicación a la salida","organizador inscripciones turnos descarga cierre live",[
+ ["manage","Gestionar carrera","De la publicación a los resultados","organizador inscripciones turnos descarga cierre live reproductor GPS velocidad x20 20x",[
   "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
   "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
-  "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida."]],
+  "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida.",
+  "En el análisis de resultados, si hay trazado GPS, puedes elegir hasta 20× en el selector de velocidad."]],
  ["invite","Participantes · Invitar","Envía invitaciones","amigos todos plazas compartir enlace buscar revocar",[
   "Selecciona personas desde Mis amigos o Todos. Puedes combinar los dos grupos y buscar por parte del nombre o usuario.",
   "Revisa Para invitar antes de enviar. Las pendientes reducen el margen disponible. La plaza se asigna al aceptar.",
@@ -1233,7 +1237,8 @@ const guideTopics=[
  ["field","Montaje y recogida","Localiza cada baliza","organizador gps centrar mapa colocada recoger",[
   "En Montaje y recogida abre el mapa y la lista. Verifica la pestaña activa antes de marcar puntos.",
   "Permite la ubicación y pulsa la diana para seguir tu posición. Selecciona la baliza en la lista o en el plano y registra la acción cuando la hayas realizado."]],
- ["run","Correr","Prepara tu próxima carrera","inicio corredor entrar invitación activa",[
+ ["run","Correr","Prepara tu próxima carrera","inicio corredor entrar invitación activa barra inferior perfil",[
+  "Desde Inicio usa la barra inferior para abrir Carreras, Comunidad o Perfil.",
   "Abre Carreras y revisa Invitaciones. Cuando aceptes una plaza, entra en Activas y comprueba el horario, el punto de encuentro y tu recorrido.",
   "Antes de salir revisa el método de fichaje. Si usas móvil, permite la ubicación y comprueba el acceso a la carrera con cobertura."]],
  ["invites","Carreras · Invitaciones","Acepta una plaza","corredor solicitud participar rechazar",[
@@ -1246,14 +1251,18 @@ const guideTopics=[
   "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
- ["history","Histórico y perfil","Revisa tus resultados","rendimiento estadísticas tiempos puntos distancia reclamación",[
-  "Busca la carrera finalizada en Histórico. Revisa tu resultado, los controles registrados y la modalidad.",
+ ["history","Histórico y perfil","Revisa tus resultados","rendimiento estadísticas tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas",[
+  "En Carreras → Histórico abre Ver resultado con conexión. La barra muestra Resumen y Clasificación. Si tomaste la salida, también verás Tramos y Balizas con móvil o Tarjeta con pinzas.",
+  "En Clasificación elige General o un recorrido. Desliza la fila si hay más recorridos. Puedes desplazar la tabla para consultar todas las columnas.",
+  "Con trazado suficiente, abre Mapa y reproductor GPS en Resumen o Ver tramo en Tramos. Elige hasta 20× para avanzar más rápido sin cambiar los tiempos de carrera.",
   "En Perfil consulta el rendimiento. Compara carreras de la misma modalidad y comprueba si el fichaje fue por móvil o por pinzas."]],
- ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil solicitudes bloqueo",[
+ ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil privado cerrar ficha volver solicitudes bloqueo",[
   "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
+  "La X de la ficha privada vuelve a la lista. La X de la cabecera cierra Comunidad.",
   "Si vuelves enseguida a Buscar, puedes ver la lista reciente. Pulsa Actualizar lista para consultar los últimos cambios.",
   "Revisa Solicitudes para aceptar o rechazar. En privacidad puedes gestionar los bloqueos y la visibilidad de tus datos deportivos."]],
  ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar acceso permisos actualizar",[
+  "Pulsa Chat de la carrera para abrir el grupo con conexión. El punto amarillo indica mensajes sin leer.",
   "Usa Amigos para hablar en privado y Carreras para los grupos. En Organización están los mensajes privados sobre una inscripción. Soporte conecta con administración.",
   "Puedes cambiar de pestaña sin esperar a que termine la carga. Para pedir la lista más reciente, pulsa Actualizar. Una cuenta suspendida o una amistad que ya no existe pueden dejar de aparecer.",
   "En un privado abre las opciones para silenciar avisos, bloquear o denunciar un mensaje recibido. Bloquear no cancela la plaza ni te saca del grupo."]],
@@ -1313,7 +1322,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   const [id,tag,title,,tips]=a;
   const c=here?context:null;
   const extra=c?.extra||"";
-  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","gps","alerts"],organize:["type","manage","alerts"],manage:["invite","print"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
+  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","history","gps","alerts"],organize:["type","manage","alerts"],manage:["invite","print","chat"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
   main.innerHTML=`${here?"":button("return","Todas las guías","back","hc-back")}
   <article class="hc-lead"><small>${esc(tag)}</small><h3>${esc(title)}</h3>
   ${extra?`<p>${esc(extra)}</p>`:""}</article>

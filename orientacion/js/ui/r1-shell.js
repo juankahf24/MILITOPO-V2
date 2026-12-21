@@ -431,7 +431,7 @@
     const guide=e.target.closest("[data-hc-participants]");
     if(guide){
       const uid=globalThis.MILITOPO_V2_AUTH?.uid,tab=$("#r1WorkspaceBody")?.dataset.r5Tab;
-      import("./private-support.js?v=2.1.71").then(({openGuide})=>openGuide({
+      import("./private-support.js?v=2.1.72").then(({openGuide})=>openGuide({
        topic:tab==="roster"?"roster":"invite",origin:guide,getServices:()=>globalThis.MILITOPO_V2.firebase(),
        valid:()=>guide.isConnected&&uid===globalThis.MILITOPO_V2_AUTH?.uid&&state.workspace?.classList.contains("is-open")
       })).catch(()=>{guide.textContent="Reintentar"});return;
