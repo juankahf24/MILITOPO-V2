@@ -23,7 +23,7 @@ import {
   serverTimestamp,
   setDoc
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import { endSession } from "./end-session.js";
+import { endSession } from "./end-session.js?v=2.1.70";
 import { normalizeRole } from "./roles.js";
 import { openProfilePhotoMenu } from "../profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009";
 

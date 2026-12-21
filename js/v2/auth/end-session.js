@@ -13,7 +13,7 @@ export async function endSession(signOutUser) {
     globalThis.MILITOPO_V2_AUTH = null;
   };
   if (globalThis.MILITOPO_TRANSITION) {
-    return globalThis.MILITOPO_TRANSITION.navigate(access, {replace:true, beforeLeave:finish});
+    return globalThis.MILITOPO_TRANSITION.navigate(access, {replace:true, beforeLeave:finish, logout:true});
   }
   await finish();
   location.replace(access.href);
