@@ -1257,8 +1257,9 @@ const guideTopics=[
   "Usa Amigos para hablar en privado y Carreras para los grupos. En Organización están los mensajes privados sobre una inscripción. Soporte conecta con administración.",
   "Puedes cambiar de pestaña sin esperar a que termine la carga. Para pedir la lista más reciente, pulsa Actualizar. Una cuenta suspendida o una amistad que ya no existe pueden dejar de aparecer.",
   "En un privado abre las opciones para silenciar avisos, bloquear o denunciar un mensaje recibido. Bloquear no cancela la plaza ni te saca del grupo."]],
- ["update","Aplicación","Actualiza sin perder trabajo","pwa versión caché iPhone conexión pendiente borrador cerrar sesión salir cambiar cuenta",[
+ ["update","Aplicación","Actualiza sin perder trabajo","hola bienvenida nombre entrar orientación logo movimiento pwa versión caché iPhone conexión pendiente borrador cerrar sesión salir cambiar cuenta",[
   "Termina la carrera o guarda el borrador. Espera a que se sincronicen los cambios antes de actualizar.",
+  "Al iniciar sesión verás el saludo y tu nombre si está disponible. Pulsa Entrar en Orientación una vez. El logo permanece mientras se prepara la pantalla. Con Reducir movimiento verás una versión más breve.",
   "Al cerrar sesión verás el logo y «Cerrando sesión». Espera hasta que aparezca la pantalla para iniciar sesión o crear una cuenta.",
   "Con cobertura pulsa Actualizar cuando esté disponible. Comprueba la versión al volver a entrar. Si sigue pendiente, conserva la aplicación y apunta la versión y el aviso para soporte."]]
 ];
