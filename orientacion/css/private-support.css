@@ -462,3 +462,14 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
 #mtAlerts button.mt-seen{font-size:13px;text-align:center;justify-content:center;margin:0 0 12px;padding:8px;color:#ffe4a5;border-color:#deb9705e;background:#423b232e}
 @media(max-width:365px){html body [data-version-row]{gap:4px}html body [data-version-row] button:is(.mp-help-shortcut,.mp-message-entry){padding-inline:5px!important}}
 @media(prefers-reduced-motion:no-preference){#mtAlerts .mt-switch i::after{transition:transform .18s ease-out}.mt-bell:active{transform:scale(.94)}}
+
+/* El número de solicitudes y el aviso de chat pueden coexistir. */
+#rhCommunity,#mtCommunity [data-do=inbox]{position:relative}
+#rhCommunity .mc-message-dot,#militopoPremiumHome .mc-message-dot,#mtCommunity .mc-message-dot{
+ display:block;position:absolute;z-index:4;pointer-events:none;top:6px;left:calc(50% + 10px);
+ width:9px;height:9px;border-radius:50%;background:#ffcf48;box-shadow:0 0 0 2px #12281e,0 0 9px #ffcf4866
+}
+#rhCommunity:has(.mc64-count) .mc-message-dot{left:calc(50% - 21px)}
+#militopoPremiumHome [data-mpp-action=community] .mc-message-dot{top:10px;left:10px}
+#mtCommunity [data-do=inbox] .mc-message-dot{left:auto;right:9px;top:calc(50% - 4px);box-shadow:0 0 0 2px #3b3219}
+
