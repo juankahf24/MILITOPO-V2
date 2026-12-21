@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages} from "../ui/private-support.js?v=2.1.67";
+import {watchMessages,updateAlerts} from "../ui/private-support.js?v=2.1.68";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -41,7 +41,7 @@ function ensure(){if(state.root?.isConnected)return state.root;
   root.innerHTML=`<div class="mpp-home-scroll"><div class="mpp-home-inner">
     <header class="mpp-r3-header"><div class="mpp-r3-identity"><img src="../icons/militopo-512.png" alt="" width="48" height="48"><div><span>ORIENTACIÓN / MILITOPO</span><strong>Centro de carreras</strong></div></div>
     <div class="mpp-r3-tools"><button type="button" data-mpp-action="profile" aria-label="Mi perfil y estadísticas" title="Mi perfil">${icon("user")}</button><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
-    <div class="mp-message-access" data-version-row><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
+    <div class="mp-message-access" data-version-row><button type="button" class="mt-bell" data-mt-bell aria-label="Avisos" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7zm5 10q2 3 4 0M12 2V1"/></svg><i></i></button><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <button class="mc64-incoming" type="button" hidden data-mpp-action="incoming"><span></span>${icon("arrow")}</button>
     <div class="mpp-r3-notice" data-mpp-notice role="status" hidden></div>
     <main data-mpp-view class="mpp-r3-view"></main>
@@ -246,11 +246,21 @@ function operationHtml(){return operationsHtml()}
 async function exportPackage(){return globalThis.MILITOPO_PACKAGE?.download();}
 
 let renderedView="",renderedScreen="";
+function organizerAlerts(){
+  if(!state.opened||!canManage())return;
+  const own=ownChatRooms();
+  if(cover?.own&&cover.eventId===current().eventId&&["published","live","finished","archived"].includes(cover.status))own.unshift(cover);
+  const rooms=[...new Map(own.map(r=>[r.eventId,r])).values()];
+  updateAlerts(state.auth.uid,{manager:true,rooms,active:rooms,go:(_,id)=>{
+   if(!canManage()||!rooms.some(r=>r.eventId===id))return;
+   if(id===current().eventId)setScreen("operations");else void loadRace(id);
+  }});
+}
 function render(preserve=false){ensure();const body=$('[data-mpp-view]',state.root),scroll=document.scrollingElement,y=scroll?.scrollTop||0;
   // La red puede responder segundos después de abrir el buscador. Nunca desmontar
   // los filtros si seguimos en "Mis carreras"; solo actualizar las tarjetas.
   if(state.screen==="races"&&body.querySelector("[data-mpp-races-head]")&&body.querySelector(".mpp-r3-race-list")){
-    refreshRaceList();if(preserve&&scroll)scroll.scrollTop=y;return;
+    refreshRaceList();organizerAlerts();if(preserve&&scroll)scroll.scrollTop=y;return;
   }
   const html=state.screen==="races"?racesHtml():state.screen==="profile"?profileHtml():state.screen==="operations"?operationsHtml():state.screen==="operation"?operationHtml():homeHtml();
   if(html!==renderedView||state.screen!==renderedScreen){
@@ -264,7 +274,7 @@ function render(preserve=false){ensure();const body=$('[data-mpp-view]',state.ro
     if(host && !globalThis.MILITOPO_R8_SUPER_ADMIN?.mount?.(host))host.textContent="El panel de usuarios aún no está disponible.";
     renderedView=html;renderedScreen=state.screen;
   }
-  if(preserve&&scroll)scroll.scrollTop=y;else if(scroll)scroll.scrollTop=0;
+  organizerAlerts();if(preserve&&scroll)scroll.scrollTop=y;else if(scroll)scroll.scrollTop=0;
 }
 function activateScreen(){
   if(state.screen==="profile")void loadProfile();
@@ -286,7 +296,7 @@ function rowFromHeader(snap,uid,admin){
   const data=snap.data()||{};
   if(!data.ownerUid||(!admin&&data.ownerUid!==uid)||(data.eventId&&data.eventId!==snap.id)||String(data.kind||"orientation")!=="orientation")return null;
   return {own:data.ownerUid===uid,eventId:snap.id,eventName:String(data.eventName||data.name||"Carrera"),
-    status:status(data.status),createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,
+    status:status(data.status),liveRunId:data.liveRunId||"",createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,
     punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,
     courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute};
 }
@@ -496,7 +506,7 @@ const ownChatRooms=()=>[...state.rows,current()].filter(r=>r?.eventId&&(r.own===
 async function run(action){
   if(action==="community"||action==="incoming"){
     try{
-      const {openCommunity}=await import("../ui/private-support.js?v=2.1.67");
+      const {openCommunity}=await import("../ui/private-support.js?v=2.1.68");
       const services=await globalThis.MILITOPO_V2.firebase();
       if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity({...services,manager:true,raceRooms:ownChatRooms()},()=>run("help"),action==="incoming");
     }catch{message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
@@ -511,7 +521,7 @@ async function run(action){
   if(action==="contact-help"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.67");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.68");
      openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"friends"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -519,7 +529,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.67");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.68");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -774,12 +784,12 @@ function onInput(e){
     changeFilter(state.search.trim()?300:0);
   }
 }
-function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;globalThis.MILITOPO_V2.firebase().then(watchMessages).catch(()=>{});activateScreen();return true}
+function open(screen){if(!canManage())return false;ensure();document.body.classList.add("mor-organizer-shell");globalThis.MILITOPO_V2_ORGANIZER_CENTER?.close?.();if(screen)state.screen=screen;state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-home-open");render();state.opened=true;globalThis.MILITOPO_V2.firebase().then(svc=>{if(state.opened&&state.auth?.uid===svc.auth?.currentUser?.uid){watchMessages(svc);organizerAlerts()}}).catch(()=>{});activateScreen();return true}
 async function prepare(){
   if(open("home")!==true)throw new Error("No se pudo abrir el Centro de Carreras. Revisa tu sesión y el permiso de organizador.");
   return state.root;
 }
-function close(){if(state.root?.querySelector("[data-profile-admin]")){globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();renderedView="";}state.powerMenu?.close();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-home-open");state.opened=false}
+function close(){document.getElementById("mtAlerts")?.close();if(state.root?.querySelector("[data-profile-admin]")){globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();renderedView="";}state.powerMenu?.close();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-home-open");state.opened=false}
 function refresh(){if(state.opened)render(true)}
 function onDraftSaved({eventId,eventName,courseFormat,punchMethod}={}){
   const id=String(eventId||"").trim(),name=String(eventName||"").trim();
