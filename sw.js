@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.71";
+const BUILD_ID="2.1.72";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -58,7 +58,7 @@ const APP_SHELL=[
   "./js/v2/auth/auth-ui.js?v=2.1.70",
   "./js/v2/data/invitation-inbox.js?v=v2-r5e4-rechazo-servidor-20261006",
   "./js/v2/maps/race-plan-history.js?v=v2-h4-1-runner-map-parity-20260925",
-  "./js/v2/live/runner-dashboard.js?v=2.0.78",
+  "./js/v2/live/runner-dashboard.js?v=2.1.72",
   "./js/v2/live/runner-track-v2.js?v=v2-p03-gps-reconciliation-20261023",
   "./js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
   "./js/v2/live/runner-resilience-v2.js?v=v2-i4-safe-update-guard-20260928",
@@ -131,8 +131,9 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "./": "dsXZWdokau0F08mKCWriHV6lb9VanPx7FIG3AEljOzk=",
-  "./index.html": "dsXZWdokau0F08mKCWriHV6lb9VanPx7FIG3AEljOzk=",
+  "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
+  "./": "iE1sPw1hepiUKojzvw3D3GAaDhtSWF5laqm4RQVVbtc=",
+  "./index.html": "iE1sPw1hepiUKojzvw3D3GAaDhtSWF5laqm4RQVVbtc=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
@@ -313,10 +314,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.71"?[
-    "Bienvenida progresiva con tu nombre al iniciar sesión.",
-    "Entrada en Orientación con el logo visible hasta que la pantalla esté lista.",
-    "Transiciones más breves con Reducir movimiento y guía de acceso actualizada."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.72"?[
+    "Nueva barra de resultados y clasificación más legible por recorrido.",
+    "Inicio más despejado, chat de carrera renovado y cierre de ficha en Comunidad.",
+    "Velocidad de reproducción de hasta 20× en Correr y Organizar."
   ]:[],scope:"root"});
 });
 
