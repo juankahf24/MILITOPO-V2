@@ -5,6 +5,20 @@ let current = null;
 
 // One badge monitor per page, including pages that restore a suspended session.
 let monitor = null;
+const anyVisible=selector=>Array.from(document.querySelectorAll(selector)).some(node=>node.getClientRects().length);
+function messageMarks(){
+ const unread=document.documentElement.hasAttribute("data-mp-unread");
+ for(const node of document.querySelectorAll('#rhCommunity,#militopoPremiumHome [data-mpp-action="community"],#mtCommunity [data-do=inbox]')){
+  const dot=node.querySelector(".mc-message-dot");
+  if(!unread){dot?.remove();continue}
+  if(dot)continue;
+  const mark=document.createElement("i");
+  mark.className="mc-message-dot";mark.setAttribute("role","img");
+  mark.setAttribute("aria-label","Mensajes sin leer");node.appendChild(mark);
+ }
+ const tab=document.querySelector('#mtCommunity [data-do=messages]');
+ if(tab)tab.setAttribute("aria-label",unread?"Mensajes sin leer":"Mensajes");
+}
 // Race cards are re-rendered independently in Home, Races and organizer views.
 function watchRaceButtons(auth,callable){
   const cache=new Map();
@@ -28,6 +42,12 @@ function watchRaceButtons(auth,callable){
       if(!stopped && uid===auth.currentUser?.uid && cache.get(id)===entry)paintAll(id,entry.unread);
     }
   }
+  function begin(id,entry){
+    if(entry.busy)return entry.job;
+    entry.busy=true;
+    entry.job=check(id,entry);
+    return entry.job;
+  }
   function paintAll(id,unread){
     bell?.paint();
     for(const button of document.querySelectorAll("[data-race-chat],[data-mail-room]"))if((button.dataset.raceChat||button.dataset.mailRoom)===id)paint(button,unread);
@@ -43,7 +63,7 @@ function watchRaceButtons(auth,callable){
       paint(button,entry.unread);
       if(!uid || document.hidden || !navigator.onLine || entry.busy || Date.now()-entry.checked<30000)continue;
       const rect=button.getBoundingClientRect();
-      if(rect.height && rect.bottom>0 && rect.top<innerHeight){entry.busy=true;void check(id,entry);}
+      if(rect.height && rect.bottom>0 && rect.top<innerHeight){void begin(id,entry);}
     }
   }
   const timer=setInterval(sweep,3000);
@@ -53,16 +73,18 @@ function watchRaceButtons(auth,callable){
    async scan(ids){
     sweep();
     if(!activeUid||stopped||document.hidden||!navigator.onLine)return;
-    await Promise.all(ids.map(id=>{
+    const owner=activeUid;
+    await Promise.all([...new Set(ids)].map(id=>{
      const entry=cache.get(id)||{checked:0,unread:false,busy:false};
-     if(entry.busy||Date.now()-entry.checked<15000)return;
-     entry.busy=true;cache.set(id,entry);return check(id,entry);
+     if(entry.busy)return entry.job;
+     if(Date.now()-entry.checked<15000)return;
+     cache.set(id,entry);return begin(id,entry);
     }));
-    return !ids.some(id=>cache.get(id)?.failed);
+    return owner===activeUid&&!stopped&&!ids.some(id=>cache.get(id)?.failed);
    },
    afterRead(id){
     if(!auth.currentUser || auth.currentUser.uid!==activeUid)return;
-    const entry={unread:false,checked:0,busy:true};cache.set(id,entry);paintAll(id,false);void check(id,entry);
+    const entry={unread:false,checked:0,busy:false};cache.set(id,entry);paintAll(id,false);void begin(id,entry);
   },stop(){stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",sweep);cache.clear();document.querySelectorAll("[data-race-chat],[data-mail-room]").forEach(b=>paint(b,false));}};
 }
 export function watchMessages({auth, callable}) {
@@ -71,8 +93,9 @@ export function watchMessages({auth, callable}) {
   monitor?.stop();
   bell=alertSession(auth,callable);bell.start();
   let epoch=0, inFlight=false, activeUid="", lastCheck=0;
-  const paint=unread=>{
+  function showUnread(unread){
     document.documentElement.toggleAttribute("data-mp-unread",unread);
+    messageMarks();
     document.querySelectorAll("[data-message-entry]").forEach(button=>{
       button.setAttribute("aria-label",button.textContent.trim()+(unread?", mensajes sin leer":""));
     });
@@ -96,9 +119,9 @@ export function watchMessages({auth, callable}) {
   }
   async function refresh(force=false) {
     const uid=auth.currentUser?.uid || "";
-    if(activeUid!==uid){epoch++;activeUid=uid;lastCheck=0;inFlight=false;paint(false);}
+    if(activeUid!==uid){epoch++;activeUid=uid;lastCheck=0;inFlight=false;showUnread(false);}
     const dialog=document.querySelector("#mtAlerts[open]");
-    if(!uid||document.hidden||!navigator.onLine||(!dialog&&!document.querySelector("[data-message-entry]")?.getClientRects().length))return;
+    if(!uid||document.hidden||!navigator.onLine||(!dialog&&!anyVisible("[data-message-entry],#rhCommunity,#mtMail[open],#mtCommunity[open]")))return;
     if(force!==true&&(inFlight||Date.now()-lastCheck<15000))return;
     const generation=++epoch;inFlight=true;lastCheck=Date.now();
     const safe=fn=>Promise.resolve().then(fn).catch(e=>["functions/permission-denied","functions/unauthenticated"].includes(e?.code)?{unread:false,denied:true}:null);
@@ -107,17 +130,42 @@ export function watchMessages({auth, callable}) {
       if(generation!==epoch||uid!==auth.currentUser?.uid)return;
       if(dialog?.open)dialog.dispatchEvent(new CustomEvent("mt-destinations",{detail:dm?.rows||[]}));
       bell?.messages(uid,dm,data);
-      paint(data?.unread===true||dm?.unread===true||((!data||!dm)&&document.documentElement.hasAttribute("data-mp-unread")));
+
     }finally{if(generation===epoch)inFlight=false}
   }
 
   const timer=setInterval(refresh,30000);
-  document.addEventListener("visibilitychange",refresh);window.addEventListener("online",refresh);
   const requests=watchRequests(auth,callable);
   const groups=watchRaceButtons(auth,callable);
+  // El selector oculta la página de Correr durante la preparación del perfil.
+  // Al volver del centro integrado se consulta la cuenta, sin copiar datos del iframe.
+  let masked=document.body.classList.contains("runner-choosing");
+  function pause(){
+    // Una respuesta del modo anterior no debe restaurar un punto ya leído.
+    ++epoch;inFlight=false;lastCheck=0;requests.pause();
+  }
+  const resume=()=>{
+    if(document.hidden||!navigator.onLine){pause();return}
+    if(!auth.currentUser||masked)return;
+    bell?.reset();groups.sweep();
+    if(!inFlight)void refresh(true);
+    void requests.check();
+  };
+  const chooser=new MutationObserver(()=>{
+    const next=document.body.classList.contains("runner-choosing");
+    if(next===masked)return;
+    masked=next;
+    if(masked)pause();else resume();
+  });
+  if(document.getElementById("rhCommunity"))chooser.observe(document.body,{attributes:true,attributeFilter:["class"]});
+  const restored=e=>{if(e.persisted)resume()};
+  document.addEventListener("visibilitychange",resume);
+  window.addEventListener("online",resume);
+  window.addEventListener("offline",pause);
+  window.addEventListener("pageshow",restored);
   const unsubscribe=onAuthStateChanged(auth,()=>{groups.sweep();refresh();});
   groups.sweep();
-  monitor={auth,refresh,groups,requests,stop(){bell?.stop();bell=null;requests.stop();groups.stop();epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
+  monitor={auth,refresh,groups,requests,showUnread,stop(){bell?.stop();bell=null;requests.stop();groups.stop();epoch++;clearInterval(timer);unsubscribe();chooser.disconnect();document.removeEventListener("visibilitychange",resume);window.removeEventListener("online",resume);window.removeEventListener("offline",pause);window.removeEventListener("pageshow",restored);showUnread(false);}};
   refresh();
 }
 const whatsappIcon=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="#128c48"><path d="M20.52 3.45A11.88 11.88 0 0 0 12.06 0C5.48 0 .13 5.34.13 11.91c0 2.1.55 4.15 1.59 5.95L.03 24l6.32-1.66a11.97 11.97 0 0 0 5.7 1.45h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.46-8.43zM12.06 21.78a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.15 6.46 6.6 2 12.07 2a9.85 9.85 0 0 1 7 2.9 9.82 9.82 0 0 1 2.9 7c0 5.46-4.45 9.88-9.91 9.88zm5.44-7.4c-.3-.15-1.76-.87-2.03-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.41-1.49-.89-.79-1.49-1.77-1.66-2.07-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.68-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.3 1.26.48 1.69.62.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>`;
@@ -451,6 +499,7 @@ let activeCommunity=null;
 // C2 · Recibidas en todos los puntos de acceso, sin mezclar invitaciones.
 let mcOwner="",mcCount=0,mcRevision=0;
 function mcPaint(){
+ messageMarks();
  for(const button of document.querySelectorAll('#rhCommunity,#militopoPremiumHome [data-mpp-action="community"],#militopoPremiumHome [data-mpp-action="home"],#mtCommunity [data-do="in"]')){
   let count=button.querySelector(".mc64-count");
   if(!mcCount){count?.remove();continue}
@@ -472,17 +521,21 @@ function mcBadge(uid,n){
  ++mcRevision;mcOwner=uid;mcCount=Math.max(0,Number(n)||0);mcPaint();bell?.paint();
 }
 function watchRequests(auth,callable){
- let busy=false,closed=false;
+ let pending=null,closed=false;
  const region=document.querySelector("#militopoPremiumHome [data-mpp-view]");
  const observer=new MutationObserver(records=>{if(records.some(r=>r.target===region))mcPaint()});
  if(region)observer.observe(region,{childList:true});
- async function check(){
+ function pause(){pending=null;++mcRevision}
+ function check(){
   const uid=auth.currentUser?.uid||"";
-  if(uid!==mcOwner){mcBadge(uid,0);busy=false}
-  if(!uid||closed||busy||document.hidden||!navigator.onLine)return;
-  if(!document.querySelector('#rhCommunity,#militopoPremiumHome.is-open [data-version-row],#mtCommunity[open]')?.getClientRects().length&&!activeCommunity?.open)return;
-  busy=true;
-  const rev=mcRevision;
+  if(uid!==mcOwner){mcBadge(uid,0);pending=null}
+  if(!uid||closed||document.hidden||!navigator.onLine)return;
+  if(pending)return pending;
+  if(!anyVisible('#rhCommunity,#militopoPremiumHome.is-open [data-version-row],#mtCommunity[open],#mtAlerts[open]')&&!activeCommunity?.open)return;
+  const task=readBadge(uid,mcRevision).finally(()=>{if(task===pending)pending=null});
+  pending=task;return task;
+ }
+ async function readBadge(uid,rev){
   try{
    const {data}=await callable("militopoCommunity",{action:"badge"});
    if(closed||rev!==mcRevision||auth.currentUser?.uid!==uid)return;
@@ -490,13 +543,12 @@ function watchRequests(auth,callable){
    mcBadge(uid,data.incoming);
    if(changed)activeCommunity?.dispatchEvent(new Event("mc-incoming"));
   }catch(e){if(!closed&&rev===mcRevision&&["functions/permission-denied","functions/unauthenticated"].includes(e.code))mcBadge(uid,0);return false}
-  finally{busy=false}
  }
  const timer=setInterval(check,30000);
  const off=onAuthStateChanged(auth,check);
- document.addEventListener("visibilitychange",check);window.addEventListener("online",check);
+
  check();
- return {check,stop(){closed=true;clearInterval(timer);off();observer.disconnect();document.removeEventListener("visibilitychange",check);window.removeEventListener("online",check);mcBadge("",0)}};
+ return {check,pause,stop(){closed=true;clearInterval(timer);off();observer.disconnect();mcBadge("",0)}};
 }
 
 export function openCommunity(services,openMessages,startRequests=false){
@@ -575,6 +627,7 @@ export function openCommunity(services,openMessages,startRequests=false){
    view.innerHTML=title("Privacidad y bloqueos")+`<div class="mc-prefs"></div><h3>Personas bloqueadas</h3>`;privacy();
   }
   if(tab==="messages")view.innerHTML=blank("messages","Tus conversaciones","Amigos, grupos de carrera, organización y soporte.",btn("inbox","Abrir conversaciones","main")+btn("guide","Ayuda de Comunidad"));
+  messageMarks();
  }
  function face(u,idx){
   const initials=u.name.split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join("").toUpperCase();
@@ -590,18 +643,44 @@ export function openCommunity(services,openMessages,startRequests=false){
   people.sort((x,y)=>x.name.localeCompare(y.name,"es",{sensitivity:"base"})||x.username.localeCompare(y.username,"es"));
   render();
  }
+ // Solo en esta ventana y mientras la misma cuenta siga visible. Una sola
+ // petición por página aunque se pulse Buscar varias veces durante la carga.
+ let directoryEpoch=0, directoryUntil=0, directoryRows=null;
+ const pages=new Map();
+ function invalidateDirectory(){
+  ++directoryEpoch;pages.clear();directoryRows=null;directoryUntil=0;
+ }
+ function directoryPage(next){
+  const key=next?.id||"";
+  if(!pages.has(key)){
+   const task=call({action:"directory",cursor:next}).finally(()=>{
+    if(pages.get(key)===task)pages.delete(key);
+   });
+   pages.set(key,task);
+  }
+  return pages.get(key);
+ }
  async function directory(n,msg){
   browse=[];finished=false;shown=30;
+  if(directoryRows&&Date.now()<directoryUntil&&navigator.onLine&&valid()){
+   browse=directoryRows;finished=true;filter();say(msg);return;
+  }
+  const epoch=directoryEpoch,visited=new Set();
   let next=null;
   try{
    do{
-    const page=await call({action:"directory",cursor:next});
-    if(!valid()||n!==ticket)return;
+    const page=await directoryPage(next);
+    if(!valid()||n!==ticket||epoch!==directoryEpoch||document.hidden)return;
     next=page.next;
+    if(next){
+     if(!next.id||visited.has(next.id))throw Error("Página repetida");
+     visited.add(next.id);
+    }
     browse.push(...page.rows);finished=!next;
     filter();
     if(next)say("Cargando directorio…");
    }while(next);
+   directoryRows=browse;directoryUntil=Date.now()+12000;
    say(msg);
   }catch(e){if(valid()&&n===ticket){say(navigator.onLine?error(e):"Conéctate para consultar Comunidad.",true);list.innerHTML=btn("reload","Reintentar","wide")}}
  }
@@ -734,7 +813,7 @@ export function openCommunity(services,openMessages,startRequests=false){
  }
  async function write(action){
   const u=detail;
-  writing=true;++ticket;++serial;const key=action==="pref"?"requests":action==="photoPref"?"friendsPhoto":action==="sportsPref"?"sports":null;const v=key?!settings[key]:null;
+  invalidateDirectory();writing=true;++ticket;++serial;const key=action==="pref"?"requests":action==="photoPref"?"friendsPhoto":action==="sportsPref"?"sports":null;const v=key?!settings[key]:null;
   say("Guardando…");notice.scrollIntoView({block:"nearest"});
   d.setAttribute("aria-busy","true");
   try{
@@ -758,7 +837,8 @@ export function openCommunity(services,openMessages,startRequests=false){
   query=$("input").value;$("input").blur();shown=30;filter();
  });
  d.addEventListener("mc-incoming",()=>{
-  if(tab==="requests"&&kind==="in"&&!detail&&!writing)void load();
+  invalidateDirectory();
+  if(!detail&&!writing&&((tab==="requests"&&kind==="in")||tab==="search"))void load();
  });
  d.addEventListener("error",e=>{if(e.target.tagName==="IMG"){if(e.target.classList.contains("mc-large"))say("No se pudo cargar la foto.",true);e.target.remove()}},true);
  d.addEventListener("click",e=>{
@@ -768,6 +848,7 @@ export function openCommunity(services,openMessages,startRequests=false){
   if(writing||!valid())return;
   if(Object.hasOwn(tabs,k)||k==="safety"){
    if(b.animate&&!matchMedia("(prefers-reduced-motion: reduce)").matches)b.animate([{transform:"scale(1)"},{transform:"scale(.92)"},{transform:"scale(1)"}],{duration:245});
+   if(k==="search"&&tab==="search"&&!detail&&pages.size)return;
    change(k);return;
   }
   if(b.dataset.person!=null)return show(people[b.dataset.person]);
@@ -781,7 +862,7 @@ export function openCommunity(services,openMessages,startRequests=false){
   if(k==="dm"&&detail?.state==="friend"){const peer=detail.id;stop();openMailbox(services,{peer});return}
   if(k==="guide"){openGuide({topic:"friends",services,valid:()=>d.open&&auth.currentUser?.uid===uid,origin:b});return}
   if(k==="inbox"){stop();openMessages();return}
-  if(k==="reload"){change(tab,kind);if(tab!=="safety"&&tab!=="requests")void status();return}
+  if(k==="reload"){invalidateDirectory();change(tab,kind);if(tab!=="safety"&&tab!=="requests")void status();return}
   if(k==="in"||k==="out")return change("requests",k);
   if(k==="more"){b.disabled=true;void load(true).finally(()=>{b.disabled=false});return}
   if(k==="back")return back();
@@ -798,13 +879,14 @@ export function openCommunity(services,openMessages,startRequests=false){
  const off=onAuthStateChanged(auth,user=>{if(user?.uid!==uid)stop()});
  const visibility=()=>{
   if(!valid()||writing)return;
+  if(document.hidden)invalidateDirectory();
   if(document.hidden&&statsPage){++ticket;sporting=null;list.replaceChildren();say("")}
   else if(!document.hidden&&statsPage)void sports();
   else if(!document.hidden&&!detail&&tab==="search")void load();
  };
  document.addEventListener("visibilitychange",visibility);
  window.addEventListener("pagehide",stop);
- d.addEventListener("close",()=>{document.removeEventListener("visibilitychange",visibility);off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
+ d.addEventListener("close",()=>{invalidateDirectory();document.removeEventListener("visibilitychange",visibility);off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
  if(startRequests)change("requests");else{change("friends");void status()}
 }
 
@@ -856,7 +938,7 @@ function openMailbox(services,initial=null){
   $(".dm-head").innerHTML=chat?`<small>${escape(info?.title|| (target.event?"Organización":"Amigos"))} · Privado</small><strong>${escape(info?.name||"Conversación")}</strong>`:'<small>MILITOPO</small><strong>Mensajes</strong>';
   for(const k of Object.keys(tabs)){
    const t=$('[data-mail="'+k+'"]');t.setAttribute("aria-pressed",String(k===tab));
-   t.classList.toggle("dm-dot",k==="support"?unreadSupport:threads.some(v=>!v.muted&&v.unread&&(v.event?"org":"friends")===k));
+   t.classList.toggle("dm-dot",k==="races"?rooms.some(r=>monitor?.groups.pending(r.eventId)):k==="support"?unreadSupport:threads.some(v=>!v.muted&&v.unread&&(v.event?"org":"friends")===k));
   }
  }
  function failure(e,n){
@@ -1075,10 +1157,11 @@ export {openMailbox};
 // C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
 // En cada versión, revisar las guías, búsquedas y accesos de las funciones modificadas.
 const guideTopics=[
- ["alerts","Avisos","Controla tus avisos","campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
+ ["alerts","Avisos","Controla tus avisos","punto amarillo barra inferior campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
   "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
   "Toca un aviso para ir a su apartado. Abrir la bandeja no acepta plazas ni lee mensajes. Marcar los cambios de carrera como vistos solo afecta al directo y los resultados de esta bandeja.",
   "En Ajustes elige qué activa la campana para tu cuenta en este dispositivo. Los indicadores originales se conservan. Si silencias un chat privado desde Chat, se excluye también de Todos.",
+  "El punto amarillo de Comunidad indica mensajes sin leer. Sigue Comunidad → Mensajes → Abrir conversaciones. El número indica solicitudes de amistad. Al volver a Correr se revisan los avisos de tu cuenta con conexión.",
   "En los avisos privados verás quién te escribe y en qué conversación. Para leer el texto abre ese hilo. Si no aparece, pulsa Actualizar y comprueba la conexión o los permisos.",
   "Los datos de carrera dependen del modo y de las carreras cargadas. Consulta las invitaciones en Correr. Para grupos antiguos entra en Chat → Carreras. Actualizar revisa mensajes y solicitudes con conexión. Los avisos aquí son internos y requieren la app abierta."]],
 
@@ -1168,13 +1251,15 @@ const guideTopics=[
   "En Perfil consulta el rendimiento. Compara carreras de la misma modalidad y comprueba si el fichaje fue por móvil o por pinzas."]],
  ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil solicitudes bloqueo",[
   "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
+  "Si vuelves enseguida a Buscar, puedes ver la lista reciente. Pulsa Actualizar lista para consultar los últimos cambios.",
   "Revisa Solicitudes para aceptar o rechazar. En privacidad puedes gestionar los bloqueos y la visibilidad de tus datos deportivos."]],
  ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar acceso permisos actualizar",[
   "Usa Amigos para hablar en privado y Carreras para los grupos. En Organización están los mensajes privados sobre una inscripción. Soporte conecta con administración.",
   "Puedes cambiar de pestaña sin esperar a que termine la carga. Para pedir la lista más reciente, pulsa Actualizar. Una cuenta suspendida o una amistad que ya no existe pueden dejar de aparecer.",
   "En un privado abre las opciones para silenciar avisos, bloquear o denunciar un mensaje recibido. Bloquear no cancela la plaza ni te saca del grupo."]],
- ["update","Aplicación","Actualiza sin perder trabajo","pwa versión caché iPhone conexión pendiente borrador",[
+ ["update","Aplicación","Actualiza sin perder trabajo","pwa versión caché iPhone conexión pendiente borrador cerrar sesión salir cambiar cuenta",[
   "Termina la carrera o guarda el borrador. Espera a que se sincronicen los cambios antes de actualizar.",
+  "Al cerrar sesión verás el logo y «Cerrando sesión». Espera hasta que aparezca la pantalla para iniciar sesión o crear una cuenta.",
   "Con cobertura pulsa Actualizar cuando esté disponible. Comprueba la versión al volver a entrar. Si sigue pendiente, conserva la aplicación y apunta la versión y el aviso para soporte."]]
 ];
 
@@ -1374,7 +1459,12 @@ function alertSession(auth,callable){
   return out;
  }
  function paint(){
-  const pending=list().filter(x=>x.pending&&prefs[x.kind]!==false);
+  const items=list();
+  const pending=items.filter(x=>x.pending&&prefs[x.kind]!==false);
+  if(monitor?.auth===auth){
+   monitor.showUnread(items.some(x=>["dm","support","group"].includes(x.kind)));
+   document.querySelector('#mtMail [data-mail="races"]')?.classList.toggle("dm-dot",items.some(x=>x.kind==="group"));
+  }
   for(const b of document.querySelectorAll("[data-mt-bell]")){
    b.toggleAttribute("data-pending",pending.length>0);
    b.setAttribute("aria-label",pending.length?"Avisos pendientes":"Avisos");
