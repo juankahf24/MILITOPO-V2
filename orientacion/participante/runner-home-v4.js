@@ -1,6 +1,6 @@
 import {mixedHits,modeText,modeBadges,runnerModes,measures,organizerModes} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.71";
+import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.72";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js?v=2.1.70";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -9,11 +9,11 @@ import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/ra
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
 import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.60";
-import "./runner-history-v2.js?v=2.1.36";
+import "./runner-history-v2.js?v=2.1.72";
 // El historial también muestra el plano en carrera y debe estar disponible al iniciar.
 // El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
 async function loadPersonalAnalysis() {
-  try { return await import("./runner-analysis.js?v=2.1.53"); }
+  try { return await import("./runner-analysis.js?v=2.1.72"); }
   catch (error) {
     console.warn("[MILITOPO] Análisis individual", error);
     throw new Error("No se pudo cargar el análisis. Comprueba la conexión y vuelve a abrir el resultado.");
@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.71&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.72&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -950,12 +950,27 @@ function classificationRowsHtml(rows=[],score=false){
 function renderHistoricalClassification(data,view='general'){
   if(!data)return '';
   const routeIds=(data.routes||[]).map(r=>String(r.routeId||'')).filter(Boolean),active=view==='general'?'general':(routeIds.includes(view)?view:'general');
-  const rows=active==='general'?(data.general||[]):((data.byRoute||{})[active]||[]),tabs=[`<button type="button" class="${active==='general'?'is-active':''}" data-history-class-view="general">GENERAL</button>`,...routeIds.map(id=>`<button type="button" class="${active===id?'is-active':''}" data-history-class-view="${esc(id)}">${esc(id)}</button>`)].join('');
+  const rows=active==='general'?(data.general||[]):((data.byRoute||{})[active]||[]),tabs=[`<button type="button" class="${active==='general'?'is-active':''}" aria-pressed="${active==='general'}" data-history-class-view="general">General</button>`,...routeIds.map(id=>`<button type="button" class="${active===id?'is-active':''}" aria-pressed="${active===id}" data-history-class-view="${esc(id)}">${esc(id)}</button>`)].join('');
   const summary=data.summary||{},scopeSummary=active==='general'?{total:Number(summary.total??rows.length),finished:Number(summary.finished||0),incomplete:Number(summary.incomplete||0),notStarted:Number(summary.notStarted||0)}:{total:rows.length,finished:rows.filter(row=>String(row.status||'')==='finished').length,incomplete:rows.filter(row=>String(row.status||'')==='incomplete').length,notStarted:rows.filter(row=>String(row.status||'')==='not_started').length},finished=scopeSummary.finished,incomplete=scopeSummary.incomplete,notStarted=scopeSummary.notStarted,total=scopeSummary.total;
   const official=!data.event?.provisional&&classificationIsOfficial(data),phase=official?'CLASIFICACIÓN OFICIAL':'CLASIFICACIÓN PROVISIONAL';
-  return `<section class="history-classification ${official?'is-official':'is-provisional'}" data-history-classification data-current-view="${esc(active)}"><div class="history-class-head"><div><small>${esc(phase)}</small><strong>${active==='general'?'GENERAL':`RECORRIDO ${esc(active)}`}</strong></div><div class="history-class-head-meta"><span class="history-class-phase ${official?'is-official':'is-provisional'}">${official?'OFICIAL':'EN DIRECTO'}</span><span>${esc(total)} participantes · ${esc(routeIds.length)} recorridos</span></div></div><div class="history-class-summary"><div><strong>${esc(total)}</strong><small>TOTAL</small></div><div><strong>${esc(finished)}</strong><small>FINALIZARON</small></div><div><strong>${esc(incomplete)}</strong><small>${rows.some(r=>r.classicOutcome)?"INCOMPLETAS":"INCOMPLETOS"}</small></div><div><strong>${esc(notStarted)}</strong><small>NO SALIÓ</small></div></div><div class="history-class-tabs">${tabs}</div><p class="pa-note">${esc(rankExplanation(data.event,active==="general"))}</p>${active==='general'?'':classificationRouteInfo(data,active)}${classificationRowsHtml(rows,data.event?.courseFormat==="score"||rows.some(r=>r.score))}</section>`;
+  return `<section class="history-classification ${official?'is-official':'is-provisional'}" data-history-classification data-current-view="${esc(active)}"><div class="history-class-head"><div><small>${esc(phase)}</small><strong>${active==='general'?'GENERAL':`RECORRIDO ${esc(active)}`}</strong></div><div class="history-class-head-meta"><span class="history-class-phase ${official?'is-official':'is-provisional'}">${official?'OFICIAL':'EN DIRECTO'}</span><span>${esc(total)} participante${total===1?"":"s"} · ${esc(routeIds.length)} recorrido${routeIds.length===1?"":"s"}</span></div></div><div class="history-class-summary"><div><strong>${esc(total)}</strong><small>Total</small></div><div><strong>${esc(finished)}</strong><small>Finalizaron</small></div><div><strong>${esc(incomplete)}</strong><small>${rows.some(r=>r.classicOutcome)?"Incompletas":"Incompletos"}</small></div><div><strong>${esc(notStarted)}</strong><small>No salió</small></div></div><div class="history-class-tabs" role="group" aria-label="Clasificación por recorrido">${tabs}</div><p class="pa-note">${esc(rankExplanation(data.event,active==="general"))}</p>${active==='general'?'':classificationRouteInfo(data,active)}${classificationRowsHtml(rows,data.event?.courseFormat==="score"||rows.some(r=>r.score))}</section>`;
 }
-function bindHistoricalClassification(root,data){if(!root||!data)return;window.MILITOPO_TABLE_SORT?.bind(root.querySelector(".history-class-table tbody"));root.querySelectorAll('[data-history-class-view]').forEach(btn=>btn.addEventListener('click',()=>{const section=root.querySelector('[data-history-classification]');if(!section)return;section.outerHTML=renderHistoricalClassification(data,btn.dataset.historyClassView||'general');bindHistoricalClassification(root,data)}));root.querySelectorAll('[data-class-photo-uid]').forEach(btn=>btn.addEventListener('click',()=>{const uid=String(btn.dataset.classPhotoUid||''),photoURL=String(btn.dataset.classPhotoUrl||''),name=String(btn.dataset.classPhotoName||'Corredor');if(uid&&uid===String(currentUser?.uid||''))openProfilePhotoMenu({photoURL:profile?.photoURL||photoURL,name,canChange:true,onSave:saveRunnerPhotoBlob});else openProfilePhotoViewer({photoURL,name})}))}
+function bindHistoricalClassification(root,data){
+  if(!root||!data)return;
+  window.MILITOPO_TABLE_SORT?.bind(root.querySelector(".history-class-table tbody"));
+  root.querySelectorAll("[data-history-class-view]").forEach(btn=>btn.addEventListener("click",()=>{
+    const section=root.querySelector("[data-history-classification]");
+    if(!section)return;
+    section.outerHTML=renderHistoricalClassification(data,btn.dataset.historyClassView||"general");
+    bindHistoricalClassification(root,data);
+    root.querySelector(".history-class-tabs .is-active")?.focus({preventScroll:true});
+  }));
+  // Al cambiar de recorrido se recrea la barra. Mantener la selección a la vista.
+  const bar=root.querySelector(".history-class-tabs"),chosen=bar?.querySelector(".is-active");
+  if(chosen&&bar.scrollWidth>bar.clientWidth){
+    bar.scrollLeft=chosen.offsetLeft-(bar.clientWidth-chosen.offsetWidth)/2;
+  }
+  root.querySelectorAll('[data-class-photo-uid]').forEach(btn=>btn.addEventListener('click',()=>{const uid=String(btn.dataset.classPhotoUid||''),photoURL=String(btn.dataset.classPhotoUrl||''),name=String(btn.dataset.classPhotoName||'Corredor');if(uid&&uid===String(currentUser?.uid||''))openProfilePhotoMenu({photoURL:profile?.photoURL||photoURL,name,canChange:true,onSave:saveRunnerPhotoBlob});else openProfilePhotoViewer({photoURL,name})}))}
 
 async function hydrateVisibleRanks(){
   if(currentMainTab!=="races"||currentRaceTab!=="history")return;
@@ -1505,7 +1520,7 @@ globalThis.MILITOPO_RUNNER_PREPARE=prepareRunnerEntry;
 if (!wantsPicker) void boot();
 
 function raceChatButton(row){
-  return `<button type="button" class="mp-group-entry" data-race-chat="${esc(row.eventId)}" data-chat-title="${esc(row.eventName||"Carrera")}"><span class="mp-group-art" aria-hidden="true"></span>Chat de la carrera</button>`;
+  return `<button type="button" class="mp-group-entry" data-race-chat="${esc(row.eventId)}" data-chat-title="${esc(row.eventName||"Carrera")}"><span class="mp-group-art" aria-hidden="true"></span><span class="mp-group-label">Chat de la carrera</span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>`;
 }
 document.addEventListener("click",event=>{
   const button=event.target.closest("[data-race-chat]");
@@ -1513,14 +1528,14 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.71");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.72");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
 document.getElementById("rhHelp")?.addEventListener("click",async e=>{
  const origin=e.currentTarget,uid=auth?.currentUser?.uid;
  try{
-  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.71");
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.72");
   const topic=currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
   openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
  }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
@@ -1529,7 +1544,7 @@ document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSu
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.71");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.72");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });

@@ -104,16 +104,81 @@ button{touch-action:manipulation}
 #rhResultModal .result-sheet{width:min(100%,720px);scrollbar-gutter:auto}
 #rhResultModal .pa6{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;overflow-wrap:anywhere}
 #rhResultModal .pa6>small{font:800 .78rem/1.35 system-ui;color:#f0d99d;letter-spacing:.045em}
-#rhResultModal .pa6 nav{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
-#rhResultModal .pa6 :is(nav button,.pa-replay){
-  background:#1b2b20!important;color:#fff4d6!important;font:750 14px/1.2 system-ui!important;
-  min-height:44px!important;width:100%;margin:0;padding:7px!important;min-width:0!important;
-  border:1px solid #887449!important;border-radius:12px!important;letter-spacing:normal!important;
-  text-transform:none!important;cursor:pointer;white-space:normal!important;box-shadow:none!important
+/* D1 · La anchura se reparte según la etiqueta y las pestañas disponibles. */
+#rhResultModal .pa6 nav{
+ position:relative;display:flex;align-items:stretch;gap:2px;padding:4px;
+ border:1px solid #e1cc8b42;border-radius:18px;background:linear-gradient(115deg,#183027,#0c201a);
+ min-width:0;overflow-x:auto;scrollbar-width:none;isolation:isolate
+}
+#rhResultModal .pa6 nav::-webkit-scrollbar{display:none}
+#rhResultModal .pa6 nav button[data-pa-tab]{
+ position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
+ flex:1 0 auto;width:auto;min-width:44px;min-height:56px;margin:0;padding:5px 3px!important;
+ background:transparent!important;border:none!important;border-radius:13px!important;box-shadow:none!important;
+ font:670 clamp(11px,3.2vw,13px)/1.2 system-ui,sans-serif!important;letter-spacing:normal!important;
+ color:#d5e4db!important;white-space:nowrap!important;text-transform:none!important;
+ cursor:pointer;touch-action:manipulation;overflow:visible;transition:color .18s
+}
+#rhResultModal .pa6 nav :where(button) svg{width:21px;height:21px;color:#90dbc5;transition:transform .23s,color .2s}
+#rhResultModal .pa6 [data-pa-tab=legs] svg{color:#9bcaff}
+#rhResultModal .pa6 [data-pa-tab=controls] svg{color:#ffb996}
+#rhResultModal .pa6 [data-pa-tab=ranking] svg{color:#f2d189}
+#rhResultModal .pa6 nav button[aria-pressed=true],#rhResultModal .pa6 nav button[aria-pressed=true] svg{color:#ffe49e!important}
+#rhResultModal .pa6 nav button[aria-pressed=true] svg{transform:translateY(-1px) scale(1.08)}
+#rhResultModal .pa-indicator{position:absolute;inset:0;z-index:-1;pointer-events:none;transform-origin:left center;border-radius:13px}
+#rhResultModal [aria-pressed=true] .pa-indicator{
+ background:linear-gradient(125deg,#63512c,#37341d);border:1px solid #edcd7abf;box-shadow:inset 0 1px #fbdd9630,0 2px 6px #0002
 }
 #rhResultModal .pa6 :is(nav button,.pa-replay)::after{content:none!important}
-#rhResultModal .pa6 nav button[aria-pressed=true],#rhResultModal .pa6 .pa-replay{
-  background:linear-gradient(115deg,#ffe6a1,#dfac50)!important;color:#202313!important
+#rhResultModal .pa6 .pa-replay{
+ background:linear-gradient(115deg,#ffe6a1,#dfac50)!important;color:#202313!important;
+ font:750 14px/1.25 system-ui!important;min-height:46px;width:100%;padding:9px!important;min-width:0;
+ border:1px solid #edcf87!important;border-radius:14px!important;letter-spacing:normal!important;
+ text-transform:none!important;cursor:pointer;white-space:normal!important;box-shadow:none!important
+}
+#rhResultModal .pa6 button:focus-visible{outline:2px solid #ffe6a1;outline-offset:-3px}
+#rhResultModal .pa6 .history-classification{padding:10px;border-radius:17px}
+#rhResultModal .pa6 .history-class-head{align-items:center;gap:6px}
+#rhResultModal .pa6 .history-class-head-meta span{font-size:10.5px!important;line-height:1.35;letter-spacing:normal!important}
+#rhResultModal .pa6 .history-class-head-meta .history-class-phase::before{background:#83dfbe!important}
+#rhResultModal .pa6 .history-class-summary,
+#rhResultModal .pa6 .history-class-route-info{
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0
+}
+#rhResultModal .pa6 .history-class-summary div{
+ display:flex;align-items:center;justify-content:center;gap:7px;flex-wrap:wrap;
+ padding:8px 4px;border-radius:12px;background:#1a3028!important;border:1px solid #98cdad38!important
+}
+#rhResultModal .pa6 .history-class-summary strong{font:800 18px/1.2 system-ui!important;font-variant-numeric:tabular-nums!important}
+#rhResultModal .pa6 .history-class-summary div:nth-child(2) strong{color:#8fe6c0!important}
+#rhResultModal .pa6 .history-class-summary div:nth-child(3) strong{color:#ffbf95!important}
+#rhResultModal .pa6 .history-class-summary div:nth-child(4) strong{color:#bcced9!important}
+#rhResultModal .pa6 .history-class-summary small{
+ margin:0;font:650 clamp(12px,3.2vw,14px)/1.25 system-ui!important;
+ color:#eef3ec!important;letter-spacing:normal!important;white-space:nowrap!important;text-transform:none!important
+}
+#rhResultModal .pa6 .history-class-tabs{
+ display:flex;position:relative;gap:4px;background:#0d211d;border-radius:14px;
+ padding:4px;box-shadow:inset 0 0 0 1px #abc7af33;overscroll-behavior-x:contain
+}
+#rhResultModal .pa6 .history-class-tabs button{
+ flex:1 0 auto;min-width:56px;min-height:44px;padding:6px 13px!important;
+ border:1px solid transparent!important;background:transparent!important;color:#c5dace!important;
+ font:700 13px/1.2 system-ui!important;letter-spacing:normal!important;border-radius:11px!important;
+ white-space:nowrap!important;text-transform:none!important;cursor:pointer
+}
+#rhResultModal .pa6 .history-class-tabs button.is-active{
+ background:#284b40!important;border-color:#84d5ac99!important;color:#b1f5d6!important
+}
+#rhResultModal .pa6 .history-class-route-info small{font:700 10px/1.4 system-ui!important;letter-spacing:.025em}
+#rhResultModal .pa6 .history-class-route-info strong{font-size:14px;white-space:normal;overflow:visible}
+#rhResultModal .history-classification .pa-note{margin-top:10px}
+@media(min-width:570px){
+ #rhResultModal .pa6 :is(.history-class-summary,.history-class-route-info){grid-template-columns:repeat(4,minmax(0,1fr))}
+ #rhResultModal .pa6 .history-class-summary div{flex-direction:column;gap:3px}
+}
+@media(prefers-reduced-motion:reduce){
+ #rhResultModal .pa6 nav button[data-pa-tab],#rhResultModal .pa6 nav button svg{transition:none!important;transform:none!important}
 }
 #rhResultModal .pa-replay:disabled{opacity:.6}
 #rhResultModal .pa-content{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;align-content:start}
@@ -138,7 +203,6 @@ button{touch-action:manipulation}
 #r7RunnerHistory .r7h-head p{margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #r7RunnerHistory .r7h-speed{font-size:16px!important}
 @media(min-width:560px){
- #rhResultModal .pa6 nav{grid-template-columns:repeat(auto-fit,minmax(112px,1fr))}
  #rhResultModal .detail-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-height:470px) and (orientation:landscape){
@@ -153,14 +217,11 @@ button{touch-action:manipulation}
 #rhResultModal .pa6 .history-class-runner{width:146px;min-width:146px;max-width:none;grid-template-columns:30px minmax(0,1fr)}
 #rhResultModal .pa6 .history-class-runner-copy :is(strong,span){font-size:12px!important;max-width:100%;white-space:nowrap}
 #rhResultModal .pa6 .history-class-table-note{font-size:12px}
-#rhResultModal .pa6 .history-class-summary small{font-size:9px}
-#rhResultModal .pa6 .history-class-summary strong{font-size:15px}
 #rhResultModal .pa6 .history-class-head strong{font-size:13px}
 #rhResultModal .pa6 .history-class-head :is(small,span){font-size:10px}
 #rhResultModal .pa6 .history-class-head{flex-wrap:wrap}
 #rhResultModal .pa6 .history-class-status{font-size:11px}
 #rhResultModal .pa6 .history-class-table th{overflow-wrap:normal}
-#rhResultModal .pa6 .history-class-tabs button{font-size:13px!important;min-height:42px}
 #rhResultModal .pa6 .detail-box small,#r7RunnerHistory .r7h-kpi small{font-size:10px!important;letter-spacing:.025em!important}
 #r7RunnerHistory .r7h-kpi b{font-size:12px!important}
 #r7RunnerHistory .r7h-controls button{font-size:clamp(10px,2.8vw,13px)!important}

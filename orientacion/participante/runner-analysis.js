@@ -97,6 +97,13 @@ export function mountPersonalAnalysis(root,model,ui){
   if(started&&!paper)tabs.push(["legs","Tramos"]);
   if(started)tabs.push(["controls",paper?"Tarjeta":"Balizas"]);
   tabs.push(["ranking","Clasificación"]);
+  const symbols={
+    summary:"M4 20v-6h3v6zM10.5 20V4h3v16zM17 20V9h3v11z",
+    legs:"M6 17a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM18 2a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM8.5 19.5H16a3.75 3.75 0 1 0 0-7.5H8a3.75 3.75 0 1 1 0-7.5h7.5",
+    controls:paper?"M3 5h18v14H3zM7 10h2m4 0h4M7 14h2m4 0h4":"M4 21V3m0 1c6-4 10 4 16 0v11c-6 4-10-4-16 0",
+    ranking:"M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v1q0 6 5 6M18 5h4v1q0 6-5 6M12 14v6m-5 1h10"
+  };
+  const tabButton=([id,label])=>`<button type="button" data-pa-tab="${id}"><span class="pa-indicator" aria-hidden="true"></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="${symbols[id]}"/></svg>${label}</button>`;
   const missingTime=ms=>ms<1000?'Menos de 1 s':time(ms);
   const note=text=>'<p class="pa-note">'+esc(text)+'</p>';
   const badge=score&&started?'<div class="pa-score"><div><small>PUNTUACIÓN</small><strong>'+esc(score.net)+' pts</strong></div><div>'+esc(score.gross)+' obtenidos · −'+esc(score.deduction)+' por demora<br>'+esc(score.maximum??"—")+' posibles · '+esc(score.minutes??"—")+' min de límite</div></div>':"";
@@ -125,10 +132,20 @@ export function mountPersonalAnalysis(root,model,ui){
     }).join("");
   }
   root.innerHTML='<section class="pa6"><small>'+(r.resultRevision?'Resultado rectificado · nº '+esc(r.resultRevision)+' · ':"")+esc(format)+' · '+(paper?"Pinzas":"Móvil")+' · '+esc(r.courseId||"Sin recorrido")+'</small>'+
-    '<nav aria-label="Análisis individual">'+tabs.map(([id,label])=>'<button type="button" data-pa-tab="'+id+'">'+label+'</button>').join("")+'</nav><div class="pa-content"></div></section>';
+    '<nav aria-label="Análisis individual">'+tabs.map(tabButton).join("")+'</nav><div class="pa-content"></div></section>';
   const panel=root.querySelector(".pa-content"),nav=root.querySelector("nav");
   function show(id){
-    for(const b of nav.children)b.setAttribute("aria-pressed",String(id===b.dataset.paTab));
+    const from=nav.querySelector('[aria-pressed="true"]'),to=nav.querySelector(`[data-pa-tab="${id}"]`);
+    for(const b of nav.children)b.setAttribute("aria-pressed",String(b===to));
+    if(from&&from!==to&&to.animate&&to.getAnimations&&to.offsetWidth&&from.offsetWidth&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      // El indicador viaja entre etiquetas de distinto ancho sin mover el texto.
+      const indicator=to.querySelector(".pa-indicator");
+      indicator.getAnimations().forEach(a=>a.cancel());
+      indicator.animate([
+        {transform:`translateX(${from.offsetLeft-to.offsetLeft}px) scaleX(${from.offsetWidth/to.offsetWidth})`},
+        {transform:"none"}
+      ],{duration:270,easing:"cubic-bezier(.2,.8,.2,1)"});
+    }
     if(id==="ranking")classification(panel);
     else if(id==="legs")panel.innerHTML=rows();
     else if(id==="controls"){
