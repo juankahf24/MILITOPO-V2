@@ -77,18 +77,40 @@ export function watchMessages({auth, callable}) {
       button.setAttribute("aria-label",button.textContent.trim()+(unread?", mensajes sin leer":""));
     });
   };
+  // Solo la campana abierta necesita los destinos. No se piden textos ni fotos.
+  async function checkDialogs(uid,gen,dialog){
+    const same=()=>gen===epoch&&uid===auth.currentUser?.uid;
+    const rows=[],visited=new Set();
+    let cursor=null;
+    do{
+      const {data}=await callable("militopoCommunity",{action:"dialogs",op:"badge",...(dialog?{details:true,cursor}:{})});
+      if(!same())return null;
+      if(!dialog?.open||!Array.isArray(data.rows))return data;
+      rows.push(...data.rows);
+      cursor=data.next;
+      if(cursor&&visited.has(cursor))throw Error("Página de avisos repetida");
+      visited.add(cursor);
+    }while(cursor&&same()&&dialog.open&&!document.hidden&&navigator.onLine);
+    if(cursor)return null;
+    return {unread:rows.length>0,rows:rows.sort((a,b)=>b.at-a.at)};
+  }
   async function refresh(force=false) {
     const uid=auth.currentUser?.uid || "";
     if(activeUid!==uid){epoch++;activeUid=uid;lastCheck=0;inFlight=false;paint(false);}
-    if (!uid || document.hidden || !navigator.onLine || !document.querySelector("[data-message-entry]")?.getClientRects().length) return;
-    if(force===true){epoch++;inFlight=false;} else if(inFlight || Date.now()-lastCheck<15000)return;
-    const generation=epoch;inFlight=true;lastCheck=Date.now();
+    const dialog=document.querySelector("#mtAlerts[open]");
+    if(!uid||document.hidden||!navigator.onLine||(!dialog&&!document.querySelector("[data-message-entry]")?.getClientRects().length))return;
+    if(force!==true&&(inFlight||Date.now()-lastCheck<15000))return;
+    const generation=++epoch;inFlight=true;lastCheck=Date.now();
+    const safe=fn=>Promise.resolve().then(fn).catch(e=>["functions/permission-denied","functions/unauthenticated"].includes(e?.code)?{unread:false,denied:true}:null);
     try{
-      const [data,dm]=await Promise.all([callable("privateSupport",{action:"unread"}),callable("militopoCommunity",{action:"dialogs",op:"badge"})].map(t=>t.then(r=>r.data).catch(()=>null)));
-      if(generation===epoch && uid===auth.currentUser?.uid){bell?.messages(uid,dm,data);paint(data?.unread===true||dm?.unread===true||((!data||!dm)&&document.documentElement.hasAttribute("data-mp-unread")));}
-    }catch(error){if(generation===epoch && error.code==="functions/permission-denied")paint(false);}
-    finally{if(generation===epoch)inFlight=false;}
+      const [data,dm]=await Promise.all([safe(async()=>(await callable("privateSupport",{action:"unread"})).data),safe(()=>checkDialogs(uid,generation,dialog))]);
+      if(generation!==epoch||uid!==auth.currentUser?.uid)return;
+      if(dialog?.open)dialog.dispatchEvent(new CustomEvent("mt-destinations",{detail:dm?.rows||[]}));
+      bell?.messages(uid,dm,data);
+      paint(data?.unread===true||dm?.unread===true||((!data||!dm)&&document.documentElement.hasAttribute("data-mp-unread")));
+    }finally{if(generation===epoch)inFlight=false}
   }
+
   const timer=setInterval(refresh,30000);
   document.addEventListener("visibilitychange",refresh);window.addEventListener("online",refresh);
   const requests=watchRequests(auth,callable);
@@ -417,7 +439,7 @@ export async function openSupport(services, recipient, initialView="messages") {
   };
 
   try{const info=group?{}:await call("contacts");admin=Boolean(info.admin);ready=true;show(recipient,!recipient);
-    timer=setInterval(()=>{if(!document.hidden && !before && !sending)void load(true);},15000);
+    timer=setInterval(()=>{if(navigator.onLine && !document.hidden && !before && !sending)void load(true);},15000);
   }catch(e){error(e);}
 }
 
@@ -864,24 +886,51 @@ function openMailbox(services,initial=null){
   if(tab==="org")box.innerHTML=heading("Mensajes privados")+(list||"<p>Las consultas entre corredor y organizador se guardan aquí.</p>")+(services.manager?"<p>Abre Participantes para escribir a un corredor inscrito.</p>":races?heading("Contactar por carrera")+races:"");
   if(tab==="support")box.innerHTML=heading("Soporte de MILITOPO")+row("legacy","Conversaciones de soporte","Consultar el historial y escribir a administración","support",{unread:unreadSupport})+row("help","Ayuda y contacto","Canales de atención","support")+(admin?row("reports","Denuncias","Revisar solo mensajes denunciados","org"):"");
  }
- async function inbox(k=tab,quiet=false){
-  const scroll=quiet?box.scrollTop:0;
-  const n=++gen;tab=k;target=info=pending=null;busy=false;items=[];choices=[];writing=false;loadingFriends=false;reporting=false;
-  form.hidden=menu.hidden=true;input.disabled=false;input.value="";if(!quiet){notice();paintList();box.scrollTop=0;}
-  try{
-   let cursor=null;const all=[];
-   do{
-    const page=await api("inbox",{cursor},n);
-    if(!valid(n)||target)return;
-    all.push(...page.rows);admin=page.admin;cursor=page.next;
-   }while(cursor);
-   threads=all;paintList();box.scrollTop=scroll;
-   const {data}=await callable("privateSupport",{action:"unread"});
-   if(valid(n)){unreadSupport=!!data.unread;if(tab==="support"){paintList();box.scrollTop=scroll}else head()}
-  }catch(e){if(valid(n))notice("No se pudo actualizar la bandeja. Pulsa actualizar.")}
+ // Una sola carga para las cuatro pestañas, limitada a esta ventana y sesión.
+ let readingList=null,listTime=0;
+ function forgetList(){
+  readingList=null;listTime=0;threads=[];choices=[];unreadSupport=admin=false;
  }
+ async function fetchThreads(ticket){
+  const keep=()=>readingList===ticket&&dialog.open&&auth.currentUser?.uid===uid&&!target&&!loadingFriends;
+  let cursor=null,isAdmin=false;
+  const seen=new Set(),all=new Map();
+  do{
+   if(!keep()||!navigator.onLine)throw Error();
+   const {data:page}=await callable("militopoCommunity",{action:"dialogs",op:"inbox",cursor});
+   if(!keep())return;
+   for(const t of page.rows)all.set(t.key,t);
+   isAdmin=page.admin;cursor=page.next;
+   if(cursor&&seen.has(cursor))throw Error();
+   seen.add(cursor);
+  }while(cursor);
+  threads=Array.from(all.values());admin=isAdmin;listTime=Date.now();
+  paintList();
+  const {data}=await callable("privateSupport",{action:"unread"});
+  if(keep()){unreadSupport=!!data.unread;if(tab==="support")paintList();else head()}
+ }
+ async function inbox(k=tab,quiet=false,switching=false){
+  if(auth.currentUser?.uid!==uid||!dialog.open)return;
+  const scroll=quiet?box.scrollTop:0;
+  ++gen;tab=k;target=info=pending=null;busy=false;items=[];choices=[];writing=false;loadingFriends=false;reporting=false;
+  form.hidden=menu.hidden=true;input.disabled=false;input.value="";
+  if(!quiet){notice();paintList();box.scrollTop=0}
+  if(readingList||switching&&Date.now()-listTime<10000)return;
+  const ticket=readingList={};
+  try{
+   await fetchThreads(ticket);
+   if(readingList===ticket&&quiet)box.scrollTop=scroll;
+  }catch(e){
+   if(readingList!==ticket||!dialog.open||auth.currentUser?.uid!==uid)return;
+   if(["functions/permission-denied","functions/unauthenticated","functions/not-found"].includes(e?.code)){
+    forgetList();paintList();monitor?.refresh(true);
+    notice("Acceso no disponible. Revisa tu sesión.");
+   }else notice("No se pudo actualizar la bandeja. Pulsa actualizar.");
+  }finally{if(readingList===ticket)readingList=null}
+ }
+
  async function friends(){
-  const n=++gen;loadingFriends=true;notice("Buscando amigos…");box.innerHTML=btn("home","‹ Conversaciones");
+  const n=++gen;readingList=null;listTime=0;loadingFriends=true;notice("Buscando amigos…");box.innerHTML=btn("home","‹ Conversaciones");
   try{
    choices=[];let cursor=null;
    do{
@@ -931,6 +980,7 @@ function openMailbox(services,initial=null){
   }catch(e){failure(e,n)}finally{if(valid(n))busy=false}
  }
  function enter(next){
+  forgetList();
   ++gen;target=next;info=revision=earlier=pending=null;items=[];lastRead=0;busy=reading=reporting=loadingFriends=false;
   form.hidden=menu.hidden=true;input.value="";box.replaceChildren();notice("Abriendo conversación…");head();void load();
  }
@@ -943,7 +993,7 @@ function openMailbox(services,initial=null){
   if(k==="reports"){
    const list=await api("reports");
    if(!valid(n))return;
-   ++gen;loadingFriends=true;
+   ++gen;readingList=null;listTime=0;loadingFriends=true;
    box.innerHTML=btn("home","‹ Volver")+heading("Denuncias abiertas")+(list.rows.map(r=>`<article><strong>${escape(r.reason)} · ${escape(r.channel)}</strong><small>Cuenta denunciada · ${escape(r.reported)}</small><p>${escape(r.text)}</p>${btn("done:"+r.id,"Marcar revisada")}</article>`).join("")||"<p>Sin denuncias pendientes.</p>");
   }
   if(k==="done"){await api("resolve",{id:index});if(valid(n))return action("reports")}
@@ -966,7 +1016,7 @@ function openMailbox(services,initial=null){
   const [k,i]=b.dataset.mail.split(":");
   if(k==="exit"){if(!writing)stop();return}
   if(writing)return;
-  if(Object.hasOwn(tabs,k)){void inbox(k);return}
+  if(Object.hasOwn(tabs,k)){void inbox(k,false,true);return}
   if(["home","refresh","back"].includes(k)){void inbox();return}
   if(k==="new"){void friends();return}
   if(k==="chat"){const {peer,event,key}=threads[i];enter({peer,event,key});return}
@@ -1011,11 +1061,11 @@ function openMailbox(services,initial=null){
   if(bottom)box.scrollTop=box.scrollHeight;
  };
  window.visualViewport?.addEventListener("resize",resize);resize();
- const refresh=()=>{if(!document.hidden&&!current?.open&&!writing){if(target){if(info||box.querySelector("[data-mail=retry]"))void load()}else if(!loadingFriends)void inbox(tab,true)}};
+ const refresh=()=>{if(navigator.onLine&&!document.hidden&&!current?.open&&!writing){if(target){if(info||box.querySelector("[data-mail=retry]"))void load()}else if(!loadingFriends)void inbox(tab,true)}};
  const timer=setInterval(()=>{if(target)refresh()},12000);
  const listTimer=setInterval(()=>{if(!target)refresh()},30000);
  document.addEventListener("visibilitychange",refresh);window.addEventListener("online",refresh);window.addEventListener("pagehide",stop);
- dialog.addEventListener("close",()=>{++gen;clearInterval(timer);clearInterval(listTimer);window.visualViewport?.removeEventListener("resize",resize);off();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);window.removeEventListener("pagehide",stop);dialog.remove();monitor?.refresh(true)},{once:true});
+ dialog.addEventListener("close",()=>{++gen;forgetList();clearInterval(timer);clearInterval(listTimer);window.visualViewport?.removeEventListener("resize",resize);off();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);window.removeEventListener("pagehide",stop);dialog.remove();monitor?.refresh(true)},{once:true});
  if(initial)enter(initial);else void inbox();
 }
 export {openMailbox};
@@ -1025,10 +1075,11 @@ export {openMailbox};
 // C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
 // En cada versión, revisar las guías, búsquedas y accesos de las funciones modificadas.
 const guideTopics=[
- ["alerts","Avisos","Controla tus avisos","campana ajustes notificaciones silenciar solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
+ ["alerts","Avisos","Controla tus avisos","campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
   "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
   "Toca un aviso para ir a su apartado. Abrir la bandeja no acepta plazas ni lee mensajes. Marcar los cambios de carrera como vistos solo afecta al directo y los resultados de esta bandeja.",
   "En Ajustes elige qué activa la campana para tu cuenta en este dispositivo. Los indicadores originales se conservan. Si silencias un chat privado desde Chat, se excluye también de Todos.",
+  "En los avisos privados verás quién te escribe y en qué conversación. Para leer el texto abre ese hilo. Si no aparece, pulsa Actualizar y comprueba la conexión o los permisos.",
   "Los datos de carrera dependen del modo y de las carreras cargadas. Consulta las invitaciones en Correr. Para grupos antiguos entra en Chat → Carreras. Actualizar revisa mensajes y solicitudes con conexión. Los avisos aquí son internos y requieren la app abierta."]],
 
  ["type","01 · Tipo","Elige cómo se compite","modalidad orden lineal libre mixta score gps qr tarjeta pinzas",[
@@ -1118,8 +1169,9 @@ const guideTopics=[
  ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil solicitudes bloqueo",[
   "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
   "Revisa Solicitudes para aceptar o rechazar. En privacidad puedes gestionar los bloqueos y la visibilidad de tus datos deportivos."]],
- ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar",[
+ ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar acceso permisos actualizar",[
   "Usa Amigos para hablar en privado y Carreras para los grupos. En Organización están los mensajes privados sobre una inscripción. Soporte conecta con administración.",
+  "Puedes cambiar de pestaña sin esperar a que termine la carga. Para pedir la lista más reciente, pulsa Actualizar. Una cuenta suspendida o una amistad que ya no existe pueden dejar de aparecer.",
   "En un privado abre las opciones para silenciar avisos, bloquear o denunciar un mensaje recibido. Bloquear no cancela la plaza ni te saca del grupo."]],
  ["update","Aplicación","Actualiza sin perder trabajo","pwa versión caché iPhone conexión pendiente borrador",[
   "Termina la carrera o guarda el borrador. Espera a que se sincronicen los cambios antes de actualizar.",
@@ -1398,20 +1450,6 @@ function alertSession(auth,callable){
     const initial=rooms().filter(r=>["live","published"].includes(r.status)).sort((a,b)=>Number(b.status==="live")-Number(a.status==="live")).slice(0,6);
     const [,requests,groups]=await Promise.all([monitor?.refresh(true),monitor?.requests.check(),monitor?.groups.scan(initial.map(r=>r.eventId))]);
     if(requests===false||groups===false)failed=true;
-    if(!alive()||n!==serial||!chat)return;
-    const threads=[];
-    let cursor=null;
-    do{
-     const {data:page}=await callable("militopoCommunity",{action:"dialogs",op:"inbox",cursor});
-     if(!alive()||n!==serial||!chat)return;
-     for(const t of page.rows){
-      if(t.muted||!t.unread)continue;
-      const {peer,event,key}=t;
-      threads.push({kind:"dm",pending:true,title:t.name||"Mensaje privado",sub:event?"Organización · "+(t.title||"Carrera"):"Amigos · Abrir conversación",open:svc=>openMailbox(svc,{peer,event,key})});
-     }
-     cursor=page.next;
-    }while(cursor&&alive());
-    details=threads;
    }catch{if(alive())failed=true}
    finally{if(alive()&&n===serial){busy=false;render()}}
   }
@@ -1438,6 +1476,14 @@ function alertSession(auth,callable){
    }
    if(["0","1","2"].includes(k)){tab=Number(k);render();box.scrollTop=0}
   });
+  d.addEventListener("mt-destinations",e=>{
+   if(!alive())return;
+   details=e.detail.map(({peer,event,key,name,title})=>({
+    kind:"dm",pending:true,title:name||"Mensaje privado",
+    sub:event?"Organización · "+(title||"Carrera"):"Amigos · Abrir conversación",
+    open:svc=>openMailbox(svc,{peer,event,key})
+   }));
+  });
   const repaint=()=>{if(!chat)details=null;render()};
   d.addEventListener("mt-refresh",repaint);
   window.addEventListener("online",load);window.addEventListener("offline",render);
@@ -1453,7 +1499,7 @@ function alertSession(auth,callable){
  const session={reset,update,paint,close,
   messages(owner,dm,help){
    if(!valid()||owner!==uid)return;
-   stale=!dm||!help;
+   stale=!dm||!help||dm.denied||help.denied;
    if(dm)chat=!!dm.unread;
    if(help)support=!!help.unread;
    paint();
