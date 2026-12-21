@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.68";
+const BUILD_ID="2.1.69";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -28,12 +28,12 @@ const APP_SHELL=[
   "../js/premium/experience-picker.js?v=2.1.39",
   "../js/premium/navigation-feedback.js?v=2.1.40",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.68",
-  "../css/private-support.css?v=2.1.68",
+  "../js/ui/private-support.js?v=2.1.69",
+  "../css/private-support.css?v=2.1.69",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.68","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.69","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -116,17 +116,17 @@ const pinned=new Map(Object.entries({
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.68": "9nj/37XBJG/osvbuVwx8eSBo76+xbSEpj34dhUrZfh0=",
+  "./runner-home-v4.js?v=2.1.69": "lVrfCcHkAgoCdi5BskKYGEjpRwIwrvXDLWy+hEmif48=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "ZlyCWQ5EOwEc8UUJrfHkWysYJmvOcGEsFlFo0CVrsL4=",
-  "./index.html": "ZlyCWQ5EOwEc8UUJrfHkWysYJmvOcGEsFlFo0CVrsL4=",
-  "./runner.html": "hJAQdBmrtVIFTy8rHGlu5n44GH+zbfyAzIkBC/uPH70=",
+  "./": "JHB0ZvxO31gdJWTPkn4dr0p7izMrKUFYHKG1PonTnmE=",
+  "./index.html": "JHB0ZvxO31gdJWTPkn4dr0p7izMrKUFYHKG1PonTnmE=",
+  "./runner.html": "h1AVM4sl28pem7tEQdoungM8HG0cENV0Hbb6vNTPaNM=",
   "./runner-analysis.js?v=2.1.53": "umNjgmQ5+PUe8BQYtTNNNxhbSncdr4+XQI28r+9QcQk=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.68": "369R0riPzh9gEGoDm7nIztbGxgX/VUWq2EbR9rRqZy8=",
-  "../css/private-support.css?v=2.1.68": "/w2A1dMbMpbqwjV/bzYAH610SA+75P3bkWQPv8vG0fg="
+  "../js/ui/private-support.js?v=2.1.69": "th/CdXJod7cHXb65sdpi84pxvqhev2umJJaCYqcWL08=",
+  "../css/private-support.css?v=2.1.69": "/w2A1dMbMpbqwjV/bzYAH610SA+75P3bkWQPv8vG0fg="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -343,10 +343,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.68"?[
-    "Campana de avisos junto a Ayuda en Correr y Organizar.",
-    "Acceso a solicitudes, mensajes y actividad de carreras.",
-    "Elige qué avisos destacar en este dispositivo. Nueva guía de Avisos."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.69"?[
+    "Avisos privados sin descargar la bandeja completa.",
+    "Menos esperas al cambiar de pestaña en Mensajes.",
+    "Comprobaciones de solicitudes y guías de Ayuda actualizadas."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
