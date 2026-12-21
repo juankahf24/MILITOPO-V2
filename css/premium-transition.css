@@ -592,3 +592,14 @@ html:root.mp-welcome-canvas {
     }
   }
 }
+
+/* El documento de acceso retoma el mismo fotograma hasta que el formulario esté listo. */
+#mpPremiumTransition.mp-signing-out:not(.has-error) .mp-loader-copy,
+#mpPremiumTransition.mp-signing-out .mp-loading-logo {animation:none!important}
+#mpPremiumTransition.mp-signing-out:not(.has-error) .mp-loader-status {
+ display:flex;flex-direction:column-reverse;align-items:center;gap:8px;
+ letter-spacing:.03em;font-size:clamp(18px,5vw,24px)
+}
+#mpPremiumTransition.mp-signing-out .mp-loader-status strong {margin:0}
+#mpPremiumTransition.mp-signing-out::backdrop {background:transparent}
+
