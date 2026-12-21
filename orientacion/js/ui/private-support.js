@@ -20,15 +20,16 @@ function watchRaceButtons(auth,callable){
     try{
       const {data}=await callable("raceChat",{action:"unread",eventId:id});
       if(auth.currentUser?.uid!==uid || cache.get(id)!==entry || stopped)return;
-      entry.unread=data.unread===true;
+      entry.failed=false;entry.unread=data.unread===true;
     }catch(error){
-      if(error.code==="functions/permission-denied")entry.unread=false;
+      entry.failed=true;if(error.code==="functions/permission-denied")entry.unread=false;
     }finally{
       entry.busy=false;
       if(!stopped && uid===auth.currentUser?.uid && cache.get(id)===entry)paintAll(id,entry.unread);
     }
   }
   function paintAll(id,unread){
+    bell?.paint();
     for(const button of document.querySelectorAll("[data-race-chat],[data-mail-room]"))if((button.dataset.raceChat||button.dataset.mailRoom)===id)paint(button,unread);
   }
   function sweep(){
@@ -47,15 +48,28 @@ function watchRaceButtons(auth,callable){
   }
   const timer=setInterval(sweep,3000);
   document.addEventListener("visibilitychange",sweep);
-  return {sweep,afterRead(id){
+  return {sweep,
+   pending:id=>activeUid===auth.currentUser?.uid&&cache.get(id)?.unread===true,
+   async scan(ids){
+    sweep();
+    if(!activeUid||stopped||document.hidden||!navigator.onLine)return;
+    await Promise.all(ids.map(id=>{
+     const entry=cache.get(id)||{checked:0,unread:false,busy:false};
+     if(entry.busy||Date.now()-entry.checked<15000)return;
+     entry.busy=true;cache.set(id,entry);return check(id,entry);
+    }));
+    return !ids.some(id=>cache.get(id)?.failed);
+   },
+   afterRead(id){
     if(!auth.currentUser || auth.currentUser.uid!==activeUid)return;
     const entry={unread:false,checked:0,busy:true};cache.set(id,entry);paintAll(id,false);void check(id,entry);
   },stop(){stopped=true;clearInterval(timer);document.removeEventListener("visibilitychange",sweep);cache.clear();document.querySelectorAll("[data-race-chat],[data-mail-room]").forEach(b=>paint(b,false));}};
 }
 export function watchMessages({auth, callable}) {
   if(!auth)return;
-  if (monitor?.auth === auth) { monitor.refresh(); monitor.requests.check();return; }
+  if (monitor?.auth === auth) { bell?.reset(); monitor.refresh(); monitor.requests.check();return; }
   monitor?.stop();
+  bell=alertSession(auth,callable);bell.start();
   let epoch=0, inFlight=false, activeUid="", lastCheck=0;
   const paint=unread=>{
     document.documentElement.toggleAttribute("data-mp-unread",unread);
@@ -70,8 +84,8 @@ export function watchMessages({auth, callable}) {
     if(force===true){epoch++;inFlight=false;} else if(inFlight || Date.now()-lastCheck<15000)return;
     const generation=epoch;inFlight=true;lastCheck=Date.now();
     try{
-      const [data,dm]=await Promise.all([callable("privateSupport",{action:"unread"}),callable("militopoCommunity",{action:"dialogs",op:"badge"})].map(t=>t.then(r=>r.data).catch(()=>({}))));
-      if(generation===epoch && uid===auth.currentUser?.uid)paint(data.unread===true||dm.unread===true);
+      const [data,dm]=await Promise.all([callable("privateSupport",{action:"unread"}),callable("militopoCommunity",{action:"dialogs",op:"badge"})].map(t=>t.then(r=>r.data).catch(()=>null)));
+      if(generation===epoch && uid===auth.currentUser?.uid){bell?.messages(uid,dm,data);paint(data?.unread===true||dm?.unread===true||((!data||!dm)&&document.documentElement.hasAttribute("data-mp-unread")));}
     }catch(error){if(generation===epoch && error.code==="functions/permission-denied")paint(false);}
     finally{if(generation===epoch)inFlight=false;}
   }
@@ -81,7 +95,7 @@ export function watchMessages({auth, callable}) {
   const groups=watchRaceButtons(auth,callable);
   const unsubscribe=onAuthStateChanged(auth,()=>{groups.sweep();refresh();});
   groups.sweep();
-  monitor={auth,refresh,groups,requests,stop(){requests.stop();groups.stop();epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
+  monitor={auth,refresh,groups,requests,stop(){bell?.stop();bell=null;requests.stop();groups.stop();epoch++;clearInterval(timer);unsubscribe();document.removeEventListener("visibilitychange",refresh);window.removeEventListener("online",refresh);paint(false);}};
   refresh();
 }
 const whatsappIcon=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="#128c48"><path d="M20.52 3.45A11.88 11.88 0 0 0 12.06 0C5.48 0 .13 5.34.13 11.91c0 2.1.55 4.15 1.59 5.95L.03 24l6.32-1.66a11.97 11.97 0 0 0 5.7 1.45h.01c6.57 0 11.92-5.34 11.92-11.91 0-3.18-1.24-6.17-3.46-8.43zM12.06 21.78a9.9 9.9 0 0 1-5.04-1.38l-.36-.21-3.75.98 1-3.65-.24-.37a9.88 9.88 0 0 1-1.52-5.24C2.15 6.46 6.6 2 12.07 2a9.85 9.85 0 0 1 7 2.9 9.82 9.82 0 0 1 2.9 7c0 5.46-4.45 9.88-9.91 9.88zm5.44-7.4c-.3-.15-1.76-.87-2.03-.97-.28-.1-.48-.15-.68.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.41-1.49-.89-.79-1.49-1.77-1.66-2.07-.18-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.18.2-.3.3-.5.1-.2.05-.38-.03-.53-.07-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.68-.51h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.49s1.07 2.89 1.22 3.09c.15.2 2.1 3.21 5.08 4.5.71.3 1.26.48 1.69.62.72.23 1.37.2 1.88.12.57-.09 1.76-.72 2.01-1.42.25-.69.25-1.29.17-1.41-.07-.13-.27-.2-.57-.35z"/></svg>`;
@@ -433,7 +447,7 @@ function mcPaint(){
  if(inside){inside.hidden=!mcCount;inside.textContent=mcCount>99?"99+":String(mcCount)}
 }
 function mcBadge(uid,n){
- ++mcRevision;mcOwner=uid;mcCount=Math.max(0,Number(n)||0);mcPaint();
+ ++mcRevision;mcOwner=uid;mcCount=Math.max(0,Number(n)||0);mcPaint();bell?.paint();
 }
 function watchRequests(auth,callable){
  let busy=false,closed=false;
@@ -453,7 +467,7 @@ function watchRequests(auth,callable){
    const changed=mcCount!==data.incoming;
    mcBadge(uid,data.incoming);
    if(changed)activeCommunity?.dispatchEvent(new Event("mc-incoming"));
-  }catch(e){if(!closed&&rev===mcRevision&&["functions/permission-denied","functions/unauthenticated"].includes(e.code))mcBadge(uid,0)}
+  }catch(e){if(!closed&&rev===mcRevision&&["functions/permission-denied","functions/unauthenticated"].includes(e.code))mcBadge(uid,0);return false}
   finally{busy=false}
  }
  const timer=setInterval(check,30000);
@@ -1009,7 +1023,14 @@ export {openMailbox};
 
 
 // C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
+// En cada versión, revisar las guías, búsquedas y accesos de las funciones modificadas.
 const guideTopics=[
+ ["alerts","Avisos","Controla tus avisos","campana ajustes notificaciones silenciar solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
+  "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
+  "Toca un aviso para ir a su apartado. Abrir la bandeja no acepta plazas ni lee mensajes. Marcar los cambios de carrera como vistos solo afecta al directo y los resultados de esta bandeja.",
+  "En Ajustes elige qué activa la campana para tu cuenta en este dispositivo. Los indicadores originales se conservan. Si silencias un chat privado desde Chat, se excluye también de Todos.",
+  "Los datos de carrera dependen del modo y de las carreras cargadas. Consulta las invitaciones en Correr. Para grupos antiguos entra en Chat → Carreras. Actualizar revisa mensajes y solicitudes con conexión. Los avisos aquí son internos y requieren la app abierta."]],
+
  ["type","01 · Tipo","Elige cómo se compite","modalidad orden lineal libre mixta score gps qr tarjeta pinzas",[
   "Elige Lineal para seguir una secuencia u Orden libre para visitar todas las balizas asignadas en cualquier orden.",
   "En Score el corredor elige qué balizas visitar para sumar puntos. En Mixta completa los bloques en orden y respeta el tipo de cada bloque.",
@@ -1154,7 +1175,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   const [id,tag,title,,tips]=a;
   const c=here?context:null;
   const extra=c?.extra||"";
-  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","gps"],organize:["type","manage"],manage:["invite","print"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends"]})[id]||[];
+  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","gps","alerts"],organize:["type","manage","alerts"],manage:["invite","print"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
   main.innerHTML=`${here?"":button("return","Todas las guías","back","hc-back")}
   <article class="hc-lead"><small>${esc(tag)}</small><h3>${esc(title)}</h3>
   ${extra?`<p>${esc(extra)}</p>`:""}</article>
@@ -1222,4 +1243,232 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
  article(initial,true);
  return dialog;
 }
+
+
+
+// C6. Las consultas existentes conservan la autoridad sobre acceso y lectura.
+// El almacenamiento local solo contiene preferencias e identificadores de carrera.
+const alertTypes={
+ friend:["Solicitudes de amistad","friends"],
+ dm:["Mensajes privados","chat"],
+ group:["Grupos de carrera","races"],
+ support:["Soporte","support"],
+ invite:["Invitaciones","send"],
+ race:["Carreras y resultados","org"]
+};
+const alertKey=uid=>"militopo.alerts.v1."+encodeURIComponent(uid);
+const alertSvg=k=>k==="chat"||k==="help"||k==="go"?hcIcon(k):mailIconFor(k);
+let bell=null;
+function alertSession(auth,callable){
+ let uid="",prefs={},seen=[],historyReady=false,data={},chat=false,support=false,stale=false,local=true,previous="",dialog=null,unwatch=null;
+ const valid=()=>!!uid&&auth.currentUser?.uid===uid&&bell===session;
+ function read(){
+  try{
+   const stored=JSON.parse(localStorage.getItem(alertKey(uid))||"{}");
+   prefs=Object.fromEntries(Object.keys(alertTypes).map(k=>[k,stored?.prefs?.[k]!==false]));
+   const list=x=>Array.isArray(x)?x.filter(t=>typeof t==="string").slice(-240):[];
+   seen=list(stored?.seen);historyReady=stored?.historyReady===true;
+   local=true;
+  }catch{local=false}
+ }
+ function save(){
+  if(!valid())return;
+  try{
+   localStorage.setItem(alertKey(uid),JSON.stringify({prefs,seen,historyReady}));local=true;
+  }catch{local=false}
+ }
+ function acknowledge(ids){
+  if(!valid())return;
+  if(local)read();
+  seen=[...new Set([...seen,...ids])].slice(-240);save();paint();
+ }
+ const rooms=()=>[...new Map((data.rooms||[]).filter(r=>r?.eventId).map(r=>[r.eventId,r])).values()];
+ const finished=r=>"end/"+r.eventId+"/"+(r.resultsRevision||0);
+ function update(owner,next){
+  if(!owner||owner!==auth.currentUser?.uid||owner!==uid)return;
+  data=next;
+  // El primer histórico completo es una referencia, no una avalancha de avisos.
+  if(next.historyReady&&!historyReady){
+   historyReady=true;
+   const baseline=(next.history||[]).slice(0,12).filter(r=>r?.eventId&&!seen.some(s=>s.startsWith("live/"+r.eventId+"/")));
+   seen=[...new Set([...seen,...baseline.map(finished)])].slice(-240);
+   save();
+  }
+  paint();
+ }
+ function list(){
+  if(!valid())return [];
+  const out=[],add=(kind,title,sub,open,opts={})=>{
+   const pending=opts.id?!seen.includes(opts.id):opts.pending!==false;
+   out.push({kind,title,sub,open,pending,...opts});
+  };
+  for(const r of data.active||[]){
+   if(!r.eventId||r.status!=="live")continue;
+   add("race",r.eventName||"Carrera","En directo · "+(data.manager?"Abrir en Organizar":"Ver en Activas"),()=>data.go("active",r.eventId),{id:"live/"+r.eventId+"/"+(r.liveRunId||"")});
+  }
+  for(const r of data.invites||[]){
+   add("invite",r.eventName||"Invitación de carrera","Revisar invitación",()=>data.go("invites",r.id),{pending:!data.known?.has(String(r.id))});
+  }
+  if(mcOwner===uid&&mcCount)add("friend",mcCount===1?"Una solicitud de amistad":mcCount+" solicitudes de amistad","Revisar en Comunidad",svc=>openCommunity(svc,()=>openMailbox(svc),true));
+  if(chat)add("dm","Mensajes sin leer","Amigos y organización",svc=>openMailbox(svc));
+  if(support)add("support","Soporte de MILITOPO","Tienes mensajes sin leer",svc=>openSupport(svc,null,"support"));
+  for(const r of rooms()){
+   if(monitor?.groups.pending(r.eventId))add("group",r.eventName||"Grupo de carrera","Mensajes en el grupo",svc=>openSupport(svc,{eventId:r.eventId,name:r.eventName||"Carrera"}));
+  }
+  for(const r of (data.history||[]).slice(0,12)){
+   if(!r.eventId)continue;
+   add("race",r.eventName||"Carrera finalizada","Resultados · Ver en Histórico",()=>data.go("history",r.eventId),{id:finished(r)});
+  }
+  return out;
+ }
+ function paint(){
+  const pending=list().filter(x=>x.pending&&prefs[x.kind]!==false);
+  for(const b of document.querySelectorAll("[data-mt-bell]")){
+   b.toggleAttribute("data-pending",pending.length>0);
+   b.setAttribute("aria-label",pending.length?"Avisos pendientes":"Avisos");
+  }
+  // Contrato interno para el futuro icono nativo, sin nombres ni contenido.
+  const kinds=Object.keys(alertTypes).filter(k=>pending.some(x=>x.kind===k));
+  const signature=kinds.join(",");
+  if(previous!==signature){previous=signature;window.dispatchEvent(new CustomEvent("militopo:alert-kinds",{detail:{kinds}}))}
+  if(dialog?.open)dialog.dispatchEvent(new Event("mt-refresh"));
+ }
+ function reset(){
+  const id=auth.currentUser?.uid||"";
+  if(uid===id)return;
+  dialog?.close();uid=id;data={};chat=support=stale=false;seen=[];historyReady=false;prefs={};local=true;
+  if(uid)read();paint();
+ }
+ function sync(e){
+  if(valid()&&(!e.key||e.key===alertKey(uid))){read();paint()}
+ }
+ function close(){dialog?.close()}
+ function clear(){
+  close();uid="";data={};chat=support=stale=false;paint();
+ }
+ function open(){
+  if(!valid()||dialog?.open)return;
+  const owner=uid,d=dialog=document.createElement("dialog");
+  d.id="mtAlerts";d.setAttribute("aria-labelledby","mtAlertsTitle");
+  const button=(key,title,icon)=>`<button type="button" data-alert="${key}" aria-label="${title}" title="${title}">${alertSvg(icon)}</button>`;
+  d.innerHTML=`<header><div><small>MILITOPO</small><h2 id="mtAlertsTitle">Avisos</h2></div>${button("help","Ayuda de avisos","help")}${button("refresh","Actualizar avisos","refresh")}${button("exit","Cerrar avisos","close")}</header>
+  <nav aria-label="Bandeja de avisos">${["Pendientes","Todos","Ajustes"].map((x,i)=>`<button type="button" data-alert="${i}">${x}</button>`).join("")}</nav>
+  <div role="status"></div><main></main>`;
+  document.body.append(d);d.showModal();
+  const box=d.querySelector("main"),status=d.querySelector("[role=status]"),refresh=d.querySelector('[data-alert="refresh"]');
+  let tab=0,busy=false,rows=[],signature="",failed=false,details=null,serial=0;
+  const alive=()=>dialog===d&&d.open&&owner===uid&&valid();
+  const service=()=>({auth,callable,manager:!!data.manager,raceRooms:rooms()});
+  function render(){
+   if(!alive()){d.close();return}
+   const all=list();
+   const warn=!local?"Ajustes temporales. No se pudo guardar en el dispositivo.":!navigator.onLine?"Sin conexión. Algunos avisos pueden haber cambiado.":busy?"Actualizando avisos…":failed||stale?"Algunos avisos no se han podido comprobar. Vuelve a actualizar.":"";
+   if(status.textContent!==warn)status.textContent=warn;
+   refresh.disabled=busy||!navigator.onLine;
+   d.querySelectorAll("nav button").forEach((b,i)=>b.setAttribute("aria-pressed",String(i===tab)));
+   if(tab===2){
+    if(box.dataset.screen!=="prefs"){
+     box.innerHTML=`<h3>Qué muestra la campana</h3><p>Solo para esta cuenta en este dispositivo. Los avisos desactivados siguen en Todos y en su apartado.</p>
+     ${Object.entries(alertTypes).map(([k,[label,icon]])=>`<button type="button" class="mt-switch" role="switch" data-alert="pref-${k}">${alertSvg(icon)}<span>${label}</span><i></i></button>`).join("")}
+     <p>Silenciar una conversación en Chat también la excluye de esta bandeja. Los avisos se comprueban con la aplicación abierta.</p>`;
+     box.dataset.screen="prefs";signature="";
+    }
+    for(const b of box.querySelectorAll("[role=switch]"))b.setAttribute("aria-checked",String(prefs[b.dataset.alert.slice(5)]!==false));
+    return;
+   }
+   box.dataset.screen="list";
+   const expanded=all.flatMap(x=>x.kind==="dm"&&details?.length?details:[x]);
+   const visible=expanded.filter(x=>tab===1||x.pending&&prefs[x.kind]!==false);
+   const html=visible.map((x,i)=>`<button type="button" class="mt-item" data-alert="open-${i}" data-kind="${x.kind}" ${x.pending&&prefs[x.kind]!==false?"data-new":""}>
+    <i>${alertSvg(alertTypes[x.kind][1])}</i><span><small>${alertTypes[x.kind][0]}${prefs[x.kind]===false?" · Silenciado":""}</small><strong>${escape(x.title)}</strong><em>${escape(x.sub)}</em></span>${alertSvg("go")}</button>`).join("");
+   const races=visible.filter(x=>x.pending&&x.id);
+   const output=(races.length?'<button type="button" class="mt-seen" data-alert="seen">Marcar cambios de carrera como vistos</button>':"")+
+    (html||`<section>${alertSvg("races")}<h3>${busy?"Consultando avisos":warn?"Sin avisos disponibles":tab?"Sin actividad reciente":"Estás al día"}</h3><p>${tab?"Cuando recibas novedades aparecerán aquí.":"Puedes revisar la actividad en Todos."}</p></section>`);
+   rows=visible;
+   if(output!==signature){
+    const y=box.scrollTop;
+    box.innerHTML=output;signature=output;box.scrollTop=y;
+   }
+  }
+  async function load(){
+   if(!alive()||busy||!navigator.onLine){render();return}
+   const n=++serial;
+   busy=true;failed=false;details=null;render();
+   try{
+    const initial=rooms().filter(r=>["live","published"].includes(r.status)).sort((a,b)=>Number(b.status==="live")-Number(a.status==="live")).slice(0,6);
+    const [,requests,groups]=await Promise.all([monitor?.refresh(true),monitor?.requests.check(),monitor?.groups.scan(initial.map(r=>r.eventId))]);
+    if(requests===false||groups===false)failed=true;
+    if(!alive()||n!==serial||!chat)return;
+    const threads=[];
+    let cursor=null;
+    do{
+     const {data:page}=await callable("militopoCommunity",{action:"dialogs",op:"inbox",cursor});
+     if(!alive()||n!==serial||!chat)return;
+     for(const t of page.rows){
+      if(t.muted||!t.unread)continue;
+      const {peer,event,key}=t;
+      threads.push({kind:"dm",pending:true,title:t.name||"Mensaje privado",sub:event?"Organización · "+(t.title||"Carrera"):"Amigos · Abrir conversación",open:svc=>openMailbox(svc,{peer,event,key})});
+     }
+     cursor=page.next;
+    }while(cursor&&alive());
+    details=threads;
+   }catch{if(alive())failed=true}
+   finally{if(alive()&&n===serial){busy=false;render()}}
+  }
+  d.addEventListener("click",e=>{
+   const b=e.target.closest("[data-alert]");if(!b||!alive())return;
+   const k=b.dataset.alert;
+   if(k==="exit"){d.close();return}
+   if(k==="refresh"){void load();return}
+   if(k==="help"){openGuide({topic:"alerts",origin:b,services:service(),valid:alive});return}
+   if(k==="seen"){acknowledge(rows.filter(x=>x.id&&x.pending).map(x=>x.id));return}
+   if(k.startsWith("pref-")){
+    const key=k.slice(5);
+    if(!Object.hasOwn(alertTypes,key))return;
+    if(local)read();prefs[key]=prefs[key]===false;save();paint();return;
+   }
+   if(k.startsWith("open-")){
+    const row=rows[Number(k.slice(5))];if(!row)return;
+    if(!navigator.onLine&&(!["invite","race"].includes(row.kind)||data.manager)){
+     status.textContent="Recupera la conexión para abrir este aviso.";return;
+    }
+    const svc=service();d.close();
+    if(row.id)acknowledge([row.id]);
+    void row.open(svc);return;
+   }
+   if(["0","1","2"].includes(k)){tab=Number(k);render();box.scrollTop=0}
+  });
+  const repaint=()=>{if(!chat)details=null;render()};
+  d.addEventListener("mt-refresh",repaint);
+  window.addEventListener("online",load);window.addEventListener("offline",render);
+  d.addEventListener("close",()=>{
+   ++serial;window.removeEventListener("online",load);window.removeEventListener("offline",render);
+   d.remove();if(dialog===d)dialog=null;
+  },{once:true});
+  render();void load();
+ }
+ function tap(e){
+  const b=e.target.closest("[data-mt-bell]");if(b)open();
+ }
+ const session={reset,update,paint,close,
+  messages(owner,dm,help){
+   if(!valid()||owner!==uid)return;
+   stale=!dm||!help;
+   if(dm)chat=!!dm.unread;
+   if(help)support=!!help.unread;
+   paint();
+  },
+  start(){
+   reset();unwatch=onAuthStateChanged(auth,reset);
+   window.addEventListener("storage",sync);window.addEventListener("pagehide",close);window.addEventListener("militopo:v2-auth-signed-out",clear);
+   document.addEventListener("click",tap);
+  },
+  stop(){
+   close();unwatch?.();window.removeEventListener("storage",sync);window.removeEventListener("pagehide",close);
+   window.removeEventListener("militopo:v2-auth-signed-out",clear);document.removeEventListener("click",tap);
+  }
+ };
+ return session;
+}
+export function updateAlerts(uid,context){bell?.update(uid,context)}
 
