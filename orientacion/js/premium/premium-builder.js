@@ -557,7 +557,7 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.70");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.71");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];

@@ -205,7 +205,7 @@ function refreshControls(){
   for(const b of box.querySelectorAll('[data-contact-runner]'))b.onclick=async()=>{
    const event=eventId,uid=globalThis.MILITOPO_V2_AUTH?.uid;b.disabled=true;
    try{
-    const {openMailbox}=await import('../ui/private-support.js?v=2.1.70');
+    const {openMailbox}=await import('../ui/private-support.js?v=2.1.71');
     const svc=await globalThis.MILITOPO_V2.firebase();
     if(b.isConnected&&event===currentId()&&uid===svc.auth.currentUser?.uid)openMailbox({...svc,manager:true},{event,peer:b.dataset.contactRunner});
    }catch{if(b.isConnected)b.textContent="Reintentar"}finally{b.disabled=false}
