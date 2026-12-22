@@ -151,7 +151,7 @@ body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 <script type="module" src="../js/v2/live/organizer-monitor.js?v=2.1.48"></script>
 <script type="module" src="../js/v2/live/organizer-live-map.js?v=2.1.18"></script>
 <script type="module" src="../js/v2/data/event-results.js?v=2.1.53"></script>
-<script type="module" src="js/ui/r8-super-admin.js?v=2.1.77"></script>
+<script type="module" src="js/ui/r8-super-admin.js?v=2.1.78"></script>
 <link rel="stylesheet" href="css/r9o-final-polish.css?v=r9o-final-20261011" />
 <link rel="stylesheet" href="css/premium-base.css?v=premium-p0a-20261011" />
 <link rel="stylesheet" href="css/premium-home.css?v=2.1.73" />
@@ -162,7 +162,7 @@ body{overscroll-behavior-y:none;-webkit-text-size-adjust:100%}
 <script defer src="../js/v2/ui/tactical-gold.js?v=2.0.50"></script>
 <script defer src="./js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="./css/race-facts.css?v=2.1.53">
-<link rel="stylesheet" href="./css/private-support.css?v=2.1.77">
+<link rel="stylesheet" href="./css/private-support.css?v=2.1.78">
 <style>
 /* Mantener el motor del plano medible sin exponer su interfaz histórica al arrancar. */
 body > .app,body > #r2MapStage {visibility:hidden!important;opacity:0!important;pointer-events:none!important}
@@ -252,7 +252,7 @@ if (!window.MILITOPO_EMBEDDED_CENTER || window.MILITOPO_UPDATE_RETURN?.mode==="o
   <label class="map-layer-selector-title">CAPAS DEL MAPA</label>
   <div class="custom-map-layer-stack">
     <button class="layer-btn custom-map-main-button integrated-map-direct-button" type="button" onclick="activateIntegratedOrientationMap('el-valle-matizado')">🗺️ EL VALLE MATIZADO</button>
-    <button class="layer-btn custom-map-main-button" data-layer="custom" onclick="switchLayer('custom')">🗺️ MI PLANO</button>
+    <button class="layer-btn custom-map-main-button" data-layer="custom" onclick="switchLayer('custom')">Mi plano</button>
     <div id="orientationGeoTiffOpacityPanel" class="geotiff-opacity-active-panel" hidden>
       <label class="geotiff-opacity-label">OPACIDAD DE MI PLANO <span id="orientationGeoTiffOpacityValue">100 %</span><input id="orientationGeoTiffOpacity" type="range" min="0" max="100" value="100" oninput="setOrientationGeoTiffOpacity(this.value)"></label>
     </div>
@@ -511,12 +511,12 @@ if (!window.MILITOPO_EMBEDDED_CENTER || window.MILITOPO_UPDATE_RETURN?.mode==="o
   </div>
 
   <div class="analysis-tabs" role="group" aria-label="Análisis de carrera">
-    <button type="button" class="analysis-tab active" data-analysis-tab="summary" aria-controls="analysisPanelSummary" onclick="openRaceAnalysisTab('summary')"><span aria-hidden="true">📊</span>Resumen</button>
-    <button type="button" class="analysis-tab" data-analysis-tab="controls" aria-controls="analysisPanelControls" onclick="openRaceAnalysisTab('controls')"><span aria-hidden="true">🚩</span>Balizas</button>
-    <button type="button" class="analysis-tab" data-analysis-tab="segments" aria-controls="analysisPanelSegments" onclick="openRaceAnalysisTab('segments')"><span aria-hidden="true">⏱️</span>Tramos</button>
-    <button type="button" class="analysis-tab" data-analysis-tab="courses" aria-controls="analysisPanelCourses" onclick="openRaceAnalysisTab('courses')"><span aria-hidden="true">🗺️</span>Recorridos</button>
-    <button type="button" class="analysis-tab" data-analysis-tab="splits" aria-controls="analysisPanelSplits" onclick="openRaceAnalysisTab('splits')"><span aria-hidden="true">📋</span>Parciales</button>
-    <button type="button" class="analysis-tab" data-analysis-tab="tracks" aria-controls="analysisPanelTracks" onclick="openRaceAnalysisTab('tracks')"><span aria-hidden="true">▶️</span>Reproductor</button>
+    <button type="button" class="analysis-tab active" data-analysis-tab="summary" aria-controls="analysisPanelSummary" onclick="openRaceAnalysisTab('summary')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10m8 10V4m8 16v-6"/></svg>Resumen</button>
+    <button type="button" class="analysis-tab" data-analysis-tab="controls" aria-controls="analysisPanelControls" onclick="openRaceAnalysisTab('controls')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg>Balizas</button>
+    <button type="button" class="analysis-tab" data-analysis-tab="segments" aria-controls="analysisPanelSegments" onclick="openRaceAnalysisTab('segments')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>Tramos</button>
+    <button type="button" class="analysis-tab" data-analysis-tab="courses" aria-controls="analysisPanelCourses" onclick="openRaceAnalysisTab('courses')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg>Recorridos</button>
+    <button type="button" class="analysis-tab" data-analysis-tab="splits" aria-controls="analysisPanelSplits" onclick="openRaceAnalysisTab('splits')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2h6m-3 0v3m6 2 2-2M12 9v5l3 2M21 14a9 9 0 1 1-18 0 9 9 0 1 1 18 0"/></svg>Parciales</button>
+    <button type="button" class="analysis-tab" data-analysis-tab="tracks" aria-controls="analysisPanelTracks" onclick="openRaceAnalysisTab('tracks')"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M10 8l6 4-6 4z"/></svg>Reproductor</button>
     <button class="analysis-tab" data-analysis-tab="archive" onclick="openRaceAnalysisTab('archive')">ARCHIVO</button>
   </div>
 
@@ -546,56 +546,49 @@ if (!window.MILITOPO_EMBEDDED_CENTER || window.MILITOPO_UPDATE_RETURN?.mode==="o
           <label>Participantes</label>
           
           <details class="analysis-track-dropdown">
-            <summary><span>SELECCIONAR PARTICIPANTES</span><small id="analysisTrackSelectionCount">0 seleccionados</small></summary>
+            <summary><span>Elegir participantes</span><small id="analysisTrackSelectionCount">0 seleccionados</small></summary>
             <div id="raceAnalysisTrackParticipants" class="analysis-track-participants"></div>
           </details>
           <div class="btn-row">
             <button class="btn secondary" type="button" onclick="selectAllAnalysisTracks(false)">LIMPIAR</button>
-            <button class="btn secondary" type="button" onclick="fitAnalysisTracks()">CENTRAR TRACKS</button>
+            <button class="btn secondary" type="button" onclick="fitAnalysisTracks()">Encuadrar</button>
           </div>
         </div>
         
       </aside>
       <div class="analysis-track-map-card">
-        <button class="a6-expand" type="button" onclick="expandAnalysisGps()">⛶ Ampliar mapa y reproducir</button>
+        <button class="a6-expand" type="button" onclick="expandAnalysisGps()"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> Ampliar mapa y reproducir</button>
         <div class="analysis-track-layerbar" aria-label="Capas del mapa">
-          <button type="button" data-track-layer="custom" onclick="setAnalysisTrackLayer('custom')">🗺️ MI PLANO</button>
+          <button type="button" data-track-layer="custom" onclick="setAnalysisTrackLayer('custom')">Mi plano</button>
           <button type="button" data-track-layer="mapant" onclick="setAnalysisTrackLayer('mapant')">MAPANT</button>
           <button type="button" data-track-layer="ign" onclick="setAnalysisTrackLayer('ign')">IGN</button>
           <button type="button" data-track-layer="pnoa" onclick="setAnalysisTrackLayer('pnoa')">AÉREO</button>
         </div>
+        <div class="analysis-track-map-stage">
+          <div id="raceAnalysisTrackMap" class="analysis-track-map"></div>
+          <div id="analysisPlaybackActiveEvent" class="analysis-active-event analysis-active-event-top"></div>
+        </div>
         <div class="analysis-playback-panel" aria-label="Reproductor de tracks">
-          <div class="analysis-playback-row">
-            <label class="analysis-playback-mode">Modo
-              <select id="analysisPlaybackMode" onchange="setAnalysisPlaybackMode(this.value)">
-                <option value="relative">DESDE 00:00</option>
-                <option value="real">HORA REAL</option>
-              </select>
-            </label>
-            <div class="analysis-playback-buttons">
-              <button type="button" onclick="jumpAnalysisPlayback(-10000)" title="Retroceder 10 segundos">−10 s</button>
-              <button id="analysisPlaybackPlay" type="button" onclick="toggleAnalysisPlayback()" title="Reproducir o pausar">▶</button>
-              <button type="button" onclick="jumpAnalysisPlayback(10000)" title="Avanzar 10 segundos">+10 s</button>
-              <button type="button" onclick="resetAnalysisPlayback()" title="Volver al inicio">⏮</button>
-            </div>
-            <label class="analysis-playback-speed">Velocidad
-              <select id="analysisPlaybackSpeed" onchange="setAnalysisPlaybackSpeed(this.value)">
-                <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="10">10×</option><option value="20">20×</option>
-              </select>
-            </label>
-          </div>
+          <label class="mt78-sync">Sincronización <select id="analysisPlaybackMode" onchange="setAnalysisPlaybackMode(this.value)">
+                <option value="relative">Desde 00:00</option>
+                <option value="real">Hora real</option>
+              </select></label>
           <div class="analysis-playback-timeline">
             <span id="analysisPlaybackCurrent">00:00</span>
-            <input id="analysisPlaybackRange" type="range" min="0" max="1000" value="0" step="1" oninput="seekAnalysisPlayback(this.value)">
+            <input id="analysisPlaybackRange" aria-label="Posición en la reproducción" type="range" min="0" max="1000" value="0" step="1" oninput="seekAnalysisPlayback(this.value)">
             <span id="analysisPlaybackTotal">00:00</span>
+          </div>
+          <div class="analysis-playback-row mt78-deck">
+<button type="button" class="mt78-reset" onclick="resetAnalysisPlayback()" aria-label="Reiniciar" title="Reiniciar"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4 10a8.4 8.4 0 1 1 1 7"/></svg></button>
+<button type="button" class="mt78-back" onclick="jumpAnalysisPlayback(-10000)" aria-label="Retroceder 10 segundos" title="Retroceder 10 segundos"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M11 1 8 4l3 3M8 4h4a9 9 0 1 1-8 5"/><text x="12" y="16" stroke="none" fill="currentColor" text-anchor="middle" font-size="8" font-weight="750">10</text></svg></button>
+<button type="button" class="mt78-start" id="analysisPlaybackPlay" onclick="toggleAnalysisPlayback()" aria-label="Reproducir" title="Reproducir"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 20 12 7 20z"/></svg><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+<button type="button" class="mt78-next" onclick="jumpAnalysisPlayback(10000)" aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M13 1l3 3-3 3m3-3h-4a9 9 0 1 0 8 5"/><text x="12" y="16" stroke="none" fill="currentColor" text-anchor="middle" font-size="8" font-weight="750">10</text></svg></button><select aria-label="Velocidad" id="analysisPlaybackSpeed" onchange="setAnalysisPlaybackSpeed(this.value)">
+                <option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="10">10×</option><option value="20">20×</option>
+              </select>
           </div>
           <div id="analysisPlaybackLegend" class="analysis-playback-legend"></div>
           <div class="analysis-event-title">EVENTOS Y CONTROLES · PULSA PARA SALTAR AL MOMENTO EXACTO</div>
           <div id="analysisPlaybackEvents" class="analysis-playback-events"></div>
-        </div>
-        <div class="analysis-track-map-stage">
-          <div id="raceAnalysisTrackMap" class="analysis-track-map"></div>
-          <div id="analysisPlaybackActiveEvent" class="analysis-active-event analysis-active-event-top"></div>
         </div>
         <div id="analysisPlaybackParticipantStatus" class="analysis-playback-participant-status analysis-status-below-map"></div>
         <div id="raceAnalysisTrackMapStatus" class="status warn">Selecciona participantes con track GPS.</div>
@@ -736,16 +729,16 @@ if (!window.MILITOPO_EMBEDDED_CENTER || window.MILITOPO_UPDATE_RETURN?.mode==="o
 <script src="js/vendor/qr.js?v=modular-fase2"></script>
 <link rel="stylesheet" href="css/plan-mask.css?v=2.1.6">
 <script src="js/premium/plan-mask.js?v=2.1.2"></script>
-<script src="js/results/gps-viewer.js?v=2.1.27"></script>
-<script src="js/app.js?v=2.1.61"></script>
-<script src="js/ui/r1-shell.js?v=2.1.77"></script>
+<script src="js/results/gps-viewer.js?v=2.1.78"></script>
+<script src="js/app.js?v=2.1.78"></script>
+<script src="js/ui/r1-shell.js?v=2.1.78"></script>
 <script src="js/ui/r2-map-workspace.js?v=2.1.42"></script>
 <script src="js/premium/premium-core.js?v=premium-p0a-20261011"></script>
 <script src="js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019"></script>
-<script type="module" src="js/premium/premium-builder.js?v=2.1.77"></script>
-<script type="module" src="js/premium/premium-home.js?v=2.1.77"></script>
+<script type="module" src="js/premium/premium-builder.js?v=2.1.78"></script>
+<script type="module" src="js/premium/premium-home.js?v=2.1.78"></script>
 <script src="js/premium/experience-picker.js?v=2.1.39"></script>
-<script defer src="js/premium/navigation-feedback.js?v=2.1.77"></script>
+<script defer src="js/premium/navigation-feedback.js?v=2.1.78"></script>
 <script src="js/premium/orientation-modes.js?v=2.1.52"></script>
 
 
@@ -763,7 +756,7 @@ if (!window.MILITOPO_EMBEDDED_CENTER || window.MILITOPO_UPDATE_RETURN?.mode==="o
 </script>
 
 
-<script defer src="../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.77" data-sw="./sw.js"></script>
-<script type="module" src="js/premium/package-flow.js?v=2.1.77"></script>
+<script defer src="../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.78" data-sw="./sw.js"></script>
+<script type="module" src="js/premium/package-flow.js?v=2.1.78"></script>
 </body>
 </html>
