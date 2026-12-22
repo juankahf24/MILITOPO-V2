@@ -1246,13 +1246,15 @@ const guideTopics=[
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
   "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
- ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","supervisión global buscar carrera ID organizador ficha contador estado barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración insignia cambiar permisos ficha corredor organizador bandera corona chat filtros",[
+ ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","perfil de usuario controles por salida tasa de finalización correo verificado último acceso supervisión global buscar carrera ID organizador ficha contador estado barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración insignia cambiar permisos ficha corredor organizador bandera corona chat filtros",[
   "Pulsa Perfil en la barra inferior. En Mis datos puedes editar tu información y consultar tu foto. Para cargar y guardar los cambios necesitas conexión.",
   "Organización muestra tu actividad y permite abrir las carreras. Rendimiento reúne tus estadísticas deportivas y el acceso al perfil de corredor.",
   "Como súper administrador, abre Usuarios → Carreras. Filtra por estado, busca por nombre, ID u organizador y toca la tarjeta para ver su ficha de supervisión. Localizar en Cargar carrera busca esa carrera. La X vuelve a la lista.",
   "Usuarios y roles solo aparece para el súper administrador. Pulsa un contador para filtrar o busca por nombre, usuario o correo. La flecha circular junto a la lupa actualiza usuarios y carreras. Toca la fila para abrir la ficha, la foto para ampliarla o el bocadillo para iniciar un chat.",
+  "En la ficha, Mensaje privado abre el chat y la X vuelve a la lista. Verás primero la actividad del rol principal. La tasa de finalización y la media de controles por salida usan solo carreras iniciadas. Sin salidas, el promedio aparece sin valor.",
   "La figura verde identifica al corredor, la bandera dorada al organizador y la corona violeta al súper administrador. Para cambiar el rol de otra persona, pulsa su insignia, elige el nuevo rol, pulsa Aplicar y confirma. Necesitas conexión. Tu propio rol está bloqueado."]],
- ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar crear nueva carrera calendario barra inferior",[
+ ["calendar","Mis carreras","Abre o reutiliza un diseño","estados colores borrador preparada publicada en directo finalizada organizador catálogo compartido plano recorridos duplicar crear nueva carrera calendario barra inferior",[
+  "En Mis carreras cada etiqueta tiene el mismo color que en supervisión. El lila identifica un borrador, el turquesa una carrera preparada, el dorado una publicada, el verde una en directo y el coral una finalizada.",
   "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
@@ -1260,6 +1262,7 @@ const guideTopics=[
   "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
   "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
   "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida.",
+  "Los botones de gestión se distinguen por el color. El candado indica que el paso está bloqueado. La tabla de seguimiento se desliza horizontalmente con la columna Participante.",
   "En Live usa los accesos a mapa y tabla. Si están habilitados, también verás incidencias y autorizaciones de salida. Selecciona un corredor para ver su traza.",
   "Resultados reúne resultados, clasificación y revisiones. Desliza la tabla para ver las columnas y elige General o un recorrido en Clasificación. Excel y PDF se habilitan al finalizar.",
   "En Análisis, si la carrera admite GPS, abre Reproductor y elige hasta diez participantes. Puedes comparar desde cero o por hora real. Pulsa Ampliar mapa y reproducir para ver la comparación a pantalla completa.",

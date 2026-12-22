@@ -34,6 +34,10 @@ function formatKm(meters){const km=Math.max(0,Number(meters||0))/1000;return `${
 function formatPenalty(ms){const total=Math.max(0,Math.round(Number(ms||0)/60000));const h=Math.floor(total/60),m=total%60;return h?`+${h} h ${String(m).padStart(2,"0")} min`:`+${m} min`}
 function icon(name,cls=""){
   const paths={
+    message:'<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/>',
+    close:'<path d="M6 6l12 12M6 18 18 6"/>',
+    draft:'<path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/>',
+    trash:'<path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/>',
     user:'<path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/>',
     eye:'<path d="M2.5 12s3.5-6 9.5-6 9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.5"/>',
     check:'<path d="m5 12 4 4L19 6"/>',
@@ -62,9 +66,6 @@ function detailMetric(iconName,value,label,sub=""){
 }
 function detailPill(iconName,value,label,kind=""){
   return `<div class="r8-detail-pill ${esc(kind)}"><span>${icon(iconName)}</span><div><strong>${esc(value)}</strong><small>${esc(label)}</small></div></div>`;
-}
-function detailLine(iconName,label,value,sub="",kind=""){
-  return `<div class="r8-profile-line ${esc(kind)}"><span class="r8-profile-line-icon">${icon(iconName)}</span><div class="r8-profile-line-copy"><small>${esc(label)}</small>${sub?`<span>${esc(sub)}</span>`:""}</div><strong>${esc(value)}</strong></div>`;
 }
 function profilePhoto(photoURL,role,className=""){
   const url=String(photoURL||"").trim();
@@ -153,63 +154,88 @@ function userRowHtml(row){
   </article>`;
 }
 function renderUserDetail(){
-  if(!state.selectedUserId)return "";
-  const row=state.users.find(item=>item.uid===state.selectedUserId);if(!row)return "";
-  const username=String(row.usernameKey||row.username||"").replace(/^@/,"");
-  const role=userRole(row);
-  const display=String(row.displayName||row.email||"Usuario");
-  const headPhoto=profilePhoto(row.photoURL,role,"");
-  const messageAction=row.uid===state.auth?.uid?"":`<button type="button" class="mp-contact-card" data-support-user="${esc(row.uid)}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m6 3 3 5-2 2c1 3 4 6 7 7l2-2 5 3c-1 5-5 4-9 2C7 17 2 11 2 6c0-2 2-3 4-3Z"/></svg><span><b>Contactar</b><small>Mensaje privado</small></span></button>`;
-  const deleteAction=row.uid===state.auth?.uid?"":`<button type="button" class="r8-delete-account" data-r8-delete="${esc(row.uid)}">Eliminar cuenta</button>`;
-  const profileHead=`<header class="r8-user-profile-head"><div class="r8-user-profile-head-inner"><div class="r8-user-profile-title">${headPhoto}<div><small>PERFIL DE USUARIO</small><strong>${esc(display)}</strong><span>${username?`@${esc(username)} · `:""}${esc(roleLabel(role))}</span></div></div><button type="button" class="mp-profile-close" data-r8-close-user-detail aria-label="Cerrar perfil">×</button></div>${messageAction}</header>`;
-  if(state.userDetailLoading)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-loading r8-user-profile-state">${icon("activity")}<span>Cargando actividad MILITOPO…</span></div></div></main>${deleteAction}</section>`;
-  if(state.userDetailError)return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content"><div class="r8-user-detail-error r8-user-profile-state">${icon("alert")}<span>${esc(state.userDetailError)}</span></div></div></main>${deleteAction}</section>`;
-  const d=state.userDetail;if(!d)return "";
-  const account=d.account||{},profile=d.profile||{},runner=d.runner||{},organizer=d.organizer||{};
-  const verified=account.emailVerified===true,active=!account.disabled;
-  const completion=runner.started?`${Math.round((Number(runner.finished||0)/Math.max(1,Number(runner.started||0)))*100)}%`:"0%";
-  const organizerVisible=Number(organizer.total||0)>0||["organizer","super_admin"].includes(role);
-  const createdMs=tsMs(account.creationTimeMs||profile.createdAtMs),lastSignInMs=tsMs(account.lastSignInTimeMs),updatedMs=tsMs(profile.updatedAtMs);
-  const accountMeta=[
-    createdMs?`<div><small>REGISTRO</small><strong>${esc(formatDateOnly(createdMs))}</strong></div>`:"",
-    lastSignInMs?`<div><small>ÚLTIMO ACCESO</small><strong>${esc(formatDate(lastSignInMs))}</strong></div>`:"",
-    updatedMs?`<div><small>PERFIL ACTUALIZADO</small><strong>${esc(formatDate(updatedMs))}</strong></div>`:""
-  ].filter(Boolean).join("");
-  const runnerLines=[
-    detailLine("race","PARTICIPACIONES",Number(runner.participations||0)),
-    detailLine("trophy","FINALIZADAS",Number(runner.finished||0)),
-    detailLine("route","KM RECORRIDOS",formatKm(runner.trackDistanceM),"Distancia GPS acumulada"),
-    detailLine("mountain","DESNIVEL + ACUMULADO",`${Math.round(Number(runner.positiveM||0)).toLocaleString("es-ES")} m`,"Suma de ascensos positivos"),
-    detailLine("target","CONTROLES",Number(runner.controlDetectedCount||0)),
-    detailLine("discard","DESCARTES",Number(runner.discardedControlCount||0)),
-    detailLine("flag","CARRERAS INICIADAS",Number(runner.started||0)),
-    detailLine("activity","ABANDONOS",Number(runner.incomplete||0),"","is-warn"),
-    detailLine("alert","NO SALIÓ",Number(runner.notStarted||0),"","is-muted"),
-    detailLine("trophy","TASA DE FINALIZACIÓN",completion,"","is-good"),
-    detailLine("penalty","PENALIZACIÓN ACUMULADA",formatPenalty(runner.penaltyMs),"","is-warn")
-  ].join("");
-  const organizerLines=organizerVisible?[
-    detailLine("race","CARRERAS CREADAS",Number(organizer.total||0)),
-    detailLine("activity","EN DIRECTO",Number(organizer.live||0)),
-    detailLine("flag","PUBLICADAS",Number(organizer.published||0)),
-    detailLine("target","PREPARADAS",Number(organizer.prepared||0)),
-    detailLine("refresh","BORRADORES",Number(organizer.draft||0)),
-    detailLine("check","CERRADAS",Number(organizer.finished||0)+Number(organizer.archived||0))
-  ].join(""):"";
-  const hasRunnerActivity=Number(runner.participations||0)>0||Number(runner.trackDistanceM||0)>0;
-  const lastRaceDate=tsMs(runner.lastRace?.atMs);
-  const photoURL=profile.photoURL||row.photoURL||account.photoURL||"";
-  return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content">
-    <section class="r8-user-profile-hero"><div class="r8-user-profile-identity"><button type="button" class="r8-user-profile-photo-action" data-r8-profile-photo-action="${esc(row.uid)}" aria-label="Ver foto de perfil">${profilePhoto(photoURL,role,"r8-user-profile-photo-large")}</button><div><small>USUARIO SELECCIONADO</small><h3>${esc(display)}</h3><p>${username?`@${esc(username)}`:"Sin nombre de usuario"}</p></div></div><div class="r8-user-profile-badges"><span class="r8-profile-role" data-badge="${cleanRole(account.role||role)}">${badges[cleanRole(account.role||role)][1]} ${esc(roleLabel(account.role||role))}</span><span class="r8-profile-status ${active?"is-active":"is-disabled"}">${icon(active?"shield":"lock")} ${active?"ACTIVA":"BLOQUEADA"}</span></div></section>
-    <section class="r8-user-detail r8-user-detail-visual r8-user-detail-fullscreen r8-user-detail-lines">
-      <div class="r8-profile-account-line"><span class="r8-profile-line-icon">${icon("mail")}</span><div><small>CORREO</small><strong>${esc(account.email||row.email||"Sin correo")}</strong></div><span class="r8-mail-state ${verified?"is-ok":"is-pending"}" title="${verified?"Correo verificado":"Correo pendiente de verificar"}">${icon(verified?"check":"alert")}</span></div>
-      ${accountMeta?`<div class="r8-profile-date-line">${accountMeta}</div>`:""}
-      <div class="r8-user-activity-layout ${organizerVisible?"has-organizer":""}">
-        <div class="r8-user-detail-section r8-runner-activity-section"><div class="r8-user-detail-label"><strong>ACTIVIDAD COMO CORREDOR</strong><small>Resumen acumulado en MILITOPO</small></div>${hasRunnerActivity?`<div class="r8-profile-line-list">${runnerLines}</div>${runner.lastRace?.eventName?`<div class="r8-profile-last-line"><span class="r8-profile-line-icon">${icon("flag")}</span><div><small>ÚLTIMA PARTICIPACIÓN</small><strong>${esc(runner.lastRace.eventName)}</strong><span>${esc(resultStatusLabel(runner.lastRace.status))}${lastRaceDate?` · ${esc(formatDate(lastRaceDate))}`:""}</span></div></div>`:""}`:`<div class="r8-user-empty-visual">${icon("route")}<div><strong>SIN PARTICIPACIONES</strong><span>Todavía no hay actividad como corredor.</span></div></div>`}</div>
-        ${organizerVisible?`<div class="r8-user-detail-section r8-organizer-activity"><div class="r8-user-detail-label"><strong>ACTIVIDAD COMO ORGANIZADOR</strong><small>Resumen de carreras creadas</small></div><div class="r8-profile-line-list r8-organizer-line-list">${organizerLines}</div></div>`:""}
-      </div>
-    </section>
-  </div></main>${deleteAction}</section>`;
+  const uid=state.selectedUserId;
+  const row=uid&&state.users.find(item=>item.uid===uid);
+  if(!row)return "";
+  const d=state.userDetailLoading||state.userDetailError?null:state.userDetail;
+  const account=d?.account,profile=d?.profile||{},runner=d?.runner||{},org=d?.organizer||{};
+  const self=uid===state.auth?.uid;
+  const role=cleanRole(account?.role||userRole(row));
+  const username=String(profile.username||row.usernameKey||row.username||"").replace(/^@/,"");
+  const display=profile.displayName||row.displayName||username||row.email||"Usuario";
+  const photo=profile.photoURL||account?.photoURL||row.photoURL||"";
+  const identity=`<section class="mp79-id">
+    <button type="button" class="mp79-photo" data-r8-profile-photo-action="${esc(uid)}" aria-label="${self?"Ver o cambiar mi foto":"Ver foto de perfil"}">
+      ${photo?`<img alt="" src="${esc(photo)}" referrerpolicy="no-referrer">`:icon("user")}
+    </button>
+    <div><h3>${esc(display)}</h3><span>${username?"@"+esc(username):"Sin nombre de usuario"}</span></div>
+    <div class="mp79-badges">
+      <span data-badge="${role}">${badges[role][1]}${esc(badges[role][0])}</span>
+      ${account?`<span data-tone="${account.disabled?"coral":"mint"}">${icon(account.disabled?"lock":"shield")}${account.disabled?"Bloqueada":"Activa"}</span>`:""}
+    </div>
+    ${self?"":`<button class="mp79-contact" type="button" data-support-user="${esc(uid)}">${icon("message")} Mensaje privado</button>`}
+  </section>`;
+  const frame=body=>`<section class="r8-user-profile-full mp79" data-r8-user-detail-card aria-label="Perfil de usuario">
+    <div class="mp79-head"><div><small>MILITOPO</small><h2>Perfil de usuario</h2></div>
+      <button type="button" data-r8-close-user-detail aria-label="Cerrar perfil">${icon("close")}</button>
+    </div>
+    <div class="mp79-scroll"><div class="mp79-body">${identity}${body}
+      ${self?"":`<div class="mp79-admin"><button type="button" data-r8-delete="${esc(uid)}">${icon("trash")} Eliminar cuenta</button></div>`}
+    </div></div></section>`;
+  if(state.userDetailLoading)return frame(`<div class="mp79-empty" role="status">${icon("activity")} Cargando actividad…</div>`);
+  if(state.userDetailError||!d)return frame(`<div class="mp79-empty" role="alert">${icon("alert")}${esc(state.userDetailError||"Ficha no disponible.")}</div>`);
+  const num=n=>Math.max(0,Number(n)||0);
+  const title=(symbol,text)=>`<h4>${icon(symbol)}${esc(text)}</h4>`;
+  const stat=(symbol,label,value,tone,status="")=>`<div data-tone="${tone}"${status?` data-status="${status}"`:""}>
+      ${icon(symbol)}<strong>${esc(value)}</strong><span>${esc(label)}</span></div>`;
+  const dateRow=(symbol,label,value,short=false)=>{
+    const ms=tsMs(value);
+    return ms?`<div class="mp79-date">${icon(symbol)}<span>${label}</span><b>${esc(short?formatDateOnly(ms):formatDate(ms))}</b></div>`:"";
+  };
+  const verified=account?.emailVerified===true;
+  const contact=`<section class="mp79-card">
+      ${title("mail","Cuenta")}
+      <div class="mp79-email">${esc(account?.email||row.email||"Sin correo")}</div>
+      <div class="mp79-verification" data-tone="${verified?"mint":"gold"}">${icon(verified?"check":"alert")}${verified?"Correo verificado":"Verificación pendiente"}</div>
+      ${dateRow("calendar","Registro",account?.creationTimeMs||profile.createdAtMs,true)}
+      ${dateRow("clock","Último acceso",account?.lastSignInTimeMs)}
+      ${dateRow("refresh","Actualización del perfil",profile.updatedAtMs)}
+    </section>`;
+  const starts=num(runner.started),finishes=num(runner.finished),hits=num(runner.controlDetectedCount);
+  const rate=starts?Math.round(finishes*100/starts):null;
+  const last=runner.lastRace;
+  const lastMs=tsMs(last?.atMs);
+  const lastResult=last?.status==="incomplete"?"Incompleta":last?.status==="finished"?"Finalizada":last?.status==="not_started"?"No salió":"Sin estado";
+  const hasRuns=num(runner.participations)>0||starts>0||num(runner.trackDistanceM)>0;
+  const activity=hasRuns?`<section class="mp79-card">
+    ${title("activity","Actividad como corredor")}
+    ${rate===null?'<div class="mp79-no-start">Sin salidas registradas</div>':`<div class="mp79-rate"><b>${rate}%</b><span>Finalizadas · ${finishes} de ${starts} salidas</span></div>
+      <div class="mp79-meter" aria-hidden="true"><i style="width:${Math.min(100,rate)}%"></i></div>`}
+    <div class="mp79-stats">
+      ${stat("race","Participaciones",num(runner.participations),"blue")}
+      ${stat("alert","No salió",num(runner.notStarted),"lilac")}
+      ${stat("route","Distancia GPS",formatKm(runner.trackDistanceM),"mint")}
+      ${stat("mountain","Desnivel positivo",num(runner.positiveM).toLocaleString("es-ES",{maximumFractionDigits:0})+" m","blue")}
+      ${stat("target","Controles",hits,"gold")}
+      ${stat("activity","Controles por salida",starts?(hits/starts).toLocaleString("es-ES",{maximumFractionDigits:1}):"—","mint")}
+      ${stat("discard","Descartes",num(runner.discardedControlCount),"coral")}
+      ${stat("flag","Incompletas",num(runner.incomplete),"lilac")}
+    </div>
+    <div class="mp79-date">${icon("penalty")}<span>Penalización acumulada</span><b>${esc(formatPenalty(runner.penaltyMs))}</b></div>
+    ${last?.eventName?`<div class="mp79-last"><small>Última participación</small><strong>${esc(last.eventName)}</strong><span>${lastResult}${lastMs?" · "+esc(formatDate(lastMs)):""}</span></div>`:""}
+  </section>`:`<section class="mp79-empty">${icon("route")}<div><strong>Como corredor</strong><span>Sin participaciones registradas</span></div></section>`;
+  const organization=num(org.total)>0||role!=="runner"?`<section class="mp79-card">
+    ${title("flag","Actividad como organizador")}
+    <div class="mp79-stats">
+      ${stat("race","Creadas",num(org.total),"blue")}
+      ${stat("activity","En directo",num(org.live),"mint","live")}
+      ${stat("flag","Publicadas",num(org.published),"gold","published")}
+      ${stat("target","Preparadas",num(org.prepared),"blue","prepared")}
+      ${stat("draft","Borradores",num(org.draft),"lilac","draft")}
+      ${stat("check","Cerradas",num(org.finished)+num(org.archived),"coral","finished")}
+    </div>
+  </section>`:"";
+  return frame(contact+(role==="runner"?activity+organization:organization+activity));
 }
 
 function renderUsers(){
@@ -387,7 +413,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.78");
+    const {openSupport}=await import("./private-support.js?v=2.1.79");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }
