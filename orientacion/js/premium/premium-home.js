@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.73";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.75";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -85,7 +85,30 @@ function ensure(){if(state.root?.isConnected)return state.root;
   state.powerMenu=bindPowerMenu(root.querySelector('#mppPowerBtn'),{onLogout:()=>run('logout'),onError:error=>message('No se pudo cerrar sesión. '+String(error?.message||error))});return root;
 }
 function statCounts(){const stats={draft:0,published:0,live:0,closed:0};for(const row of state.rows){const s=status(row.status);if(isEditable(s))stats.draft++;if(s==="published")stats.published++;if(s==="live")stats.live++;if(s==="finished")stats.closed++}return stats}
-function statCards(){const stats=statCounts(),n=value=>state.rowsLoaded?value:"—";return `<div class="mpp-r3-stats"><article><strong>${n(stats.draft)}</strong><small>EN PREPARACIÓN</small></article><article><strong>${n(stats.published)}</strong><small>PUBLICADAS</small></article><article class="is-live"><strong>${n(stats.live)}</strong><small>EN DIRECTO</small></article><article><strong>${n(stats.closed)}</strong><small>FINALIZADAS</small></article></div>`}
+const metricArt={draft:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 15 12-12 5 5L9 20l-6 1zM14 5l5 5" fill="currentColor" fill-opacity=".15"/></svg>',
+organizer:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1z" fill="currentColor" fill-opacity=".24"/><path d="m9 9 2 2 5-4"/></svg>',
+live:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.3" fill="currentColor"/><path d="M7 7q-5 5 0 10m10-10q5 5 0 10M5 3Q-3 12 5 21M19 3q8 9 0 18"/></svg>',
+finish:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".14"/><path d="m8 12 3 3 5-6"/></svg>',
+runner:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1.65" fill="currentColor"/><path d="m5 10 4-4 5 2-3 6 5 2-2 6M4 19l4-1 3-4m3-6 3 4 4-1" stroke-width="2.25"/></svg>',
+route:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h9q6 3 0 6H7q-6 3 0 6h9"/></svg>',
+summary:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity=".38"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" fill-opacity=".6"/><path d="M8 4a9 9 0 1 0 12 12M12 12l-6 6"/></svg>',
+incomplete:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a9 9 0 1 0 3 8M9 12h6M21 8v1"/></svg>',
+target:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg>',
+time:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M10 2h4m-2 3V2m0 11 4-4"/></svg>',
+organization:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3z" fill="currentColor" fill-opacity=".15"/><path d="M8 3v15l8 3V6z" fill="currentColor" fill-opacity=".27"/><path d="m5 14 6-5 3 4 5-4" stroke="#f8f6df" stroke-dasharray="2 3"/></svg>',
+personal:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4" fill="currentColor" fill-opacity=".12"/><circle cx="8.5" cy="10" r="2" fill="currentColor" fill-opacity=".5"/><path d="M5 16q3.5-5 7 0M15 9h4m-4 4h3"/></svg>',
+performance:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V9l6 5 5-8 7 6v7z" fill="currentColor" fill-opacity=".21" stroke="none"/><path d="M2 14h5l3-9 4 14 3-8 2 3h3" stroke-width="2.2"/></svg>',
+admin:'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 8.5 3v6q0 7-8.5 11Q3.5 18 3.5 11V5z" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="9" r="2.4" fill="currentColor" fill-opacity=".6"/><path d="M8 15q4-5 8 0"/></svg>'};
+function profileMetric(value,label,art){
+  return `<article class="mt75-stat" data-ink="${art}">${metricArt[art]}<small>${esc(label)}</small><strong>${esc(value)}</strong></article>`;
+}
+function statCards(){
+  const stats=statCounts(),n=value=>state.rowsLoaded?value:"—";
+  const total=state.rows.length;
+  const items=[[stats.draft,"En preparación","draft"],[stats.published,"Publicadas","organizer"],[stats.live,"En directo","live"],[stats.closed,"Finalizadas","finish"]];
+  const strip=total&&state.rowsLoaded?`<div class="mt75-strip" aria-hidden="true">${items.filter(([count])=>count).map(([count,,art])=>`<i data-ink="${art}" style="flex:${count}"></i>`).join("")}</div>`:"";
+  return `${strip}<div class="mt75-grid">${items.map(([count,label,art])=>profileMetric(n(count),label,art)).join("")}</div>`;
+}
 function actionEmblem(kind){
  const inside=kind==='builder'?'<path d="m8 12 9-4 9 4 9-4v24l-9 4-9-4-9 4V12Z" fill="#cfe5cf"/><path d="M17 8v24m9-20v24" stroke="#78a486" stroke-width="1.5"/><path d="m13 27 7-10 8 8" stroke="#df9f35" stroke-width="3" fill="none"/><circle cx="28" cy="25" r="3" fill="#ca4939"/>':'<path d="M11 10h22v26H11z" fill="#e9dfbf"/><path d="M17 8h10v5H17z" fill="#d5b567"/><path d="m16 20 2 2 4-5m-6 11 2 2 4-5" stroke="#5a683a" stroke-width="2.5" fill="none"/><path d="M25 21h4m-4 8h4" stroke="#81805c" stroke-width="2"/>';
  return `<span class="mpp-action-emblem" aria-hidden="true"><svg viewBox="0 0 44 44"><rect x="1" y="1" width="42" height="42" rx="13" fill="#343a24" stroke="#b8a16a"/>${inside}</svg></span>`;
@@ -149,13 +172,16 @@ function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.t
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
 function profileAvatar(user,a){const url=String(a.photoURL||user?.photoURL||"").trim();if(/^https:\/\//i.test(url))return `<img src="${esc(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;const name=String(user?.displayName||a.displayName||a.email||"M").trim(),parts=name.split(/\s+/);return esc(((parts[0]?.[0]||"")+(parts[1]?.[0]||"")).toUpperCase()||"M")}
-function profileMetric(value,label){return `<article><strong>${esc(value)}</strong><small>${esc(label)}</small></article>`}
 function runnerProfileSection(){
   const p=state.profile,h=p.history;
   const stateText=p.busy?"Consultando histórico deportivo…":p.historyError||"";
   if(!h)return `<div class="mpp-r4-runner-empty" role="status">${icon(p.busy?"refresh":"shield")}<div><strong>${p.busy?"Cargando estadísticas":"Estadísticas no disponibles"}</strong><p>${esc(stateText||"Aún no se han podido consultar los resultados de esta cuenta.")}</p></div></div>`;
-  return `${p.historyError?`<p class="mpp-r4-inline-note" role="status">No se pudo actualizar el histórico. Se muestran los últimos datos cargados. ${esc(p.historyError)}</p>`:""}<div class="mpp-r4-kpis">${profileMetric(h.started,"PARTICIPACIONES")}${profileMetric(h.finished,"FINALIZADAS")}${profileMetric(h.distanceM?formatDistance(h.distanceM):"—","DISTANCIA GPS")}${profileMetric(h.started?`${h.completion}%`:"—","FINALIZACIÓN")}</div>
-    <div class="mpp-r4-runner-secondary">${profileMetric(h.incomplete,"INCOMPLETAS")}${profileMetric(h.discarded,"CONTROLES DESCARTADOS")}${profileMetric(formatDuration(h.penaltyMs),"PENALIZACIÓN DE TIEMPO")}</div>
+  return `${p.historyError?`<p class="mpp-r4-inline-note" role="status">No se pudo actualizar el histórico. Se muestran los últimos datos cargados. ${esc(p.historyError)}</p>`:""}<div class="mt75-grid">
+      ${profileMetric(h.started,"Participaciones","runner")}${profileMetric(h.finished,"Finalizadas","finish")}
+      ${profileMetric(h.distanceM?formatDistance(h.distanceM):"—","Distancia GPS","route")}${profileMetric(h.started?`${h.completion}%`:"—","Finalización","summary")}
+      ${profileMetric(h.incomplete,"Incompletas","incomplete")}${profileMetric(h.discarded,"Controles descartados","target")}
+      ${profileMetric(formatDuration(h.penaltyMs),"Penalización de tiempo","time")}
+    </div>
     ${runnerModes(h.modes||[])}<div class="mpp-r4-recent-head"><strong>Últimas actuaciones</strong><small>${h.recent.length} RECIENTES</small></div>
     <div class="mpp-r4-recent-list">${h.recent.length?h.recent.map(row=>`<div class="mpp-r4-recent-row"><div><strong>${esc(row.eventName)}</strong>${modeBadges(row)}<small>${esc(formatProfileDate(row.dateMs))}${row.distanceM?" · "+esc(formatDistance(row.distanceM)):""}</small></div><span data-result="${esc(row.status)}">${esc(row.label)}</span></div>`).join(""):`<p class="mpp-r3-muted">Aún no hay resultados consolidados en tu cuenta.</p>`}</div>
     ${h.limited?'<p class="mpp-r3-muted">Se muestran métricas de los últimos 200 resultados disponibles; pueden existir participaciones anteriores.</p>':""}`;
@@ -163,22 +189,24 @@ function runnerProfileSection(){
 let profileTab="personal";
 function profileHtml(){
   const a=state.auth||{},p=state.profile,u=p.user||{},username=String(u.usernameKey||u.username||a.username||"").replace(/^@/,"").trim();
-  const tabs=[["personal","Mis datos","user"],["organization","Organización","calendar"],["performance","Rendimiento","chart"]];
-  if(role()==="super_admin")tabs.push(["admin","Usuarios y roles","users"]);
+  const tabs=[["personal","Mis datos"],["organization","Organización","Organizar"],["performance","Rendimiento"]];
+  if(role()==="super_admin")tabs.push(["admin","Usuarios y roles","Usuarios"]);
   const active=tabs.some(([id])=>id===profileTab)?profileTab:"personal";
   let content;
   switch(active){
-    case "organization": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon is-gold">${icon("calendar")}</div><div><small>COMO ORGANIZADOR</small><h2>${role()==="super_admin"?"Todas las carreras":"Mis carreras organizadas"}</h2></div></div>${statCards()}${state.rowsLoaded?organizerModes(state.rows):""}<p class="mpp-r3-muted">${state.rowsLoaded?`${state.rows.length} ${role()==="super_admin"?"carreras de todos los organizadores":"carreras propias"} en MILITOPO.`:state.rowsError||"Actualizando las estadísticas de organización…"}</p><button type="button" class="mpp-r4-secondary-action" data-mpp-action="races">VER MIS CARRERAS</button></article>`;break;
-    case "performance": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon">${icon("chart")}</div><div><small>COMO CORREDOR</small><h2>Mi rendimiento deportivo</h2></div></div>${runnerProfileSection()}<div class="mpp-r4-actions"><button type="button" class="mpp-r4-reload" data-mpp-action="profile-refresh">${icon("refresh")} ACTUALIZAR</button><button type="button" class="mpp-r4-secondary-action" data-mpp-action="runner-profile">VER PERFIL DE CORREDOR</button></div></article>
+    case "organization": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon is-gold">${metricArt.organization}</div><div><small>COMO ORGANIZADOR</small><h2>${role()==="super_admin"?"Todas las carreras":"Mis carreras organizadas"}</h2></div></div>${statCards()}${state.rowsLoaded?organizerModes(state.rows):""}<p class="mpp-r3-muted">${state.rowsLoaded?`${state.rows.length} ${state.rows.length===1?"carrera":"carreras"} ${role()==="super_admin"?"de todos los organizadores":state.rows.length===1?"propia":"propias"} en MILITOPO.`:state.rowsError||"Actualizando las estadísticas de organización…"}</p><button type="button" class="mpp-r4-secondary-action" data-mpp-action="races">VER MIS CARRERAS</button></article>`;break;
+    case "performance": content=`<article class="mpp-r3-section mpp-r4-profile-card"><div class="mpp-r4-section-title"><div class="mpp-r4-section-icon">${metricArt.performance}</div><div><small>COMO CORREDOR</small><h2>Mi rendimiento deportivo</h2></div></div>${runnerProfileSection()}<div class="mpp-r4-actions"><button type="button" class="mpp-r4-reload" data-mpp-action="profile-refresh">${icon("refresh")} ACTUALIZAR</button><button type="button" class="mpp-r4-secondary-action" data-mpp-action="runner-profile">VER PERFIL DE CORREDOR</button></div></article>
 <p class="mpp-r4-footnote">Las estadísticas deportivas proceden del histórico de la cuenta autenticada. El perfil es único y mantiene tus datos al cambiar de modo.</p>`;break;
     case "admin": content='<div data-profile-admin></div>';break;
-    default: content=`<article class="mpp-r4-identity"><button type="button" class="mpp-r4-avatar" data-mpp-action="profile-photo" aria-label="Ver o editar foto">${profileAvatar(u,a)}</button><div class="mpp-r4-identity-main"><h2>${esc(u.displayName||a.displayName||a.email||"Usuario MILITOPO")}</h2>${username?`<strong>@${esc(username)}</strong>`:""}<small>${esc(a.email||"")}</small></div><span class="mpp-r4-role">${role()==="super_admin"?"SÚPER ADMIN":"ORGANIZADOR"}</span></article>
+    default: content=`<article class="mpp-r4-identity"><button type="button" class="mpp-r4-avatar" data-mpp-action="profile-photo" aria-label="Ver o editar foto">${profileAvatar(u,a)}</button><div class="mpp-r4-identity-main"><h2>${esc(u.displayName||a.displayName||a.email||"Usuario MILITOPO")}</h2>${username?`<strong>@${esc(username)}</strong>`:""}<small>${esc(a.email||"")}</small></div><span class="mpp-r4-role" data-badge="${role()==="super_admin"?"super_admin":"organizer"}">${role()==="super_admin"?'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 2 6l6 4 4-7 4 7 6-4-2 10H4Z" fill="currentColor" fill-opacity=".32"/><path d="M5 20h14"/></svg> Súper admin':'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1z" fill="currentColor" fill-opacity=".24"/><path d="m9 9 2 2 5-4"/></svg> Organizador'}</span></article>
 ${personalProfileHtml(u,a.email||"")}
 
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
   return `<section class="mpp-r3-page-head mpp-profile-head"><h1>Mi perfil</h1></section>
-    <nav class="mpp-profile-tabs" aria-label="Secciones de mi perfil">${tabs.map(([id,label,symbol])=>`<button type="button" data-mpp-profile-tab="${id}" aria-pressed="${id===active}">${icon(symbol)}<span>${label}</span></button>`).join("")}</nav>
+    <nav class="mt75-nav" aria-label="Secciones de mi perfil" style="--cols:${tabs.length};--tab-index:${tabs.findIndex(([id])=>id===active)}">
+      ${tabs.map(([id,label,short])=>`<button type="button" data-mpp-profile-tab="${id}" aria-label="${label}" aria-pressed="${id===active}">${metricArt[id]}<span>${label}</span>${short?`<span class="mt75-short">${short}</span>`:""}</button>`).join("")}
+    </nav>
     <section class="mpp-r3-profile mpp-r4-profile">${content}</section>`;
 }
 async function loadProfile(force=false){
@@ -562,7 +590,7 @@ async function run(action){
   if(action==="contact-help"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.73");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.75");
      openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -570,7 +598,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.73");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.75");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -807,10 +835,21 @@ function onClick(e){
   }
   const tab=e.target.closest("[data-mpp-profile-tab]");
   if(tab){
+    const previous=tab.parentElement.style.getPropertyValue("--tab-index");
     profileTab=tab.dataset.mppProfileTab;
     if(statsVisible())void fetchRows(Date.now()-state.lastFetch>=30000);
     render(true);
-    state.root.querySelector("[data-mpp-profile-tab][aria-pressed=true]")?.focus({preventScroll:true});
+    const selected=state.root.querySelector("[data-mpp-profile-tab][aria-pressed=true]");
+    const nav=selected?.parentElement;
+    if(nav&&previous&&!matchMedia("(prefers-reduced-motion: reduce)").matches){
+      const target=nav.style.getPropertyValue("--tab-index");
+      if(target!==previous){
+        nav.style.setProperty("--tab-index",previous);
+        void nav.offsetWidth;
+        nav.style.setProperty("--tab-index",target);
+      }
+    }
+    selected?.focus({preventScroll:true});
     return;
   }
 if(e.target.closest("[data-personal-edit]")){void editPersonal(false);return}const op=e.target.closest("[data-mpp-operation]");if(op){if(op.disabled)return;state.operationKind=op.dataset.mppOperation;setScreen("operation");return}const reuse=e.target.closest("[data-mpp-reuse]");if(reuse&&!reuse.disabled){loadRace(reuse.dataset.mppReuse,{reuse:true});return}const load=e.target.closest("[data-mpp-load]");if(load){loadRace(load.dataset.mppLoad);return}const button=e.target.closest("[data-mpp-action]");if(button&&!button.disabled)run(button.dataset.mppAction)}

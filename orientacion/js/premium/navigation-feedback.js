@@ -1,6 +1,6 @@
 /* Respuesta común al toque, al clic y a la activación por teclado. */
 (() => {
-  const selector=".mt-main-tabs>button,.race-tabs [data-race-tab],.profile-tabs [data-profile-tab],.mpb-progress [data-mpb-jump]";
+  const selector=".mt-main-tabs>button,.race-tabs [data-race-tab],.mt75-nav [data-profile-tab],.mpb-progress [data-mpb-jump]";
   const effects=new WeakMap();
 
   function pulse(button) {
