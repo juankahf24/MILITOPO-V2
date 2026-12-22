@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts} from "../ui/private-support.js?v=2.1.72";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.73";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -36,17 +36,51 @@ function message(text){
   }
 }
 function primary(ctx){if(!ctx.eventId)return {label:"Crear mi primera carrera",action:"create",icon:"plus"};const s=status(ctx.status);if(isEditable(s))return {label:"Continuar asistente",action:"builder",icon:"route"};if(s==="published"&&globalThis.MILITOPO_PACKAGE?.ready()&&globalThis.MILITOPO_PACKAGE.isClassic?.(ctx.eventId))return {label:"Control de meta",action:"classic-finish",icon:"flag"};if(s==="published")return globalThis.MILITOPO_PACKAGE?.ready()?{label:"Iniciar carrera",action:"launch-live",icon:"radio"}:{label:"Invitar participantes",action:"participants",icon:"users"};if(s==="live")return {label:"Abrir LIVE",action:"live",icon:"radio"};return {label:"Ver resultados",action:"results",icon:"chart"}}
+// La barra permanece fuera de la vista que se vuelve a pintar con los datos de carrera.
+function organizerTabs(){
+  return `<nav class="mt-main-tabs" aria-label="Organizar">
+      <button type="button" class="is-active" data-organizer-tab="home" aria-label="Inicio" aria-pressed="true">
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.2 10.1 12 3.6l7.8 6.5v9a1.8 1.8 0 0 1-1.8 1.8H6a1.8 1.8 0 0 1-1.8-1.8z" fill="#ecaa46" fill-opacity=".52"/><path d="m2 11 9-7.7q1-.9 2 0L22 11" stroke="#fff1bc" stroke-width="2.1"/><path d="M9.6 20.7v-7.2h4.8v7.2" fill="#273228"/></svg><span>Inicio</span>
+      </button>
+      <button type="button" data-organizer-tab="races" aria-label="Mis carreras" aria-pressed="false">
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21V3" stroke="#eaf7eb" stroke-width="2.1"/><path d="M5 4c5-4 9 4 16 0v11c-6 4-11-4-16 0Z" fill="#2f8169"/><path d="M5 4q2-1.7 5.3-.5V9Q7 7.8 5 9.5Zm5.3 5 5.3 1.5V16l-5.3-1.5Zm5.3-4q3 .7 5.4-1v5.5q-2.4 1.6-5.4 1Z" stroke="none" fill="#acf8d9"/></svg><span>Carreras</span>
+      </button>
+      <button type="button" data-organizer-tab="community" aria-pressed="false" aria-haspopup="dialog"><svg class="runner-nav-art" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#adacf9" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.7" fill="#8379cb"/><path d="M2 20c0-7.9 14-7.9 14 0m-1-16c4.8.4 4.8 7 0 7.3M18 14c3 1 4 3 4 5"/></svg>Comunidad</button>
+      <button type="button" data-organizer-tab="profile" aria-label="Mi perfil y estadísticas" aria-pressed="false">
+        <svg class="runner-nav-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="7" r="4.25" fill="#628fca" stroke="#bce1ff"/><path d="M3.3 20.2c0-4.1 3.7-6.7 8.7-6.7s8.7 2.6 8.7 6.7q0 .9-1.1.9H4.4q-1.1 0-1.1-.9Z" fill="#446fb0"/><path d="M6.5 18.1q1.6-2 5.5-2" stroke="#c6e8ff"/></svg><span>Perfil</span>
+      </button>
+    </nav>`;
+}
+function paintOrganizerTabs(){
+  const bar=state.bar;
+  const screen=["races","profile"].includes(state.screen)?state.screen:"home";
+  for(const [index,button] of [...bar.children].entries()){
+    const selected=button.dataset.organizerTab===screen;
+    button.classList.toggle("is-active",selected);
+    if(!bar.closest("#mtCommunity"))button.setAttribute("aria-pressed",String(selected));
+    if(selected)bar.style.setProperty("--tab-index",index);
+  }
+}
+function selectOrganizerTab(event){
+  const button=event.target.closest("[data-organizer-tab]");
+  if(!button||!state.opened||!canManage())return;
+  const action=button.dataset.organizerTab;
+  if(action===state.screen){++navigationRequest;return}
+  void run(action);
+}
 function ensure(){if(state.root?.isConnected)return state.root;
   const root=document.createElement("section");root.id="militopoPremiumHome";root.className="mpp-home";root.setAttribute("aria-label","Centro de carreras MILITOPO");
   root.innerHTML=`<div class="mpp-home-scroll"><div class="mpp-home-inner">
     <header class="mpp-r3-header"><div class="mpp-r3-identity"><img src="../icons/militopo-512.png" alt="" width="48" height="48"><div><span>ORIENTACIÓN / MILITOPO</span><strong>Centro de carreras</strong></div></div>
-    <div class="mpp-r3-tools"><button type="button" data-mpp-action="profile" aria-label="Mi perfil y estadísticas" title="Mi perfil">${icon("user")}</button><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
+    <div class="mpp-r3-tools"><button type="button" data-mpp-action="mode-choice" aria-label="Cambiar modo" title="Cambiar modo">${icon("switch")}</button><button type="button" id="mppPowerBtn" class="mp-power-trigger" aria-label="Opciones de sesión">${powerIcon}</button></div></header>
     <div class="mp-message-access" data-version-row><button type="button" class="mt-bell" data-mt-bell aria-label="Avisos" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7zm5 10q2 3 4 0M12 2V1"/></svg><i></i></button><button type="button" class="mp-help-shortcut" data-mpp-action="contact-help"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button><button type="button" class="mp-message-entry" data-message-entry data-mpp-action="help"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 7h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3v3l-5-3H9a3 3 0 0 1-3-3v-7z" fill="#579fdd"/><path d="M4 2h12a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9l-6 4v-4a4 4 0 0 1-3-4V6a4 4 0 0 1 4-4z" fill="#5ed59a"/><path d="M5 7h10M5 11h7" stroke="#124637" stroke-width="1.8" stroke-linecap="round"/></svg>Chat<i class="mp-entry-dot" aria-hidden="true"></i></button></div>
     <button class="mc64-incoming" type="button" hidden data-mpp-action="incoming"><span></span>${icon("arrow")}</button>
     <div class="mpp-r3-notice" data-mpp-notice role="status" hidden></div>
     <main data-mpp-view class="mpp-r3-view"></main>
     <footer class="mpp-r3-footer"><span>MILITOPO ORIENTACIÓN</span><span>Una cuenta · Dos experiencias</span></footer>
-  </div></div>`;
+  </div></div>${organizerTabs()}`;
+  state.bar=root.querySelector(".mt-main-tabs");
+  state.bar.addEventListener("click",selectOrganizerTab);
   root.addEventListener("click",onClick);root.addEventListener("input",onInput);root.addEventListener("change",onInput);document.body.appendChild(root);state.root=root;
   state.powerMenu=bindPowerMenu(root.querySelector('#mppPowerBtn'),{onLogout:()=>run('logout'),onError:error=>message('No se pudo cerrar sesión. '+String(error?.message||error))});return root;
 }
@@ -73,7 +107,7 @@ function currentCard(){const ctx=current(),id=String(ctx.eventId||"").trim(),s=s
     <button type="button" class="mpp-r3-main-action ${p.action==="launch-live"?"is-start-ready":""}" data-mpp-action="${p.action}">${p.action==="builder"?actionEmblem("builder"):icon(p.icon)}<span class="mpp-current-label">${p.label}</span>${icon("arrow")}</button>
     ${s==="published"&&p.action!=="launch-live"&&!globalThis.MILITOPO_PACKAGE?.isClassic?.(id)?`<button type="button" class="mpp-r3-live-entry" data-mpp-action="launch-live">${icon("radio")}<span class="mpp-current-label">Ir a LIVE para iniciar</span>${icon("arrow")}</button>`:""}</div></article>`;
 }
-function homeHtml(){const n=state.rowsLoaded?state.rows.length:0;return `<section class="mpp-r3-main-grid">${currentCard()}<div class="mpp-r3-actions"><div class="mpp-r3-section-kicker">ACCESOS DIRECTOS</div><button class="mpp-r3-action" type="button" data-mpp-action="create"><span class="mpp-r3-icon">${icon("plus")}</span><span><strong>Crear nueva carrera</strong><small>Abre el asistente desde el primer paso</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="races"><span class="mpp-r3-icon">${icon("calendar")}</span><span><strong>Mis carreras</strong><small>${n?n+" carreras disponibles":"Ver, cargar y continuar"}</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="community" aria-haspopup="dialog"><span class="mpp-r3-icon"><svg class="runner-nav-art" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="#adacf9" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3.7" fill="#8379cb"/><path d="M2 20c0-7.9 14-7.9 14 0m-1-16c4.8.4 4.8 7 0 7.3M18 14c3 1 4 3 4 5"/></svg></span><span><strong>Comunidad</strong><small>Amigos, solicitudes y mensajes</small></span>${icon("arrow")}</button><button class="mpp-r3-action" type="button" data-mpp-action="profile"><span class="mpp-r3-icon">${icon("chart")}</span><span><strong>Mi perfil y estadísticas</strong><small>Tu actividad en MILITOPO</small></span>${icon("arrow")}</button></div></section>`}
+function homeHtml(){return `<section class="mpp-r3-main-grid">${currentCard()}</section>`}
 // F2.26: usar EXCLUSIVAMENTE createdAt de Firestore. La última edición/publicación
 // nunca debe presentarse como fecha de creación. Registros legacy sin campo: al final.
 function createdLabel(ms){return ms?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric",timeZone:"Europe/Madrid"}).format(ms):"Fecha de creación no disponible"}
@@ -105,7 +139,12 @@ function refreshRaceList(){const target=$(".mpp-r3-race-list",state.root);if(tar
   target.innerHTML=html;paintOpening();lastListTarget=target;lastListHtml=html;
 }}
 
-function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head><button type="button" data-mpp-action="home">${icon("back")} VOLVER AL CENTRO</button><small>${role()==="super_admin"?"TODAS LAS CARRERAS":"MIS CARRERAS"}</small><h1>Tu calendario de organización</h1><p>Selecciona una carrera para seguir exactamente donde la dejaste.</p></section><section class="mpp-r3-section mpp-r3-races"><div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-r3-wide-create" type="button" data-mt-design="">PLANOS Y RECORRIDOS COMPARTIDOS</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div><button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} CREAR UNA NUEVA CARRERA</button></section>`}
+function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head>
+  <h1>${role()==="super_admin"?"Todas las carreras":"Mis carreras"}</h1>
+</section>
+<section class="mpp-r3-section mpp-r3-races">
+  <button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} Crear nueva carrera</button>
+  <div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-catalogue" type="button" data-mt-design="">${icon("route")} Planos y recorridos compartidos</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div></section>`}
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
 function formatProfileDate(ms){const d=new Date(Number(ms)||0);return Number(ms)>0&&!Number.isNaN(d.getTime())?new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(d):"—"}
@@ -138,7 +177,7 @@ ${personalProfileHtml(u,a.email||"")}
 
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
-  return `<section class="mpp-r3-page-head mpp-profile-head"><button type="button" data-mpp-action="home">VOLVER AL CENTRO</button><h1>Mi perfil</h1></section>
+  return `<section class="mpp-r3-page-head mpp-profile-head"><h1>Mi perfil</h1></section>
     <nav class="mpp-profile-tabs" aria-label="Secciones de mi perfil">${tabs.map(([id,label,symbol])=>`<button type="button" data-mpp-profile-tab="${id}" aria-pressed="${id===active}">${icon(symbol)}<span>${label}</span></button>`).join("")}</nav>
     <section class="mpp-r3-profile mpp-r4-profile">${content}</section>`;
 }
@@ -256,7 +295,7 @@ function organizerAlerts(){
    if(id===current().eventId)setScreen("operations");else void loadRace(id);
   }});
 }
-function render(preserve=false){ensure();const body=$('[data-mpp-view]',state.root),scroll=document.scrollingElement,y=scroll?.scrollTop||0;
+function render(preserve=false){ensure();paintOrganizerTabs();const body=$('[data-mpp-view]',state.root),scroll=document.scrollingElement,y=scroll?.scrollTop||0;
   // La red puede responder segundos después de abrir el buscador. Nunca desmontar
   // los filtros si seguimos en "Mis carreras"; solo actualizar las tarjetas.
   if(state.screen==="races"&&body.querySelector("[data-mpp-races-head]")&&body.querySelector(".mpp-r3-race-list")){
@@ -282,6 +321,7 @@ function activateScreen(){
   if(state.screen==="home")void updateCover();
 }
 function setScreen(screen){
+  ++navigationRequest;
   if(screen==="races"&&state.screen!=="races")state.raceLimit=10;
   state.screen=screen;render();activateScreen();
   globalThis.MILITOPO_TRANSITION?.soft($("[data-mpp-view]",state.root));
@@ -503,13 +543,14 @@ async function editPersonal(photo=false){
  }catch(error){message(String(error?.message||error));}
 }
 const ownChatRooms=()=>[...state.rows,current()].filter(r=>r?.eventId&&(r.own===true||r.ownerUid===state.auth?.uid)&&["published","live","finished","archived"].includes(r.status));
+let navigationRequest=0;
 async function run(action){
   if(action==="community"||action==="incoming"){
+    const uid=state.auth?.uid,request=++navigationRequest;
     try{
-      const {openCommunity}=await import("../ui/private-support.js?v=2.1.72");
       const services=await globalThis.MILITOPO_V2.firebase();
-      if(state.opened&&state.auth?.uid===services.auth?.currentUser?.uid)openCommunity({...services,manager:true,raceRooms:ownChatRooms()},()=>run("help"),action==="incoming");
-    }catch{message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
+      if(request===navigationRequest&&state.opened&&canManage()&&state.auth.uid===uid&&uid===services.auth?.currentUser?.uid)openCommunity({...services,manager:true,raceRooms:ownChatRooms()},()=>run("help"),action==="incoming");
+    }catch{if(request===navigationRequest&&state.opened&&state.auth?.uid===uid)message("No se pudo abrir Comunidad. Comprueba tu sesión.");}
     return true;
   }
   if(action==="logout"){
@@ -521,15 +562,15 @@ async function run(action){
   if(action==="contact-help"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.72");
-     openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"friends"})[screen]||"organize",
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.73");
+     openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
     return true;
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.72");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.73");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -789,7 +830,7 @@ async function prepare(){
   if(open("home")!==true)throw new Error("No se pudo abrir el Centro de Carreras. Revisa tu sesión y el permiso de organizador.");
   return state.root;
 }
-function close(){document.getElementById("mtAlerts")?.close();if(state.root?.querySelector("[data-profile-admin]")){globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();renderedView="";}state.powerMenu?.close();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-home-open");state.opened=false}
+function close(){++navigationRequest;document.getElementById("mtCommunity")?.close();document.getElementById("mtAlerts")?.close();if(state.root?.querySelector("[data-profile-admin]")){globalThis.MILITOPO_R8_SUPER_ADMIN?.unmount?.();renderedView="";}state.powerMenu?.close();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-home-open");state.opened=false}
 function refresh(){if(state.opened)render(true)}
 function onDraftSaved({eventId,eventName,courseFormat,punchMethod}={}){
   const id=String(eventId||"").trim(),name=String(eventName||"").trim();
@@ -807,6 +848,7 @@ let lastIdentity=listIdentity(state.auth);
 function switchAccount(auth){
   state.auth=auth;
   if(listIdentity(auth)!==lastIdentity){
+    ++navigationRequest;document.getElementById("mtCommunity")?.close();
     finishOpening();lastIdentity=listIdentity(auth);invalidateList();
     profileTab="personal";state.profileRequest++;
     state.profile={uid:"",busy:false,loadedAt:0,user:null,history:null,profileError:"",historyError:""};
