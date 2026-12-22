@@ -497,14 +497,17 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
 #mtCommunity .mc-card{position:relative}
 #mtCommunity .mc-card button.mc-dismiss{position:absolute;top:10px;right:10px;width:44px;height:44px;margin:0;border-radius:50%}
 
-/* D1 · Barra principal de Organizar y pie de Comunidad en ambos modos.
-   Fuera del diálogo, Correr conserva sus propias reglas de posición. */
+/* D1 · La misma barra conserva su anclaje al pasar al diálogo de Comunidad.
+   48 px de controles, dos de relleno y uno de borde más la zona segura. */
 @layer fieldFinish {
- :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs {
-  position:fixed!important;inset:auto 0 0;z-index:90;isolation:isolate;
-  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
-  box-sizing:border-box;width:min(100%,780px);margin:0 auto!important;
+ :is(main.runner-home,#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs {
+  position:fixed!important;inset:auto 0 0!important;z-index:90;isolation:isolate;
+  box-sizing:border-box!important;width:min(100%,780px)!important;margin:0 auto!important;
   padding:1px 5px calc(1px + env(safe-area-inset-bottom,0px))!important;
+  grid-template-rows:minmax(48px,auto);
+ }
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs {
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
   gap:0!important;border:0!important;border-top:1px solid #c1d9c638!important;
   border-radius:19px 19px 0 0!important;
   background:linear-gradient(115deg,#172e26,#0b201a 60%,#122b26)!important;
@@ -550,17 +553,18 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
   :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button{transition:none!important}
   :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button:active{transform:none!important}
  }
- /* Solo se desplaza la lista. La barra queda en la última fila de la capa fija. */
+ /* En iOS el alto dinámico puede ser menor que la ventana de la PWA.
+    Ajustar la capa a los cuatro bordes. Solo se anima el contenido. */
  #mtCommunity.mc-with-tabs[open]{
-  display:grid!important;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
-  width:100%!important;height:100dvh!important;border:0!important;border-radius:0!important;animation:none!important;
+  position:fixed!important;inset:0!important;margin:0!important;padding:0!important;
+  width:100%!important;height:auto!important;max-height:none!important;
+  border:0!important;border-radius:0!important;animation:none!important;transform:none!important;
  }
  #mtCommunity.mc-with-tabs .mc-frame{
-  width:min(100%,555px);margin-inline:auto;padding-bottom:0!important;min-width:0
+  position:absolute;inset:0 0 calc(51px + env(safe-area-inset-bottom,0px));
+  height:auto!important;width:min(100%,555px);margin-inline:auto;padding-bottom:0!important;min-width:0
  }
- #mtCommunity.mc-with-tabs > nav.mt-main-tabs{
-  position:relative!important;inset:auto!important;--tab-index:2!important
- }
+ #mtCommunity.mc-with-tabs > nav.mt-main-tabs{--tab-index:2!important}
  #mtCommunity.mc-with-tabs .runner-tab-notice{top:6px!important;right:5px!important;width:7px!important;height:7px!important;z-index:2}
  @media(prefers-reduced-motion:no-preference){
   #mtCommunity.mc-with-tabs .mc-frame{animation:mcIn .23s ease-out}
