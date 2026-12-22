@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.73";
+const BUILD_ID="2.1.74";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.73&militopo_mode=organizer",
+  "./centro.html?v=2.1.74&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.58",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -65,7 +65,7 @@ const CORE_ASSETS=[
   "./js/premium/classic-cards.js?v=2.1.52",
   "./js/premium/punch-catalog.js?v=2.1.10",
   "./js/ui/private-support.js?v=2.1.73",
-  "./css/private-support.css?v=2.1.73",
+  "./css/private-support.css?v=2.1.74",
   "./js/core/race-facts.js?v=2.0.107",
   "./js/core/race-modes.js?v=2.1.53",
   "./css/race-facts.css?v=2.1.53",
@@ -166,9 +166,9 @@ const pinned=new Map(Object.entries({
   "./js/premium/navigation-feedback.js?v=2.1.73": "WB7/h+mhl664ySU324TfLs2sgeHpgpRsECR1nWX8ePY=",
   "./css/premium-home.css?v=2.1.73": "QPY0W/lZ7z5mU7C1xc6sh69WKbEo2qdkafaI3ujPDK8=",
   "../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "./": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
-  "./index.html": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
-  "./centro.html?v=2.1.73&militopo_mode=organizer": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
+  "./": "R2B6SBx+FALthQKaMK0/ogdOOHVssxQ9hriGEqOIv4k=",
+  "./index.html": "R2B6SBx+FALthQKaMK0/ogdOOHVssxQ9hriGEqOIv4k=",
+  "./centro.html?v=2.1.74&militopo_mode=organizer": "R2B6SBx+FALthQKaMK0/ogdOOHVssxQ9hriGEqOIv4k=",
   "../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/premium-builder.css?v=2.1.61": "6i9K4W+wn3hG2P5DI2SLv8jqpLXhARmtbJXRZOXvlZM=",
   "./js/app.js?v=2.1.61": "Q94/LZ1XvkdCwFjnzHKjgrR8u46O208bh5T2oKoGhBw=",
@@ -189,7 +189,7 @@ const pinned=new Map(Object.entries({
   "../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./js/ui/r8-super-admin.js?v=2.1.73": "l7oApMYIHl94oE5DeNMjdjvxq+WLxrkdMfHHTcgVVds=",
   "./js/ui/private-support.js?v=2.1.73": "jpr9DggEpOYQjJkhyFz/JCBZoPeply93JWE7ZpUt+FM=",
-  "./css/private-support.css?v=2.1.73": "nyaDC6SxuOpSgrurg9g0NTl+Kdzz/E0kwvhWp7EnBv4=",
+  "./css/private-support.css?v=2.1.74": "AWUOo7vQm9UMduGCHTgpmwzwCtmXbt5hv50FI0ErUZA=",
   "../js/v2/data/invitations.js?v=2.1.66": "elY4PsE4N6PEA+C4yn2TwNueayr/FczkRv6/5lN5aWc=",
   "./js/premium/package-flow.js?v=2.1.73": "r/Xbsk50X6uNlf3bviRN4D8JpMmSsxdyIoKpDRZbz2A=",
   "./js/ui/r1-shell.js?v=2.1.73": "a6eeeHu710JAXD7aE0KHtW3OMVnbjPAED4JWzFIuhlc=",
@@ -371,10 +371,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.73"?[
-    "Organizar estrena barra inferior con Inicio, Carreras, Comunidad y Perfil.",
-    "En Carreras tienes Crear nueva carrera y el listado de diseños.",
-    "La barra sigue disponible en Comunidad tanto en Correr como en Organizar."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.74"?[
+    "Corregida la entrada en Organizar desde el selector de experiencia.",
+    "Comunidad mantiene la barra fija a la altura de las demás pestañas.",
+    "La lista de amigos se desplaza por encima de la barra."
   ]:[],scope:"orientacion"});
 });
 
