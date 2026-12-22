@@ -570,3 +570,307 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
   #mtCommunity.mc-with-tabs .mc-frame{animation:mcIn .23s ease-out}
  }
 }
+
+/* D1 · Perfil. En ambas experiencias el indicador sigue la pestaña activa. */
+@layer fieldFinish {
+ :is(#militopoPremiumHome,main.runner-home,#r8AdminOverlay) svg.mt75-art{
+  flex:none;display:block;width:21px;height:21px;stroke:currentColor!important;fill:none!important;
+  stroke-linejoin:round;stroke-linecap:round;pointer-events:none
+ }
+ :is(#militopoPremiumHome,main.runner-home) .mt75-nav{
+  --cols:3;--tab-index:0;container:profileNav / inline-size;
+  display:grid!important;grid-template-columns:repeat(var(--cols),minmax(0,1fr))!important;
+  position:relative;isolation:isolate;padding:4px!important;gap:0!important;min-width:0;
+  background:linear-gradient(112deg,#18352c,#0b1c19)!important;border-radius:20px!important;
+  border:1px solid #aac2ac40!important;box-shadow:0 6px 16px #01120944,inset 0 1px #fff1b910!important
+ }
+ main.runner-home .mt75-nav{margin:0 0 12px}
+ .mt75-nav::before{
+  content:"";position:absolute;inset:4px auto 4px 4px;pointer-events:none;z-index:-1;
+  width:calc((100% - 8px) / var(--cols));border-radius:16px;
+  background:linear-gradient(125deg,#634d28,#363728);
+  box-shadow:inset 0 0 0 1px #edc678c9,inset 0 2px 6px #fff6d415,0 3px 8px #030e0966;
+  transform:translateX(calc(100% * var(--tab-index)));transition:transform .32s cubic-bezier(.2,.82,.22,1)
+ }
+ :is(#militopoPremiumHome,main.runner-home) .mt75-nav button{
+  --tone:#a6ccff;display:flex!important;position:relative;min-width:0;min-height:60px!important;
+  align-items:center;justify-content:center;flex-direction:column;gap:5px!important;
+  padding:7px 0!important;margin:0;border:0!important;border-radius:15px!important;
+  background:transparent!important;box-shadow:none!important;color:#d0dfd6!important;-webkit-text-fill-color:currentColor!important;
+  font:650 clamp(10px,3.25cqi,13px)/1.18 system-ui,sans-serif!important;letter-spacing:0!important;
+  white-space:normal!important;text-transform:none!important;touch-action:manipulation;cursor:pointer
+ }
+ .mt75-nav button:is([data-profile-tab=summary],[data-mpp-profile-tab=organization]){--tone:#8ae5c0!important}
+ .mt75-nav button:is([data-profile-tab=performance],[data-mpp-profile-tab=performance]){--tone:#ffb390!important}
+ .mt75-nav button[data-mpp-profile-tab=admin]{--tone:#d1b3ff!important}
+ :is(#militopoPremiumHome,main.runner-home) .mt75-nav button[aria-pressed=true]{color:#ffe2a1!important}
+ :is(#militopoPremiumHome,main.runner-home) .mt75-nav svg.mt75-art{
+  width:24px;height:24px;color:var(--tone)!important;transition:transform .23s ease,color .2s ease
+ }
+ :is(#militopoPremiumHome,main.runner-home) .mt75-nav button[aria-pressed=true] svg.mt75-art{color:#ffe2a1!important;transform:translateY(-1px) scale(1.07)}
+ .mt75-nav button:active svg.mt75-art{transform:scale(.88)!important}
+ .mt75-nav button::after,.mt75-nav button::before{content:none!important}
+ .mt75-nav .mt75-short{display:none}
+ @container profileNav (max-width:455px){
+  .mt75-nav [data-mpp-profile-tab=admin] span:first-of-type{display:none}
+  .mt75-nav [data-mpp-profile-tab=admin] span.mt75-short{display:block}
+ }
+ @container profileNav (max-width:295px){
+  .mt75-nav:has([data-mpp-profile-tab=admin]) [data-mpp-profile-tab=organization] span:first-of-type{display:none}
+  .mt75-nav:has([data-mpp-profile-tab=admin]) [data-mpp-profile-tab=organization] span.mt75-short{display:block}
+ }
+ .mt75-nav button:focus-visible,#r8AdminOverlay :is(.mt75-person,.mt75-filters,.mt75-search) :focus-visible{outline:2px solid #ffdb91!important;outline-offset:-2px}
+ /* Identidad y edición */
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) :is(.mpp-r4-identity,.profile-card-r9b){
+  background:linear-gradient(110deg,#254a3bef,#122924d9),url("../../assets/tactical-gold/field-contours.webp") 70% 52%/390px!important;
+  border:1px solid #b6d2b63d!important;border-radius:21px!important;padding:14px!important;
+  box-shadow:inset 0 1px 0 #ffeabc14,0 6px 16px #08130f40!important;gap:13px!important
+ }
+ #militopoPremiumHome .mpp-r4-identity{display:grid!important;grid-template-columns:72px minmax(0,1fr);align-items:center}
+ #militopoPremiumHome .mpp-r4-identity .mpp-r4-avatar{grid-row:1/3;width:72px!important;height:72px!important;padding:0!important;border-radius:23px!important;overflow:hidden}
+ #militopoPremiumHome .mpp-r4-identity .mpp-r4-role{grid-column:2;display:inline-flex!important;align-items:center;gap:5px;width:fit-content;padding:4px 9px!important;font:650 11px/1.2 system-ui!important;color:var(--badge)!important;border:1px solid currentColor!important;background:#0b211f!important}
+ #militopoPremiumHome .mpp-r4-role svg.mt75-art{width:15px;height:15px}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) .mp-personal{
+  border-radius:20px!important;border:1px solid #b9d1c02b!important;background:linear-gradient(140deg,#1d362c,#11241e)!important;padding:14px!important
+ }
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) .mp-personal dl>div{border-color:#bdd5bf23!important;padding-block:10px!important}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) .mp-personal dt{font:650 10.5px/1.35 system-ui!important;letter-spacing:.045em!important;color:#add2bf!important}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) .mp-personal dd{color:#f4f4e9!important;font-size:14px!important;overflow-wrap:anywhere}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home [data-runner-panel=profile]) [data-personal-edit]{border-radius:14px!important;border:1px solid #e3c18099!important;color:#ffe1a3!important;background:linear-gradient(125deg,#493e25,#293624)!important;min-height:44px!important}
+ /* Contadores por estado y por tipo de dato */
+ #militopoPremiumHome .mpp-r4-profile .mpp-r4-profile-card{padding:0!important;background:transparent!important;gap:11px!important;box-shadow:none!important;border:0!important}
+ #militopoPremiumHome .mpp-r4-profile .mpp-r4-section-title{display:flex;align-items:center;gap:11px}
+ #militopoPremiumHome .mpp-r4-profile .mpp-r4-section-title h2{color:#fff3d4!important;font:730 clamp(18px,4.7vw,22px)/1.2 system-ui!important;letter-spacing:-.02em!important;margin:2px 0!important}
+ #militopoPremiumHome .mpp-r4-profile .mpp-r4-section-title small{color:#afcbbd!important;letter-spacing:.09em!important;font:680 10px/1.2 system-ui!important}
+ #militopoPremiumHome .mpp-r4-profile .mpp-r4-section-icon{width:42px;height:42px;color:#8eedc9!important;background:#1a3d32!important;border-radius:15px;border:1px solid #71dea84a!important}
+ #militopoPremiumHome .mpp-r4-section-icon.is-gold{color:#ffda8f!important;background:#3c3521!important}
+ .mt75-strip{height:6px;display:flex;gap:3px;overflow:hidden;border-radius:6px}
+ .mt75-strip i{background:var(--ink);border-radius:3px}
+ .mt75-strip [data-ink],.mt75-grid [data-ink]{--ink:#ffda91}
+ :is(.mt75-grid,.mt75-strip) :is([data-ink=runner],[data-ink=draft],[data-ink=route],[data-ink=mountain]){--ink:#96caff}
+ :is(.mt75-grid,.mt75-strip) :is([data-ink=finish],[data-ink=target],[data-ink=summary]){--ink:#80e7ba}
+ :is(.mt75-grid,.mt75-strip) :is([data-ink=live],[data-ink=incomplete],[data-ink=time]){--ink:#ffad92}
+ :is(#militopoPremiumHome,main.runner-home) .mt75-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;min-width:0}
+ :is(#militopoPremiumHome,main.runner-home) .mt75-grid .mt75-stat{
+  display:grid!important;grid-template-columns:21px minmax(0,1fr);grid-template-rows:auto auto;
+  align-items:center;align-content:space-between;gap:8px 7px!important;min-width:0;padding:12px!important;
+  text-align:left!important;border-radius:17px!important;border:1px solid #d6ebcd28!important;
+  box-shadow:inset 0 1px 0 #d9ffed0a,0 4px 10px #02130c30!important;
+  background:linear-gradient(120deg,#223d32,#162d24)!important;
+  background:radial-gradient(ellipse at 0 0,color-mix(in srgb,var(--ink) 13%,transparent),transparent 82%),linear-gradient(140deg,#183127,#10231d)!important
+ }
+ :is(#militopoPremiumHome,main.runner-home) .mt75-stat svg.mt75-art{color:var(--ink)!important}
+ :is(#militopoPremiumHome,main.runner-home) .mt75-stat small{
+  display:block!important;font:620 12px/1.23 system-ui!important;letter-spacing:0!important;text-transform:none!important;
+  color:#d5e4d9!important;min-width:0;overflow-wrap:normal!important;word-break:normal!important;white-space:normal!important
+ }
+ :is(#militopoPremiumHome,main.runner-home) .mt75-stat strong{
+  grid-column:1/-1;color:var(--ink)!important;font:730 clamp(18px,5.2vw,24px)/1.15 system-ui!important;
+  font-variant-numeric:tabular-nums!important;letter-spacing:-.025em!important;margin:0!important;
+  white-space:normal!important;overflow-wrap:anywhere!important
+ }
+ #militopoPremiumHome .mt75-stat:last-child:nth-child(odd){grid-column:1/-1}
+ @media(max-width:379px){
+  :is(#militopoPremiumHome,main.runner-home) .mt75-grid .mt75-stat{padding:10px 8px!important;grid-template-columns:16px minmax(0,1fr);gap:8px 4px!important}
+  :is(#militopoPremiumHome,main.runner-home) .mt75-stat svg.mt75-art{width:16px;height:16px}
+  :is(#militopoPremiumHome,main.runner-home) .mt75-stat small{font-size:11px!important}
+ }
+ @media(min-width:740px){
+  :is(#militopoPremiumHome,main.runner-home) .mt75-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  #militopoPremiumHome .mt75-stat:last-child:nth-child(7){grid-column:span 2}
+  main.runner-home .profile-stats.mt75-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+ }
+ /* Modalidades y evolución deportiva */
+}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-modes{
+  padding:13px;border-radius:20px;border:1px solid #adc7af36;background:#10221deb;margin:5px 0
+ }
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-mode-stat{
+  margin-top:10px;padding:11px 10px;border:0;border-left:3px solid var(--mark);border-radius:6px 13px 13px 6px;background:#ffffff08
+ }
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-mode-stat>div{grid-template-columns:minmax(0,1fr) auto auto}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-mode-stat b::before{display:none}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-mode-stat strong{color:var(--mark)!important;background:#0003;padding:4px 7px;border-radius:9px}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt-mode-stat small{margin:5px 0 0!important}
+ :is(#militopoPremiumHome .mpp-r4-profile,main.runner-home .profile-panel) .mt53-method summary{font:650 12px/1.3 system-ui!important;color:#b5d8c8!important;padding:10px 3px!important;cursor:pointer}
+@layer fieldFinish{
+ main.runner-home .profile-panel .performance-hero{
+  grid-template-columns:minmax(0,1fr) 82px!important;gap:9px!important;
+  background:linear-gradient(118deg,#244634ef,#10261fe6),url("../../assets/tactical-gold/field-contours.webp") center/390px!important;
+  border:1px solid #bdddcc42!important;border-radius:20px!important
+ }
+ main.runner-home #rhPerformanceRing{
+  width:80px!important;height:80px!important;padding:0!important;border:none!important;outline:none!important;
+  background:radial-gradient(closest-side,#142920 84%,transparent 86%),conic-gradient(#84e5b7 var(--done,0%),#3d5148 0)!important
+ }
+ main.runner-home #rhPerformanceRing b{font:750 19px/1.2 system-ui!important;color:#e3fff1!important}
+ main.runner-home #rhPerformanceRing small{font:650 8px/1.4 system-ui!important;letter-spacing:.01em!important}
+ main.runner-home .mt75-form{margin:9px 0;padding:13px;border-radius:17px;background:#162e27;border:1px solid #a4d3bf36;font:540 12px/1.35 system-ui;color:#cee4d9}
+ main.runner-home .mt75-form :is(header,p,footer){display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0;font:inherit;color:inherit}
+ main.runner-home .mt75-form strong{font:720 14px/1.2 system-ui;color:#f6f1db}
+ main.runner-home .mt75-form b{font:700 12px/1.2 system-ui;color:#a6efd1}
+ main.runner-home .mt75-form ol{display:flex;list-style:none;padding:0;margin:11px 0 6px;gap:4px}
+ main.runner-home .mt75-form li{flex:1;max-width:38px;display:grid;place-items:center;padding:3px 0;border-radius:7px;font:780 14px/1.3 system-ui;color:#09221a;background:#8dddbb}
+ main.runner-home .mt75-form li.miss{background:#ffb294;color:#352317}
+ main.runner-home .mt75-form p{font-size:11px}
+ main.runner-home .mt75-form footer{padding-top:10px;margin-top:10px;border-top:1px solid #cfe7c528}
+ main.runner-home .mt75-form footer b{color:#ffdc95}
+ main.runner-home .profile-panel :is(.performance-section,.performance-record){border-radius:17px!important;background:#132a22!important;border:1px solid #abae842f!important}
+ main.runner-home .profile-panel .performance-record{background:#21392f!important;border:0!important}
+ main.runner-home .profile-panel .performance-record strong{color:#ffdf9f!important}
+}
+/* Directorio del administrador. Las insignias representan el rol confirmado. */
+@layer fieldFinish{
+ [data-badge=all]{--badge:#b3d5ff;--tint:#203949}
+ [data-badge=runner]{--badge:#88ebc5;--tint:#1b4035}
+ [data-badge=organizer]{--badge:#ffdc8a;--tint:#423b24}
+ [data-badge=super_admin]{--badge:#dac0ff;--tint:#38314a}
+ #r8AdminOverlay .r8-admin-tabs{
+  grid-template-columns:1fr 1fr 1.36fr!important;gap:0!important;border-radius:0!important;
+  border-bottom:1px solid #d5e6ca33!important;background:#10231f!important
+ }
+ #r8AdminOverlay .r8-admin-tabs button[data-r8-tab]{
+  background:transparent!important;color:#bcd3c9!important;-webkit-text-fill-color:currentColor!important;
+  min-height:44px!important;border-radius:0!important;border:0!important;box-shadow:none!important;
+  letter-spacing:0!important;text-transform:none!important;font:620 12px/1.26 system-ui!important
+ }
+ #r8AdminOverlay .r8-admin-tabs button[data-r8-tab][aria-selected=true]{
+  box-shadow:inset 0 -2px #f4d28a!important;color:#ffdf9a!important;background:linear-gradient(transparent,#f3d99610)!important
+ }
+ #r8AdminOverlay #r8AdminStatus:not(.is-error){font:520 12px/1.4 system-ui!important;color:#afc9bd!important;letter-spacing:0!important;background:none!important;border:0!important;padding:2px!important}
+ #r8AdminOverlay .mt75-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;container:roleFilters / inline-size}
+ #r8AdminOverlay :is(.mt75-filters,.mt75-person,.mt75-search) button{
+  margin:0!important;min-width:0!important;min-height:44px!important;padding:0!important;
+  display:flex!important;align-items:center;justify-content:center;gap:5px!important;
+  border-radius:12px!important;background:transparent!important;border:0!important;box-shadow:none!important;
+  color:#e7f2eb!important;-webkit-text-fill-color:currentColor!important;text-transform:none!important;
+  font:650 13px/1.25 system-ui!important;letter-spacing:0!important;cursor:pointer;touch-action:manipulation
+ }
+ #r8AdminOverlay :is(.mt75-filters,.mt75-person,.mt75-search) button::before,
+ #r8AdminOverlay :is(.mt75-filters,.mt75-person,.mt75-search) button:not(.mt75-open)::after{content:none!important}
+ #r8AdminOverlay .mt75-filters button[data-badge]{
+  justify-content:flex-start;padding:6px 9px!important;gap:6px!important;
+  border:1px solid #cae0c725!important;background:#172e26!important;transition:background .2s ease
+ }
+ #r8AdminOverlay .mt75-filters button[aria-pressed=true]{border-color:var(--badge)!important;background:var(--tint)!important}
+ #r8AdminOverlay .mt75-filters .mt75-art{color:var(--badge)!important;width:18px;height:18px}
+ #r8AdminOverlay .mt75-filters button strong{color:var(--badge)!important;font:720 17px/1.2 system-ui!important;font-variant-numeric:tabular-nums!important}
+ #r8AdminOverlay .mt75-filters button span{font:600 clamp(10px,3.4cqi,12px)/1.2 system-ui!important;letter-spacing:0!important;overflow-wrap:normal!important}
+ @container roleFilters (max-width:365px){
+  #r8AdminOverlay .mt75-filters button[data-badge]{flex-wrap:wrap;justify-content:center;gap:3px 6px!important}
+  #r8AdminOverlay .mt75-filters button span{width:100%;text-align:center;font-size:11.5px!important}
+ }
+ @media(min-width:780px){
+  #r8AdminOverlay .mt75-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
+  #r8AdminOverlay .mt75-filters button[data-badge]{flex-wrap:wrap;justify-content:center}
+ }
+ #r8AdminOverlay .mt75-search{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px;margin:10px 0}
+ #r8AdminOverlay .mt75-search label,#r8AdminOverlay .mt75-search button{
+  display:flex;align-items:center;gap:8px;min-width:0;background:#0e231d!important;color:#aad5c1!important;
+  border:1px solid #91ba9f59!important;border-radius:15px!important;padding-inline:11px!important
+ }
+ #r8AdminOverlay .mt75-search label:focus-within{border-color:#f6cd7b!important}
+ #r8AdminOverlay .mt75-search input{
+  flex:1;min-width:0;width:100%;padding:0!important;color:#f6f7ed!important;background:transparent!important;
+  border:none!important;box-shadow:none!important;outline:none!important;font:480 16px/1.2 system-ui!important
+ }
+ #r8AdminOverlay .mt75-search input::placeholder{font-size:13px;color:#b9c9bf}
+ #r8AdminOverlay .mt75-directory{
+  container:directory / inline-size;min-width:0;background:#11251f;border:1px solid #bdd6bc33;border-radius:17px
+ }
+ #r8AdminOverlay .mt75-person{
+  display:grid;position:relative;grid-template-columns:44px minmax(0,1fr) auto 44px;
+  align-items:center;gap:0 6px;padding:5px 7px;min-width:0;border-bottom:1px solid #abcdba22
+ }
+ #r8AdminOverlay .mt75-person:last-child{border-bottom:0}
+ #r8AdminOverlay .mt75-person .mt75-open{
+  position:static!important;flex-direction:column;align-items:flex-start!important;
+  text-align:left!important;gap:2px!important;overflow:visible!important
+ }
+ #r8AdminOverlay .mt75-person .mt75-open::after{
+  content:""!important;display:block!important;position:absolute!important;inset:0!important;
+  width:auto!important;height:auto!important;cursor:pointer;pointer-events:auto!important;transform:none!important
+ }
+ #r8AdminOverlay .mt75-open :is(strong,span){display:block;color:#f2f5ee!important;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.35}
+ #r8AdminOverlay .mt75-open strong{font-size:14px}
+ #r8AdminOverlay .mt75-open em{font-size:11px;color:#f1d392}
+ #r8AdminOverlay .mt75-open span{font-size:12px;color:#adc8ba!important;font-weight:500}
+ #r8AdminOverlay .mt75-person>:not(.mt75-open){position:relative;z-index:1}
+ #r8AdminOverlay .mt75-person .mt75-photo,#r8AdminOverlay .mt75-person .mt75-chat{width:44px!important;height:44px!important}
+ #r8AdminOverlay .mt75-person .mt75-photo span{
+  width:38px!important;height:38px!important;min-width:0!important;min-height:0!important;
+  border-radius:50%!important;overflow:hidden;border:1px solid #d6e9cc4a!important;background:var(--tint)!important;color:var(--badge)!important
+ }
+ #r8AdminOverlay .mt75-photo img{width:100%;height:100%;object-fit:cover}
+ #r8AdminOverlay .mt75-photo svg{width:20px!important;height:20px!important}
+ #r8AdminOverlay .mt75-person .mt75-badge{
+  gap:3px!important;font:680 10.5px/1.2 system-ui!important;border-radius:18px!important;
+  color:var(--badge)!important;padding:0 6px!important;opacity:1!important;
+  background:linear-gradient(var(--tint),var(--tint)) center/100% 30px no-repeat!important
+ }
+ #r8AdminOverlay .mt75-badge svg.mt75-art{width:17px;height:17px}
+ #r8AdminOverlay .mt75-badge svg.mt75-art:last-child{width:12px;height:12px}
+ #r8AdminOverlay .mt75-badge[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+ #r8AdminOverlay .mt75-badge:disabled{cursor:default}
+ #r8AdminOverlay .mt75-person .mt75-chat{color:#a7d6ff!important;background:radial-gradient(circle,#213f48 52%,transparent 55%)!important}
+ #r8AdminOverlay .mt75-edit[hidden]{display:none!important}
+ #r8AdminOverlay .mt75-edit:not([hidden]){display:grid;grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:5px}
+ #r8AdminOverlay .mt75-edit select{width:100%;min-width:0;color:#f3f6e8!important;background:#0a1a14!important;border-radius:12px!important;border:1px solid #a9baa858!important;padding:0 9px!important;font:550 16px/1.25 system-ui!important}
+ #r8AdminOverlay .mt75-person .mt75-edit button{background:#ffda8b!important;color:#182219!important;padding-inline:14px!important}
+ #r8AdminOverlay .mt75-edit button:disabled{opacity:.42!important}
+ @container directory (max-width:360px){
+  #r8AdminOverlay .mt75-person{grid-template-columns:44px minmax(0,1fr) 44px;gap:0 9px;padding-block:4px}
+  #r8AdminOverlay .mt75-person .mt75-photo{grid-area:1/1/3/2}
+  #r8AdminOverlay .mt75-person .mt75-chat{grid-area:1/3/3/4}
+  #r8AdminOverlay .mt75-person .mt75-open{grid-area:1/2/2/3;min-height:36px!important;gap:0!important}
+  #r8AdminOverlay .mt75-person .mt75-badge{grid-area:2/2/3/3;justify-self:start;min-height:30px!important;border-radius:11px!important;background:var(--tint)!important}
+ }
+ #r8AdminOverlay .r8-user-profile-full .r8-user-profile-head{
+  background:linear-gradient(115deg,#224336,#11271ff5)!important;border-bottom:1px solid #b2d8be40!important
+ }
+ #r8AdminOverlay .r8-user-profile-full .r8-user-profile-title strong{color:#fff3d4!important;letter-spacing:-.02em!important}
+ #r8AdminOverlay .r8-user-profile-full .r8-user-profile-title span[data-role=organizer]{border-color:#ebc372!important}
+ #r8AdminOverlay .r8-user-profile-full .r8-user-profile-title span[data-role=super_admin]{border-color:#c3a2eb!important}
+ @media(hover:hover){
+  #r8AdminOverlay .mt75-person:has(.mt75-open:hover){background:#b4edca0a}
+ }
+ @media(prefers-reduced-motion:no-preference){
+  main.runner-home .profile-panel.is-active,#militopoPremiumHome .mpp-r4-profile:not(:has([data-profile-admin])),#r8AdminOverlay .mt75-edit:not([hidden]){animation:mt75Reveal .22s ease-out}
+  @keyframes mt75Reveal{from{opacity:.62;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+ }
+ @media(prefers-reduced-motion:reduce){
+  .mt75-nav::before,.mt75-nav svg.mt75-art,#r8AdminOverlay .mt75-filters button{transition:none!important}
+ }
+}
+@layer fieldFinish{
+ #rhRoleBadge[data-badge],#r8AdminOverlay .r8-user-profile-badges .r8-profile-role[data-badge]{
+  color:var(--badge)!important;background:var(--tint)!important;border-color:currentColor!important
+ }
+ #r8AdminOverlay .r8-profile-role svg.mt75-art{width:15px;height:15px}
+ #r8AdminOverlay .r8-user-profile-full{background:linear-gradient(148deg,#193a2f,#0a1a15 65%)!important}
+ #r8AdminOverlay .r8-user-profile-full :is(.r8-profile-account-line,.r8-profile-date-line,.r8-profile-last-line,.r8-user-detail-section){
+  border-color:#cfeadc24!important;background:#152e26!important;box-shadow:none!important;border-radius:14px!important
+ }
+ #r8AdminOverlay .r8-user-profile-full .r8-profile-line{border-color:#b4d7c124!important}
+ #r8AdminOverlay .r8-user-profile-full .r8-profile-line-icon{color:#8ae5bc!important;background:#20473a!important}
+ #r8AdminOverlay .r8-user-profile-full .r8-organizer-activity .r8-profile-line-icon{color:#ffdc91!important;background:#423a25!important}
+ #r8AdminOverlay .r8-user-profile-full .r8-profile-line strong{color:#f9f2da!important;font-variant-numeric:tabular-nums!important}
+ #r8AdminOverlay .r8-admin-metrics{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:7px!important}
+ #r8AdminOverlay .r8-admin-metric{
+  border-radius:14px!important;border:1px solid #9fac942e!important;background:linear-gradient(120deg,#223d32,#162d24)!important;
+  padding:12px 4px!important;text-align:center
+ }
+ #r8AdminOverlay .r8-admin-metric strong{font:740 21px/1.2 system-ui!important;color:#91e7c2!important}
+ #r8AdminOverlay .r8-admin-metric:nth-child(3n) strong{color:#ffdc91!important}
+ #r8AdminOverlay .r8-admin-metric:nth-child(4) strong{color:#d7baff!important}
+ #r8AdminOverlay .r8-admin-metric span{font:640 11px/1.28 system-ui!important;color:#d9e8dd!important;letter-spacing:0!important;text-transform:none!important}
+ #r8AdminOverlay :is(.r8-admin-section,.r8-event-row,.r8-load-more){border-radius:16px!important;background:#152e26!important;border-color:#aecfb537!important}
+ #r8AdminOverlay .r8-load-more{min-height:44px!important;color:#ffd98e!important}
+ main.runner-home .profile-panel :is(.performance-record strong,.performance-record span,.mt75-stat strong){
+  white-space:normal!important;overflow-wrap:anywhere!important;overflow:visible!important;text-overflow:clip!important
+ }
+ main.runner-home .profile-panel .performance-record span{color:#b4cabb!important;font:520 12px/1.35 system-ui!important}
+ main.runner-home .profile-panel .performance-record small{font:650 10px/1.3 system-ui!important;letter-spacing:.025em!important}
+ main.runner-home .profile-panel .performance-record strong{font-size:18px!important}
+ main.runner-home .profile-panel .profile-section-note{font:500 12px/1.45 system-ui!important;letter-spacing:0!important;color:#b5cbbb!important}
+}
