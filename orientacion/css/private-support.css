@@ -764,17 +764,6 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
   #r8AdminOverlay .mt75-filters{grid-template-columns:repeat(4,minmax(0,1fr))}
   #r8AdminOverlay .mt75-filters button[data-badge]{flex-wrap:wrap;justify-content:center}
  }
- #r8AdminOverlay .mt75-search{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:7px;margin:10px 0}
- #r8AdminOverlay .mt75-search label,#r8AdminOverlay .mt75-search button{
-  display:flex;align-items:center;gap:8px;min-width:0;background:#0e231d!important;color:#aad5c1!important;
-  border:1px solid #91ba9f59!important;border-radius:15px!important;padding-inline:11px!important
- }
- #r8AdminOverlay .mt75-search label:focus-within{border-color:#f6cd7b!important}
- #r8AdminOverlay .mt75-search input{
-  flex:1;min-width:0;width:100%;padding:0!important;color:#f6f7ed!important;background:transparent!important;
-  border:none!important;box-shadow:none!important;outline:none!important;font:480 16px/1.2 system-ui!important
- }
- #r8AdminOverlay .mt75-search input::placeholder{font-size:13px;color:#b9c9bf}
  #r8AdminOverlay .mt75-directory{
   container:directory / inline-size;min-width:0;background:#11251f;border:1px solid #bdd6bc33;border-radius:17px
  }
@@ -1105,4 +1094,55 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
   #rhRacesPanel .mt76-filters button,#rhRacesPanel .btn{transition:none!important}
   #rhRacesPanel .mt76-filters button:active,#rhRacesPanel .btn:active{transform:none!important}
  }
+}
+
+/* D1 · Administración. Mantener la búsqueda en una sola fila incluso dentro del perfil. */
+@layer fieldFinish {
+ #r8AdminOverlay .r8-admin-tabs[role=tablist]{
+  box-sizing:border-box!important;display:grid!important;grid-template-columns:1fr 1fr 1.48fr!important;
+  align-items:stretch!important;gap:3px!important;padding:3px!important;margin:0 0 12px!important;
+  border:1px solid #90bfab40!important;border-radius:16px!important;background:#0c211d!important
+ }
+ #r8AdminOverlay .r8-admin-tabs[role=tablist] button[data-r8-tab]{
+  display:grid!important;place-items:center!important;min-width:0!important;margin:0!important;
+  padding:4px 2px!important;white-space:normal!important;overflow-wrap:normal!important;
+  border-radius:12px!important;transition:background-color .18s ease,color .18s ease;
+  font:620 clamp(11px,3.2vw,13px)/1.2 system-ui!important
+ }
+ #r8AdminOverlay .r8-admin-tabs[role=tablist] button[data-r8-tab][aria-selected=true]{
+  background:#243c31!important;box-shadow:inset 0 0 0 1px #e6c77e80!important;color:#ffe1a0!important
+ }
+ #r8AdminOverlay .mt75-search{
+  box-sizing:border-box!important;display:grid!important;grid-template-columns:minmax(0,1fr) 46px!important;
+  grid-template-rows:46px!important;gap:8px!important;align-items:center!important;
+  margin:10px 0!important;min-width:0!important
+ }
+ #r8AdminOverlay .mt75-search :is(label,button[data-r8-refresh]){
+  box-sizing:border-box!important;display:grid!important;place-items:center!important;
+  height:46px!important;min-height:46px!important;width:100%!important;margin:0!important;
+  border:1px solid #91ba9f59!important;border-radius:14px!important;padding:0!important;
+  background:#0e231d!important;color:#aad5c1!important
+ }
+ #r8AdminOverlay .mt75-search label:first-child{
+  grid-template-columns:20px minmax(0,1fr)!important;grid-template-rows:44px!important;
+  padding:0 10px!important;gap:8px!important
+ }
+ #r8AdminOverlay .mt75-search label:first-child:focus-within{border-color:#f6cd7b!important;box-shadow:0 0 0 2px #f6cd7b20!important}
+ #r8AdminOverlay .mt75-search svg.mt75-art{
+  position:static!important;display:block!important;width:20px!important;height:20px!important;
+  margin:0!important;pointer-events:none;transform:none!important
+ }
+ #r8AdminOverlay .mt75-search input[data-r8-user-search]{
+  grid-column:2!important;grid-row:1!important;box-sizing:border-box!important;display:block!important;
+  background:transparent!important;color:#f6f7ed!important;-webkit-text-fill-color:#f6f7ed!important;border:none!important;box-shadow:none!important;outline:none!important;
+  height:44px!important;min-height:0!important;min-width:0!important;width:100%!important;
+  margin:0!important;padding:0!important;text-indent:0!important;letter-spacing:normal!important;
+  -webkit-appearance:none!important;appearance:none!important;font:480 16px/1.2 system-ui!important
+ }
+ #r8AdminOverlay .mt75-search input[data-r8-user-search]::placeholder{
+  font:480 clamp(12px,3.45vw,14px)/1.2 system-ui!important;letter-spacing:normal!important;
+  color:#bed1c9!important;-webkit-text-fill-color:#bed1c9!important;opacity:1!important
+ }
+ #r8AdminOverlay .mt75-search button[data-r8-refresh]{background:#19362c!important;color:#94e7c2!important}
+ #r8AdminOverlay .mt75-search button[data-r8-refresh]:active{background:#275340!important}
 }
