@@ -1,5 +1,5 @@
 /* MILITOPO Orientación · FASE I1 · caché/versionado seguro. */
-const BUILD_ID="2.1.72";
+const BUILD_ID="2.1.73";
 const CACHE_PREFIX="militopo-v2-orientacion--r2b";
 const RUNTIME_PREFIX="militopo-v2-orientacion-runtime-";
 const MILITOPO_CACHE=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -36,7 +36,7 @@ const CORE_ASSETS=[
 
   "./",
   "./index.html",
-  "./centro.html?v=2.1.72&militopo_mode=organizer",
+  "./centro.html?v=2.1.73&militopo_mode=organizer",
   "../js/v2/ui/pwa-update.js?v=2.1.58",
   "../js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./css/styles.css?v=v2-r8e-help-center-20261009",
@@ -44,36 +44,36 @@ const CORE_ASSETS=[
   "./css/r2-map-workspace.css?v=2.1.42",
   "./css/r9o-final-polish.css?v=r9o-final-20261011",
   "./css/premium-base.css?v=premium-p0a-20261011",
-  "./css/premium-home.css?v=2.1.48",
+  "./css/premium-home.css?v=2.1.73",
   "./css/orientation-modes.css?v=2.1.52",
   "./css/premium-builder.css?v=2.1.61",
   "./js/results/gps-viewer.js?v=2.1.27",
   "./js/results/race-report.js?v=2.1.36",
   "./js/app.js?v=2.1.61",
-  "./js/premium/package-flow.js?v=2.1.72",
-  "./js/ui/r1-shell.js?v=2.1.72",
-  "./js/ui/r8-super-admin.js?v=2.1.72",
+  "./js/premium/package-flow.js?v=2.1.73",
+  "./js/ui/r1-shell.js?v=2.1.73",
+  "./js/ui/r8-super-admin.js?v=2.1.73",
   "./js/ui/r2-map-workspace.js?v=2.1.42",
   "./js/premium/premium-core.js?v=premium-p0a-20261011",
   "./js/premium/premium-bridge.js?v=militopo-r5a-analisis-comparativo-20261019",
   "./js/premium/mixed-editor.js?v=2.1.34",
-  "./js/premium/premium-builder.js?v=2.1.72",
+  "./js/premium/premium-builder.js?v=2.1.73",
   "./js/premium/punch-workshop.js?v=2.1.10",
   "./js/premium/classic-finish.js?v=2.1.36",
   "./css/classic-finish.css?v=2.1.11",
   "./js/pdf/runner-print.js?v=2.1.52",
   "./js/premium/classic-cards.js?v=2.1.52",
   "./js/premium/punch-catalog.js?v=2.1.10",
-  "./js/ui/private-support.js?v=2.1.72",
-  "./css/private-support.css?v=2.1.72",
+  "./js/ui/private-support.js?v=2.1.73",
+  "./css/private-support.css?v=2.1.73",
   "./js/core/race-facts.js?v=2.0.107",
   "./js/core/race-modes.js?v=2.1.53",
   "./css/race-facts.css?v=2.1.53",
-  "./js/premium/premium-home.js?v=2.1.72",
+  "./js/premium/premium-home.js?v=2.1.73",
   "./js/premium/start-grid.js?v=2.1.48",
   "./js/premium/organizer-profile-data.js?v=2.1.53",
   "./js/premium/experience-picker.js?v=2.1.39",
-  "./js/premium/navigation-feedback.js?v=2.1.40",
+  "./js/premium/navigation-feedback.js?v=2.1.73",
   "./assets/militopo-logo.png",
   "./js/premium/orientation-modes.js?v=2.1.52",
   "./js/config/iof-symbols-baked.js?v=2.0.103",
@@ -163,19 +163,21 @@ function isAppCode(url,req){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=MILITOPO_CACHE, shellUrls=[...new Set(CORE_ASSETS.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
+  "./js/premium/navigation-feedback.js?v=2.1.73": "WB7/h+mhl664ySU324TfLs2sgeHpgpRsECR1nWX8ePY=",
+  "./css/premium-home.css?v=2.1.73": "QPY0W/lZ7z5mU7C1xc6sh69WKbEo2qdkafaI3ujPDK8=",
   "../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "./": "3T9xwHE709ks0KBltYqlZj0dZakEm8me/j/+EeMAeGA=",
-  "./index.html": "3T9xwHE709ks0KBltYqlZj0dZakEm8me/j/+EeMAeGA=",
-  "./centro.html?v=2.1.72&militopo_mode=organizer": "3T9xwHE709ks0KBltYqlZj0dZakEm8me/j/+EeMAeGA=",
+  "./": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
+  "./index.html": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
+  "./centro.html?v=2.1.73&militopo_mode=organizer": "TL42rtjklMqAtfJNfDTtSHpset0wn9Po6UZYh9DQZmc=",
   "../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/premium-builder.css?v=2.1.61": "6i9K4W+wn3hG2P5DI2SLv8jqpLXhARmtbJXRZOXvlZM=",
   "./js/app.js?v=2.1.61": "Q94/LZ1XvkdCwFjnzHKjgrR8u46O208bh5T2oKoGhBw=",
-  "./js/premium/premium-builder.js?v=2.1.72": "8gbzZ5Z6Rug3uoNet10e0Mbs+O6P/8SC79iXEr1roqo=",
+  "./js/premium/premium-builder.js?v=2.1.73": "2mMH6ykPYeqgaxDQ6Z7EFPJfooA1rUQ0iDXt5VUAFnY=",
   "./js/pdf/runner-print.js?v=2.1.52": "Crx88JjsRGAywYRkiF7+MGregmXKlqDyWEcynkpHj1M=",
   "./js/premium/classic-cards.js?v=2.1.52": "i4jGiHsH6Kn9pxxjMmvCCiyYHHam8uZ35+CkgBHu4AQ=",
   "./js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "./css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./js/premium/premium-home.js?v=2.1.72": "xNJ40lXLtUY9If/N49I/05arROt9Bsm0hvpRyjDZ6Nw=",
+  "./js/premium/premium-home.js?v=2.1.73": "SaOE/oKQw02TrZrBpFFu7/i/SFw1sdvWoIoTcpbkU6M=",
   "./js/premium/organizer-profile-data.js?v=2.1.53": "48wBG5OaaSxG2hMq7n/ZZgbT2+7OXu7kFgJina8rByU=",
   "./js/premium/orientation-modes.js?v=2.1.52": "guHtGF+kUY4EypKzk2K0X/g7AzhYdJ8VR7cAyCmehds=",
   "./js/config/iof-g-editor.js?v=2.1.52": "k8kmOd0ljfTkAYwpx7dhyuOuhA0KyQc1xSUeIE0H9qI=",
@@ -185,12 +187,12 @@ const pinned=new Map(Object.entries({
   "../js/v2/data/event-results.js?v=2.1.53": "Ak/N4yS5oJ4dHKseqsgw/talr2i9GeLRUH6PnJi6JW0=",
   "./js/pdf/pdf-professional.js?v=2.1.60": "BiplHHbMnU+oX9eViAFRuVnsSt5SNk2NCSkSDQXTNDc=",
   "../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "./js/ui/r8-super-admin.js?v=2.1.72": "poaTmS734nx0GZ0+1ft7Lrq7CLyN+0R1iKwoFtpKtPY=",
-  "./js/ui/private-support.js?v=2.1.72": "r+Ta7xInQ/iH8mhoKmcEdjouMz2qO8zBBAPeWUVhKq0=",
-  "./css/private-support.css?v=2.1.72": "i617GiWlLtcdRM/sNlYfheIxvEd7k69RU9XNrdKYEAs=",
+  "./js/ui/r8-super-admin.js?v=2.1.73": "l7oApMYIHl94oE5DeNMjdjvxq+WLxrkdMfHHTcgVVds=",
+  "./js/ui/private-support.js?v=2.1.73": "jpr9DggEpOYQjJkhyFz/JCBZoPeply93JWE7ZpUt+FM=",
+  "./css/private-support.css?v=2.1.73": "nyaDC6SxuOpSgrurg9g0NTl+Kdzz/E0kwvhWp7EnBv4=",
   "../js/v2/data/invitations.js?v=2.1.66": "elY4PsE4N6PEA+C4yn2TwNueayr/FczkRv6/5lN5aWc=",
-  "./js/premium/package-flow.js?v=2.1.72": "DNGB42wFsDoz4P4F306WI5OnaqsIh09JX6u6ZcqypPk=",
-  "./js/ui/r1-shell.js?v=2.1.72": "N3i64Z1ExZ8zFDRvbDBf15iB3ZqZR+Oo11eioCRifJc=",
+  "./js/premium/package-flow.js?v=2.1.73": "r/Xbsk50X6uNlf3bviRN4D8JpMmSsxdyIoKpDRZbz2A=",
+  "./js/ui/r1-shell.js?v=2.1.73": "a6eeeHu710JAXD7aE0KHtW3OMVnbjPAED4JWzFIuhlc=",
   "../css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
   "../js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
   "../js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU=",
@@ -369,10 +371,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.72"?[
-    "Nueva barra de resultados y clasificación más legible por recorrido.",
-    "Inicio más despejado, chat de carrera renovado y cierre de ficha en Comunidad.",
-    "Velocidad de reproducción de hasta 20× en Correr y Organizar."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.73"?[
+    "Organizar estrena barra inferior con Inicio, Carreras, Comunidad y Perfil.",
+    "En Carreras tienes Crear nueva carrera y el listado de diseños.",
+    "La barra sigue disponible en Comunidad tanto en Correr como en Organizar."
   ]:[],scope:"orientacion"});
 });
 
