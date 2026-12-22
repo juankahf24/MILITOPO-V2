@@ -225,8 +225,16 @@ function eventRowHtml(row){
   const participantCount=Math.max(0,Math.trunc(Number(row.participantCount)||0));
   const controlCount=Math.max(0,Math.trunc(Number(row.controlCount)||0));
   const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
-  const metrics=[participantCount?`${participantCount} plazas`:"",controlCount?`${controlCount} balizas`:"",routeCount?`${routeCount} recorridos`:""].filter(Boolean).join(" · ");
-  return `<div class="r8-event-row"><div class="r8-event-copy"><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><span>${esc(row.eventId||"")}</span><small><b>ORGANIZADOR</b> · ${esc(ownerLabel(String(row.ownerUid||"")))}</small>${metrics?`<small>${esc(metrics)}</small>`:""}<small>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</small></div><div class="r8-event-side"><b class="r8-event-status" data-status="${esc(eventStatus(row.status))}">${esc(statusLabel(row.status))}</b><button type="button" class="r8-event-detail-btn militopo-nav-target" data-r8-event-detail="${esc(row.eventId)}" aria-expanded="${state.tab==="events" && state.selectedEventId===row.eventId}">VER FICHA</button></div></div>`;
+  const name=esc(row.eventName||row.name||row.eventId||"Carrera");
+  const status=esc(eventStatus(row.status));
+  return `<button type="button" class="mt78-event militopo-nav-target" data-status="${status}" data-r8-event-detail="${esc(row.eventId)}" aria-expanded="${state.tab==="events" && state.selectedEventId===row.eventId}">
+    <span class="mt78-top"><strong>${name}</strong><b>${esc(statusLabel(row.status))}</b><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
+    <span class="mt78-owner"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg><span>${esc(ownerLabel(String(row.ownerUid||"")))}</span></span>
+    <span class="mt78-facts">
+      <span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>${participantCount} plazas</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg>${controlCount} balizas</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>${routeCount} recorridos</span>
+    </span>
+    <small><span>${esc(row.eventId||"")}</span><span>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</span></small>
+  </button>`;
 }
 function renderEventDetail(){
   if(!state.selectedEventId)return "";
@@ -236,7 +244,19 @@ function renderEventDetail(){
   const controlCount=Math.max(0,Math.trunc(Number(row.controlCount)||0));
   const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
   const controlsPerRoute=Math.max(0,Math.trunc(Number(row.controlsPerRoute)||0));
-  return `<section class="r8-event-detail" tabindex="-1" aria-label="Ficha de supervisión" data-r8-event-detail-card><div class="r8-event-detail-head"><div><span>FICHA DE SUPERVISIÓN</span><strong>${esc(row.eventName||row.name||row.eventId||"Carrera")}</strong><small>${esc(row.eventId||"")}</small></div><button type="button" data-r8-close-event-detail aria-label="Cerrar ficha">✕</button></div><div class="r8-event-detail-grid"><div><strong>${esc(statusLabel(row.status))}</strong><span>ESTADO</span></div><div><strong>${participantCount}</strong><span>PARTICIPANTES</span></div><div><strong>${controlCount}</strong><span>BALIZAS</span></div><div><strong>${routeCount||"—"}</strong><span>RECORRIDOS</span></div><div><strong>${controlsPerRoute||"—"}</strong><span>BALIZAS / REC.</span></div><div><strong>${esc(formatDate(row.updatedAt||row.createdAt))}</strong><span>ÚLTIMA ACT.</span></div></div><div class="r8-event-detail-owner"><b>ORGANIZADOR</b><span>${esc(ownerLabel(String(row.ownerUid||"")))}</span>${owner?.email?`<small>${esc(owner.email)}</small>`:""}</div><button type="button" class="r8-event-detail-open militopo-nav-target" data-r8-open-organizer-center="${esc(row.eventId)}">LOCALIZAR EN CARGAR CARRERA</button></section>`;
+  return `<section class="mt78-sheet" data-status="${esc(eventStatus(row.status))}" tabindex="-1" aria-label="Ficha de supervisión" data-r8-event-detail-card>
+    <div class="mt78-top"><small>Ficha de supervisión</small><button type="button" data-r8-close-event-detail aria-label="Cerrar ficha"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+    <h3>${esc(row.eventName||row.name||row.eventId||"Carrera")}</h3>
+    <div class="mt78-top"><small>${esc(row.eventId||"")}</small><b>${esc(statusLabel(row.status))}</b></div>
+    <div class="mt78-data">
+      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg><strong>${participantCount}</strong><span>Participantes</span></div>
+      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg><strong>${controlCount}</strong><span>Balizas</span></div>
+      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg><strong>${routeCount||"—"}</strong><span>Recorridos</span></div>
+      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg><strong>${controlsPerRoute||"—"}</strong><span>Balizas por recorrido</span></div>
+    </div>
+    <div class="mt78-by"><small>Organizador</small><strong>${esc(ownerLabel(String(row.ownerUid||"")))}</strong>${owner?.email?`<span>${esc(owner.email)}</span>`:""}
+    <small>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</small></div>
+    <button type="button" class="militopo-nav-target" data-r8-open-organizer-center="${esc(row.eventId)}"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg> Localizar en Cargar carrera</button></section>`;
 }
 function eventCounts(rows=state.events){const counts=Object.fromEntries(statusKeys.map(key=>[key,0]));rows.forEach(row=>{const key=eventStatus(row.status);if(key in counts)counts[key]++});return counts}
 function filteredEvents(){
@@ -249,15 +269,15 @@ function filteredEvents(){
   }).sort((a,b)=>tsMs(b.updatedAt)-tsMs(a.updatedAt));
 }
 function renderEventSummary(){
-  const counts=eventCounts();const closed=(counts.finished||0);
-  return `<div class="r8-event-summary">
-    <button type="button" data-r8-event-chip="all" class="${state.eventStatusFilter==="all"?"is-active":""}"><strong>${state.events.length}</strong><span>TOTAL</span></button>
-    <button type="button" data-r8-event-chip="draft" class="${state.eventStatusFilter==="draft"?"is-active":""}"><strong>${counts.draft||0}</strong><span>BORRADOR</span></button>
-    <button type="button" data-r8-event-chip="prepared" class="${state.eventStatusFilter==="prepared"?"is-active":""}"><strong>${counts.prepared||0}</strong><span>PREPARADO</span></button>
-    <button type="button" data-r8-event-chip="published" class="${state.eventStatusFilter==="published"?"is-active":""}"><strong>${counts.published||0}</strong><span>PUBLICADO</span></button>
-    <button type="button" data-r8-event-chip="live" class="${state.eventStatusFilter==="live"?"is-active":""}"><strong>${counts.live||0}</strong><span>EN DIRECTO</span></button>
-    <button type="button" data-r8-event-chip="closed" class="${["closed","finished"].includes(state.eventStatusFilter)?"is-active":""}"><strong>${closed}</strong><span>CERRADAS</span></button>
-  </div>`;
+  const counts=eventCounts();
+  const selected=state.eventStatusFilter==="finished"?"closed":state.eventStatusFilter;
+  const filters=[
+    ["all","Total",state.events.length,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>'],["draft","Borrador",counts.draft,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/></svg>'],
+    ["prepared","Preparado",counts.prepared,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5v15H4V5h4m8 0h4M8 3h8v4H8zM8 13l3 3 5-6"/></svg>'],["published","Publicado",counts.published,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l18-8-7 18-3-7zM11 14 21 3"/></svg>'],
+    ["live","En directo",counts.live,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0M8 7a6.6 6.6 0 0 0 0 10m8-10a6.6 6.6 0 0 1 0 10M5 4a11 11 0 0 0 0 16M19 4a11 11 0 0 1 0 16"/></svg>'],["closed","Cerradas",counts.finished,'<svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3.5 3.5 6.5-7"/></svg>']
+  ];
+  return `<div class="mt78-summary" role="group" aria-label="Filtrar por estado">${filters.map(([id,label,n,icon])=>
+    `<button type="button" data-r8-event-chip="${id}" data-status="${id}" aria-pressed="${selected===id}">${icon}<strong>${n||0}</strong><span>${label}</span></button>`).join("")}</div>`;
 }
 function renderEvents(){
   const view=$("[data-r8-view='events']",ensureUi());if(!view)return;
@@ -265,7 +285,7 @@ function renderEvents(){
   if(state.eventStatusFilter==="closed")rows=state.events.slice().filter(row=>eventStatus(row.status)==="finished").filter(row=>{const q=searchKey(state.eventQuery.trim());if(!q)return true;return [row.eventName,row.name,row.eventId,ownerLabel(String(row.ownerUid||"")),row.ownerUid].some(value=>searchKey(value).includes(q))}).sort((a,b)=>tsMs(b.updatedAt)-tsMs(a.updatedAt));
   const visible=rows.slice(0,state.eventsVisible);const remaining=Math.max(0,rows.length-visible.length);
   const statusOptions=[["all","TODOS LOS ESTADOS"],["draft","BORRADOR"],["prepared","PREPARADO"],["published","PUBLICADO"],["live","EN DIRECTO"],["closed","CERRADAS"],["finished","FINALIZADO"]];
-  view.innerHTML=`${renderEventSummary()}<div class="r8-admin-toolbar r8-events-toolbar"><input type="search" value="${esc(state.eventQuery)}" data-r8-event-search placeholder="Buscar carrera, ID u organizador" aria-label="Buscar carreras"><select data-r8-event-status aria-label="Filtrar carreras por estado">${statusOptions.map(([key,label])=>`<option value="${key}" ${state.eventStatusFilter===key?"selected":""}>${label}</option>`).join("")}</select></div>${renderEventDetail()}<section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>SUPERVISIÓN GLOBAL</strong><small>${rows.length===state.events.length?`${rows.length} carreras accesibles como súper administrador`:`${rows.length} de ${state.events.length} carreras coinciden con el filtro`}</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-organizer-center>ABRIR CARGAR CARRERA</button></div><div class="r8-event-list">${visible.length?visible.map(eventRowHtml).join(""):'<div class="r8-admin-empty">No hay carreras que coincidan con la búsqueda o el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-load-more><span>CARGAR MÁS</span><small>${Math.min(EVENT_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}</section>`;
+  view.innerHTML=`${renderEventSummary()}<div class="mt78-search"><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input type="search" value="${esc(state.eventQuery)}" data-r8-event-search placeholder="Carrera, ID u organizador" aria-label="Buscar carreras"></label><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><select data-r8-event-status aria-label="Filtrar carreras por estado">${statusOptions.map(([key,label])=>`<option value="${key}" ${state.eventStatusFilter===key?"selected":""}>${label}</option>`).join("")}</select></label></div>${renderEventDetail()}<section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>Supervisión global</strong><small>${rows.length===state.events.length?`${rows.length} carreras accesibles como súper administrador`:`${rows.length} de ${state.events.length} carreras coinciden con el filtro`}</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-organizer-center>Cargar carrera <svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div><div class="r8-event-list">${visible.length?visible.map(eventRowHtml).join(""):'<div class="r8-admin-empty">No hay carreras que coincidan con la búsqueda o el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-load-more><span>CARGAR MÁS</span><small>${Math.min(EVENT_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}</section>`;
 }
 function render(){if(!state.overlay)return;if(state.tab==="summary")renderSummary();else if(state.tab==="users")renderUsers();else renderEvents()}
 async function services(){if(state.services)return state.services;if(!globalThis.MILITOPO_V2?.firebase)throw new Error("Backend de MILITOPO no disponible.");state.services=await globalThis.MILITOPO_V2.firebase();return state.services}
@@ -367,7 +387,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.77");
+    const {openSupport}=await import("./private-support.js?v=2.1.78");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }

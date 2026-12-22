@@ -1246,20 +1246,24 @@ const guideTopics=[
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
   "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
- ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","organizador barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración insignia cambiar permisos ficha corredor organizador bandera corona chat filtros",[
+ ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","supervisión global buscar carrera ID organizador ficha contador estado barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración insignia cambiar permisos ficha corredor organizador bandera corona chat filtros",[
   "Pulsa Perfil en la barra inferior. En Mis datos puedes editar tu información y consultar tu foto. Para cargar y guardar los cambios necesitas conexión.",
   "Organización muestra tu actividad y permite abrir las carreras. Rendimiento reúne tus estadísticas deportivas y el acceso al perfil de corredor.",
+  "Como súper administrador, abre Usuarios → Carreras. Filtra por estado, busca por nombre, ID u organizador y toca la tarjeta para ver su ficha de supervisión. Localizar en Cargar carrera busca esa carrera. La X vuelve a la lista.",
   "Usuarios y roles solo aparece para el súper administrador. Pulsa un contador para filtrar o busca por nombre, usuario o correo. La flecha circular junto a la lupa actualiza usuarios y carreras. Toca la fila para abrir la ficha, la foto para ampliarla o el bocadillo para iniciar un chat.",
   "La figura verde identifica al corredor, la bandera dorada al organizador y la corona violeta al súper administrador. Para cambiar el rol de otra persona, pulsa su insignia, elige el nuevo rol, pulsa Aplicar y confirma. Necesitas conexión. Tu propio rol está bloqueado."]],
  ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar crear nueva carrera calendario barra inferior",[
   "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
- ["manage","Gestionar carrera","De la publicación a los resultados","organizador inscripciones turnos descarga cierre live reproductor GPS velocidad x20 20x",[
+ ["manage","Gestionar carrera","De la publicación a los resultados","organizador inscripciones turnos descarga cierre live seguimiento incidencias tabla traza autorizar salidas clasificación revisiones análisis comparador ampliar mapa sincronización tiempo real hora real saltar 10 segundos reproductor GPS velocidad x20 20x",[
   "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
   "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
   "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida.",
-  "En el análisis de resultados, si hay trazado GPS, puedes elegir hasta 20× en el selector de velocidad."]],
+  "En Live usa los accesos a mapa y tabla. Si están habilitados, también verás incidencias y autorizaciones de salida. Selecciona un corredor para ver su traza.",
+  "Resultados reúne resultados, clasificación y revisiones. Desliza la tabla para ver las columnas y elige General o un recorrido en Clasificación. Excel y PDF se habilitan al finalizar.",
+  "En Análisis, si la carrera admite GPS, abre Reproductor y elige hasta diez participantes. Puedes comparar desde cero o por hora real. Pulsa Ampliar mapa y reproducir para ver la comparación a pantalla completa.",
+  "En ambos reproductores de Análisis usa las flechas de 10 segundos, el botón central para reproducir o pausar y el selector de velocidad hasta 20×. Reiniciar vuelve al principio. Los cortes de GPS no suman distancia en el visor ampliado."]],
  ["invite","Participantes · Invitar","Envía invitaciones","amigos todos plazas compartir enlace buscar revocar",[
   "Selecciona personas desde Mis amigos o Todos. Puedes combinar los dos grupos y buscar por parte del nombre o usuario.",
   "Revisa Para invitar antes de enviar. Las pendientes reducen el margen disponible. La plaza se asigna al aceptar.",
@@ -1287,8 +1291,9 @@ const guideTopics=[
   "En Activas, la bandera identifica las carreras en las que tienes plaza. Comprueba el estado, la plaza y el recorrido antes de entrar.",
   "Usa Ver detalles para consultar el punto de encuentro y tu recorrido. En Chat puedes abrir el grupo de la carrera o escribir en privado desde Organización.",
   "Si no puedes asistir, busca Cancelar mi plaza debajo de Ver detalles. Revisa la carrera antes de confirmar. Si el cierre impide cancelar, avisa al organizador."]],
- ["gps","En carrera","Ficha con GPS o QR","móvil señal ubicación pitido pantalla bloqueada modo avión sin conexión",[
+ ["gps","En carrera","Ficha con GPS o QR","móvil señal ubicación pitido pantalla bloqueada modo avión sin conexión cronómetro progreso tiempo oficial baliza penalización escanear QR ver recorrido",[
   "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
+  "Al iniciar, consulta el tiempo oficial y el progreso. La tarjeta central muestra la siguiente baliza o las opciones de tu modalidad. Ver recorrido abre los datos del recorrido asignado.",
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
  ["history","Histórico y perfil","Revisa tus resultados","buscador buscar filtros nombre recorrido modalidad código incompletas no salió datos editar foto resumen rendimiento estadísticas racha salidas recientes finalizadas controles histórico récords tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas retroceder avanzar 10 segundos capas MapAnt IGN aéreo encuadrar plano reiniciar",[
