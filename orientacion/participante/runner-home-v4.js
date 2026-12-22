@@ -1,6 +1,6 @@
 import {mixedHits,modeText,modeBadges,runnerModes,measures} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.75";
+import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.76";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js?v=2.1.70";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.75&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.76&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -437,7 +437,7 @@ function updateInviteNotifications(){
  const inviteTab=document.querySelector('[data-race-tab="invites"]');
  if(els.raceNotice)els.raceNotice.hidden=!inviteRows.some(row=>!racesSeen.has(String(row.id)));
  inviteTab?.classList.toggle("has-notification",unseen>0);
- if(els.inviteCount)els.inviteCount.hidden=unseen===0;
+ // El contador refleja las pendientes. El acento naranja señala las nuevas.
  if(inviteTab)inviteTab.setAttribute("aria-label",inviteRows.length?`Invitaciones, ${inviteRows.length} pendiente${inviteRows.length===1?"":"s"}${unseen?`, ${unseen} nueva${unseen===1?"":"s"}`:""}`:"Invitaciones");
 }
 
@@ -491,7 +491,7 @@ function activeRaceDetails(ev){
   const distance=Number(ev.routeDistanceKm),positive=Number(ev.routePositiveM),controls=Math.max(0,Number(ev.routeControlCount||0));
   return [
     routeMetric(ev,"PLAZA",ev.participantId||"—"),routeMetric(ev,"RECORRIDO",ev.routeId||"—"),
-    ev.scoreRules?routeMetric(ev,"SCORE",ev.scoreRules.maximum+" pts · "+ev.scoreRules.minutes+" min"):ev.courseFormat==="mixed"?routeMetric(ev,"MODALIDAD","Mixta"):ev.courseFormat==="free"?routeMetric(ev,"MODALIDAD","Orden libre"):routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2)} km`:""),
+    ev.scoreRules?routeMetric(ev,"SCORE",ev.scoreRules.maximum+" pts · "+ev.scoreRules.minutes+" min"):ev.courseFormat==="mixed"?routeMetric(ev,"MODALIDAD","Mixta"):ev.courseFormat==="free"?routeMetric(ev,"MODALIDAD","Orden libre"):routeMetric(ev,"DISTANCIA",Number.isFinite(distance)&&distance>0?`${distance.toFixed(2).replace(".",",")} km`:""),
     ["score","free","mixed"].includes(ev.courseFormat)?"":routeMetric(ev,"DESNIVEL +",Number.isFinite(positive)&&positive>=0?`${Math.round(positive)} m`:""),
     routeMetric(ev,"CONTROLES",controls?String(controls):""),["score","free","mixed"].includes(ev.courseFormat)?"":routeMetric(ev,"DIFICULTAD",ev.routeDifficulty||"")
   ].join("");
@@ -539,18 +539,22 @@ async function withdrawEntry(ev,row){
 }
 function closeRaceModal(){els.raceModal?.classList.remove("is-open");els.raceModal?.setAttribute("aria-hidden","true");}
 
+function raceEmpty(section,title,hint){
+  const symbol=document.querySelector(`[data-race-tab="${section}"] svg.mt75-art`);
+  return `<div class="empty-card">${symbol?.outerHTML||""}<strong>${esc(title)}</strong><span>${esc(hint)}</span></div>`;
+}
 function renderActiveEvents(events){
   const list=els.activeEvents;if(!list)return;list.innerHTML="";text(els.activeCount,events.length);
-  if(!events.length){list.innerHTML='<div class="empty-card"><strong>Sin carreras activas</strong><span>Cuando una carrera esté PUBLICADA o EN DIRECTO aparecerá aquí.</span></div>';return;}
+  if(!events.length){list.innerHTML=raceEmpty("active","Sin carreras activas","Aquí verás las carreras publicadas o en directo en las que tengas plaza.");return;}
   list.innerHTML=events.map(ev=>{
     const state=String(ev.status||"").toLowerCase(),live=state==="live";
-    const assignment=[ev.participantId,ev.routeId].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("");
-    const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2)} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
+    const assignment=[["Plaza",ev.participantId],["Recorrido",ev.routeId]].filter(([,v])=>v).map(([label,v])=>`<span><small>${label}</small><b>${esc(v)}</b></span>`).join("");
+    const summary=[Number(ev.routeDistanceKm)>0?`${Number(ev.routeDistanceKm).toFixed(2).replace(".",",")} km`:"",Number(ev.routePositiveM)>=0&&ev.routePositiveM!==null?`+${Math.round(Number(ev.routePositiveM))} m`:"",ev.routeControlCount?`${ev.routeControlCount} controles`:""].filter(Boolean).join(" · ");
     const withdrawal=state!=="published"||!ev.invitationId?"":ev.registrationClosed?
       '<div class="waiting">Inscripciones cerradas. Para comunicar una baja, contacta con la organización.</div>':
-      `<div class="mt-withdraw"><button class="btn" type="button" data-withdraw-id="${esc(ev.eventId)}" aria-label="Cancelar mi plaza en ${esc(ev.eventName||"esta carrera")}">CANCELAR MI PLAZA</button></div>`;
-    const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}">VER DETALLES</button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}">ENTRAR</button>`:""}</div>`;
-    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}${modeBadges(ev)}<span class="event-date">${live?"Carrera en curso":"Esperando inicio"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Tu plaza está confirmada. Consulta tu recorrido mientras esperas el inicio.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}${withdrawal}</article>`;
+      `<div class="mt-withdraw"><button class="btn" type="button" data-withdraw-id="${esc(ev.eventId)}" aria-label="Cancelar mi plaza en ${esc(ev.eventName||"esta carrera")}">Cancelar mi plaza</button></div>`;
+    const actions=`<div class="event-actions"><button class="btn secondary" type="button" data-active-detail="${esc(ev.eventId)}"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 6 6-3 8 3 6-3v15l-6 3-8-3-6 3zM8 3v15m8-12v15" fill="currentColor" fill-opacity=".1"/></svg><span>Ver detalles</span></button>${live?`<button class="btn primary" type="button" data-enter-event="${esc(ev.eventId)}"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7" stroke-width="2.3"/></svg><span>Entrar</span></button>`:""}</div>`;
+    return `<article class="event" data-state="${esc(stateClass(state))}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(ev.eventName||"Carrera")}</strong>${raceDescriptionHtml(ev)}${slotLine(ev.eventId)}${modeBadges(ev)}<span class="event-date">${live?"Carrera en curso":"Plaza confirmada"}</span></div><span class="pill ${esc(stateClass(state))}">${esc(statusES(state))}</span></div>${raceChatButton(ev)}${assignment?`<div class="assignment">${assignment}</div>`:""}${summary?`<div class="race-summary">${esc(summary)}</div>`:""}${!live?'<div class="waiting">Consulta tu recorrido mientras esperas la salida.</div>':""}${raceFactsHtml(ev.raceDesign)}${raceInfoHtml(ev)}${actions}${withdrawal}</article>`;
   }).join("");
   refreshOwnSlots();
   list.querySelectorAll("[data-enter-event]").forEach(btn=>btn.addEventListener("click",()=>enterRace(btn.dataset.enterEvent)));
@@ -733,8 +737,8 @@ function mergeInvitationRows(){
 function invitationMap(snap){const map=new Map();snap.forEach(d=>{const row=d.data()||{};if(String(row.status||"pending").toLowerCase()==="pending")map.set(d.id,{id:d.id,...row});});return map;}
 function renderInvitations(){
   text(els.inviteCount,inviteRows.length);updateInviteNotifications();if(!els.inviteEvents)return;
-  if(!inviteRows.length){els.inviteEvents.innerHTML='<div class="empty-card"><strong>Sin invitaciones pendientes</strong><span>Las nuevas invitaciones aparecerán aquí en tiempo real.</span></div>';return;}
-  els.inviteEvents.innerHTML=inviteRows.map(row=>`<article class="event invite-event"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera de orientación")}</strong><span class="event-date">Invitación para ${esc(row.targetUsername?`@${row.targetUsername}`:(row.targetEmail||currentUser?.email||"tu cuenta"))}</span></div><span class="pill invite">INVITACIÓN</span></div><div class="invite-copy">Confirma si quieres participar. Si aceptas, MILITOPO te asignará automáticamente tu plaza y recorrido.</div><div class="invite-actions"><button class="btn invite-accept" type="button" data-accept-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}>ACEPTAR</button><button class="btn invite-reject" type="button" data-reject-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}>RECHAZAR</button></div></article>`).join("");
+  if(!inviteRows.length){els.inviteEvents.innerHTML=raceEmpty("invites","Sin invitaciones pendientes","Las nuevas invitaciones aparecerán aquí en tiempo real.");return;}
+  els.inviteEvents.innerHTML=inviteRows.map(row=>`<article class="event invite-event"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera de orientación")}</strong><span class="event-date">Para ${esc(row.targetUsername?`@${row.targetUsername}`:(row.targetEmail||currentUser?.email||"tu cuenta"))}</span></div><span class="pill invite">Pendiente</span></div><div class="invite-copy">Al aceptar, MILITOPO te asignará una plaza y un recorrido.</div><div class="invite-actions"><button class="btn invite-accept" type="button" data-accept-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 12 5 5L20 6" stroke-width="2.5"/></svg><span>Aceptar</span></button><button class="btn invite-reject" type="button" data-reject-invite="${esc(row.id)}" ${inviteBusy?"disabled":""}><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg><span>Rechazar</span></button></div></article>`).join("");
 }
 
 els.inviteEvents?.addEventListener("click", event => {
@@ -815,7 +819,7 @@ function historyCard(row){
   let primary="",secondary="",metrics="",rank="";
   if(state==="finished"){
     primary=`<div class="result-main"><small>TIEMPO OFICIAL</small><strong>${esc(official||"—")}</strong></div>`;
-    secondary=`<div class="result-side"><small>ESTADO</small><strong>COMPLETADA</strong></div>`;
+    secondary=`<div class="result-side"><small>ESTADO</small><strong>Completada</strong></div>`;
     metrics=[metric("TIEMPO REAL",real||"—"),metric("PENALIZACIÓN",formatPenalty(penalty)),metric("DISTANCIA",distance?formatKm(distance):"—")].join("");
     rank=`<div class="history-rank loading" data-rank-event="${esc(row.eventId)}"><small>CLASIFICACIÓN</small><strong>Consultando…</strong></div>`;
   }else if(state==="incomplete"){
@@ -833,27 +837,64 @@ function historyCard(row){
     metrics=metric("RECORRIDO",row.routeId)+metric("PERFORACIONES CORRECTAS",row.controlDetectedCount+" / "+row.controlExpectedCount);
   }
   const hasTrack=!row.classicOutcome&&state!=="not_started"&&Math.max(0,Number(row.trackPointCount||0))>1;
-  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}${modeBadges(row)}<span class="event-date">${row.resultRevision?"Rectificación nº "+esc(row.resultRevision)+" · ":""}${(row.score?"Score · "+Number(row.score.net)+" pts · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(resultLabel(row))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">VER RESULTADO</button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}">▶ REPRODUCIR GPS</button>`:""}</div></article>`;
+  return `<article class="event history-event" data-state="${esc(stateClass(state))}" data-history-event="${esc(row.eventId)}"><div class="event-top"><div class="event-title-wrap"><strong class="event-title">${esc(row.eventName||"Carrera")}</strong>${raceDescriptionHtml(row)}${modeBadges(row)}<span class="event-date">${row.resultRevision?"Rectificación nº "+esc(row.resultRevision)+" · ":""}${(row.score?"Score · "+Number(row.score.net)+" pts · ":"")+esc(date||statusES(row.eventStatus))}</span></div><span class="pill ${esc(stateClass(state))}">${esc(resultLabel(row))}</span></div>${raceChatButton(row)}<div class="result-hero">${primary}${secondary}</div>${rank}${raceFactsHtml(row.raceDesign)}<div class="history-metrics">${metrics}</div><div class="history-actions${hasTrack?" has-replay":""}"><button class="btn secondary" type="button" data-result-detail="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0zm0 2H2q0 7 5 7m10-7h5q0 7-5 7m-5 3v5m-5 1h10" fill="currentColor" fill-opacity=".15"/></svg><span>Ver resultado</span></button>${hasTrack?`<button class="btn replay" type="button" data-result-replay="${esc(row.eventId)}" data-result-name="${esc(row.eventName||"Carrera")}"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 8v8l6-4z" fill="currentColor"/></svg><span>Reproducir GPS</span></button>`:""}</div></article>`;
 }
 
-function filteredHistoryRows(){
-  if(historyFilter==="all")return historyRows;
-  return historyRows.filter(row=>String(row?.status||"").toLowerCase()===historyFilter);
+// Los filtros operan sobre el histórico ya cargado de la cuenta actual.
+const historySearch=document.getElementById("rhHistorySearch");
+const clearHistorySearch=document.getElementById("rhHistoryClear");
+const historyMatches=document.getElementById("rhHistoryMatches");
+const historyKey=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
+function historyMatchesQuery(rows,query){
+  const key=historyKey(query);
+  if(!key)return rows;
+  const terms=key.split(/\s+/);
+  return rows.filter(row=>{
+    const value=historyKey([row.eventName,row.eventId,row.routeId,modeText(row)].join(" "));
+    return terms.every(term=>value.includes(term));
+  });
 }
-function updateHistoryFilterCounts(){
-  text(els.histAll,historyRows.length);
-  text(els.histFinished,historyRows.filter(r=>String(r.status||"").toLowerCase()==="finished").length);
-  text(els.histIncomplete,historyRows.filter(r=>String(r.status||"").toLowerCase()==="incomplete").length);
-  text(els.histNotStarted,historyRows.filter(r=>String(r.status||"").toLowerCase()==="not_started").length);
+function setHistoryFilter(value){
+  historyFilter=value;
+  document.querySelectorAll("[data-history-filter]").forEach(button=>markTab(button,button.dataset.historyFilter===value));
 }
-function renderHistory(reset=false){
-  const list=els.historyEvents;if(!list)return;if(reset)historyVisible=HISTORY_PAGE;text(els.historyCount,historyRows.length);updateHistoryFilterCounts();
-  const rows=filteredHistoryRows(),visible=rows.slice(0,historyVisible);
-  list.innerHTML=visible.length?visible.map(historyCard).join(""):'<div class="empty-card"><strong>Sin resultados en este filtro</strong><span>Prueba otra categoría del histórico.</span></div>';
-  if(els.historyMore){els.historyMore.style.display=historyVisible<rows.length?"block":"none";els.historyMore.textContent=`MOSTRAR MÁS RESULTADOS (${rows.length-historyVisible})`;}
+function resetHistoryView(){
+  if(historySearch)historySearch.value="";
+  setHistoryFilter("all");
+}
+function updateHistoryFilterCounts(rows){
+  text(els.histAll,rows.length);
+  text(els.histFinished,rows.filter(r=>String(r.status).toLowerCase()==="finished").length);
+  text(els.histIncomplete,rows.filter(r=>String(r.status).toLowerCase()==="incomplete").length);
+  text(els.histNotStarted,rows.filter(r=>String(r.status).toLowerCase()==="not_started").length);
+}
+let historyRankTimer=0;
+function renderHistory(reset=false,typing=false){
+  clearTimeout(historyRankTimer);
+  const list=els.historyEvents;if(!list)return;
+  if(reset)historyVisible=HISTORY_PAGE;
+  text(els.historyCount,historyRows.length);
+  const query=historySearch?.value||"";
+  if(clearHistorySearch)clearHistorySearch.hidden=!query;
+  const found=historyMatchesQuery(historyRows,query);
+  updateHistoryFilterCounts(found);
+  const rows=historyFilter==="all"?found:found.filter(row=>String(row.status).toLowerCase()===historyFilter);
+  const visible=rows.slice(0,historyVisible);
+  text(historyMatches,query.trim()?`${rows.length} ${rows.length===1?"resultado":"resultados"} en este filtro`:"");
+  list.innerHTML=visible.length?visible.map(historyCard).join(""):
+    !historyRows.length?raceEmpty("history","Sin resultados todavía","Tus resultados aparecerán aquí cuando se publiquen."):
+    !found.length?raceEmpty("history","Sin coincidencias","Prueba otro nombre, recorrido o modalidad."):
+    raceEmpty("history","Sin resultados en este filtro","Pulsa Todas para ver el resto de resultados.");
+  if(els.historyMore){
+    const remaining=Math.max(0,rows.length-visible.length);
+    els.historyMore.style.display=remaining?"block":"none";
+    els.historyMore.textContent=`Mostrar más resultados (${remaining})`;
+  }
   list.querySelectorAll("[data-result-detail]").forEach(btn=>btn.addEventListener("click",()=>openResultDetail(btn.dataset.resultDetail,btn.dataset.resultName)));
   list.querySelectorAll("[data-result-replay]").forEach(btn=>btn.addEventListener("click",()=>openHistoryAnalysis(btn.dataset.resultReplay,btn.dataset.resultName)));
-  hydrateVisibleRanks();
+  // Filtrar al instante. Consultar puestos solo cuando termine de escribir.
+  if(typing)historyRankTimer=setTimeout(hydrateVisibleRanks,240);
+  else hydrateVisibleRanks();
 }
 
 async function getClassification(eventId,{force=false}={}){
@@ -947,9 +988,10 @@ function refreshRunnerAlerts(){
   go(tab,id){
    setRaceTab(tab);setMainTab("races");
    if(tab==="history"){
-    document.querySelector('[data-history-filter="all"]')?.click();
+    resetHistoryView();
     const idx=historyRows.findIndex(r=>r.eventId===id);
-    if(idx>=historyVisible){historyVisible=idx+1;renderHistory()}
+    historyVisible=Math.max(HISTORY_PAGE,idx+1);
+    renderHistory();
    }
    const key=tab==="invites"?"data-accept-invite":tab==="history"?"data-history-event":"data-active-detail";
    const entry=Array.from(document.querySelectorAll("["+key+"]")).find(b=>b.getAttribute(key)===String(id));
@@ -1247,6 +1289,7 @@ function clearRunnerLists(){
   accountRecoveryGeneration++;
   document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b.dataset.profileTab==="personal"));
   document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel==="personal"));
+  resetHistoryView();
   activeRows=[];historyRows=[];inviteRows=[];alertHistoryReady=false;
   for(const id of ["mtPerformanceModes","mtProfileModes","mt75Form"])document.getElementById(id)?.replaceChildren();
   renderInvitations();
@@ -1462,7 +1505,16 @@ window.addEventListener("militopo:v2-auth-signed-out",()=>{
 });
 
 els.historyMore?.addEventListener("click",()=>{historyVisible+=HISTORY_PAGE;renderHistory(false);});
-document.querySelectorAll("[data-history-filter]").forEach(btn=>btn.addEventListener("click",()=>{historyFilter=String(btn.dataset.historyFilter||"all");historyVisible=HISTORY_PAGE;document.querySelectorAll("[data-history-filter]").forEach(node=>node.classList.toggle("is-active",node===btn));renderHistory(false);}));
+document.querySelectorAll("[data-history-filter]").forEach(btn=>btn.addEventListener("click",()=>{
+  setHistoryFilter(btn.dataset.historyFilter||"all");
+  renderHistory(true);
+}));
+historySearch?.addEventListener("input",()=>renderHistory(true,true));
+clearHistorySearch?.addEventListener("click",()=>{
+  historySearch.value="";
+  renderHistory(true);
+  historySearch.focus({preventScroll:true});
+});
 els.resultClose?.addEventListener("click",closeResultModal);
 els.resultModal?.addEventListener("click",event=>{if(event.target===els.resultModal)closeResultModal();});
 els.raceClose?.addEventListener("click",closeRaceModal);
@@ -1471,7 +1523,9 @@ document.addEventListener("keydown",event=>{if(event.key==="Escape"){if(document
 document.querySelectorAll("[data-runner-tab]").forEach(button=>button.addEventListener("click",()=>setMainTab(button.dataset.runnerTab||"home")));
 document.querySelectorAll("[data-go-tab]").forEach(button=>button.addEventListener("click",()=>setMainTab(button.dataset.goTab||"home")));
 document.querySelectorAll("[data-race-tab]").forEach(button=>button.addEventListener("click",()=>setRaceTab(button.dataset.raceTab)));
-els.profileHistoryBtn?.addEventListener("click",()=>{setMainTab("races");setRaceTab("history");});
+els.profileHistoryBtn?.addEventListener("click",()=>{
+  resetHistoryView();renderHistory(true);setMainTab("races");setRaceTab("history");
+});
 document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{
   const tab=button.dataset.profileTab;
   document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b===button));
@@ -1480,7 +1534,7 @@ document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventL
 }));
 window.addEventListener("militopo:v2-race-participant",event=>{const detail=event?.detail||{},status=String(detail.status||detail.participant?.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);});
 window.addEventListener("militopo:v2-runner-race-closed",event=>{const detail=event?.detail||{},status=String(detail.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);setMainTab("home");});
-window.addEventListener("militopo:v2-runner-postrace-nav",event=>{const detail=event?.detail||{},eventId=String(detail.eventId||detail.event?.eventId||"");if(eventId)schedulePostRaceRefresh(eventId);setMainTab("races");setRaceTab("history");});
+window.addEventListener("militopo:v2-runner-postrace-nav",event=>{const detail=event?.detail||{},eventId=String(detail.eventId||detail.event?.eventId||"");if(eventId)schedulePostRaceRefresh(eventId);resetHistoryView();renderHistory(true);setMainTab("races");setRaceTab("history");});
 window.addEventListener("online",()=>{updateConnectivity();scheduleAccountRecovery({reset:true,delay:250});});
 window.addEventListener("offline",()=>{updateConnectivity();accountRecoveryPending=true;accountRecoveryGeneration++;if(accountRecoveryTimer){clearTimeout(accountRecoveryTimer);accountRecoveryTimer=0;}});
 window.addEventListener("focus",()=>{if(accountRecoveryPending)scheduleAccountRecovery({delay:250});else if(currentApp&&Date.now()-lastActiveRefreshAt>4000)scheduleActiveRefresh(currentApp,120);});
@@ -1498,14 +1552,14 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.75");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.76");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
 document.getElementById("rhHelp")?.addEventListener("click",async e=>{
  const origin=e.currentTarget,uid=auth?.currentUser?.uid;
  try{
-  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.75");
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.76");
   const topic=currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
   openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
  }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
@@ -1514,7 +1568,7 @@ document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSu
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.75");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.76");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });

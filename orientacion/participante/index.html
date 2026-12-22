@@ -246,10 +246,10 @@ body.runner-organizing {overflow:hidden}
 
 </style>
 <script src="../js/premium/experience-picker.js?v=2.1.39"></script>
-<script defer src="../js/premium/navigation-feedback.js?v=2.1.75"></script>
+<script defer src="../js/premium/navigation-feedback.js?v=2.1.76"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.1.53">
-<link rel="stylesheet" href="../css/private-support.css?v=2.1.75">
+<link rel="stylesheet" href="../css/private-support.css?v=2.1.76">
 
 <style>
 @media(prefers-reduced-motion:no-preference){
@@ -383,25 +383,37 @@ body.runner-organizing {overflow:hidden}
       </div>
     </section>
 
-    <section class="runner-panel" data-runner-panel="races">
+    <section class="runner-panel" data-runner-panel="races" id="rhRacesPanel">
       <div class="panel-shell">
-        <div class="runner-panel-head"><h2 class="section-title">MIS CARRERAS</h2><span class="panel-note">COMPETICIÓN</span></div>
+        <div class="runner-panel-head"><h2 class="section-title">Mis carreras</h2></div>
         <div class="status" id="rhStatus" role="status">Preparando tus carreras…</div>
         <button class="btn primary" id="rhResumeRace" type="button" hidden>REANUDAR CARRERA</button>
-        <nav class="race-tabs" aria-label="Carreras del corredor">
-          <button type="button" class="is-active" data-race-tab="active" aria-pressed="true">Activas <span id="rhActiveCount">0</span></button>
-          <button type="button" data-race-tab="invites" aria-pressed="false">Invitaciones <span id="rhInviteCount">0</span></button>
-          <button type="button" data-race-tab="history" aria-pressed="false">Histórico <span id="rhHistoryCount">0</span></button>
+        <nav class="mt75-nav mt76-races" aria-label="Carreras del corredor">
+          <button type="button" class="is-active" data-race-tab="active" aria-pressed="true">
+            <span class="mt76-symbol"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1z" fill="currentColor" fill-opacity=".26"/><path d="m9 9 2 2 5-4" stroke-width="2.1"/></svg><b id="rhActiveCount">0</b></span><span>Activas</span>
+          </button>
+          <button type="button" data-race-tab="invites" aria-pressed="false">
+            <span class="mt76-symbol"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="15" rx="4" fill="currentColor" fill-opacity=".15"/><path d="m3 7 7 5q2 1.5 4 0l7-5M4 18l5-5m6 0 5 5"/><circle cx="19" cy="5" r="3.5" fill="currentColor" stroke="#1b2b24" stroke-width="1.3"/></svg><b id="rhInviteCount">0</b></span><span>Invitaciones</span>
+          </button>
+          <button type="button" data-race-tab="history" aria-pressed="false">
+            <span class="mt76-symbol"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2.4 7" fill="currentColor" fill-opacity=".12"/><path d="M2 5v6h6m4-4v5l4 2" stroke-width="2.1"/></svg><b id="rhHistoryCount">0</b></span><span>Histórico</span>
+          </button>
         </nav>
         <div class="race-panel is-active" data-race-panel="active"><div class="events" id="rhActiveEvents"></div></div>
         <div class="race-panel" data-race-panel="invites"><div class="events" id="rhInviteEvents"><div class="empty-card"><strong>Comprobando invitaciones…</strong><span>Sincronizando en tiempo real.</span></div></div></div>
         <div class="race-panel" data-race-panel="history">
-          <nav class="history-filters" aria-label="Filtrar histórico">
-            <button type="button" class="is-active" data-history-filter="all">TODAS <span id="rhHistAll">0</span></button>
-            <button type="button" data-history-filter="finished">FINALIZADAS <span id="rhHistFinished">0</span></button>
-            <button type="button" data-history-filter="incomplete">INCOMPLETOS <span id="rhHistIncomplete">0</span></button>
-            <button type="button" data-history-filter="not_started">NO SALIÓ <span id="rhHistNotStarted">0</span></button>
+          <div class="mt76-search" role="search">
+            <svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5" stroke-width="2.5"/></svg>
+            <input id="rhHistorySearch" type="search" enterkeyhint="search" placeholder="Carrera, recorrido o modalidad" aria-label="Buscar en el histórico por carrera, recorrido o modalidad" spellcheck="false" autocorrect="off" autocapitalize="off" autocomplete="off">
+            <button type="button" id="rhHistoryClear" aria-label="Borrar búsqueda" hidden><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+          </div>
+          <nav class="mt76-filters" aria-label="Filtrar histórico">
+            <button type="button" class="is-active" data-history-filter="all" aria-pressed="true"><b id="rhHistAll">0</b><span>Todas</span></button>
+            <button type="button" data-history-filter="finished" aria-pressed="false"><b id="rhHistFinished">0</b><span>Finalizadas</span></button>
+            <button type="button" data-history-filter="incomplete" aria-pressed="false"><b id="rhHistIncomplete">0</b><span>Incompletas</span></button>
+            <button type="button" data-history-filter="not_started" aria-pressed="false"><b id="rhHistNotStarted">0</b><span>No salió</span></button>
           </nav>
+          <div id="rhHistoryMatches" role="status" aria-live="polite"></div>
           <div class="events" id="rhHistoryEvents"></div>
           <button class="btn secondary load-more" id="rhHistoryMore" type="button" style="display:none">MOSTRAR MÁS RESULTADOS</button>
         </div>
@@ -412,7 +424,7 @@ body.runner-organizing {overflow:hidden}
     <section class="runner-panel" data-runner-panel="profile" aria-live="polite">
       <div class="panel-shell">
         <div class="runner-panel-head"><h2 class="section-title">MI PERFIL</h2><span class="panel-note">CUENTA Y ACTIVIDAD</span></div>
-        <nav class="mt75-nav" aria-label="Perfil del corredor">
+        <nav class="mt75-nav" id="rhProfileToolbar" aria-label="Perfil del corredor">
           <button type="button" class="is-active" data-profile-tab="personal" aria-pressed="true"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4" fill="currentColor" fill-opacity=".12"/><circle cx="8.5" cy="10" r="2" fill="currentColor" fill-opacity=".5"/><path d="M5 16q3.5-5 7 0M15 9h4m-4 4h3"/></svg><span>Datos</span></button>
           <button type="button" data-profile-tab="summary" aria-pressed="false"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity=".38"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" fill-opacity=".6"/><path d="M8 4a9 9 0 1 0 12 12M12 12l-6 6"/></svg><span>Resumen</span></button>
           <button type="button" data-profile-tab="performance" aria-pressed="false"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V9l6 5 5-8 7 6v7z" fill="currentColor" fill-opacity=".21" stroke="none"/><path d="M2 14h5l3-9 4 14 3-8 2 3h3" stroke-width="2.2"/></svg><span>Rendimiento</span></button>
@@ -509,8 +521,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.75"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.76"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.75" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.76" data-sw="./sw.js"></script>
 </body>
 </html>
