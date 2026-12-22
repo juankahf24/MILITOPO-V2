@@ -8,7 +8,7 @@ let monitor = null;
 const anyVisible=selector=>Array.from(document.querySelectorAll(selector)).some(node=>node.getClientRects().length);
 function messageMarks(){
  const unread=document.documentElement.hasAttribute("data-mp-unread");
- for(const node of document.querySelectorAll('#rhCommunity,#militopoPremiumHome [data-mpp-action="community"],#mtCommunity [data-do=inbox]')){
+ for(const node of document.querySelectorAll('#rhCommunity,[data-organizer-tab="community"],#mtCommunity [data-do=inbox]')){
   const dot=node.querySelector(".mc-message-dot");
   if(!unread){dot?.remove();continue}
   if(dot)continue;
@@ -500,7 +500,7 @@ let activeCommunity=null;
 let mcOwner="",mcCount=0,mcRevision=0;
 function mcPaint(){
  messageMarks();
- for(const button of document.querySelectorAll('#rhCommunity,#militopoPremiumHome [data-mpp-action="community"],#militopoPremiumHome [data-mpp-action="home"],#mtCommunity [data-do="in"]')){
+ for(const button of document.querySelectorAll('#rhCommunity,[data-organizer-tab="community"],#mtCommunity [data-do="in"]')){
   let count=button.querySelector(".mc64-count");
   if(!mcCount){count?.remove();continue}
   if(!count){count=document.createElement("span");count.className="mc64-count";button.appendChild(count)}
@@ -551,6 +551,35 @@ function watchRequests(auth,callable){
  return {check,pause,stop(){closed=true;clearInterval(timer);off();observer.disconnect();mcBadge("",0)}};
 }
 
+// Un diálogo modal deja inactivos los controles externos. Mover la misma barra
+// al pie del diálogo mantiene sus eventos y avisos, incluso al entrar desde la campana.
+function dockCommunityTabs(dialog,stop,canLeave){
+ const bar=document.querySelector("#militopoPremiumHome.is-open > .mt-main-tabs,main.runner-home > .mt-main-tabs");
+ if(!bar)return ()=>{};
+ const anchor=document.createComment("Navegación principal");
+ bar.before(anchor);
+ dialog.append(bar);
+ dialog.classList.add("mc-with-tabs");
+ const community=bar.querySelector("#rhCommunity,[data-organizer-tab=community]");
+ for(const button of bar.children)button.setAttribute("aria-pressed",String(button===community));
+ const navigate=event=>{
+  const button=event.target.closest("button");
+  if(!button||!bar.contains(button))return;
+  if(button===community||!canLeave()){
+   event.preventDefault();event.stopPropagation();return;
+  }
+  // En captura: el botón original recibe el mismo toque tras cerrar la ficha.
+  stop();
+ };
+ dialog.addEventListener("click",navigate,true);
+ return ()=>{
+  if(!anchor.parentNode)return;
+  dialog.removeEventListener("click",navigate,true);
+  anchor.replaceWith(bar);
+  for(const button of bar.children)button.setAttribute("aria-pressed",String(button.classList.contains("is-active")));
+ };
+}
+
 export function openCommunity(services,openMessages,startRequests=false){
  const {auth,callable}=services;
  if(activeCommunity?.open)return;
@@ -578,7 +607,8 @@ export function openCommunity(services,openMessages,startRequests=false){
  let browse=[],finished=false,shown=30,statsPage=false;
  let tab="friends",kind="friend",people=[],query="",cursor=null,ticket=0,writing=false,detail=null,confirmAction="",large=false,restore=0,settings=null,serial=0;
  const valid=()=>d.open&&auth.currentUser?.uid===uid;
- const stop=()=>{if(d.open)d.close()};
+ let undock=()=>{};
+ const stop=()=>{undock();if(d.open)d.close()};
  const say=(text,bad=false)=>{notice.textContent=text;notice.classList.toggle("bad",bad)};
  const error=e=>({
   "functions/permission-denied":"Comprueba que tu cuenta esté activa y verificada.",
@@ -876,9 +906,10 @@ export function openCommunity(services,openMessages,startRequests=false){
   if(["remove","block","decline","unblock"].includes(cmd))return show(detail,false,cmd);
   if(["request","accept","cancel"].includes(cmd))void write(cmd);
  });
- d.addEventListener("cancel",e=>{if(detail&&!writing){e.preventDefault();back()}});
+ d.addEventListener("cancel",e=>{e.preventDefault();if(detail&&!writing)back();else stop()});
  if(mcOwner!==uid)mcBadge(uid,0);
  document.body.append(d);activeCommunity=d;d.showModal();
+ undock=dockCommunityTabs(d,stop,()=>valid()&&!writing);
  const off=onAuthStateChanged(auth,user=>{if(user?.uid!==uid)stop()});
  const visibility=()=>{
   if(!valid()||writing)return;
@@ -889,7 +920,7 @@ export function openCommunity(services,openMessages,startRequests=false){
  };
  document.addEventListener("visibilitychange",visibility);
  window.addEventListener("pagehide",stop);
- d.addEventListener("close",()=>{invalidateDirectory();document.removeEventListener("visibilitychange",visibility);off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
+ d.addEventListener("close",()=>{undock();invalidateDirectory();document.removeEventListener("visibilitychange",visibility);off();++ticket;++serial;window.removeEventListener("pagehide",stop);d.remove();if(activeCommunity===d)activeCommunity=null},{once:true});
  if(startRequests)change("requests");else{change("friends");void status()}
 }
 
@@ -1211,10 +1242,16 @@ const guideTopics=[
   "Cuando esté todo preparado, publica con conexión y confirma la operación. Publicar permite invitar. La carrera todavía no ha empezado.",
   "Abre Gestionar carrera para revisar las inscripciones. Cierra la lista solo cuando estés seguro de quién correrá."]],
  ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir",[
-  "Crea una carrera o abre un borrador de Mis carreras. Pulsa Ayuda en cualquiera de los nueve pasos para ver el requisito que te falta.",
+  "En Inicio verás Carrera actual. Abre Gestionar carrera para consultar sus opciones o continúa el asistente si es un borrador.",
+  "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
   "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
- ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar",[
+ ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","organizador barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración",[
+  "Pulsa Perfil en la barra inferior. En Mis datos puedes editar tu información y consultar tu foto. Para cargar y guardar los cambios necesitas conexión.",
+  "Organización muestra tu actividad y permite abrir las carreras. Rendimiento reúne tus estadísticas deportivas y el acceso al perfil de corredor.",
+  "Solo el súper administrador tiene la pestaña Usuarios y roles. Puedes cambiar de modo o cerrar sesión desde la cabecera."]],
+ ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar crear nueva carrera calendario barra inferior",[
+  "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
  ["manage","Gestionar carrera","De la publicación a los resultados","organizador inscripciones turnos descarga cierre live reproductor GPS velocidad x20 20x",[
@@ -1238,7 +1275,7 @@ const guideTopics=[
   "En Montaje y recogida abre el mapa y la lista. Verifica la pestaña activa antes de marcar puntos.",
   "Permite la ubicación y pulsa la diana para seguir tu posición. Selecciona la baliza en la lista o en el plano y registra la acción cuando la hayas realizado."]],
  ["run","Correr","Prepara tu próxima carrera","inicio corredor entrar invitación activa barra inferior perfil",[
-  "Desde Inicio usa la barra inferior para abrir Carreras, Comunidad o Perfil.",
+  "Desde Inicio usa la barra inferior para abrir Carreras, Comunidad o Perfil. La barra sigue disponible dentro de Comunidad.",
   "Abre Carreras y revisa Invitaciones. Cuando aceptes una plaza, entra en Activas y comprueba el horario, el punto de encuentro y tu recorrido.",
   "Antes de salir revisa el método de fichaje. Si usas móvil, permite la ubicación y comprueba el acceso a la carrera con cobertura."]],
  ["invites","Carreras · Invitaciones","Acepta una plaza","corredor solicitud participar rechazar",[
@@ -1256,9 +1293,10 @@ const guideTopics=[
   "En Clasificación elige General o un recorrido. Desliza la fila si hay más recorridos. Puedes desplazar la tabla para consultar todas las columnas.",
   "Con trazado suficiente, abre Mapa y reproductor GPS en Resumen o Ver tramo en Tramos. Elige hasta 20× para avanzar más rápido sin cambiar los tiempos de carrera.",
   "En Perfil consulta el rendimiento. Compara carreras de la misma modalidad y comprueba si el fichaje fue por móvil o por pinzas."]],
- ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil privado cerrar ficha volver solicitudes bloqueo",[
+ ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil privado cerrar ficha volver solicitudes bloqueo barra inferior fija",[
   "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
-  "La X de la ficha privada vuelve a la lista. La X de la cabecera cierra Comunidad.",
+  "La X de la ficha privada vuelve a la lista. La X de la cabecera cierra Comunidad y recupera la pantalla anterior.",
+  "En Correr y Organizar puedes pasar directamente de Comunidad a Inicio, Carreras o Perfil desde la barra inferior. Para consultar amigos y mensajes necesitas conexión.",
   "Si vuelves enseguida a Buscar, puedes ver la lista reciente. Pulsa Actualizar lista para consultar los últimos cambios.",
   "Revisa Solicitudes para aceptar o rechazar. En privacidad puedes gestionar los bloqueos y la visibilidad de tus datos deportivos."]],
  ["chat","Mensajes","Elige la conversación correcta","chat privado soporte organización denunciar grupo silenciar acceso permisos actualizar",[
@@ -1322,7 +1360,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   const [id,tag,title,,tips]=a;
   const c=here?context:null;
   const extra=c?.extra||"";
-  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","history","gps","alerts"],organize:["type","manage","alerts"],manage:["invite","print","chat"],publish:["manage","print"],calendar:["organize"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
+  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","history","gps","alerts"],organize:["calendar","organizerProfile","friends","manage","type","alerts"],organizerProfile:["calendar","history","friends"],manage:["invite","print","chat"],publish:["manage","print"],calendar:["organize","type","manage"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
   main.innerHTML=`${here?"":button("return","Todas las guías","back","hc-back")}
   <article class="hc-lead"><small>${esc(tag)}</small><h3>${esc(title)}</h3>
   ${extra?`<p>${esc(extra)}</p>`:""}</article>
