@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.75";
+const BUILD_ID="2.1.76";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -132,8 +132,8 @@ function isAppCode(url,req){
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
-  "./": "6mZpV6OnNr30Pe0CY/n9WGw0fT5GXdGBRGpnnIx91j8=",
-  "./index.html": "6mZpV6OnNr30Pe0CY/n9WGw0fT5GXdGBRGpnnIx91j8=",
+  "./": "5dDgOUgT0FM1Iu4mGH6kOGQxsHICUj/QZh6g7NA6azc=",
+  "./index.html": "5dDgOUgT0FM1Iu4mGH6kOGQxsHICUj/QZh6g7NA6azc=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
@@ -314,10 +314,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.75"?[
-    "Nuevas barras de perfil, iconos y estadísticas en Correr y Organizar.",
-    "En Rendimiento puedes consultar las últimas diez salidas y tu mejor racha.",
-    "Usuarios y roles estrena fichas compactas e insignias para cada rol."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.76"?[
+    "Correr estrena una barra de perfil más compacta.",
+    "Activas, Invitaciones e Histórico tienen nuevos iconos y tarjetas.",
+    "Busca carreras por nombre, recorrido o modalidad en el Histórico."
   ]:[],scope:"root"});
 });
 
