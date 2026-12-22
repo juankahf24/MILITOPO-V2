@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.72";
+const BUILD_ID="2.1.73";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -26,14 +26,14 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.1.52",
   "../js/premium/experience-picker.js?v=2.1.39",
-  "../js/premium/navigation-feedback.js?v=2.1.40",
+  "../js/premium/navigation-feedback.js?v=2.1.73",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.72",
-  "../css/private-support.css?v=2.1.72",
+  "../js/ui/private-support.js?v=2.1.73",
+  "../css/private-support.css?v=2.1.73",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.72","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.73","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -113,22 +113,23 @@ function usableVersionedAsset(response,url){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
+  "../js/premium/navigation-feedback.js?v=2.1.73": "WB7/h+mhl664ySU324TfLs2sgeHpgpRsECR1nWX8ePY=",
   "./runner-history-v2.js?v=2.1.72": "0StKFcDqhEx4+z9IXSi0TnGChyRXB5uT6DSeED0tvGQ=",
   "./runner-r9o-final.css?v=2.1.72": "uFs289/2WZNvu0ozlm7JpUEbUOnnjtOaTffwXZsxuEs=",
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.72": "HXI84opFWEdumXSWC+1BQ/dfdtV3YBv3Krho/MPKQOE=",
+  "./runner-home-v4.js?v=2.1.73": "S4e4pfINc2k/p/+cVpCKvl31uIhV2/gLtAICo7gULRo=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "diGzuECWWAxk9RFXG53j8PMF3RhmW/j3oXM5GYf9a9o=",
-  "./index.html": "diGzuECWWAxk9RFXG53j8PMF3RhmW/j3oXM5GYf9a9o=",
-  "./runner.html": "AbC002hLZHGSELzYAn8s1Y5fT/MNB+HX3DZirFrZQao=",
+  "./": "rXG83QRyU8R/SaHTrOfHyZHlpJGHgLu8oQIR3b1z/ys=",
+  "./index.html": "rXG83QRyU8R/SaHTrOfHyZHlpJGHgLu8oQIR3b1z/ys=",
+  "./runner.html": "sxuCm/NdPjmjHr2kRe8CFO1y8cguIiaF740+J3iveOg=",
   "./runner-analysis.js?v=2.1.72": "uwwi3fEJf1vd1tisnUpZ77v5XhIILtqXpJpdhsXft1A=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.72": "r+Ta7xInQ/iH8mhoKmcEdjouMz2qO8zBBAPeWUVhKq0=",
-  "../css/private-support.css?v=2.1.72": "i617GiWlLtcdRM/sNlYfheIxvEd7k69RU9XNrdKYEAs=",
+  "../js/ui/private-support.js?v=2.1.73": "jpr9DggEpOYQjJkhyFz/JCBZoPeply93JWE7ZpUt+FM=",
+  "../css/private-support.css?v=2.1.73": "nyaDC6SxuOpSgrurg9g0NTl+Kdzz/E0kwvhWp7EnBv4=",
   "../../css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
   "../../js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
   "../../js/v2/auth/auth-ui.js?v=2.1.70": "E+DxQEAW19QVITw1gtLCqNqi87qGIudQwX+pfI31bsA=",
@@ -349,10 +350,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.72"?[
-    "Nueva barra de resultados y clasificación más legible por recorrido.",
-    "Inicio más despejado, chat de carrera renovado y cierre de ficha en Comunidad.",
-    "Velocidad de reproducción de hasta 20× en Correr y Organizar."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.73"?[
+    "Organizar estrena barra inferior con Inicio, Carreras, Comunidad y Perfil.",
+    "En Carreras tienes Crear nueva carrera y el listado de diseños.",
+    "La barra sigue disponible en Comunidad tanto en Correr como en Organizar."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
