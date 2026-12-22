@@ -1246,10 +1246,11 @@ const guideTopics=[
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
   "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
- ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","organizador barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración",[
+ ["organizerProfile","Organizar · Perfil","Consulta tu perfil y tus estadísticas","organizador barra inferior mi perfil datos editar foto organización rendimiento usuarios roles administración insignia cambiar permisos ficha corredor organizador bandera corona chat filtros",[
   "Pulsa Perfil en la barra inferior. En Mis datos puedes editar tu información y consultar tu foto. Para cargar y guardar los cambios necesitas conexión.",
   "Organización muestra tu actividad y permite abrir las carreras. Rendimiento reúne tus estadísticas deportivas y el acceso al perfil de corredor.",
-  "Solo el súper administrador tiene la pestaña Usuarios y roles. Puedes cambiar de modo o cerrar sesión desde la cabecera."]],
+  "Usuarios y roles solo aparece para el súper administrador. Pulsa un contador para filtrar o busca por nombre, usuario o correo. Toca la fila para abrir la ficha, la foto para ampliarla o el bocadillo para iniciar un chat.",
+  "La figura verde identifica al corredor, la bandera dorada al organizador y la corona violeta al súper administrador. Para cambiar el rol de otra persona, pulsa su insignia, elige el nuevo rol, pulsa Aplicar y confirma. Necesitas conexión. Tu propio rol está bloqueado."]],
  ["calendar","Mis carreras","Abre o reutiliza un diseño","organizador catálogo compartido plano recorridos duplicar crear nueva carrera calendario barra inferior",[
   "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
@@ -1288,11 +1289,13 @@ const guideTopics=[
   "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
- ["history","Histórico y perfil","Revisa tus resultados","rendimiento estadísticas tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas",[
+ ["history","Histórico y perfil","Revisa tus resultados","datos editar foto resumen rendimiento estadísticas racha salidas recientes finalizadas controles histórico récords tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas",[
   "En Carreras → Histórico abre Ver resultado con conexión. La barra muestra Resumen y Clasificación. Si tomaste la salida, también verás Tramos y Balizas con móvil o Tarjeta con pinzas.",
   "En Clasificación elige General o un recorrido. Desliza la fila si hay más recorridos. Puedes desplazar la tabla para consultar todas las columnas.",
   "Con trazado suficiente, abre Mapa y reproductor GPS en Resumen o Ver tramo en Tramos. Elige hasta 20× para avanzar más rápido sin cambiar los tiempos de carrera.",
-  "En Perfil consulta el rendimiento. Compara carreras de la misma modalidad y comprueba si el fichaje fue por móvil o por pinzas."]],
+  "En Perfil, Datos reúne tu foto y la edición de tu información. Resumen muestra tus totales deportivos. Para ver tus carreras organizadas cambia a Organizar y abre Perfil y Organización.",
+  "En Rendimiento, las últimas diez salidas aparecen de izquierda a derecha, con la más reciente a la derecha. Una marca verde indica una finalizada y una raya naranja una incompleta.",
+  "Racha actual cuenta las últimas salidas consecutivas finalizadas. Mejor racha es la serie más larga en el histórico disponible, de hasta 200 resultados. Las incompletas cortan la racha. Si no saliste, esa carrera se omite. Compara resultados de una misma modalidad y tipo de fichaje."]],
  ["friends","Comunidad","Encuentra a tus amigos","buscar nombre amistad privacidad perfil privado cerrar ficha volver solicitudes bloqueo barra inferior fija",[
   "Busca por una parte del nombre, apellido o usuario. Toca la ficha para enviar una solicitud o pulsa Amigo en una amistad aceptada.",
   "La X de la ficha privada vuelve a la lista. La X de la cabecera cierra Comunidad y recupera la pantalla anterior.",

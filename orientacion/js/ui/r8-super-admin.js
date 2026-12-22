@@ -75,9 +75,9 @@ function ensureUi(){
   const overlay=document.createElement("div");overlay.id="r8AdminOverlay";overlay.className="r8-admin-overlay";overlay.innerHTML=`
     <section class="r8-admin-shell" role="dialog" aria-modal="true" aria-labelledby="r8AdminTitle">
       <header class="r8-admin-head"><div class="r8-admin-head-copy"><span>MILITOPO · CONTROL GLOBAL</span><h2 id="r8AdminTitle">SÚPER ADMINISTRADOR</h2><small>Usuarios, roles y supervisión general de carreras</small></div><button class="r8-admin-close" type="button" data-r8-close aria-label="Cerrar">✕</button></header>
-      <nav class="r8-admin-tabs" role="tablist" aria-label="Administración"><button class="is-active" type="button" role="tab" data-r8-tab="summary">RESUMEN</button><button type="button" role="tab" data-r8-tab="events">CARRERAS</button><button type="button" role="tab" data-r8-tab="users">USUARIOS Y ROLES</button></nav>
+      <nav class="r8-admin-tabs" role="tablist" aria-label="Administración"><button class="is-active" type="button" role="tab" data-r8-tab="summary">Resumen</button><button type="button" role="tab" data-r8-tab="events">Carreras</button><button type="button" role="tab" data-r8-tab="users">Usuarios y roles</button></nav>
       <main class="r8-admin-body">
-        <div id="r8AdminStatus" class="r8-admin-status">Preparado.</div>
+        <div id="r8AdminStatus" class="r8-admin-status" role="status">Preparado.</div>
         <section class="r8-admin-view" data-r8-view="summary"></section>
         <section class="r8-admin-view" data-r8-view="users" hidden></section>
         <section class="r8-admin-view" data-r8-view="events" hidden></section>
@@ -122,24 +122,34 @@ function renderSummary(){
 }
 function filteredUsers(){const q=searchKey(state.userQuery.trim().replace(/^@/,""));return state.users.filter(row=>{if(state.roleFilter!=="all"&&userRole(row)!==state.roleFilter)return false;if(!q)return true;return [row.displayName,row.username,row.usernameKey,row.email].some(value=>searchKey(value).includes(q))})}
 function userRoleCounts(){const counts={runner:0,organizer:0,super_admin:0};state.users.forEach(row=>counts[userRole(row)]++);return counts}
+const badges={
+  runner:['Corredor','<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1.65" fill="currentColor"/><path d="m5 10 4-4 5 2-3 6 5 2-2 6M4 19l4-1 3-4m3-6 3 4 4-1" stroke-width="2.25"/></svg>'],
+  organizer:['Organizador','<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1z" fill="currentColor" fill-opacity=".24"/><path d="m9 9 2 2 5-4"/></svg>'],
+  super_admin:['Súper admin','<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 2 6l6 4 4-7 4 7 6-4-2 10H4Z" fill="currentColor" fill-opacity=".32"/><path d="M5 20h14"/></svg>']
+};
 function renderUserSummary(){
   const counts=userRoleCounts();
-  const chips=[["all","TOTAL",state.users.length],["runner","CORREDORES",counts.runner],["organizer","ORGANIZADORES",counts.organizer],["super_admin","SÚPER ADMIN",counts.super_admin]];
-  return `<div class="r8-user-summary">${chips.map(([key,label,count])=>`<button type="button" data-r8-user-chip="${key}" class="${state.roleFilter===key?"is-active":""}"><strong>${count}</strong><span>${label}</span></button>`).join("")}</div>`;
+  const chips=[["all","Total",state.users.length],["runner","Corredores",counts.runner],["organizer","Organizadores",counts.organizer],["super_admin","Súper admin",counts.super_admin]];
+  return `<div class="mt75-filters" role="group" aria-label="Filtrar usuarios por rol">${chips.map(([key,label,count])=>`<button type="button" data-r8-user-chip="${key}" data-badge="${key}" aria-pressed="${state.roleFilter===key}">${badges[key]?.[1]||'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 8.5 3v6q0 7-8.5 11Q3.5 18 3.5 11V5z" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="9" r="2.4" fill="currentColor" fill-opacity=".6"/><path d="M8 15q4-5 8 0"/></svg>'}<strong>${count}</strong><span>${label}</span></button>`).join("")}</div>`;
 }
 function userRowHtml(row){
-  const role=userRole(row),self=row.uid===state.auth?.uid;
+  const role=userRole(row),self=row.uid===state.auth?.uid,uid=esc(row.uid);
   const username=String(row.usernameKey||row.username||"").replace(/^@/,"");
   const display=String(row.displayName||username||row.email||"Usuario");
   const secondary=username?`@${username}`:String(row.email||"");
-  return `<article class="r8-user-row r8-user-row-compact" data-r8-user-row="${esc(row.uid)}">
-    <div class="r8-user-compact-id"><button type="button" class="r8-user-list-photo" data-r8-list-photo="${esc(row.uid)}" aria-label="Ver foto de ${esc(display)}">${profilePhoto(row.photoURL,role,"r8-user-avatar")}</button><div><strong>${esc(display)}${self?' <span class="r8-self">· TÚ</span>':""}</strong>${secondary?`<span>${esc(secondary)}</span>`:""}</div></div>
-    <div class="r8-user-compact-actions">
-      <select class="r8-user-role r8-user-role-compact" data-r8-role ${self?'disabled title="Tu propio rol no se cambia desde este panel"':""} aria-label="Rol de ${esc(display)}"><option value="runner" ${role==="runner"?"selected":""}>CORREDOR</option><option value="organizer" ${role==="organizer"?"selected":""}>ORGANIZADOR</option><option value="super_admin" ${role==="super_admin"?"selected":""}>SÚPER ADMIN</option></select>
-      ${self?"":`<button type="button" class="r8-user-apply r8-user-apply-icon" data-r8-apply-role title="Aplicar cambio de rol" aria-label="Aplicar cambio de rol">${icon("check")}</button>`}
-      ${self?"":`<button type="button" class="mp-row-chat" data-support-user="${esc(row.uid)}" aria-label="Chat con ${esc(display)}">Chat</button>`}
-      <button type="button" class="r8-user-view" data-r8-user-view="${esc(row.uid)}">${icon("eye")}<span>VER</span></button>
-    </div>
+  const [label,art]=badges[role];
+  return `<article class="mt75-person" data-r8-user-row="${uid}" data-badge="${role}">
+    <button type="button" class="mt75-photo" data-r8-list-photo="${uid}" aria-label="Ver foto de ${esc(display)}">${profilePhoto(row.photoURL,role,"r8-user-avatar")}</button>
+    <button type="button" class="mt75-open" data-r8-user-view="${uid}" aria-label="Abrir ficha de ${esc(display)} · ${label}">
+      <strong>${esc(display)}${self?' <em>· Tú</em>':""}</strong>
+      ${secondary?`<span>${esc(secondary)}</span>`:""}
+    </button>
+    <button type="button" class="mt75-badge" data-r8-role-editor ${self?'disabled aria-label="Tu rol actual, '+label+'"':'aria-expanded="false" aria-label="Cambiar rol de '+esc(display)+', '+label+'"'}>${art}<span>${label}</span>${self?"":'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'}</button>
+    ${self?"":`<button type="button" class="mt75-chat" data-support-user="${uid}" aria-label="Chat con ${esc(display)}"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16q2 0 2 2v10q0 2-2 2h-9l-6 4v-4q-3 0-3-2V6q0-2 2-2Z" fill="currentColor" fill-opacity=".16"/><path d="M7 9h10m-10 4h6"/></svg></button>
+    <div class="mt75-edit" hidden>
+      <select data-r8-role aria-label="Nuevo rol de ${esc(display)}">${Object.entries(badges).map(([key,[name]])=>`<option value="${key}" ${key===role?"selected":""}>${name}</option>`).join("")}</select>
+      <button type="button" data-r8-apply-role disabled>Aplicar</button>
+    </div>`}
   </article>`;
 }
 function renderUserDetail(){
@@ -190,7 +200,7 @@ function renderUserDetail(){
   const lastRaceDate=tsMs(runner.lastRace?.atMs);
   const photoURL=profile.photoURL||row.photoURL||account.photoURL||"";
   return `<section class="r8-user-profile-full" data-r8-user-detail-card>${profileHead}<main class="r8-user-profile-main"><div class="r8-user-profile-content">
-    <section class="r8-user-profile-hero"><div class="r8-user-profile-identity"><button type="button" class="r8-user-profile-photo-action" data-r8-profile-photo-action="${esc(row.uid)}" aria-label="Ver foto de perfil">${profilePhoto(photoURL,role,"r8-user-profile-photo-large")}</button><div><small>USUARIO SELECCIONADO</small><h3>${esc(display)}</h3><p>${username?`@${esc(username)}`:"Sin nombre de usuario"}</p></div></div><div class="r8-user-profile-badges"><span class="r8-profile-role">${icon("shield")} ${esc(roleLabel(account.role||role))}</span><span class="r8-profile-status ${active?"is-active":"is-disabled"}">${icon(active?"shield":"lock")} ${active?"ACTIVA":"BLOQUEADA"}</span></div></section>
+    <section class="r8-user-profile-hero"><div class="r8-user-profile-identity"><button type="button" class="r8-user-profile-photo-action" data-r8-profile-photo-action="${esc(row.uid)}" aria-label="Ver foto de perfil">${profilePhoto(photoURL,role,"r8-user-profile-photo-large")}</button><div><small>USUARIO SELECCIONADO</small><h3>${esc(display)}</h3><p>${username?`@${esc(username)}`:"Sin nombre de usuario"}</p></div></div><div class="r8-user-profile-badges"><span class="r8-profile-role" data-badge="${cleanRole(account.role||role)}">${badges[cleanRole(account.role||role)][1]} ${esc(roleLabel(account.role||role))}</span><span class="r8-profile-status ${active?"is-active":"is-disabled"}">${icon(active?"shield":"lock")} ${active?"ACTIVA":"BLOQUEADA"}</span></div></section>
     <section class="r8-user-detail r8-user-detail-visual r8-user-detail-fullscreen r8-user-detail-lines">
       <div class="r8-profile-account-line"><span class="r8-profile-line-icon">${icon("mail")}</span><div><small>CORREO</small><strong>${esc(account.email||row.email||"Sin correo")}</strong></div><span class="r8-mail-state ${verified?"is-ok":"is-pending"}" title="${verified?"Correo verificado":"Correo pendiente de verificar"}">${icon(verified?"check":"alert")}</span></div>
       ${accountMeta?`<div class="r8-profile-date-line">${accountMeta}</div>`:""}
@@ -206,7 +216,10 @@ function renderUsers(){
   const view=$("[data-r8-view='users']",ensureUi());if(!view)return;
   state.overlay?.classList.toggle("has-user-profile",Boolean(state.selectedUserId));
   const rows=filteredUsers(),visible=rows.slice(0,state.usersVisible),remaining=Math.max(0,rows.length-visible.length);
-  view.innerHTML=`${renderUserSummary()}<div class="r8-admin-toolbar r8-user-toolbar"><input type="search" value="${esc(state.userQuery)}" data-r8-user-search placeholder="Buscar nombre, @usuario o correo" aria-label="Buscar usuarios"><select data-r8-role-filter aria-label="Filtrar usuarios por rol"><option value="all" ${state.roleFilter==="all"?"selected":""}>TODOS LOS ROLES</option><option value="runner" ${state.roleFilter==="runner"?"selected":""}>CORREDORES</option><option value="organizer" ${state.roleFilter==="organizer"?"selected":""}>ORGANIZADORES</option><option value="super_admin" ${state.roleFilter==="super_admin"?"selected":""}>SÚPER ADMIN</option></select></div><div class="r8-user-list">${visible.length?visible.map(userRowHtml).join(""):'<div class="r8-admin-empty">No hay usuarios que coincidan con el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-user-load-more><span>CARGAR MÁS USUARIOS</span><small>${Math.min(USER_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}${renderUserDetail()}`;
+  view.innerHTML=`${renderUserSummary()}<div class="mt75-search">
+    <label><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg><input type="search" value="${esc(state.userQuery)}" data-r8-user-search placeholder="Nombre, @usuario o correo" aria-label="Buscar usuarios" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <button type="button" data-r8-refresh aria-label="Actualizar usuarios y carreras"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6v5h-5m5-1a8 8 0 1 0-1 6"/></svg></button>
+    </div><div class="mt75-directory">${visible.length?visible.map(userRowHtml).join(""):'<div class="r8-admin-empty">No hay usuarios que coincidan con el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-user-load-more><span>CARGAR MÁS USUARIOS</span><small>${Math.min(USER_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}${renderUserDetail()}`;
 }
 function eventRowHtml(row){
   const participantCount=Math.max(0,Math.trunc(Number(row.participantCount)||0));
@@ -354,7 +367,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.73");
+    const {openSupport}=await import("./private-support.js?v=2.1.75");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }
@@ -366,9 +379,22 @@ function onClick(event){
   const userChip=event.target.closest("[data-r8-user-chip]");if(userChip){state.roleFilter=userChip.dataset.r8UserChip||"all";state.usersVisible=USER_PAGE_SIZE;renderUsers();return}
   if(event.target.closest("[data-r8-user-load-more]")){state.usersVisible+=USER_PAGE_SIZE;renderUsers();return}
   const listPhoto=event.target.closest("[data-r8-list-photo]");if(listPhoto){openListProfilePhoto(listPhoto.dataset.r8ListPhoto);return}
-  const userView=event.target.closest("[data-r8-user-view]");if(userView){openUserDetail(userView.dataset.r8UserView);return}
+  const roleEditor=event.target.closest("[data-r8-role-editor]");
+  if(roleEditor){
+    if(roleEditor.disabled)return;
+    const row=roleEditor.closest("[data-r8-user-row]"),editor=$(".mt75-edit",row);
+    if(!editor)return;
+    editor.hidden=!editor.hidden;
+    roleEditor.setAttribute("aria-expanded",String(!editor.hidden));
+    const select=$("[data-r8-role]",editor);
+    select.value=row.dataset.badge;
+    $("[data-r8-apply-role]",editor).disabled=true;
+    return;
+  }
+  const userView=event.target.closest("[data-r8-user-view]") || (event.target.matches(".mt75-person") && event.target.querySelector("[data-r8-user-view]"));if(userView){openUserDetail(userView.dataset.r8UserView);return}
   const photoAction=event.target.closest("[data-r8-profile-photo-action]");if(photoAction){openSelectedProfilePhoto(photoAction.dataset.r8ProfilePhotoAction);return}
-  if(event.target.closest("[data-r8-close-user-detail]")){state.selectedUserId="";state.userDetail=null;state.userDetailError="";state.userDetailLoading=false;renderUsers();setTimeout(()=>{const body=$(".r8-admin-body",state.overlay);if(body)body.scrollTop=state.usersScrollTop||0},0);return}
+  if(event.target.closest("[data-r8-close-user-detail]")){const previous=state.selectedUserId;state.selectedUserId="";state.userDetail=null;state.userDetailError="";state.userDetailLoading=false;renderUsers();setTimeout(()=>{const body=$(".r8-admin-body",state.overlay);if(body)body.scrollTop=state.usersScrollTop||0;
+    state.overlay?.querySelector(`[data-r8-user-view="${CSS.escape(previous)}"]`)?.focus({preventScroll:true})},0);return}
   const del=event.target.closest("[data-r8-delete]");if(del){void deleteAccount(del);return}
   const apply=event.target.closest("[data-r8-apply-role]");if(apply){applyRole(apply);return}
   if(event.target.closest("[data-r8-open-events]")){state.eventStatusFilter="all";setTab("events");return}
@@ -389,7 +415,11 @@ function onInput(event){
   if(event.target.matches("[data-r8-event-search]")){state.selectedEventId="";state.eventQuery=event.target.value;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();const next=$("[data-r8-event-search]",state.overlay);if(next){next.focus();try{next.setSelectionRange(state.eventQuery.length,state.eventQuery.length)}catch(_){}}}
 }
 function onChange(event){
-  if(event.target.matches("[data-r8-role-filter]")){state.roleFilter=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();return}
+  if(event.target.matches("[data-r8-role]")){
+    const row=event.target.closest("[data-r8-user-row]");
+    if(row)$("[data-r8-apply-role]",row).disabled=event.target.value===row.dataset.badge;
+    return;
+  }
   if(event.target.matches("[data-r8-event-status]")){state.selectedEventId="";state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
 }
 function mount(host){
