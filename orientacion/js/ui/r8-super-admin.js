@@ -367,7 +367,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.75");
+    const {openSupport}=await import("./private-support.js?v=2.1.76");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }

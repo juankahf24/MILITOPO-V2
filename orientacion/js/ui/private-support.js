@@ -1279,17 +1279,20 @@ const guideTopics=[
   "Desde Inicio usa la barra inferior para abrir Carreras, Comunidad o Perfil. La barra sigue disponible dentro de Comunidad.",
   "Abre Carreras y revisa Invitaciones. Cuando aceptes una plaza, entra en Activas y comprueba el horario, el punto de encuentro y tu recorrido.",
   "Antes de salir revisa el método de fichaje. Si usas móvil, permite la ubicación y comprueba el acceso a la carrera con cobertura."]],
- ["invites","Carreras · Invitaciones","Acepta una plaza","corredor solicitud participar rechazar",[
-  "Abre la invitación y revisa la carrera y el horario. Acepta si vas a participar. No necesitas ser amigo del organizador.",
+ ["invites","Carreras · Invitaciones","Acepta una plaza","corredor solicitud participar rechazar aceptar contador aviso pendientes nuevas",[
+  "El contador de Invitaciones muestra las pendientes. El color naranja indica que hay alguna nueva. Al entrar se apaga el aviso y el total sigue visible.",
+  "Revisa el nombre de la carrera y pulsa Aceptar o Rechazar. Confirma la decisión. No necesitas ser amigo del organizador.",
   "Comprueba que aparece en Activas. Si la lista ya se cerró o no quedan plazas, consulta al organizador."]],
- ["active","Carreras · Activas","Comprueba tu inscripción","cancelar mi plaza salir baja abandonar contacto",[
+ ["active","Carreras · Activas","Comprueba tu inscripción","cancelar mi plaza salir baja abandonar contacto activas bandera recorrido controles",[
+  "En Activas, la bandera identifica las carreras en las que tienes plaza. Comprueba el estado, la plaza y el recorrido antes de entrar.",
   "Usa Ver detalles para consultar el punto de encuentro y tu recorrido. En Chat puedes abrir el grupo de la carrera o escribir en privado desde Organización.",
   "Si no puedes asistir, busca Cancelar mi plaza debajo de Ver detalles. Revisa la carrera antes de confirmar. Si el cierre impide cancelar, avisa al organizador."]],
  ["gps","En carrera","Ficha con GPS o QR","móvil señal ubicación pitido pantalla bloqueada modo avión sin conexión",[
   "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
- ["history","Histórico y perfil","Revisa tus resultados","datos editar foto resumen rendimiento estadísticas racha salidas recientes finalizadas controles histórico récords tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas",[
+ ["history","Histórico y perfil","Revisa tus resultados","buscador buscar filtros nombre recorrido modalidad código incompletas no salió datos editar foto resumen rendimiento estadísticas racha salidas recientes finalizadas controles histórico récords tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas",[
+  "En Histórico puedes buscar por nombre, código de carrera, recorrido o modalidad entre los resultados cargados. Los cuatro filtros cuentan las coincidencias. La X borra el texto y Todas reúne los estados.",
   "En Carreras → Histórico abre Ver resultado con conexión. La barra muestra Resumen y Clasificación. Si tomaste la salida, también verás Tramos y Balizas con móvil o Tarjeta con pinzas.",
   "En Clasificación elige General o un recorrido. Desliza la fila si hay más recorridos. Puedes desplazar la tabla para consultar todas las columnas.",
   "Con trazado suficiente, abre Mapa y reproductor GPS en Resumen o Ver tramo en Tramos. Elige hasta 20× para avanzar más rápido sin cambiar los tiempos de carrera.",
