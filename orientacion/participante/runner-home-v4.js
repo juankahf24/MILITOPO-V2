@@ -1,6 +1,6 @@
-import {mixedHits,modeText,modeBadges,runnerModes,measures,organizerModes} from "../js/core/race-modes.js?v=2.1.53";
+import {mixedHits,modeText,modeBadges,runnerModes,measures} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.73";
+import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.75";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js?v=2.1.70";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -24,7 +24,7 @@ import {
   initializeAuth,getAuth,indexedDBLocalPersistence,browserLocalPersistence,browserSessionPersistence,
   onAuthStateChanged,signOut,updateProfile
 } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js";
-import { getFirestore, doc, getDoc, getDocs, collection, query, where, onSnapshot, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { getFirestore, doc, getDoc, collection, query, where, onSnapshot, updateDoc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
 import { openProfilePhotoMenu, openProfilePhotoViewer } from "../../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009";
 
@@ -154,7 +154,7 @@ function paintRunnerProfile(user,data={}){
   const displayName=String(data.displayName||user.displayName||user.email||"Usuario").trim();
   const username=String(data.usernameKey||data.username||"").trim().toLowerCase().replace(/^@/,"");
   text(els.name,displayName);text(els.headerUser,displayName);text(els.headerHandle,username?`@${username}`:"");text(els.meta,`${username?`@${username} · `:""}${user.email||""}`);
-  const roleKey=String(data.role||"runner").toLowerCase();const roleLabel=roleKey==="super_admin"?"SÚPER ADMIN":roleKey==="organizer"?"ORGANIZADOR":"CORREDOR";text(els.roleBadge,roleLabel);text(document.getElementById("rhHeaderRole"),roleLabel);
+  const roleKey=String(data.role||"runner").toLowerCase();const roleLabel=roleKey==="super_admin"?"SÚPER ADMIN":roleKey==="organizer"?"ORGANIZADOR":"CORREDOR";text(els.roleBadge,roleLabel);if(els.roleBadge)els.roleBadge.dataset.badge=["organizer","super_admin"].includes(roleKey)?roleKey:"runner";text(document.getElementById("rhHeaderRole"),roleLabel);
   paintRunnerAvatar(displayName,data.photoURL||user.photoURL||"");
   if(els.logoutBtn)els.logoutBtn.disabled=false;
 }
@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.74&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.75&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -401,69 +401,11 @@ async function enableOrganizerModeIfAuthorized(user){
        vuelve a pasar por Auth/Firestore y sus reglas reales. */
     if(accountClosing || user.uid!==auth?.currentUser?.uid)return;
     if(claim!=="organizer"&&claim!=="super_admin"){
-      checkLaunchExperience=false;organizerUid="";clearOrganizerSummary();button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
+      checkLaunchExperience=false;organizerUid="";button.hidden=true;closeRunnerPicker();clearPickerRequest();return;
     }
     organizerUid=user.uid;
     button.hidden=false;
-    void refreshOrganizerSummary();
   }catch(error){console.warn("MILITOPO modo organizador: no se pudo verificar el rol",error)}
-}
-
-const summaryPanel = document.getElementById("rhOrganizerProfileSummary");
-const summaryStats = document.getElementById("rhOrganizerSummaryStats");
-const summaryStatus = document.getElementById("rhOrganizerSummaryStatus");
-let organizerSummary = null;
-
-function clearOrganizerSummary() {
-  organizerSummary = null;
-  summaryPanel.hidden = true;
-  summaryStats.replaceChildren();
-  document.getElementById("mtOrgModes")?.replaceChildren();
-  summaryStatus.textContent = "";
-}
-
-async function refreshOrganizerSummary() {
-  const uid = currentUser?.uid;
-  if (!uid || uid !== organizerUid || uid !== auth?.currentUser?.uid || accountClosing || !currentApp) return;
-  if (currentMainTab !== "profile" || !summaryPanel.closest('[data-profile-panel].is-active')) return;
-  if (organizerSummary?.uid !== uid) {
-    clearOrganizerSummary();
-    organizerSummary = {uid, loading:false, refreshedAt:0};
-  }
-  const summary = organizerSummary;
-  if (summary.loading || Date.now() - summary.refreshedAt < 30000) return;
-  const stillCurrent = () => organizerSummary === summary && auth?.currentUser?.uid === uid && organizerUid === uid && !accountClosing;
-  summary.loading = true;
-  summaryPanel.hidden = false;
-  summaryStatus.textContent = "Consultando tus carreras organizadas…";
-  try {
-    if (!navigator.onLine) throw new Error("Sin conexión. Los datos se actualizarán al volver a estar en línea.");
-    const events = collection(getFirestore(currentApp), "events");
-    const rows = await getDocs(query(events, where("ownerUid", "==", uid)));
-    if (!stillCurrent()) return;
-    const ownModes=[],totals = {draft:0, published:0, live:0, finished:0};
-    rows.forEach(row => {
-      const data = row.data() || {};
-      if (String(data.kind || "orientation") !== "orientation") return;
-      const status = String(data.status || "draft").toLowerCase();
-      ownModes.push({status,courseFormat:data.courseFormat,punchMethod:data.punchMethod});
-      switch (status) {
-        case "draft": case "prepared": totals.draft++; break;
-        case "published": totals.published++; break;
-        case "live": totals.live++; break;
-        case "finished": case "archived": totals.finished++; break;
-      }
-    });
-    const counts = [[totals.draft,"PREPARACIÓN"], [totals.published,"PUBLICADAS"], [totals.live,"EN DIRECTO"], [totals.finished,"FINALIZADAS"]];
-    summaryStats.innerHTML = counts.map(([n,label]) => `<div><strong>${n}</strong><small>${label}</small></div>`).join("");
-    const target=document.getElementById("mtOrgModes");if(target)target.innerHTML=organizerModes(ownModes);
-    summaryStatus.textContent = "Datos de tus carreras organizadas en Firebase.";
-    summary.refreshedAt = Date.now();
-  } catch (error) {
-    if (stillCurrent()) summaryStatus.textContent = String(error?.message || "No se pudo consultar la actividad de organización.");
-  } finally {
-    summary.loading = false;
-  }
 }
 
 function statusES(s){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA",incomplete:"INCOMPLETO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||String(s||"").toUpperCase();}
@@ -511,7 +453,7 @@ function setMainTab(tab){
   globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
   if(currentMainTab==="races"){markVisibleInvitesSeen();updateInviteNotifications();}
   if(currentMainTab==="races"&&currentRaceTab==="history")hydrateVisibleRanks();
-  if(currentMainTab==="profile"){renderProfileStats();void refreshOrganizerSummary();}
+  if(currentMainTab==="profile"){renderProfileStats();}
   window.scrollTo({top:0,behavior:"auto"});
 }
 function setRaceTab(tab){
@@ -1167,6 +1109,22 @@ function renderPerformanceRecords(){
   setProfileStat(els.recordControls,controls?`${Math.round(controls.value)}`:"—");text(els.recordControlsEvent,controls?.row?.eventName||"Sin datos");
   if(els.recordBestRank&&!rows.length)els.recordBestRank.textContent="—";if(els.recordBestRankEvent&&!rows.length)els.recordBestRankEvent.textContent="Sin datos";
 }
+// El histórico llega de más reciente a más antiguo. Las ausencias no son salidas.
+function recentForm(rows){
+  if(!rows.length)return "";
+  const done=row=>String(row.status).toLowerCase()==="finished";
+  let best=0,streak=0;
+  for(const row of rows){
+    streak=done(row)?streak+1:0;
+    best=Math.max(best,streak);
+  }
+  const last=rows.slice(0,10).reverse(),n=last.filter(done).length;
+  const marks=last.map(r=>`<li class="${done(r)?"ok":"miss"}" aria-label="${esc(r.eventName||"Carrera")} · ${done(r)?"Finalizada":"Incompleta"}">${done(r)?"✓":"–"}</li>`).join("");
+  return `<section class="mt75-form"><header><strong>${last.length===1?"Última salida":"Últimas "+last.length+" salidas"}</strong><b>${last.length===1?(n?"Finalizada":"Incompleta"):n+" de "+last.length+" finalizadas"}</b></header>
+    <ol aria-label="De la más antigua a la más reciente">${marks}</ol>
+    <p>✓ Finalizada · – Incompleta <span>Reciente →</span></p>
+    <footer>Mejor racha del histórico <b>${best} ${best===1?"finalizada":"finalizadas"}</b></footer></section>`;
+}
 function renderPerformance(){
   const stats=measures(historyRows),panel=document.getElementById("mtPerformanceModes");
   if(panel)panel.innerHTML=runnerModes(historyRows);
@@ -1177,7 +1135,12 @@ function renderPerformance(){
   setProfileStat(els.perfPenaltyAvg,stats.timed?formatPenalty(Math.round(stats.penalty/stats.timed)):"—");
   setProfileStat(els.perfStreak,streak?`${streak} seguida${streak===1?"":"s"}`:"0");
   setProfileStat(els.perfDiscardAvg,stats.discards?(discardedTotal/stats.discards).toFixed(1).replace(".",","):"—");
-  if(els.performanceRing)els.performanceRing.innerHTML=`<b>${completion}%</b><small>FINALIZADAS</small>`;
+  const form=document.getElementById("mt75Form");
+  if(form){form.innerHTML=recentForm(started);form.hidden=!started.length}
+  if(els.performanceRing){
+    els.performanceRing.style.setProperty("--done",completion+"%");
+    els.performanceRing.innerHTML=`<b>${started.length?completion+"%":"—"}</b><small>FINALIZADAS</small>`;
+  }
   if(els.performanceHeadline)els.performanceHeadline.textContent=started.length?`${finished} de ${started.length} carreras finalizadas`:"Todavía sin participaciones";
   if(els.performanceSub)els.performanceSub.textContent=started.length?`${stats.gps?formatKmCompact(kmTotal)+" en "+stats.gps+" carreras con distancia GPS":"Sin distancia GPS registrada"} · ${stats.cards} con pinzas`:"Cuando completes tu primera carrera, MILITOPO empezará a construir tu rendimiento.";
   renderPerformanceRecords();
@@ -1277,13 +1240,15 @@ function loadEvents(app){
 
 function clearRunnerLists(){
   closeResultModal();
-  clearOrganizerSummary();
+  
   stopActiveEventRealtime();stopInvitationRealtime();
   if(postRaceRefreshTimer)clearTimeout(postRaceRefreshTimer);
   postRaceRefreshTimer=0;
   accountRecoveryGeneration++;
+  document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b.dataset.profileTab==="personal"));
+  document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel==="personal"));
   activeRows=[];historyRows=[];inviteRows=[];alertHistoryReady=false;
-  for(const id of ["mtPerformanceModes","mtProfileModes"])document.getElementById(id)?.replaceChildren();
+  for(const id of ["mtPerformanceModes","mtProfileModes","mt75Form"])document.getElementById(id)?.replaceChildren();
   renderInvitations();
   completedEventIds.clear();classificationCache.clear();
   renderActiveEvents(activeRows);renderHistory(true);renderInvitations();renderDashboard();renderProfileStats();
@@ -1453,7 +1418,6 @@ function boot(){
   return accountRefreshPromise;
 }
 
-document.getElementById("rhOrganizerSummaryGo")?.addEventListener("click",()=>switchExperience?.click());
 switchExperience?.addEventListener("click",()=>{
   /* Bloquear cambio si hay una carrera realmente en marcha: nunca cortar GPS por navegar. */
   if(document.querySelector("#m2RaceV2.m2race-is-racing,[data-militopo-runner-active='true']")){
@@ -1492,7 +1456,7 @@ window.addEventListener("militopo:v2-auth-signed-out",()=>{
   closeResultModal();classificationCache.clear();
   stopInvitationRealtime();
   if(inviteRows.length) mergeInvitationRows();
-  organizerUid="";clearOrganizerSummary();
+  organizerUid="";
   recoveryAccountUid=null;
   updateResumeRace();
 });
@@ -1508,7 +1472,12 @@ document.querySelectorAll("[data-runner-tab]").forEach(button=>button.addEventLi
 document.querySelectorAll("[data-go-tab]").forEach(button=>button.addEventListener("click",()=>setMainTab(button.dataset.goTab||"home")));
 document.querySelectorAll("[data-race-tab]").forEach(button=>button.addEventListener("click",()=>setRaceTab(button.dataset.raceTab)));
 els.profileHistoryBtn?.addEventListener("click",()=>{setMainTab("races");setRaceTab("history");});
-document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{const tab=button.dataset.profileTab||"summary";document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b===button));document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));if(tab==="performance")renderPerformance();else void refreshOrganizerSummary();}));
+document.querySelectorAll("[data-profile-tab]").forEach(button=>button.addEventListener("click",()=>{
+  const tab=button.dataset.profileTab;
+  document.querySelectorAll("[data-profile-tab]").forEach(b=>markTab(b,b===button));
+  document.querySelectorAll("[data-profile-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.profilePanel===tab));
+  if(tab==="performance")renderPerformance();
+}));
 window.addEventListener("militopo:v2-race-participant",event=>{const detail=event?.detail||{},status=String(detail.status||detail.participant?.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);});
 window.addEventListener("militopo:v2-runner-race-closed",event=>{const detail=event?.detail||{},status=String(detail.status||"").toLowerCase();if(status!=="finished")return;const eventId=String(detail.event?.eventId||detail.event?.id||"");schedulePostRaceRefresh(eventId);setMainTab("home");});
 window.addEventListener("militopo:v2-runner-postrace-nav",event=>{const detail=event?.detail||{},eventId=String(detail.eventId||detail.event?.eventId||"");if(eventId)schedulePostRaceRefresh(eventId);setMainTab("races");setRaceTab("history");});
@@ -1529,14 +1498,14 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.73");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.75");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
 document.getElementById("rhHelp")?.addEventListener("click",async e=>{
  const origin=e.currentTarget,uid=auth?.currentUser?.uid;
  try{
-  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.73");
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.75");
   const topic=currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
   openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
  }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
@@ -1545,7 +1514,7 @@ document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSu
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.73");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.75");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });

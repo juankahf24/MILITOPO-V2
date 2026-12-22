@@ -246,10 +246,10 @@ body.runner-organizing {overflow:hidden}
 
 </style>
 <script src="../js/premium/experience-picker.js?v=2.1.39"></script>
-<script defer src="../js/premium/navigation-feedback.js?v=2.1.73"></script>
+<script defer src="../js/premium/navigation-feedback.js?v=2.1.75"></script>
 <script defer src="../js/table-sort.js?v=2.0.95"></script>
 <link rel="stylesheet" href="../css/race-facts.css?v=2.1.53">
-<link rel="stylesheet" href="../css/private-support.css?v=2.1.74">
+<link rel="stylesheet" href="../css/private-support.css?v=2.1.75">
 
 <style>
 @media(prefers-reduced-motion:no-preference){
@@ -263,7 +263,6 @@ body.runner-organizing {overflow:hidden}
    gap:0!important;padding:0!important;background:#101d15!important;
    border:0!important;box-shadow:none!important;border-radius:15px!important;
  }
- html[data-militopo-theme] .runner-home nav.profile-tabs{--cols:2}
  html[data-militopo-theme] .runner-home nav.runner-tabs{
    position:fixed!important;inset:auto 0 0;z-index:90;width:min(100%,780px);box-sizing:border-box;margin:0 auto!important;
    padding:1px 5px calc(1px + env(safe-area-inset-bottom))!important;
@@ -412,7 +411,13 @@ body.runner-organizing {overflow:hidden}
 
     <section class="runner-panel" data-runner-panel="profile" aria-live="polite">
       <div class="panel-shell">
-        <div class="runner-panel-head"><h2 class="section-title">MI PERFIL</h2><span class="panel-note">RENDIMIENTO Y CUENTA</span></div>
+        <div class="runner-panel-head"><h2 class="section-title">MI PERFIL</h2><span class="panel-note">CUENTA Y ACTIVIDAD</span></div>
+        <nav class="mt75-nav" aria-label="Perfil del corredor">
+          <button type="button" class="is-active" data-profile-tab="personal" aria-pressed="true"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="4" fill="currentColor" fill-opacity=".12"/><circle cx="8.5" cy="10" r="2" fill="currentColor" fill-opacity=".5"/><path d="M5 16q3.5-5 7 0M15 9h4m-4 4h3"/></svg><span>Datos</span></button>
+          <button type="button" data-profile-tab="summary" aria-pressed="false"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity=".38"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" fill-opacity=".6"/><path d="M8 4a9 9 0 1 0 12 12M12 12l-6 6"/></svg><span>Resumen</span></button>
+          <button type="button" data-profile-tab="performance" aria-pressed="false"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V9l6 5 5-8 7 6v7z" fill="currentColor" fill-opacity=".21" stroke="none"/><path d="M2 14h5l3-9 4 14 3-8 2 3h3" stroke-width="2.2"/></svg><span>Rendimiento</span></button>
+        </nav>
+        <div class="profile-panel is-active" data-profile-panel="personal">
         <div class="profile-card profile-card-r9b">
           <div class="profile-avatar-stack">
             <button class="profile-avatar-trigger" id="rhPhotoBtn" type="button" aria-label="Ver opciones de foto de perfil"><span class="avatar" id="rhAvatar">…</span></button>
@@ -425,36 +430,33 @@ body.runner-organizing {overflow:hidden}
         </div>
         <div id="rhPersonalProfile"></div>
         <div class="profile-photo-status" id="rhPhotoStatus" role="status"></div>
-        <nav class="profile-tabs" aria-label="Perfil del corredor">
-          <button type="button" class="is-active" data-profile-tab="summary" aria-pressed="true">Resumen</button>
-          <button type="button" data-profile-tab="performance" aria-pressed="false">Rendimiento</button>
-        </nav>
-        <div class="profile-panel is-active" data-profile-panel="summary">
-          <div class="profile-stats">
-            <div class="profile-stat"><small>PARTICIPACIONES</small><strong id="rhProfileParticipations">—</strong></div>
-            <div class="profile-stat"><small>FINALIZADAS</small><strong id="rhProfileFinished">—</strong></div>
-            <div class="profile-stat"><small>INCOMPLETOS</small><strong id="rhProfileIncomplete">—</strong></div>
-            <div class="profile-stat"><small>KM GPS</small><strong id="rhProfileKm">—</strong></div>
-            <div class="profile-stat"><small>CONTROLES</small><strong id="rhProfileControls">—</strong></div>
-            <div class="profile-stat"><small>DESNIVEL +</small><strong id="rhProfileElevation">—</strong></div>
-            <div class="profile-stat"><small>PENALIZACIÓN DE TIEMPO</small><strong id="rhProfilePenalty">—</strong></div>
-            <div class="profile-stat"><small>DESCARTES</small><strong id="rhProfileDiscarded">—</strong></div>
-            <div class="profile-stat"><small>TASA FINALIZACIÓN</small><strong id="rhProfileCompletion">—</strong></div>
-            <div class="profile-stat"><small>MEJOR PUESTO RECIENTE</small><strong id="rhProfileBestRank">—</strong></div>
+        </div>
+        <div class="profile-panel" data-profile-panel="summary">
+          <div class="profile-stats mt75-grid">
+            <div class="profile-stat mt75-stat" data-ink="runner"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="16" cy="4" r="1.65" fill="currentColor"/><path d="m5 10 4-4 5 2-3 6 5 2-2 6M4 19l4-1 3-4m3-6 3 4 4-1" stroke-width="2.25"/></svg><small>Participaciones</small><strong id="rhProfileParticipations">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="finish"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity=".14"/><path d="m8 12 3 3 5-6"/></svg><small>Finalizadas</small><strong id="rhProfileFinished">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="incomplete"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a9 9 0 1 0 3 8M9 12h6M21 8v1"/></svg><small>Incompletas</small><strong id="rhProfileIncomplete">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="route"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h9q6 3 0 6H7q-6 3 0 6h9"/></svg><small>Distancia GPS</small><strong id="rhProfileKm">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="target"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></svg><small>Controles</small><strong id="rhProfileControls">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="mountain"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 19 8-14 5 8 3-5 5 11H2Zm5-9 3 2 2-2" fill="currentColor" fill-opacity=".13"/></svg><small>Desnivel positivo</small><strong id="rhProfileElevation">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="time"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M10 2h4m-2 3V2m0 11 4-4"/></svg><small>Penalización de tiempo</small><strong id="rhProfilePenalty">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="incomplete"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a9 9 0 1 0 3 8M9 12h6M21 8v1"/></svg><small>Descartes</small><strong id="rhProfileDiscarded">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="summary"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9" stroke-opacity=".38"/><path d="M12 3a9 9 0 0 1 9 9h-9z" fill="currentColor" fill-opacity=".6"/><path d="M8 4a9 9 0 1 0 12 12M12 12l-6 6"/></svg><small>Finalización</small><strong id="rhProfileCompletion">—</strong></div>
+            <div class="profile-stat mt75-stat" data-ink="prize"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10v7a5 5 0 0 1-10 0zm0 2H2q0 7 5 7m10-7h5q0 7-5 7m-5 3v5m-5 1h10" fill="currentColor" fill-opacity=".12"/></svg><small>Mejor puesto reciente</small><strong id="rhProfileBestRank">—</strong></div>
           </div>
-          <div class="profile-section-note"><span id="mtProfileModes"></span> Resumen de hasta 200 resultados disponibles.</div>
-          <section class="mor-organizer-summary" id="rhOrganizerProfileSummary" hidden aria-label="Actividad como organizador"><div class="mor-organizer-summary-head"><span>UNA CUENTA · DOS EXPERIENCIAS</span><strong>Mis carreras como organizador</strong><small id="rhOrganizerSummaryStatus" role="status">Consultando tus carreras…</small></div><div class="mor-organizer-summary-stats" id="rhOrganizerSummaryStats"></div><div id="mtOrgModes"></div><button type="button" class="mor-organizer-summary-go" id="rhOrganizerSummaryGo">ABRIR CENTRO DE CARRERAS →</button></section>
+          <div class="profile-section-note"><span id="mtProfileModes"></span> Hasta 200 resultados. El mejor puesto reciente se calcula con las últimas 12 salidas que tienen un código de carrera.</div>
         </div>
         <div class="profile-panel" data-profile-panel="performance">
           <div class="performance-hero">
             <div><small>RENDIMIENTO PERSONAL</small><strong id="rhPerformanceHeadline">Analizando tus carreras…</strong><span id="rhPerformanceSub">Tus métricas recientes aparecerán aquí.</span></div>
             <div class="performance-ring" id="rhPerformanceRing"><b>—</b><small>FINALIZADAS</small></div>
           </div>
-          <div class="performance-kpis">
-            <div class="performance-kpi"><small>KM/TRAZADO</small><strong id="rhPerfKmAvg">—</strong></div>
-            <div class="performance-kpi"><small>PEN. MEDIA</small><strong id="rhPerfPenaltyAvg">—</strong></div>
-            <div class="performance-kpi"><small>RACHA</small><strong id="rhPerfStreak">—</strong></div>
-            <div class="performance-kpi"><small>DESC./CARRERA</small><strong id="rhPerfDiscardAvg">—</strong></div>
+          <div id="mt75Form" hidden></div>
+          <div class="performance-kpis mt75-grid">
+            <div class="performance-kpi mt75-stat" data-ink="route"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="6" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M8 6h9q6 3 0 6H7q-6 3 0 6h9"/></svg><small>Km por trazado</small><strong id="rhPerfKmAvg">—</strong></div>
+            <div class="performance-kpi mt75-stat" data-ink="time"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M10 2h4m-2 3V2m0 11 4-4"/></svg><small>Penalización media</small><strong id="rhPerfPenaltyAvg">—</strong></div>
+            <div class="performance-kpi mt75-stat" data-ink="streak"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14 2-11 13h8l-1 7 11-13h-8z" fill="currentColor" fill-opacity=".28"/></svg><small>Racha actual</small><strong id="rhPerfStreak">—</strong></div>
+            <div class="performance-kpi mt75-stat" data-ink="incomplete"><svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a9 9 0 1 0 3 8M9 12h6M21 8v1"/></svg><small>Descartes por carrera</small><strong id="rhPerfDiscardAvg">—</strong></div>
           </div>
           <div class="profile-section-note">La media de km usa carreras con distancia GPS. Penalización de tiempo y descartes medios incluyen las carreras móviles sin Score.</div><div id="mtPerformanceModes"></div>
           <section class="performance-section performance-records-section">
@@ -507,8 +509,8 @@ body.runner-organizing {overflow:hidden}
   <link rel="stylesheet" href="../css/plan-mask.css?v=2.1.6">
   <script defer src="../js/premium/plan-mask.js?v=2.1.2"></script>
   <script defer src="./runner-plan.js?v=2.1.35"></script>
-  <script type="module" src="./runner-home-v4.js?v=2.1.74"></script>
+  <script type="module" src="./runner-home-v4.js?v=2.1.75"></script>
   <script>if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{}));}</script>
-<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.74" data-sw="./sw.js"></script>
+<script defer src="../../js/v2/ui/pwa-update.js?v=2.1.58" data-release="2.1.75" data-sw="./sw.js"></script>
 </body>
 </html>
