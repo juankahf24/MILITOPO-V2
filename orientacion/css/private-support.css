@@ -238,8 +238,7 @@ html:has(#mtCommunity[open]),body:has(#mtCommunity[open]){overflow:hidden!import
  text-align:center;font-size:11px;font-weight:800;letter-spacing:0;padding:0 4px;box-shadow:0 0 0 2px #17281f
 }
 #rhCommunity .mc64-count{position:absolute;top:3px;left:calc(50% + 10px);z-index:3}
-#militopoPremiumHome [data-mpp-action=community]{position:relative}
-#militopoPremiumHome .mpp-r3-action[data-mpp-action=community] .mc64-count{position:absolute;right:32px;top:8px}
+.mt-main-tabs [data-organizer-tab=community] .mc64-count{position:absolute;top:3px;left:calc(50% + 10px);z-index:3}
 #militopoPremiumHome .mc64-incoming[hidden]{display:none!important}
 #militopoPremiumHome .mc64-incoming:not([hidden]){
  display:flex;align-items:center;justify-content:space-between;gap:8px;
@@ -491,9 +490,79 @@ html body [data-version-row] .mt-bell svg{width:20px!important;height:20px!impor
  width:9px;height:9px;border-radius:50%;background:#ffcf48;box-shadow:0 0 0 2px #12281e,0 0 9px #ffcf4866
 }
 #rhCommunity:has(.mc64-count) .mc-message-dot{left:calc(50% - 21px)}
-#militopoPremiumHome [data-mpp-action=community] .mc-message-dot{top:10px;left:10px}
+:is(#militopoPremiumHome,#mtCommunity) .mt-main-tabs [data-organizer-tab=community]:has(.mc64-count) .mc-message-dot{left:calc(50% - 21px)}
 #mtCommunity [data-do=inbox] .mc-message-dot{left:auto;right:9px;top:calc(50% - 4px);box-shadow:0 0 0 2px #3b3219}
 
 
 #mtCommunity .mc-card{position:relative}
 #mtCommunity .mc-card button.mc-dismiss{position:absolute;top:10px;right:10px;width:44px;height:44px;margin:0;border-radius:50%}
+
+/* D1 · Barra principal de Organizar y pie de Comunidad en ambos modos.
+   Fuera del diálogo, Correr conserva sus propias reglas de posición. */
+@layer fieldFinish {
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs {
+  position:fixed!important;inset:auto 0 0;z-index:90;isolation:isolate;
+  display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;
+  box-sizing:border-box;width:min(100%,780px);margin:0 auto!important;
+  padding:1px 5px calc(1px + env(safe-area-inset-bottom,0px))!important;
+  gap:0!important;border:0!important;border-top:1px solid #c1d9c638!important;
+  border-radius:19px 19px 0 0!important;
+  background:linear-gradient(115deg,#172e26,#0b201a 60%,#122b26)!important;
+  box-shadow:inset 0 1px 0 #fff1bd16,0 -6px 20px #02090644!important;
+ }
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs::before {
+  content:"";position:absolute;top:3px;left:5px;width:calc((100% - 10px) / 4);height:44px;
+  pointer-events:none;z-index:-1;border-radius:16px;
+  background:linear-gradient(115deg,#ffd9952b,#ffe4a511)!important;
+  box-shadow:inset 0 0 0 1px #f4cf836b,inset 0 1px 5px #fff3cc0c;
+  transform:translateX(calc(100% * var(--tab-index,0)));
+  transition:transform .32s cubic-bezier(.2,.8,.2,1)
+ }
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button {
+  display:flex!important;flex-direction:column!important;
+  align-items:center;justify-content:center;min-height:48px!important;min-width:0!important;
+  margin:0;padding:4px 1px!important;gap:2px!important;cursor:pointer;position:relative!important;
+  border:none!important;border-radius:14px!important;background:transparent!important;
+  box-shadow:none!important;color:#e5ebe2!important;
+  font:650 clamp(10.5px,2.95vw,12px)/1.2 system-ui,sans-serif!important;
+  letter-spacing:0!important;text-transform:none!important;touch-action:manipulation;
+  transition:color .22s ease,transform .15s ease!important;-webkit-tap-highlight-color:transparent;
+ }
+ .mt-main-tabs > button:nth-child(1){--ink-tab:#ffdb89}
+ .mt-main-tabs > button:nth-child(2){--ink-tab:#7fe8bd}
+ .mt-main-tabs > button:nth-child(3){--ink-tab:#c2baff}
+ .mt-main-tabs > button:nth-child(4){--ink-tab:#92cdff}
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button[aria-pressed=true]{
+  color:#ffe3a3!important;background:var(--mt62-active,linear-gradient(115deg,#423b22,#2b3425))!important
+ }
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs svg.runner-nav-art{
+  flex:none;width:23px!important;height:23px!important;filter:drop-shadow(0 2px 3px #01070380)!important;
+  stroke:currentColor!important;stroke-width:1.65!important;color:var(--ink-tab)!important;
+ }
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button:focus-visible{outline:2px solid #ffdf97!important;outline-offset:-3px}
+ :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button:active{transform:scale(.93)!important}
+ @media(max-width:355px){
+  :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button{gap:3px!important;font-size:11px!important}
+  :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs svg.runner-nav-art{width:20px!important;height:20px!important}
+ }
+ @media(prefers-reduced-motion:reduce){
+  :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs::before,
+  :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button{transition:none!important}
+  :is(#militopoPremiumHome,#mtCommunity) > nav.mt-main-tabs > button:active{transform:none!important}
+ }
+ /* Solo se desplaza la lista. La barra queda en la última fila de la capa fija. */
+ #mtCommunity.mc-with-tabs[open]{
+  display:grid!important;grid-template-rows:minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);
+  width:100%!important;height:100dvh!important;border:0!important;border-radius:0!important;animation:none!important;
+ }
+ #mtCommunity.mc-with-tabs .mc-frame{
+  width:min(100%,555px);margin-inline:auto;padding-bottom:0!important;min-width:0
+ }
+ #mtCommunity.mc-with-tabs > nav.mt-main-tabs{
+  position:relative!important;inset:auto!important;--tab-index:2!important
+ }
+ #mtCommunity.mc-with-tabs .runner-tab-notice{top:6px!important;right:5px!important;width:7px!important;height:7px!important;z-index:2}
+ @media(prefers-reduced-motion:no-preference){
+  #mtCommunity.mc-with-tabs .mc-frame{animation:mcIn .23s ease-out}
+ }
+}

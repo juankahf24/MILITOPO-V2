@@ -268,10 +268,9 @@ body.r5-premium-tool-open #r1WorkspaceBody[data-r5-tab="roster"] #r4AssignmentsP
 
 .mpp-home .mpp-profile-head h1{font:850 clamp(25px,6vw,34px)/1.15 system-ui!important;color:#193f2b!important;-webkit-text-fill-color:#193f2b!important;text-shadow:none!important;letter-spacing:-.03em!important;white-space:nowrap;margin:14px 0 10px!important}
 
-/* Power control directly below the profile icon, within the header. */
-.mpp-home .mpp-r3-header .mpp-r3-tools [data-mpp-action="profile"]{grid-column:2;grid-row:1}
+/* Cambio de modo y sesión en una sola fila. */
 .mpp-home .mpp-r3-header .mpp-r3-tools [data-mpp-action="mode-choice"]{grid-column:1;grid-row:1}
-.mpp-home .mpp-r3-header .mpp-r3-tools .mp-power-trigger{grid-column:2;grid-row:2;background:#183d2b;color:#ecf0dc;border-color:#315f42}
+.mpp-home .mpp-r3-header .mpp-r3-tools .mp-power-trigger{grid-column:2;grid-row:1;background:#183d2b;color:#ecf0dc;border-color:#315f42}
 .mpp-home .mpp-r3-header .mpp-r3-tools .mp-power-trigger[aria-expanded="true"]{background:#2b523b;color:#f5dfa7;border-color:#b79f65}
 
 /* Header session controls are icons, never legacy navigation chevrons. */
@@ -519,3 +518,28 @@ body:has(#mpStartGrid[open]) {overflow:hidden}
 #militopoPremiumHome .mt-search [data-clear-search]:active{transform:scale(.88)}
 #militopoPremiumHome .mpp-r3-filters .mt-search [data-clear-search][hidden]{display:none!important}
 @media(max-width:768px){#militopoPremiumHome .mpp-r3-filters .mt-search{grid-column:1/-1}}
+
+/* D1 · Centro de carreras */
+@layer fieldFinish {
+ #militopoPremiumHome .mpp-home-scroll{
+  padding-bottom:calc(74px + env(safe-area-inset-bottom,0px))!important;
+  min-height:var(--mp-viewport-height,100dvh)
+ }
+ #militopoPremiumHome .mpp-r3-main-grid{grid-template-columns:minmax(0,1fr)!important}
+ #militopoPremiumHome .mpp-r3-header .mpp-r3-tools{display:flex!important;align-items:center;flex-wrap:nowrap}
+ #militopoPremiumHome :is([data-mpp-races-head],.mpp-profile-head){padding:6px 2px 0!important}
+ #militopoPremiumHome .mpp-profile-head h1{margin:0!important}
+ #militopoPremiumHome .mpp-r3-races :is(.mpp-r3-wide-create,.mpp-catalogue){
+  display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px;
+  padding:10px 12px!important;width:100%;border-radius:14px;
+  font:750 15px/1.26 system-ui,sans-serif!important;letter-spacing:normal!important;
+  text-transform:none!important;white-space:normal!important;text-align:center
+ }
+ #militopoPremiumHome .mpp-r3-races .mpp-catalogue{
+  background:#18352c!important;color:#b1edcf!important;border:1px solid #8cc4ac70!important;
+  font-size:14px!important;font-weight:650!important
+ }
+ #militopoPremiumHome .mpp-r3-races :is(.mpp-r3-wide-create,.mpp-catalogue) svg{
+  width:21px;height:21px;flex-shrink:0
+ }
+}
