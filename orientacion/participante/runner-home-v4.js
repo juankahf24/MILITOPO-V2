@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.73&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.74&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -284,7 +284,7 @@ async function enterOrganizer(source, uid) {
     closeOrganizerFrame();
     if (source === picker) reportPickerError(new Error(message));
   };
-  const incomplete = "No se ha cargado el Centro de carreras. Comprueba la conexión y vuelve a pulsar Organizar.";
+  const incomplete = "No se ha podido abrir el Centro de carreras. Vuelve a pulsar Organizar.";
   active.timeout = setTimeout(() => fail(incomplete), 32000);
   frame.onerror = () => fail(incomplete);
   try {
@@ -317,11 +317,12 @@ async function enterOrganizer(source, uid) {
     const ready = () => {
       if (signal.aborted || source !== picker || center !== active) return false;
       checkOrganizerSession(uid);
+      // El Centro prepara su propia vista. Sus accesos pueden cambiar de pestaña.
       return child.MILITOPO_V2_AUTH?.uid === uid && child.MILITOPO_ORIENTATION_MODES?.canOrganize() &&
+        child.MILITOPO_PREMIUM.get("organizer-home")?.isOpen() &&
         home && child.document.getElementById("militopoPremiumHome") === home &&
         home.classList.contains("is-open") && home.getBoundingClientRect().width > 0 &&
-        ["create","races","profile"].every(action =>
-          home.querySelector('.mpp-r3-actions [data-mpp-action="' + action + '"]'));
+        !!home.querySelector("[data-mpp-view]")?.firstElementChild;
     };
     if (!ready()) return fail(incomplete);
     const shown = await source.revealChoice(signal, () => {
