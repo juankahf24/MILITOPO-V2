@@ -59,13 +59,14 @@ async function open(entries,options){
     <p role="status">Cargando trazados…</p>
     <div class="gps6-main" hidden>
       <div class="gps6-geo"><div class="gps6-map"></div>
-        <div class="gps6-layers"><select aria-label="Capa del mapa"><option value="pnoa">Aéreo</option><option value="ign">IGN</option><option value="mapant">MapAnt</option></select><button type="button" data-fit>Centrar</button></div>
+        <div class="gps6-layers"><select aria-label="Capa del mapa"><option value="pnoa">Aéreo</option><option value="ign">IGN</option><option value="mapant">MapAnt</option></select><button type="button" data-fit aria-label="Encuadrar trazados"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg> Encuadrar</button></div>
       </div>
       <div class="gps6-info"><div class="gps6-list"></div>
-        <div class="gps6-range"><time></time><input type="range" min="0" step="1" value="0" aria-label="Posición en la reproducción"><time></time></div>
-        <div class="gps6-controls"><button type="button" aria-label="Reiniciar" data-reset>↺</button><button type="button" data-play>▶︎ Play</button>
-        <select aria-label="Velocidad"><option>1×</option><option>2×</option><option>4×</option><option>10×</option><option>20×</option></select>
-        <select aria-label="Sincronización"><option value="relative">Desde 0</option><option value="real">Hora real</option></select></div>
+        <label class="mt78-sync">Sincronización <select aria-label="Sincronización"><option value="relative">Desde 0</option><option value="real">Hora real</option></select></label><div class="gps6-range"><time></time><input type="range" min="0" step="1" value="0" aria-label="Posición en la reproducción"><time></time></div>
+        <div class="gps6-controls mt78-deck"><button type="button" class="mt78-reset" data-reset aria-label="Reiniciar" title="Reiniciar"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6h6M4 10a8.4 8.4 0 1 1 1 7"/></svg></button>
+<button type="button" class="mt78-back" data-back aria-label="Retroceder 10 segundos" title="Retroceder 10 segundos"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M11 1 8 4l3 3M8 4h4a9 9 0 1 1-8 5"/><text x="12" y="16" stroke="none" fill="currentColor" text-anchor="middle" font-size="8" font-weight="750">10</text></svg></button>
+<button type="button" class="mt78-start" data-play aria-label="Reproducir" title="Reproducir"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 20 12 7 20z"/></svg><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+<button type="button" class="mt78-next" data-next aria-label="Avanzar 10 segundos" title="Avanzar 10 segundos"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M13 1l3 3-3 3m3-3h-4a9 9 0 1 0 8 5"/><text x="12" y="16" stroke="none" fill="currentColor" text-anchor="middle" font-size="8" font-weight="750">10</text></svg></button><select aria-label="Velocidad"><option>1×</option><option>2×</option><option>4×</option><option>10×</option><option>20×</option></select></div>
       </div>
     </div>`;
   const q=s=>dialog.querySelector(s),notice=q('p'),play=q('[data-play]'),range=q('input'),mode=q('[aria-label="Sincronización"]'),speed=q('[aria-label="Velocidad"]'),layer=q('.gps6-layers select');
@@ -83,7 +84,12 @@ async function open(entries,options){
     dialog.close();
     dialog.remove();
   }};
-  function pause(){playing=false;cancelAnimationFrame(raf);play.textContent="▶︎ Play";previous=0}
+  function setPlayIcon(on){
+    play.classList.toggle("is-playing",on);
+    play.title=on?"Pausa":"Reproducir";
+    play.setAttribute("aria-label",play.title);
+  }
+  function pause(){playing=false;cancelAnimationFrame(raf);setPlayIcon(false);previous=0}
   function visibility(){if(document.hidden)pause()}
   const observer=window.ResizeObserver?new ResizeObserver(()=>{if(active===session)map?.invalidateSize({pan:false})}):null;
   active=session;
@@ -155,8 +161,11 @@ async function open(entries,options){
     origin=Math.min(...tracks.map(t=>t.start));
     function paint(){
       range.value=elapsed;
+      range.style.setProperty("--played",(duration?elapsed*100/duration:0)+"%");
       const real=mode.value==="real";
       times[0].textContent=real?clock.format(origin+elapsed):options.time(elapsed);
+      const label=times[0].textContent+" de "+times[1].textContent;
+      if(range.getAttribute("aria-valuetext")!==label)range.setAttribute("aria-valuetext",label);
       for(const t of tracks){
         const at=(real?origin:t.start)+elapsed;
         const p=locate(t.paths,at);
@@ -187,10 +196,19 @@ async function open(entries,options){
     mode.onchange=()=>sync();
     range.oninput=()=>{pause();elapsed=Number(range.value);paint()};
     q("[data-reset]").onclick=()=>sync();
+    function jump(delta){
+      if(active!==session)return;
+      elapsed=Math.max(0,Math.min(duration,elapsed+delta));
+      previous=0;
+      if(elapsed>=duration)pause();
+      paint();
+    }
+    q("[data-back]").onclick=()=>jump(-10000);
+    q("[data-next]").onclick=()=>jump(10000);
     play.onclick=()=>{
       if(playing){pause();return}
       if(elapsed>=duration){elapsed=0;paint()}
-      playing=true;play.textContent="Ⅱ Pausa";raf=requestAnimationFrame(frame);
+      playing=true;setPlayIcon(true);raf=requestAnimationFrame(frame);
     };
     sync(options.offset);
   }catch(error){
