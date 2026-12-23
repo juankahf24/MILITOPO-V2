@@ -1,8 +1,11 @@
+import {openGuide} from "./private-support.js?v=2.1.80";
+import {resultLabel,rankExplanation} from "../../../js/v2/data/result-labels.js?v=2.1.36";
+import {modeBadges,measures} from "../core/race-modes.js?v=2.1.53";
 import {eventTimestampMs as tsMs} from "../core/race-facts.js?v=2.0.107";
 /* MILITOPO · R8J · SÚPER ADMINISTRADOR
    Administración global: usuarios/roles, fichas profesionales y supervisión de carreras.
    R8I compacta la ficha seleccionada en una pantalla fija sin scroll e integra foto de perfil. */
-import { collection, getDocs, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
+import { collection, getDocs, getDocsFromServer, getDocFromServer, doc, setDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import { openProfilePhotoMenu, openProfilePhotoViewer } from "../../../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-lines-20261009";
 
 const EVENT_PAGE_SIZE=5;
@@ -10,7 +13,7 @@ const USER_PAGE_SIZE=10;
 const state={
   auth:null,overlay:null,users:[],events:[],tab:"summary",services:null,loading:false,
   userQuery:"",roleFilter:"all",usersVisible:USER_PAGE_SIZE,
-  eventQuery:"",eventStatusFilter:"all",eventsVisible:EVENT_PAGE_SIZE,selectedEventId:"",
+  eventQuery:"",eventStatusFilter:"all",eventsVisible:EVENT_PAGE_SIZE,
   selectedUserId:"",userDetail:null,userDetailLoading:false,userDetailError:"",usersScrollTop:0
 };
 let sessionEpoch=0;
@@ -34,6 +37,7 @@ function formatKm(meters){const km=Math.max(0,Number(meters||0))/1000;return `${
 function formatPenalty(ms){const total=Math.max(0,Math.round(Number(ms||0)/60000));const h=Math.floor(total/60),m=total%60;return h?`+${h} h ${String(m).padStart(2,"0")} min`:`+${m} min`}
 function icon(name,cls=""){
   const paths={
+    help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4 3c-1 .4-1 1-1 2M12 17h.01"/>',
     message:'<path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 4v-4a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/>',
     close:'<path d="M6 6l12 12M6 18 18 6"/>',
     draft:'<path d="M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4"/>',
@@ -91,8 +95,7 @@ function ensureUi(){
   return overlay;
 }
 function setStatus(message,error=false){const el=$("#r8AdminStatus",ensureUi());if(!el)return;el.textContent=String(message||"");el.classList.toggle("is-error",Boolean(error))}
-function setTab(tab, eventId=""){
-  state.selectedEventId=eventId;
+function setTab(tab){
   if(tab!=="users"){state.selectedUserId="";state.userDetail=null;state.overlay?.classList.remove("has-user-profile");}
   state.tab=["summary","users","events"].includes(tab)?tab:"summary";
   if(state.tab==="users")state.usersVisible=USER_PAGE_SIZE;
@@ -253,37 +256,261 @@ function eventRowHtml(row){
   const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
   const name=esc(row.eventName||row.name||row.eventId||"Carrera");
   const status=esc(eventStatus(row.status));
-  return `<button type="button" class="mt78-event militopo-nav-target" data-status="${status}" data-r8-event-detail="${esc(row.eventId)}" aria-expanded="${state.tab==="events" && state.selectedEventId===row.eventId}">
+  return `<button type="button" class="mt78-event militopo-nav-target" data-status="${status}" data-r8-event-detail="${esc(row.eventId)}" aria-haspopup="dialog" aria-expanded="false">
     <span class="mt78-top"><strong>${name}</strong><b>${esc(statusLabel(row.status))}</b><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></span>
     <span class="mt78-owner"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg><span>${esc(ownerLabel(String(row.ownerUid||"")))}</span></span>
     <span class="mt78-facts">
-      <span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>${participantCount} plazas</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg>${controlCount} balizas</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>${routeCount} recorridos</span>
+      <span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg>${participantCount} ${participantCount===1?"plaza":"plazas"}</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg>${controlCount} ${controlCount===1?"baliza":"balizas"}</span><span><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>${routeCount} ${routeCount===1?"recorrido":"recorridos"}</span>
     </span>
     <small><span>${esc(row.eventId||"")}</span><span>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</span></small>
   </button>`;
 }
-function renderEventDetail(){
-  if(!state.selectedEventId)return "";
-  const row=state.events.find(item=>item.eventId===state.selectedEventId);if(!row)return "";
-  const owner=state.users.find(user=>user.uid===String(row.ownerUid||""));
-  const participantCount=Math.max(0,Math.trunc(Number(row.participantCount)||0));
-  const controlCount=Math.max(0,Math.trunc(Number(row.controlCount)||0));
-  const routeCount=Math.max(0,Math.trunc(Number(row.courseSyncedCount)||0));
-  const controlsPerRoute=Math.max(0,Math.trunc(Number(row.controlsPerRoute)||0));
-  return `<section class="mt78-sheet" data-status="${esc(eventStatus(row.status))}" tabindex="-1" aria-label="Ficha de supervisión" data-r8-event-detail-card>
-    <div class="mt78-top"><small>Ficha de supervisión</small><button type="button" data-r8-close-event-detail aria-label="Cerrar ficha"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
-    <h3>${esc(row.eventName||row.name||row.eventId||"Carrera")}</h3>
-    <div class="mt78-top"><small>${esc(row.eventId||"")}</small><b>${esc(statusLabel(row.status))}</b></div>
-    <div class="mt78-data">
-      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0"/></svg><strong>${participantCount}</strong><span>Participantes</span></div>
-      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4c5-5 9 4 15-1v11c-6 5-10-4-15 1"/></svg><strong>${controlCount}</strong><span>Balizas</span></div>
-      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6h9a3 3 0 0 1 0 6H8a3 3 0 0 0 0 6h9M7 6a2 2 0 1 1-4 0 2 2 0 0 1 4 0m14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg><strong>${routeCount||"—"}</strong><span>Recorridos</span></div>
-      <div><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m2 6 7-3 6 3 7-3v15l-7 3-6-3-7 3zM9 3v15M15 6v15"/></svg><strong>${controlsPerRoute||"—"}</strong><span>Balizas por recorrido</span></div>
-    </div>
-    <div class="mt78-by"><small>Organizador</small><strong>${esc(ownerLabel(String(row.ownerUid||"")))}</strong>${owner?.email?`<span>${esc(owner.email)}</span>`:""}
-    <small>Actualizada · ${esc(formatDate(row.updatedAt||row.createdAt))}</small></div>
-    <button type="button" class="militopo-nav-target" data-r8-open-organizer-center="${esc(row.eventId)}"><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg> Localizar en Cargar carrera</button></section>`;
+// Supervisión de una carrera. La consulta nunca cambia el evento de trabajo.
+let desk=null;
+const deskTabs=[["Resumen","activity"],["Recorridos","route"],["Resultados","clock"],["Clasificación","trophy"]];
+const numeric=n=>typeof n==="number"&&Number.isFinite(n)&&n>=0;
+const decimal80=n=>n.toLocaleString("es-ES",{maximumFractionDigits:2});
+function clock80(ms){
+  if(!numeric(ms))return "—";
+  const sec=Math.floor(ms/1000);
+  return [Math.floor(sec/3600),Math.floor(sec/60)%60,sec%60].map(n=>String(n).padStart(2,"0")).join(":");
 }
+function stat80(symbol,name,value){
+  return `<div class="d80-stat">${icon(symbol)}<strong>${esc(value??"—")}</strong><span>${esc(name)}</span></div>`;
+}
+const note80=t=>`<p class="d80-note">${esc(t)}</p>`;
+const keys80=items=>`<dl>${items.filter(([,v])=>v!=null&&v!=="").map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>`;
+const active80=d=>desk===d&&d.epoch===sessionEpoch&&isSuperAdmin();
+function done80(){
+  const d=desk;if(!d)return;
+  desk=null;
+  if(d.helpOpen)document.getElementById("mtGuide")?.close();
+  d.trigger?.setAttribute("aria-expanded","false");
+  if(d.el.open)d.el.close();
+  d.el.remove();
+}
+function openDesk80(trigger){
+  const id=trigger.dataset.r8EventDetail;
+  const row=state.events.find(item=>item.eventId===id);
+  if(!isSuperAdmin()||!row||!id||id.includes("/")||trigger.disabled)return;
+  done80();
+  const el=document.createElement("dialog");
+  el.id="mt80RaceDesk";el.setAttribute("aria-labelledby","d80-name");
+  const d=desk={el,trigger,id,row,epoch:sessionEpoch,tab:0,route:"",query:"",limit:30,serial:0};
+  trigger.setAttribute("aria-expanded","true");
+  el.innerHTML=`<div class="d80-head"><div><small>Supervisión de carrera</small><h2 id="d80-name"></h2></div>
+    <button type="button" data-finish aria-label="Cerrar ficha de supervisión" autofocus>${icon("close")}</button></div>
+    <nav aria-label="Secciones de la carrera">${deskTabs.map(([name,s],i)=>`<button type="button" data-page="${i}">${icon(s)}${name}</button>`).join("")}</nav>
+    <div class="d80-body" tabindex="0"></div>
+    <div class="d80-actions"><button type="button" data-go="reuse">${icon("refresh")} Reutilizar</button><button type="button" data-go="open">${icon("race")} Abrir carrera</button></div>`;
+  el.addEventListener("close",()=>{if(desk===d)done80()});
+  el.addEventListener("click",e=>{
+    if(!active80(d))return;
+    const b=e.target.closest("button");if(!b||b.disabled)return;
+    const a=b.dataset;
+    if("finish" in a)return done80();
+    if(a.go){
+      const home=globalThis.MILITOPO_PREMIUM?.get?.("organizer-home");
+      if(!home?.loadSupervised){$(".d80-body",el).innerHTML=note80("El centro de carreras todavía está cargando. Vuelve a intentarlo.");return}
+      const reuse=a.go==="reuse";
+      if(reuse&&eventStatus(d.row.status)==="live")return;
+      done80();
+      if(!state.overlay?.classList.contains("r8-embedded"))close();
+      const trigger=d.trigger;
+      if(trigger.isConnected){
+        trigger.setAttribute("aria-busy","true");
+        trigger.disabled=true;
+      }
+      Promise.resolve(home.loadSupervised(id,reuse)).finally(()=>{
+        if(trigger.isConnected){trigger.removeAttribute("aria-busy");trigger.disabled=false}
+      });
+      return;
+    }
+    if("help" in a){
+      d.helpOpen=true;
+      openGuide({topic:"supervision",origin:b,getServices:services,valid:()=>active80(d)&&el.open});
+      document.getElementById("mtGuide")?.addEventListener("close",()=>{d.helpOpen=false},{once:true});
+      return;
+    }
+    if("retry" in a){void readDesk80(d);return}
+    if("more" in a){d.limit+=30;paintRanks80(d);return}
+    if("page" in a){
+      d.tab=Number(a.page);
+      if("route" in a){d.route=a.route;d.query=""}
+      d.limit=30;
+      showDesk80(d);$(".d80-body",el).scrollTop=0;
+    }
+  });
+  el.addEventListener("change",e=>{
+    if(!active80(d)||!e.target.matches("[data-filter]"))return;
+    d.route=e.target.value;d.limit=30;showDesk80(d);
+    $("[data-filter]",el)?.focus({preventScroll:true});
+  });
+  el.addEventListener("input",e=>{
+    if(!active80(d)||!e.target.matches("[data-find]"))return;
+    d.query=e.target.value;d.limit=30;paintRanks80(d);
+  });
+  document.body.append(el);
+  el.showModal();
+  void readDesk80(d);
+}
+async function readDesk80(d){
+  const request=++d.serial,valid=()=>active80(d)&&request===d.serial;
+  Object.assign(d,{loading:true,error:"",data:null,courses:null,courseError:false,fetching:false,route:"",query:"",limit:30});
+  showDesk80(d);
+  try{
+    const svc=await services();if(!valid())return;
+    const snap=await getDocFromServer(doc(svc.firestore,"events",d.id));
+    if(!valid())return;
+    const row=snap.exists()?snap.data():null;
+    if(!row||snap.id!==d.id||(row.eventId&&row.eventId!==d.id)||(row.kind||"orientation")!=="orientation")throw Error("event");
+    d.row={...row,eventId:d.id};
+    $("[data-go=reuse]",d.el).disabled=eventStatus(row.status)==="live";
+    if(["live","finished"].includes(eventStatus(row.status))){
+      const {data}=await svc.callable("getEventClassification",{eventId:d.id,clientVersion:"2.1.80"});
+      if(!valid())return;
+      if(data?.event?.eventId!==d.id||!Array.isArray(data.general)||!data.byRoute)throw Error("classification");
+      d.data=data;
+      d.row.status=data.event.status||row.status;
+    }
+  }catch(err){
+    if(!valid())return;
+    d.error=String(err?.code).includes("permission")?"Sin permiso para consultar esta carrera.":"No se pudo actualizar la ficha completa. Comprueba la conexión y vuelve a intentarlo.";
+  }
+  if(valid()){d.loading=false;showDesk80(d)}
+}
+async function readCourses80(d){
+  const serial=d.serial;
+  d.fetching=true;
+  try{
+    const svc=await services();
+    if(!active80(d)||serial!==d.serial)return;
+    const docs=await getDocsFromServer(collection(svc.firestore,"events",d.id,"courses"));
+    if(!active80(d)||serial!==d.serial)return;
+    const rows=[];
+    docs.forEach(s=>{const r=s.data();rows.push({...r,routeId:String(r.routeId||r.courseId||s.id)})});
+    d.courses=rows.sort((a,b)=>a.routeId.localeCompare(b.routeId,"es",{numeric:true}));
+  }catch(err){if(!active80(d)||serial!==d.serial)return;d.courseError=true}
+  d.fetching=false;
+  if(d.tab===1)showDesk80(d);
+}
+function measurements80(rows,event){
+  return measures(rows.map(r=>({...r,courseFormat:event.courseFormat,punchMethod:event.punchMethod})));
+}
+function totals80(rows,event,stats=measurements80(rows,event)){
+  const done=stats.finished,partial=stats.starts-done,absent=rows.length-stats.starts;
+  return `<div class="d80-box"><div class="d80-line"><h3>Finalizadas</h3><strong>${stats.rate}</strong></div>
+    <div class="d80-meter" aria-hidden="true"><i style="width:${stats.starts?100*done/stats.starts:0}%"></i></div>
+    ${note80(`${done} de ${stats.starts} salidas registradas`)}
+    <div class="d80-split"><span>${done} completadas</span><span>${partial} incompletas</span><span>${absent} ${event.provisional?"sin resultado":"sin salida"}</span></div></div>`;
+}
+function overview80(d){
+  const r=d.row,owner=state.users.find(u=>u.uid===r.ownerUid);
+  const items=[["Creada",formatDate(r.createdAt)],["Actualizada",formatDate(r.updatedAt||r.createdAt)],["Escala",r.planScale?`1:${Number(r.planScale).toLocaleString("es-ES")}`:null],["Equidistancia",r.planEquidistanceM?`${r.planEquidistanceM} m`:null],["Reutilización máx. por baliza",r.maxControlReuse],["Revisión de resultados",d.data?.event.resultsRevision||null]];
+  return `<div class="d80-box"><div class="d80-line"><span>${esc(d.id)}</span><b>${esc(statusLabel(r.status))}</b></div>
+    <h3>${icon("user")}${esc(ownerLabel(r.ownerUid))}</h3>${owner?.email?note80(owner.email):""}
+    <div class="d80-mode">${modeBadges(r)}</div></div>
+    <div class="d80-grid">${stat80("user","Plazas previstas",r.participantCount)}${stat80("target","Balizas",r.controlCount)}${stat80("route","Recorridos",r.courseSyncedCount)}${stat80("flag","Balizas por recorrido",r.controlsPerRoute)}</div>
+    ${d.data?.general.length?totals80(d.data.general,d.data.event):""}
+    <div class="d80-box"><h3>${icon("calendar")} Datos de la carrera</h3>${keys80(items)}</div>`;
+}
+function courses80(d){
+  const routes=new Map((d.courses||[]).map(r=>[r.routeId,r]));
+  for(const r of d.data?.routes||[])routes.set(r.routeId,{...routes.get(r.routeId),...r});
+  const list=[...routes.values()];
+  const linear=(d.row.courseFormat||d.data?.event.courseFormat)==="linear";
+  return (d.courseError?note80("No se pudo leer el diseño. Actualiza para volver a intentarlo."):"")+
+    (list.length?list.map(r=>{
+      const points=(Array.isArray(r.points)?r.points:[]).filter(p=>!["START","FINISH","SALIDA","LLEGADA"].includes(String(p).toUpperCase()));
+      const km=r.routeDistanceKm??r.metrics?.distanceKm,up=r.routePositiveM??r.metrics?.positiveM;
+      const stats=[["Balizas",r.routeControlCount??(r.points?points.length:null)],["Participantes",r.participantCount],["Finalizadas",r.finishedCount]];
+      if(linear)stats.push(["Distancia",numeric(km)?decimal80(km)+" km":null],["Desnivel +",numeric(up)?decimal80(up)+" m":null],["Desnivel −",numeric(r.metrics?.negativeM)?decimal80(r.metrics.negativeM)+" m":null],["Tramo más largo",numeric(r.metrics?.longestKm)?decimal80(r.metrics.longestKm)+" km":null],["Dificultad",r.routeDifficulty||r.metrics?.difficulty]);
+      return `<div class="d80-box"><h3>${icon("route")} ${esc(r.routeId)}</h3>${keys80(stats)}
+       ${points.length?`<details><summary>Balizas del diseño</summary><p>${points.map(esc).join(" · ")}</p></details>`:""}
+       ${r.participantCount?`<button type="button" data-page="3" data-route="${esc(r.routeId)}">${icon("trophy")} Ver clasificación</button>`:""}</div>`;
+    }).join(""):d.courseError?"":note80("Aún no hay recorridos sincronizados."));
+}
+function resultStats80(rows,event){
+  const stats=measurements80(rows,event);
+  const times=rows.filter(r=>r.status==="finished"&&numeric(r.officialDurationMs)).map(r=>r.officialDurationMs).sort((a,b)=>a-b);
+  const count=times.length,mid=Math.floor(count/2),canTime=!event.byRouteOnly||Boolean(rows[0]?.routeId)&&rows.every(r=>r.routeId===rows[0].routeId);
+  const items=[];
+  if(count&&canTime){
+    items.push(["Mejor tiempo",clock80(times[0])],["Tiempo medio",clock80(times.reduce((a,b)=>a+b,0)/count)],["Mediana",clock80((times[mid]+times[Math.floor((count-1)/2)])/2)],["Último tiempo",clock80(times[count-1])]);
+  }
+  const metrics=[];
+  if(event.punchMethod==="classic"){
+    metrics.push(["check","Tarjetas válidas",rows.filter(r=>r.classicOutcome==="valid").length],["alert","Tarjetas incorrectas",rows.filter(r=>r.classicOutcome==="invalid").length]);
+  }
+  if(stats.expected)metrics.push(["target","Controles detectados",stats.detected+" / "+stats.expected]);
+  if(stats.gps)metrics.push(["route","GPS guardado · "+stats.gps+" trazas",decimal80(stats.km)+" km"]);
+  if(stats.timed)metrics.push(["penalty","Penalización total",clock80(stats.penalty)]);
+  if(stats.discards)metrics.push(["discard","Descartados",stats.discarded]);
+  if(stats.scores)metrics.push(["trophy","Puntos netos · finalistas",stats.net+" / "+stats.max],["penalty","Descuento en puntos",stats.loss]);
+  const warnings=rows.filter(r=>r.syncWarning).length;
+  return totals80(rows,event,stats)+(metrics.length?`<div class="d80-grid">${metrics.map(x=>stat80(...x)).join("")}</div>`:"")+
+    (items.length?`<div class="d80-box"><h3>${icon("clock")} Tiempos oficiales</h3>${note80("Finalistas con tiempo · "+count)}${keys80(items)}</div>`:!canTime?note80("Selecciona un recorrido para comparar los tiempos."):"")+
+    (warnings?note80(`Resultados con aviso de sincronización · ${warnings}`):"");
+}
+function rows80(d){
+  return d.route?(Object.hasOwn(d.data.byRoute,d.route)?d.data.byRoute[d.route]:[]):d.data.general;
+}
+function ranking80(d){
+  const q=searchKey(d.query.trim().replace(/^@/,""));
+  const rows=rows80(d).filter(r=>!q||[r.displayName,r.username,r.participantId,r.routeId].some(v=>searchKey(v).includes(q)));
+  const e=d.data.event;
+  return note80(rows.length+" resultados") + rows.slice(0,d.limit).map(r=>{
+    const absent=r.status==="not_started",classic=e.punchMethod==="classic",score=e.courseFormat==="score";
+    const rank=!d.route&&e.byRouteOnly?null:r.rank;
+    const label=absent&&e.provisional?"Sin resultado":resultLabel(r);
+    const name=r.displayName||(r.username?"@"+r.username:r.participantId)||"Participante";
+    const details=[["Usuario",r.username?"@"+r.username:null],["Dorsal / ID",r.participantId],["Recorrido",r.routeId]];
+    if(!absent){
+      details.push(["Salida",r.startedAtMs?formatDate(r.startedAtMs):null],["Llegada",r.finishedAtMs?formatDate(r.finishedAtMs):null],["Tiempo real",clock80(r.durationMs)],["Tiempo oficial",clock80(r.officialDurationMs)]);
+      if(rank!=null&&!score&&r.gapToLeaderMs>0)details.push(["Al líder","+"+clock80(r.gapToLeaderMs)]);
+      if(score&&r.score)details.push(["Aciertos",r.score.hits],["Puntos brutos",r.score.gross],["Límite",numeric(r.score.minutes)?r.score.minutes+" min":null],["Demora",numeric(r.score.late)?r.score.late+" min":null],["Descuento",r.score.deduction],["Puntos netos",r.score.net]);
+      if(!score&&!classic)details.push(["Penalización",clock80(r.penaltyMs)],["Pendientes",r.pendingControlCount],["Descartados",r.discardedControlCount]);
+      if(r.controlExpectedCount>0)details.push(["Controles",r.controlDetectedCount+" / "+r.controlExpectedCount]);
+      if(!classic&&r.trackDistanceM>0)details.push(["GPS guardado",decimal80(r.trackDistanceM/1000)+" km"]);
+      if(r.syncWarning)details.push(["Sincronización","Revisar"]);
+    }
+    const value=!absent&&score&&numeric(r.score?.net)?r.score.net+" pts":clock80(r.officialDurationMs);
+    return `<details class="d80-runner"><summary><b>${rank==null?"—":esc(rank)+"º"}</b><span>${esc(name)}<small>${esc([r.routeId,label].filter(Boolean).join(" · "))}</small></span><strong>${esc(value)}</strong>${icon("back")}</summary>${keys80(details)}</details>`;
+  }).join("")+(rows.length>d.limit?'<button type="button" data-more>Mostrar más</button>':"");
+}
+function paintRanks80(d){$("[data-ranking]",d.el).innerHTML=ranking80(d)}
+function pane80(d){
+  if(d.tab===0)return overview80(d);
+  if(d.loading||d.error)return "";
+  if(d.tab===1){
+    if(d.courses===null&&!d.courseError){
+      if(!d.fetching)void readCourses80(d);
+      return note80("Consultando recorridos…");
+    }
+    return courses80(d);
+  }
+  if(!d.data)return note80("Los resultados aparecerán cuando haya registros de carrera.");
+  if(!d.data.general.length)return note80("Aún no hay resultados para esta carrera.");
+  const e=d.data.event;
+  const routes=Object.keys(d.data.byRoute);
+  return (routes.length?`<select data-filter aria-label="Filtrar por recorrido"><option value="">General</option>${routes.map(id=>`<option value="${esc(id)}" ${id===d.route?"selected":""}>${esc(id)}</option>`).join("")}</select>`:"")+
+    (d.tab===2?resultStats80(rows80(d),e):
+      note80(rankExplanation(e,!d.route))+`<input data-find type="search" aria-label="Buscar en la clasificación" placeholder="Nombre, usuario o dorsal" value="${esc(d.query)}"><div data-ranking>${ranking80(d)}</div>`);
+}
+function showDesk80(d){
+  const el=d.el;
+  el.dataset.status=eventStatus(d.row.status);
+  $("#d80-name",el).textContent=d.row.eventName||d.row.name||d.id;
+  el.querySelectorAll("[data-page]").forEach(b=>b.setAttribute("aria-pressed",String(Number(b.dataset.page)===d.tab)));
+  const live=el.dataset.status==="live";
+  $("[data-go=reuse]",el).disabled=live;
+  const status=d.loading?"Consultando carrera…":d.error||(!d.data?"Ficha de supervisión":d.data.event.provisional?"Resultados provisionales":d.data.general.length?"Resultados oficiales":"Sin resultados");
+  $(".d80-body",el).innerHTML=`<div class="d80-line"><span role="status">${esc(status)}</span>
+    <button type="button" data-help aria-label="Ayuda de supervisión">${icon("help")}</button>
+    <button type="button" data-retry aria-label="Actualizar ficha" ${d.loading?"disabled":""}>${icon("refresh")}</button></div>`+
+    (live?note80("Reutilizar se habilita al finalizar la carrera."):"")+pane80(d);
+}
+
 function eventCounts(rows=state.events){const counts=Object.fromEntries(statusKeys.map(key=>[key,0]));rows.forEach(row=>{const key=eventStatus(row.status);if(key in counts)counts[key]++});return counts}
 function filteredEvents(){
   const q=searchKey(state.eventQuery.trim());
@@ -311,7 +538,7 @@ function renderEvents(){
   if(state.eventStatusFilter==="closed")rows=state.events.slice().filter(row=>eventStatus(row.status)==="finished").filter(row=>{const q=searchKey(state.eventQuery.trim());if(!q)return true;return [row.eventName,row.name,row.eventId,ownerLabel(String(row.ownerUid||"")),row.ownerUid].some(value=>searchKey(value).includes(q))}).sort((a,b)=>tsMs(b.updatedAt)-tsMs(a.updatedAt));
   const visible=rows.slice(0,state.eventsVisible);const remaining=Math.max(0,rows.length-visible.length);
   const statusOptions=[["all","TODOS LOS ESTADOS"],["draft","BORRADOR"],["prepared","PREPARADO"],["published","PUBLICADO"],["live","EN DIRECTO"],["closed","CERRADAS"],["finished","FINALIZADO"]];
-  view.innerHTML=`${renderEventSummary()}<div class="mt78-search"><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input type="search" value="${esc(state.eventQuery)}" data-r8-event-search placeholder="Carrera, ID u organizador" aria-label="Buscar carreras"></label><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><select data-r8-event-status aria-label="Filtrar carreras por estado">${statusOptions.map(([key,label])=>`<option value="${key}" ${state.eventStatusFilter===key?"selected":""}>${label}</option>`).join("")}</select></label></div>${renderEventDetail()}<section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>Supervisión global</strong><small>${rows.length===state.events.length?`${rows.length} carreras accesibles como súper administrador`:`${rows.length} de ${state.events.length} carreras coinciden con el filtro`}</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-organizer-center>Cargar carrera <svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div><div class="r8-event-list">${visible.length?visible.map(eventRowHtml).join(""):'<div class="r8-admin-empty">No hay carreras que coincidan con la búsqueda o el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-load-more><span>CARGAR MÁS</span><small>${Math.min(EVENT_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}</section>`;
+  view.innerHTML=`${renderEventSummary()}<div class="mt78-search"><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input type="search" value="${esc(state.eventQuery)}" data-r8-event-search placeholder="Carrera, ID u organizador" aria-label="Buscar carreras"></label><label><svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h8m4 0h6M3 17h3m4 0h11M15 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M10 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0"/></svg><select data-r8-event-status aria-label="Filtrar carreras por estado">${statusOptions.map(([key,label])=>`<option value="${key}" ${state.eventStatusFilter===key?"selected":""}>${label}</option>`).join("")}</select></label></div><section class="r8-admin-section"><div class="r8-admin-section-head"><div><strong>Supervisión global</strong><small>${rows.length===state.events.length?`${rows.length} carreras accesibles como súper administrador`:`${rows.length} de ${state.events.length} carreras coinciden con el filtro`}</small></div><button type="button" class="r8-admin-open-events militopo-nav-target" data-r8-open-organizer-center>Cargar carrera <svg class="mt78-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 5 7 7-7 7"/></svg></button></div><div class="r8-event-list">${visible.length?visible.map(eventRowHtml).join(""):'<div class="r8-admin-empty">No hay carreras que coincidan con la búsqueda o el filtro.</div>'}</div>${remaining?`<div class="r8-load-more-wrap"><button type="button" class="r8-load-more" data-r8-load-more><span>CARGAR MÁS</span><small>${Math.min(EVENT_PAGE_SIZE,remaining)} de ${remaining} restantes</small></button></div>`:""}</section>`;
 }
 function render(){if(!state.overlay)return;if(state.tab==="summary")renderSummary();else if(state.tab==="users")renderUsers();else renderEvents()}
 async function services(){if(state.services)return state.services;if(!globalThis.MILITOPO_V2?.firebase)throw new Error("Backend de MILITOPO no disponible.");state.services=await globalThis.MILITOPO_V2.firebase();return state.services}
@@ -334,7 +561,7 @@ async function refresh(){
     const svc=await services();const [users,eventsSnap]=await Promise.all([loadAccounts(svc,epoch),getDocs(collection(svc.firestore,"events"))]);
     if(epoch!==sessionEpoch)return;
     state.users=users;
-    state.events=[];eventsSnap.forEach(doc=>{const data=doc.data()||{};if(String(data.kind||"orientation")!=="orientation")return;state.events.push({eventId:doc.id,...data})});
+    state.events=[];eventsSnap.forEach(doc=>{const data=doc.data()||{};if(String(data.kind||"orientation")!=="orientation")return;if(!data.eventId||data.eventId===doc.id)state.events.push({...data,eventId:doc.id})});
     state.users.sort((a,b)=>String(a.displayName||a.email||a.uid).localeCompare(String(b.displayName||b.email||b.uid),"es"));
     setStatus(`Actualizado · ${state.users.length} usuarios · ${state.events.length} carreras`);render();
   }catch(error){if(epoch!==sessionEpoch)return;console.error("[MILITOPO R8]",error);setStatus(`No se pudo cargar administración: ${String(error?.message||error)}`,true)}finally{if(epoch===sessionEpoch)state.loading=false}
@@ -402,18 +629,17 @@ async function openUserDetail(uid){
   catch(error){if(!current())return;console.error("[MILITOPO R8 user detail]",error);const message=String(error?.message||error||"");state.userDetailError=message.includes("not-found")?"No se encontró esta cuenta.":message.includes("permission")?"No tienes permiso para consultar esta ficha.":"No se pudo cargar la ficha completa. Comprueba que la Function getAdminUserOverview está desplegada.";}
   finally{if(current()){state.userDetailLoading=false;renderUsers();setTimeout(()=>{const card=$("[data-r8-user-detail-card]",state.overlay);if(card)card.scrollTop=0},20)}}
 }
-function openOrganizerCenter(query=""){
-  const center=globalThis.MILITOPO_V2_ORGANIZER_CENTER;
-  if(!center?.open){toast("CARGAR CARRERA todavía se está iniciando.");return}
-  const embedded=state.overlay?.classList.contains("r8-embedded");
-  state.tab="events";if(!embedded)close();
-  setTimeout(()=>{try{center.open({returnToAdmin:true,query:String(query||"")})}catch(error){console.error("[MILITOPO R8 center]",error);toast("No se pudo abrir CARGAR CARRERA.");if(!embedded)open()}},60);
+function openOrganizerCenter(){
+  const home=globalThis.MILITOPO_PREMIUM?.get?.("organizer-home");
+  if(!home?.showRaces){toast("El centro de carreras todavía está cargando.");return}
+  if(!state.overlay?.classList.contains("r8-embedded"))close();
+  home.showRaces();
 }
 async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.79");
+    const {openSupport}=await import("./private-support.js?v=2.1.80");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }
@@ -446,19 +672,14 @@ function onClick(event){
   if(event.target.closest("[data-r8-open-events]")){state.eventStatusFilter="all";setTab("events");return}
   if(event.target.closest("[data-r8-open-users]")){setTab("users");return}
   const summaryFilter=event.target.closest("[data-r8-summary-filter]");if(summaryFilter){state.eventStatusFilter=summaryFilter.dataset.r8SummaryFilter||"all";state.eventQuery="";setTab("events");return}
-  const openCenter=event.target.closest("[data-r8-open-organizer-center]");if(openCenter){openOrganizerCenter(openCenter.dataset.r8OpenOrganizerCenter||"");return}
-  const detail=event.target.closest("[data-r8-event-detail]");if(detail){state.selectedEventId=detail.dataset.r8EventDetail||"";if(state.tab!=="events")setTab("events",state.selectedEventId);else renderEvents();requestAnimationFrame(()=>{const card=$("[data-r8-event-detail-card]",state.overlay);card?.focus({preventScroll:true});card?.scrollIntoView({block:"nearest",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});});return}
-  if(event.target.closest("[data-r8-close-event-detail]")){
-    const id=state.selectedEventId;state.selectedEventId="";renderEvents();
-    $(`[data-r8-view="events"] [data-r8-event-detail="${CSS.escape(id)}"]`,state.overlay)?.focus();
-    return;
-  }
-  const chip=event.target.closest("[data-r8-event-chip]");if(chip){const key=chip.dataset.r8EventChip;state.selectedEventId="";state.eventStatusFilter=key==="closed"?"closed":key;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();return}
+  if(event.target.closest("[data-r8-open-organizer-center]")){openOrganizerCenter();return}
+  const detail=event.target.closest("[data-r8-event-detail]");if(detail){openDesk80(detail);return}
+  const chip=event.target.closest("[data-r8-event-chip]");if(chip){const key=chip.dataset.r8EventChip;state.eventStatusFilter=key==="closed"?"closed":key;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();return}
   if(event.target.closest("[data-r8-load-more]")){state.eventsVisible+=EVENT_PAGE_SIZE;renderEvents();return}
 }
 function onInput(event){
   if(event.target.matches("[data-r8-user-search]")){state.userQuery=event.target.value;state.usersVisible=USER_PAGE_SIZE;renderUsers();const next=$("[data-r8-user-search]",state.overlay);if(next){next.focus({preventScroll:true});try{next.setSelectionRange(state.userQuery.length,state.userQuery.length)}catch(_){}}return}
-  if(event.target.matches("[data-r8-event-search]")){state.selectedEventId="";state.eventQuery=event.target.value;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();const next=$("[data-r8-event-search]",state.overlay);if(next){next.focus();try{next.setSelectionRange(state.eventQuery.length,state.eventQuery.length)}catch(_){}}}
+  if(event.target.matches("[data-r8-event-search]")){state.eventQuery=event.target.value;state.eventsVisible=EVENT_PAGE_SIZE;renderEvents();const next=$("[data-r8-event-search]",state.overlay);if(next){next.focus();try{next.setSelectionRange(state.eventQuery.length,state.eventQuery.length)}catch(_){}}}
 }
 function onChange(event){
   if(event.target.matches("[data-r8-role]")){
@@ -466,7 +687,7 @@ function onChange(event){
     if(row)$("[data-r8-apply-role]",row).disabled=event.target.value===row.dataset.badge;
     return;
   }
-  if(event.target.matches("[data-r8-event-status]")){state.selectedEventId="";state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
+  if(event.target.matches("[data-r8-event-status]")){state.eventStatusFilter=event.target.value||"all";state.eventsVisible=EVENT_PAGE_SIZE;renderEvents()}
 }
 function mount(host){
   if(!isSuperAdmin())return false;
@@ -481,6 +702,7 @@ function mount(host){
   return true;
 }
 function unmount(){
+  done80();
   const panel=state.overlay;
   if(!panel?.classList.contains("r8-embedded"))return;
   detailEpoch++;
@@ -493,12 +715,12 @@ function unmount(){
   document.body.append(panel);
 }
 function open(tab){unmount();state.auth=globalThis.MILITOPO_V2_AUTH||state.auth;if(!isSuperAdmin()){toast("Esta zona requiere SÚPER ADMINISTRADOR.");return false}const overlay=ensureUi();overlay.classList.add("is-open");document.body.style.overflow="hidden";setTab(tab==="users"?tab:state.tab||"summary");refresh();return true}
-function close(){if(state.overlay?.classList.contains("r8-embedded")){unmount();return;}if(!state.overlay?.classList.contains("is-open"))return;detailEpoch++;state.selectedUserId="";state.userDetail=null;state.overlay.classList.remove("has-user-profile");state.overlay.classList.remove("is-open");document.body.style.overflow=""}
+function close(){done80();if(state.overlay?.classList.contains("r8-embedded")){unmount();return;}if(!state.overlay?.classList.contains("is-open"))return;detailEpoch++;state.selectedUserId="";state.userDetail=null;state.overlay.classList.remove("has-user-profile");state.overlay.classList.remove("is-open");document.body.style.overflow=""}
 function onAuth(detail){
   if(state.auth?.uid!==detail?.uid||detail?.role!=="super_admin"){
     sessionEpoch++;detailEpoch++;
     close();
-    Object.assign(state,{users:[],events:[],selectedUserId:"",selectedEventId:"",userDetail:null,userDetailError:"",userDetailLoading:false,userQuery:"",eventQuery:"",roleFilter:"all",tab:"summary",loading:false});
+    Object.assign(state,{users:[],events:[],selectedUserId:"",userDetail:null,userDetailError:"",userDetailLoading:false,userQuery:"",eventQuery:"",roleFilter:"all",tab:"summary",loading:false});
     state.overlay?.remove();state.overlay=null;
   }
   state.auth=detail||null;
