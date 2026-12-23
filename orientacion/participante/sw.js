@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.79";
+const BUILD_ID="2.1.80";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -26,14 +26,14 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.1.52",
   "../js/premium/experience-picker.js?v=2.1.39",
-  "../js/premium/navigation-feedback.js?v=2.1.79",
+  "../js/premium/navigation-feedback.js?v=2.1.80",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.79",
-  "../css/private-support.css?v=2.1.79",
+  "../js/ui/private-support.js?v=2.1.80",
+  "../css/private-support.css?v=2.1.80",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.79","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.80","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -45,8 +45,8 @@ const APP_SHELL=[
   "./runner-r9o-final.css?v=2.1.72",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "../js/results/gps-viewer.js?v=2.1.79","../js/results/race-report.js?v=2.1.36",
-  "./runner-analysis.js?v=2.1.79","./runner-history-v2.js?v=2.1.79","./runner-live-loader.js?v=2.1.60","./runner-r9m-responsive.js?v=2.0.78",
+  "../js/results/gps-viewer.js?v=2.1.80","../js/results/race-report.js?v=2.1.36",
+  "./runner-analysis.js?v=2.1.80","./runner-history-v2.js?v=2.1.80","./runner-live-loader.js?v=2.1.60","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -113,23 +113,23 @@ function usableVersionedAsset(response,url){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "../js/premium/navigation-feedback.js?v=2.1.79": "FVjfhxv6GuM/D75tmBD36JMQK6smfJfaYKrxP3jyWEo=",
-  "./runner-history-v2.js?v=2.1.79": "92EPBXK91ycJRGPgTAmyL6YErndlJ+s5dIHdqbpF/qM=",
+  "../js/premium/navigation-feedback.js?v=2.1.80": "FVjfhxv6GuM/D75tmBD36JMQK6smfJfaYKrxP3jyWEo=",
+  "./runner-history-v2.js?v=2.1.80": "92EPBXK91ycJRGPgTAmyL6YErndlJ+s5dIHdqbpF/qM=",
   "./runner-r9o-final.css?v=2.1.72": "uFs289/2WZNvu0ozlm7JpUEbUOnnjtOaTffwXZsxuEs=",
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.79": "nAv5B8MJAhDtg7EQVQwlvbXjSoi58/2lSIf3VquwqJ8=",
+  "./runner-home-v4.js?v=2.1.80": "ATh0X2nD7suDgoCPKd6JYDIx3b3LzsKjjpXgfbUl0X0=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "IsTIDU/fIf9pNHf8tx2CCmJH919fH0+dbHGWnUuRdZM=",
-  "./index.html": "IsTIDU/fIf9pNHf8tx2CCmJH919fH0+dbHGWnUuRdZM=",
-  "./runner.html": "orl7bj1L+kvKJ5JNnWBteiaP5sFATi4M14Qw13psir8=",
-  "./runner-analysis.js?v=2.1.79": "99dH/n6ljNt6UhRikhNx8Vs39zVnTMEgVNGtQM6h7PQ=",
+  "./": "RM7J3mio2Acwy8mn1qMrZ5xucyUOV3ar5KbO/xtOkzY=",
+  "./index.html": "RM7J3mio2Acwy8mn1qMrZ5xucyUOV3ar5KbO/xtOkzY=",
+  "./runner.html": "7Rv/Oq0n0hy5slLKOS+AXNU2usknDY10ax9Mg+HSxxc=",
+  "./runner-analysis.js?v=2.1.80": "WydAC9q9XOMsW6eJA/iCrUQRpIy7wLPo3w3Q4xr1D/M=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.79": "CDpU5DpgL6LRJnGV4pv/tofOiqXjwQaujdPBdEMaLxE=",
-  "../css/private-support.css?v=2.1.79": "Fkme+VyTkSDcPEZZ0KEPI6J9DJuEeyllcqH8cAWG5tk=",
+  "../js/ui/private-support.js?v=2.1.80": "/qTA1m3bpDLJAT2gaQt44E+RP1nifnbPgN0gJoL6De8=",
+  "../css/private-support.css?v=2.1.80": "fCvHRJU1YOsyKEFi9IbYD6lsqTrs9gxFQcV8fhN/ee8=",
   "../../css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
   "../../js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
   "../../js/v2/auth/auth-ui.js?v=2.1.70": "E+DxQEAW19QVITw1gtLCqNqi87qGIudQwX+pfI31bsA=",
@@ -350,10 +350,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.79"?[
-    "Marcador sin recuadro en Análisis y desplazamiento corregido en la tabla Live.",
-    "Nuevos colores para los pasos de gestión y los estados de Mis carreras.",
-    "Perfil de usuario renovado con actividad por rol y controles por salida."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.80"?[
+    "Supervisión de carrera con resumen, recorridos, resultados y clasificación.",
+    "Abre o reutiliza el diseño desde la ficha de administración.",
+    "Nombres y estados alineados en las tarjetas de carreras."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
