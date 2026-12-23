@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.79";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.80";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -590,7 +590,7 @@ async function run(action){
   if(action==="contact-help"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.79");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.80");
      openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -598,7 +598,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.79");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.80");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -881,7 +881,16 @@ function onDraftSaved({eventId,eventName,courseFormat,punchMethod}={}){
   if(courseFormat&&punchMethod&&String(current().eventId||"")===id)cover={eventId:id,courseFormat,punchMethod};
   if(state.opened){render(true);void fetchRows(true);}
 }
-premium.register("organizer-home",Object.freeze({open,close,prepare,refresh,onDraftSaved,isOpen:()=>state.opened,showRaces:()=>open("races"),showOperations:(kind)=>{if(kind){state.operationKind=kind;return open("operation")}return open("operations")},showOperation:(kind)=>{state.operationKind=kind||"publish";return open("operation")}}),{version:"r5",purpose:"r5-guided-operations-workspaces-and-official-engines"});
+premium.register("organizer-home",Object.freeze({open,close,prepare,refresh,onDraftSaved,
+  loadSupervised(id,reuse=false){
+    if(role()!=="super_admin"||!canManage())return false;
+    if(!state.opened&&!open("home"))return false;
+    return loadRace(id,{reuse:reuse===true}).then(ok=>{
+      if(!ok&&state.opened&&state.screen==="profile"&&state.notice&&!state.notice.startsWith("Selección cancelada"))
+        $("[data-mpp-notice]",state.root)?.scrollIntoView?.({block:"nearest"});
+      return ok;
+    });
+  },isOpen:()=>state.opened,showRaces:()=>open("races"),showOperations:(kind)=>{if(kind){state.operationKind=kind;return open("operation")}return open("operations")},showOperation:(kind)=>{state.operationKind=kind||"publish";return open("operation")}}),{version:"r5",purpose:"r5-guided-operations-workspaces-and-official-engines"});
 const listIdentity=a=>JSON.stringify([a?.uid,a?.role,a?.emailVerified===true]);
 let lastIdentity=listIdentity(state.auth);
 function switchAccount(auth){
