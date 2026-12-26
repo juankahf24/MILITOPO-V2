@@ -1,6 +1,6 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.80";
+const BUILD_ID="2.1.82";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
@@ -26,14 +26,14 @@ const APP_SHELL=[
   "../../js/v2/maps/race-plan-history.js?v=v2-r9m-overzoom-persistente-20261011",
   "../css/orientation-modes.css?v=2.1.52",
   "../js/premium/experience-picker.js?v=2.1.39",
-  "../js/premium/navigation-feedback.js?v=2.1.80",
+  "../js/premium/navigation-feedback.js?v=2.1.82",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.80",
-  "../css/private-support.css?v=2.1.80",
+  "../js/ui/private-support.js?v=2.1.82",
+  "../css/private-support.css?v=2.1.82",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.80","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.82","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -41,12 +41,12 @@ const APP_SHELL=[
   "../../js/v2/auth/roles.js",
 
   "../../js/v2/ui/pwa-update.js?v=2.1.58",
-  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.70","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
+  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.82","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.1.72",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
-  "../js/results/gps-viewer.js?v=2.1.80","../js/results/race-report.js?v=2.1.36",
-  "./runner-analysis.js?v=2.1.80","./runner-history-v2.js?v=2.1.80","./runner-live-loader.js?v=2.1.60","./runner-r9m-responsive.js?v=2.0.78",
+  "../js/results/gps-viewer.js?v=2.1.82","../js/results/race-report.js?v=2.1.36",
+  "./runner-analysis.js?v=2.1.82","./runner-history-v2.js?v=2.1.82","./runner-live-loader.js?v=2.1.60","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -57,7 +57,7 @@ const APP_SHELL=[
   "../../js/v2/profile/personal-profile-ui.js?v=2.1.26",
   "../../js/v2/profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009",
   // Dependencias exactas de runner.html para iniciar y reanudar offline.
-  "../../js/v2/auth/auth-ui.css?v=2.1.24",
+  "../../js/v2/auth/auth-ui.css?v=2.1.82",
   "../../js/v2/auth/end-session.js?v=2.1.70",
   "../../js/v2/data/invitation-inbox.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/live/runner-session-v2.js?v=v2-f210-close-presence-20261031",
@@ -113,26 +113,26 @@ function usableVersionedAsset(response,url){
 // lista son públicas y se resuelven sin parámetros de usuario ni de carrera.
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
-  "../js/premium/navigation-feedback.js?v=2.1.80": "FVjfhxv6GuM/D75tmBD36JMQK6smfJfaYKrxP3jyWEo=",
-  "./runner-history-v2.js?v=2.1.80": "92EPBXK91ycJRGPgTAmyL6YErndlJ+s5dIHdqbpF/qM=",
+  "../js/premium/navigation-feedback.js?v=2.1.82": "FVjfhxv6GuM/D75tmBD36JMQK6smfJfaYKrxP3jyWEo=",
+  "./runner-history-v2.js?v=2.1.82": "92EPBXK91ycJRGPgTAmyL6YErndlJ+s5dIHdqbpF/qM=",
   "./runner-r9o-final.css?v=2.1.72": "uFs289/2WZNvu0ozlm7JpUEbUOnnjtOaTffwXZsxuEs=",
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.80": "ATh0X2nD7suDgoCPKd6JYDIx3b3LzsKjjpXgfbUl0X0=",
+  "./runner-home-v4.js?v=2.1.82": "07ioFrxRSXuBdoIpOKxqmGskbiFufpvSlEBnE1sKFZ0=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "RM7J3mio2Acwy8mn1qMrZ5xucyUOV3ar5KbO/xtOkzY=",
-  "./index.html": "RM7J3mio2Acwy8mn1qMrZ5xucyUOV3ar5KbO/xtOkzY=",
-  "./runner.html": "7Rv/Oq0n0hy5slLKOS+AXNU2usknDY10ax9Mg+HSxxc=",
-  "./runner-analysis.js?v=2.1.80": "WydAC9q9XOMsW6eJA/iCrUQRpIy7wLPo3w3Q4xr1D/M=",
+  "./": "HhfUGI0OIMDsu5FpQOMU+NWisZ141G3k7aCqPoQKY24=",
+  "./index.html": "HhfUGI0OIMDsu5FpQOMU+NWisZ141G3k7aCqPoQKY24=",
+  "./runner.html": "3eueoTziaXdZW4HVGfKrZBgR7aJxqEfbCKXMqiPUMrs=",
+  "./runner-analysis.js?v=2.1.82": "+Gj/QUWqoJkGTIL1UJ44fmzvgbX4xno+Z3AkxeYnPLM=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.80": "/qTA1m3bpDLJAT2gaQt44E+RP1nifnbPgN0gJoL6De8=",
-  "../css/private-support.css?v=2.1.80": "fCvHRJU1YOsyKEFi9IbYD6lsqTrs9gxFQcV8fhN/ee8=",
+  "../js/ui/private-support.js?v=2.1.82": "p/lLJw7SOe3v11woVZl9qj8HjW+qDN0weEDim+rUf10=",
+  "../css/private-support.css?v=2.1.82": "fCvHRJU1YOsyKEFi9IbYD6lsqTrs9gxFQcV8fhN/ee8=",
   "../../css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
   "../../js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
-  "../../js/v2/auth/auth-ui.js?v=2.1.70": "E+DxQEAW19QVITw1gtLCqNqi87qGIudQwX+pfI31bsA=",
+  "../../js/v2/auth/auth-ui.js?v=2.1.82": "etQ3nOdIydUK0h97NVn6nyhS5B73EhripfsdgxQMg4E=",
   "../../js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
@@ -350,10 +350,9 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.80"?[
-    "Supervisión de carrera con resumen, recorridos, resultados y clasificación.",
-    "Abre o reutiliza el diseño desde la ficha de administración.",
-    "Nombres y estados alineados en las tarjetas de carreras."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.82"?[
+    "Paso 6 · Revisa y amplía los símbolos IOF tal como se imprimen en el PDF.",
+    "Condiciones de uso, privacidad y confirmación de edad en las altas nuevas."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
