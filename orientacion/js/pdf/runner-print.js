@@ -54,17 +54,22 @@ async function logo(){
 const iconCache=new Map();
 export async function symbolImage(svg){
   if(iconCache.has(svg))return iconCache.get(svg);
-  const xml=new DOMParser().parseFromString(svg,"image/svg+xml"),root=xml.documentElement;
-  if(root.localName!=="svg"||xml.querySelector("parsererror"))throw Error("SVG IOF incorrecto");
-  root.setAttribute("xmlns","http://www.w3.org/2000/svg");
+  // Los dibujos antiguos se guardaron como fragmentos HTML. En WebKit, añadir
+  // xmlns después de parsear deja sus trazos sin el espacio de nombres SVG.
+  const ns="http://www.w3.org/2000/svg";
+  const source=/^\s*<svg\b[^>]*\sxmlns\s*=/.test(svg)
+    ?svg:svg.replace(/^(\s*<svg)(?=[\s>])/, `$1 xmlns="${ns}"`);
+  const xml=new DOMParser().parseFromString(source,"image/svg+xml"),root=xml.documentElement;
+  if(root.localName!=="svg"||root.namespaceURI!==ns||xml.querySelector("parsererror"))throw Error("SVG IOF incorrecto");
   root.setAttribute("width","256");root.setAttribute("height","256");
   root.setAttribute("style","color:black;width:256px;height:256px");
-  const style=xml.createElementNS("http://www.w3.org/2000/svg","style");
+  const style=xml.createElementNS(ns,"style");
   style.textContent=`
-    :is(.iof-c-svg,.iof-d-svg,.iof-g-svg,.iof-h-svg,.iof-e-svg,.iof-f-svg) > :is(path,line,polyline,polygon,ellipse,circle,rect):not([stroke]):not([fill]){
+    :is(.iof-c-svg,.iof-d-svg,.iof-g-svg,.iof-h-svg,.iof-e-svg,.iof-f-svg) > :is(path,line,polyline,polygon,ellipse,circle,rect):not([stroke]):not([fill]),
+    .iof-d-svg > ellipse[fill="none"]:not([stroke]){
       stroke:black;fill:none;stroke-width:7;stroke-linecap:round;stroke-linejoin:round
     }
-    .iof-c-svg > circle,.filled > :is(rect,path,circle),svg .fill {fill:black!important;stroke:none!important}
+    .iof-c-svg > circle,.filled > :is(rect,path,circle),.iof-e-svg.filled > polygon,svg .fill {fill:black!important;stroke:none!important}
   `;
   root.prepend(style);
   const im=await img("data:image/svg+xml;charset=utf-8,"+encodeURIComponent(new XMLSerializer().serializeToString(xml)));
