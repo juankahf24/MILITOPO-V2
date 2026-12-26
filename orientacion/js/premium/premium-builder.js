@@ -557,7 +557,7 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.80");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.82");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
@@ -867,6 +867,67 @@ function iofRibbon(list,io){
       return `<button type="button" data-mpb-point="${esc(p.id)}" class="${active?"is-selected":""} ${done?"is-saved":""}" aria-pressed="${active}" aria-label="${esc(iofPointName(p))}, ${done?"confirmada":"pendiente"}"><span aria-hidden="true">${done?"✓":"○"}</span>${esc(p.id==="START"?"Salida":p.id==="FINISH"?"Llegada":p.id)}</button>`;
     }).join("")}</nav>`;
 }
+// En el paso 6 todavía no se conoce el orden de cada recorrido.
+// Usar la misma imagen, incluido el recorte de tinta, que el PDF del corredor.
+let wideIofPreview=false;
+function iofPrintPreview(id){
+  const first=id==="START"?"Salida":id==="FINISH"?"Llegada":"";
+  const points=state.draft?.courseFormat==="score"?state.draft.scoreRules?.points?.[id]:null;
+  const labels=[points!=null?"Pts":"A",..."BCDEFGH"];
+  const values=[first||String(points??""),first?(id==="FINISH"?"META":""):id];
+  return `<section class="io82" data-io82="${esc(id)}" aria-label="Vista previa de la descripción IOF">
+    <button class="io82-zoom" type="button" aria-expanded="${wideIofPreview}" aria-controls="io82Row">
+      <span>Vista previa IOF</span><span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg><span data-zoom-label>${wideIofPreview?"Reducir":"Ampliar"}</span></span>
+    </button>
+    <div id="io82Row" class="io82-row" aria-busy="true">${labels.map((k,i)=>`<div class="io82-col"><b>${k}</b><div class="io82-cell">${esc(values[i]||"")}</div></div>`).join("")}</div>
+    <small role="status" hidden></small></section>`;
+}
+function iofPreviewText(cell,value,first){
+  const s=String(value||"");
+  if(!s)return;
+  const special=first&&["Salida","Llegada"].includes(s);
+  // Ajustar códigos largos al ancho disponible sin recortar letras.
+  const shape=special
+    ?(s==="Salida"?'<path d="M50 20 80 72 20 72Z"/>':'<circle cx="50" cy="50" r="19"/><circle cx="50" cy="50" r="33"/>')
+    :`<text x="50" y="61" fill="#111414" stroke="none" text-anchor="middle" font-family="Arial,sans-serif" font-weight="700" font-size="${Math.min(35,128/s.length)}">${esc(s)}</text>`;
+  cell.innerHTML=`<svg viewBox="0 0 100 100" fill="none" stroke="#111414" stroke-width="4" role="img" aria-label="${esc(s)}">${shape}</svg>`;
+}
+async function mountIofPrintPreview(panel){
+  const box=panel?.querySelector("[data-io82]");
+  if(!box)return;
+  const button=box.querySelector("button");
+  button.onclick=()=>{
+    wideIofPreview=button.getAttribute("aria-expanded")!=="true";
+    button.setAttribute("aria-expanded",String(wideIofPreview));
+    button.querySelector("[data-zoom-label]").textContent=wideIofPreview?"Reducir":"Ampliar";
+  };
+  const id=box.dataset.io82, cells=box.querySelectorAll(".io82-cell"),row=box.querySelector(".io82-row");
+  for(let i=0;i<2;i++)iofPreviewText(cells[i],cells[i].textContent,i===0);
+  const values=r2()?.getIofModel?.(id)?.printSymbols||[];
+  const bad=[];
+  // Cada render conserva sus propias celdas, incluso al cambiar rápido de baliza.
+  await Promise.all(values.map(async(value,i)=>{
+    const cell=cells[i+2];
+    if(!value)return;
+    if(!/^<svg[\s>]/i.test(value)){iofPreviewText(cell,value,false);return;}
+    try{
+      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.52");
+      const image=new Image();
+      image.alt="Símbolo IOF "+("CDEFGH"[i]);
+      image.src=await symbolImage(value);
+      if(box.isConnected)cell.replaceChildren(image);
+    }catch{
+      bad.push("CDEFGH"[i]);
+      cell.textContent="!";
+    }
+  }));
+  if(!box.isConnected)return;
+  row.setAttribute("aria-busy","false");
+  if(bad.length){
+    const note=box.querySelector("small");
+    note.hidden=false;note.textContent="Revisa los símbolos de "+bad.sort().join(", ")+". No se pudieron dibujar.";
+  }
+}
 function iofEditorHtml(selected,list,io){
   if(!selected)return "";
   const id=selected.id,model=r2()?.getIofModel?.(id);
@@ -882,8 +943,7 @@ function iofEditorHtml(selected,list,io){
     <div class="io53-head"><h3 tabindex="-1">${esc(iofPointName(selected))}</h3>
       <span class="io53-state">${model.complete?"✓ Confirmada":model.baseOk?"Por confirmar":"Sin colocar"}</span></div>
     <p class="io53-hint">${esc(hint)}</p>
-    <div class="io53-example"><div class="io53-letters" aria-hidden="true">${[..."ABCDEFGH"].map(k=>"<b>"+k+"</b>").join("")}</div>
-    <div class="mpb-iof-preview" aria-label="Vista previa IOF">${(model.previewHtml||"").replace(/^<div>A<\/div>/,"<div>–</div>")}</div></div>
+    ${iofPrintPreview(id)}
     <div class="io53-fields">${fields.map(([key,label])=>{
       const value=model.description?.[key],opts=model.options?.[key]||[];
       const current=opts.find(o=>o.value===value);
@@ -1168,6 +1228,7 @@ function render(){
   if(state.step!==2)state.printAdjust=false;
   destroyMaps();draftSaveStatus(state.localSaveMessage||(state.draft._localOwnerUid?"Borrador recuperado en este dispositivo":state.eventId?"Diseño abierto":"Guardado local al editar"),Boolean(state.localSaveError),state.saveTone);const title=$("[data-mpb-title]",ensure());if(title)title.textContent=state.eventId?"PREPARAR CARRERA":"NUEVA CARRERA";progress();
   const body=$("[data-mpb-body]",ensure());body.innerHTML=[renderType,renderData,renderPlan,renderSchedule,renderLocation,renderControls,renderRoutesStep,renderItinerary,renderReview][state.step]();footer();body.scrollTop=0;
+  if(state.step===5)void mountIofPrintPreview(body);
   if(mixedMode()&&state.step===6)bindMixed(body);
   if(state.step===2)laterInView(initPlanMap,40);if(state.step===5&&state.controlsPhase==="placement")laterInView(initControlsMap,40);if(state.step===6)laterInView(initRoutesMap,40);if(state.step===7&&!freeOrder())laterInView(initItineraryMap,40);
 }
@@ -1488,6 +1549,7 @@ function refreshControlsUi(){
   if(panel){
     const x=$(".mpb-control-strip",panel)?.scrollLeft||0;
     panel.innerHTML=controlsPanelHtml();
+    void mountIofPrintPreview(panel);
     const strip=$(".mpb-control-strip",panel),active=strip?.querySelector(".is-selected");
     if(strip){
       strip.scrollLeft=x;
