@@ -951,3 +951,33 @@ html[data-militopo-theme="tactical-gold"] body #militopoV2AuthOverlay #m2AuthFor
   color:#90988b!important;
   -webkit-text-fill-color:#90988b!important;
 }
+
+/* Alta · edición 26-12-2026. Aislado de la sesión y del perfil. */
+@layer mt81Legal{
+#militopoV2AuthOverlay #m2AuthLegalField[hidden],#m2AuthLegalField #m2LegalError[hidden]{display:none!important}
+#militopoV2AuthOverlay #m2AuthLegalField:not([hidden]){display:grid!important;grid-template-columns:minmax(0,1fr)!important;gap:10px!important;min-width:0!important;background:linear-gradient(145deg,#19382c,#0c2019 70%)!important;border:1px solid #8cc39f50!important;border-radius:20px!important;padding:clamp(12px,3vw,18px)!important;color:#f9f4e3!important;text-align:left!important;overflow-wrap:anywhere!important;color-scheme:dark!important}
+#m2AuthLegalField :is(p,label,h4,span,a,button,summary,small,strong,b){margin:0!important;text-transform:none!important;letter-spacing:normal!important;-webkit-text-fill-color:currentColor!important}
+#m2AuthLegalField .mt81-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:4px 10px!important;flex-wrap:wrap!important}
+#m2AuthLegalField .mt81-title strong{color:#ffe09a!important;font:750 17px/1.26 system-ui!important}
+#m2AuthLegalField .mt81-title small{color:#b5cebd!important;font:580 12px/1.4 system-ui!important}
+#m2AuthLegalField p{font:450 14px/1.48 system-ui!important;color:#d4e5db!important;max-width:none!important;text-align:left!important}
+#m2AuthLegalField p b{color:#fff9ed!important;font-weight:690!important}
+#m2AuthLegalField a{color:#a1edcb!important;text-decoration:underline!important}
+#m2AuthLegalField details{display:block!important;border:1px solid #8db4a64d!important;border-radius:14px!important;background:#0a1a15!important}
+#m2AuthLegalField summary{display:grid!important;grid-template-columns:22px minmax(0,1fr) 12px!important;gap:9px!important;align-items:center!important;min-height:48px!important;cursor:pointer!important;padding:9px 12px!important;font:680 14px/1.33 system-ui!important;color:#faf8ea!important;list-style:none!important}
+#m2AuthLegalField summary::-webkit-details-marker{display:none!important}
+#m2AuthLegalField summary svg{display:block!important;width:21px!important;height:21px!important;fill:none!important;stroke:#ffd27c!important;stroke-width:1.75!important;stroke-linecap:round!important;stroke-linejoin:round!important}
+#m2AuthLegalField details+details svg{stroke:#89eaca!important}
+#m2AuthLegalField summary::after{content:""!important;width:8px!important;height:8px!important;border:solid #d2e5d6!important;border-width:0 2px 2px 0!important;transform:rotate(45deg)!important}
+#m2AuthLegalField details[open] summary::after{transform:rotate(225deg)!important}
+#m2AuthLegalField details>div{padding:0 12px 14px!important}
+#m2AuthLegalField h4{font:720 15px/1.35 system-ui!important;color:#ffdd91!important;margin:13px 0 4px!important}
+#m2AuthLegalField details p{font:430 15px/1.52 system-ui!important}
+#m2AuthLegalField button#m2LegalDownload{font:660 14px/1.35 system-ui!important;min-height:44px!important;background:#1a3b30!important;color:#a6f1d4!important;border:1px solid #97cbb94d!important;border-radius:12px!important;padding:9px 12px!important;white-space:normal!important;box-shadow:none!important;width:100%!important;cursor:pointer!important}
+#m2AuthLegalField label.m2-auth-check{display:flex!important;align-items:center!important;gap:12px!important;min-height:48px!important;border-top:1px solid #97cbb929!important;padding:9px 0 0!important;color:#fff9ec!important;cursor:pointer!important}
+#m2AuthLegalField label.m2-auth-check span{font:590 14px/1.42 system-ui!important;color:inherit!important}
+#m2AuthLegalField label.m2-auth-check input{width:22px!important;height:22px!important;flex:0 0 22px!important;accent-color:#f5cf7a!important;cursor:pointer!important}
+#m2AuthLegalField :is(:focus-visible,[aria-invalid=true]){outline:2px solid #ffcc78!important;outline-offset:3px!important}
+#m2AuthLegalField #m2LegalError{color:#ffbca8!important;font-weight:700!important}
+#m2AuthLegalField #m2LegalNote{color:#bad3c5!important;font-size:13px!important}
+}

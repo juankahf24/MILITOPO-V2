@@ -28,24 +28,81 @@ import { normalizeRole } from "./roles.js";
 import { openProfilePhotoMenu } from "../profile/profile-photo-ui.js?v=v2-r8l-profile-photo-square-20261009";
 
 // Public controller details supplied by the MILITOPO owner.
-const LEGAL = Object.freeze({version:"2026-11-14", controller:"Juan Carlos Hurtado Fernández", contact:"Juanka.hf.24@gmail.com"});
+const LEGAL = Object.freeze({version:"2026-12-26", controller:"Juan Carlos Hurtado Fernández", contact:"Juanka.hf.24@gmail.com"});
 const legalReady = () => Boolean(LEGAL.controller.trim() && LEGAL.contact.trim());
 const legalEscape = value => String(value).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function legalHtml(){return `<div id="m2AuthLegalField" hidden>
-<p class="m2-auth-legal-summary">Responsable: ${legalEscape(LEGAL.controller||"pendiente de identificar")}. Usamos tus datos para gestionar tu cuenta y las carreras en las que participas. Puedes ejercer tus derechos de protección de datos en ${legalEscape(LEGAL.contact||"el contacto pendiente de completar")}. Consulta los detalles antes de aceptar.</p>
-<details class="m2-auth-legal"><summary>Condiciones de uso y privacidad · ${LEGAL.version}</summary>
-<p><b>Responsable:</b> ${legalEscape(LEGAL.controller||"Pendiente de identificar por el titular de MILITOPO")}. <b>Contacto:</b> ${legalEscape(LEGAL.contact||"Pendiente de completar")}.</p>
-<p><b>Cuenta y uso:</b> facilita datos veraces, protege tu contraseña y no compartas cuentas ni accedas a datos ajenos. No introduzcas información clasificada ni datos que no tengas autorización para tratar. La aplicación apoya la orientación y la gestión deportiva; respeta las instrucciones del organizador y las condiciones del terreno.</p>
-<p><b>Datos y finalidad:</b> nombre, usuario y correo para crear y gestionar la cuenta; credenciales gestionadas por Firebase Authentication. Según las funciones utilizadas, se tratan foto y datos de perfil, inscripciones, tiempos, controles, resultados y ubicación/track de carrera para organizar y registrar la actividad. Los permisos de ubicación y cámara se solicitan cuando se necesitan.</p>
-<p><b>Base jurídica:</b> ejecución del servicio solicitado para la cuenta y la participación; consentimiento para funciones opcionales que lo requieran y cumplimiento de obligaciones legales cuando proceda. La aceptación no autoriza publicidad.</p>
-<p><b>Destinatarios:</b> Google Firebase presta servicios de autenticación y alojamiento; los organizadores acceden a los datos necesarios de sus carreras. Las clasificaciones pueden mostrarse a los participantes de acuerdo con la actividad. Si se realizan transferencias fuera del EEE deben aplicarse las garantías previstas en el RGPD; el titular debe informar de su configuración y proveedores antes de abrir el servicio.</p>
-<p><b>Conservación:</b> durante la vigencia de la cuenta y el tiempo necesario para prestar el servicio, gestionar los históricos solicitados y atender responsabilidades legales. Al solicitar la supresión se eliminarán o anonimizarán los datos que no deban conservarse por obligación legal.</p>
-<p><b>Derechos:</b> puedes solicitar acceso, rectificación, supresión, oposición, limitación y portabilidad en el contacto indicado, y retirar los consentimientos opcionales sin afectar al tratamiento previo. Puedes reclamar ante la Agencia Española de Protección de Datos (www.aepd.es).</p>
-<p>La cuenta no tiene coste de alta. Cualquier servicio de pago requerirá información y contratación previa. Esta versión del registro se dirige a mayores de 18 años. Versión de las condiciones: ${LEGAL.version}.</p>
-</details>
-${legalReady()?"":'<p role="status">El titular debe completar la información del responsable antes de habilitar nuevas cuentas.</p>'}
-<label class="m2-auth-check"><input id="m2AuthLegalAccept" type="checkbox"><span>He leído y acepto las condiciones de uso y he sido informado del tratamiento de mis datos.</span></label>
-<label class="m2-auth-check"><input id="m2AuthAdult" type="checkbox"><span>Confirmo que tengo 18 años o más.</span></label></div>`;}
+// La pantalla y la copia descargable se generan a partir de la misma edición.
+const legalSections = [
+  ["Condiciones de uso",[
+    ["Quién ofrece MILITOPO",`MILITOPO es un servicio de orientación deportiva de ${LEGAL.controller}. Puedes escribir a ${LEGAL.contact} para pedir ayuda, comunicar un incidente o solicitar la baja. El alta es gratuita. Cualquier servicio de pago requerirá que conozcas y aceptes antes su precio y condiciones.`],
+    ["Tu cuenta","Para darte de alta debes tener al menos 18 años. Usa un correo propio, facilita información veraz y revisa tus datos antes de enviar el formulario. Puedes corregirlos aquí. Elige bien tu nombre de usuario, porque quedará reservado para tu cuenta. Después tendrás que verificar el correo. No compartas tu contraseña. Si sospechas que alguien ha entrado en tu cuenta, cambia la contraseña y avísanos."],
+    ["Participar u organizar","El alta permite acceder como corredor. Los permisos de organización se asignan por separado. La inscripción, las salidas, el sistema de fichaje y los criterios de clasificación dependen de cada prueba. Revisa sus instrucciones. Si organizas una carrera, comprueba los recorridos, los permisos de acceso al terreno y las medidas de seguridad. Informa a los participantes sobre el seguimiento, los resultados y su difusión."],
+    ["Orientación en el terreno","Prepara la ruta y el material adecuado. Respeta las zonas restringidas, el entorno y las indicaciones de la organización. La posición GPS, los mapas y las comunicaciones pueden contener errores o interrumpirse. En la aplicación web mantén la pantalla encendida y la carrera en primer plano. Live puede mostrar una posición antigua. En una emergencia utiliza los servicios de emergencia y el protocolo de la prueba."],
+    ["Juego limpio y trato a otras personas","No suplantes identidades, manipules fichajes o posiciones, acoses a otras personas ni intentes acceder a cuentas o recorridos restringidos. Puedes bloquear o denunciar conductas desde las funciones disponibles. Al revisar incidencias podremos limitar el acceso de forma proporcionada para proteger a los usuarios y el servicio. Puedes solicitar una revisión por correo."],
+    ["Mapas, fotografías y mensajes","Comparte solo material y datos que tengas derecho a utilizar. No subas información clasificada, ubicaciones sensibles ni datos de terceros sin autorización. Conservas tus derechos sobre tus contenidos. Permites que se almacenen y muestren en la medida necesaria para las funciones que elijas. Si organizas, usa los datos y las exportaciones solo para fines legítimos de la prueba. Respeta las licencias y atribuciones de los mapas."],
+    ["Cambios y baja","Puedes dejar de usar MILITOPO y solicitar la baja por correo. Cerrar sesión o desinstalar la aplicación deja la cuenta activa. Los cambios relevantes se comunicarán antes de aplicarlos y se solicitará una nueva aceptación cuando proceda. Se mantienen los derechos que te reconozca la legislación aplicable, incluidos los de consumo cuando correspondan."]
+  ]],
+  ["Información de privacidad",[
+    ["Responsable y contacto",`${LEGAL.controller} es responsable del tratamiento de los datos de MILITOPO. Escribe a ${LEGAL.contact} para cualquier consulta de privacidad. Si una entidad organiza la prueba, consulta también su información sobre los usos que decide por su cuenta.`],
+    ["Datos necesarios para el alta","Usamos tu nombre, usuario, correo y credenciales para crear, verificar y proteger la cuenta. Firebase Authentication gestiona la contraseña. Guardamos la versión aceptada, la fecha y las confirmaciones de alta. Sin los datos obligatorios y las confirmaciones no podemos completar el registro."],
+    ["Para qué y con qué base","La ejecución del servicio que solicitas permite gestionar tu cuenta, las inscripciones, las funciones sociales que utilizas, el seguimiento necesario para la prueba elegida, los resultados y tu historial. Para prevenir abusos, resolver incidencias y acreditar el alta nos basamos en el interés legítimo de proteger a los usuarios y defender derechos. También atendemos las obligaciones legales aplicables. Cuando una función opcional requiera consentimiento, se solicitará por separado. El alta no autoriza publicidad."],
+    ["De dónde proceden los datos","Además de lo que introduces y de los registros de tu dispositivo, podemos recibir del organizador o de otros usuarios datos de invitaciones, inscripciones, mensajes e incidencias. El organizador puede aportar asignaciones, fichajes y correcciones. Los tiempos, puntos y puestos se calculan con las reglas de la prueba. Consulta una discrepancia con el organizador o comunícala a soporte."],
+    ["Perfil, comunidad y mensajes","Otros usuarios pueden encontrarte por tu identificador y ver tu nombre y foto. La foto y los datos adicionales del perfil son opcionales. En Comunidad puedes gestionar amistades, bloqueos y visibilidad de estadísticas. Los mensajes se muestran a sus destinatarios o al grupo de carrera correspondiente. El equipo autorizado puede atender solicitudes de soporte y revisar denuncias."],
+    ["Ubicación, cámara y actividad","Crear la cuenta no activa el GPS ni la cámara. Si usas funciones de ubicación se pueden registrar coordenadas, horas, precisión, trazas y controles para el fichaje, el seguimiento en directo y el análisis posterior. La cámara sirve para leer códigos QR cuando eliges esa opción. Puedes retirar permisos en los ajustes del dispositivo. Las funciones que los necesitan dejarán de funcionar y los datos guardados previamente no se borrarán por ese cambio."],
+    ["Quién puede ver una carrera","La organización y los administradores autorizados pueden consultar los datos necesarios de la prueba, incluidos la ubicación y el recorrido registrado cuando corresponda. Los participantes pueden consultar clasificaciones con nombre, usuario, foto, recorrido, tiempos, controles, puntos y puesto, según la prueba. La organización puede exportar resultados. La privacidad de tus estadísticas sociales es independiente de estas clasificaciones."],
+    ["Proveedores y transferencias","Usamos servicios de Google Firebase para autenticación, datos, archivos y funciones del servicio. Firebase Authentication procesa datos en Estados Unidos. Google prevé el Marco de Privacidad de Datos UE-EE. UU. para los tratamientos cubiertos y cláusulas contractuales tipo cuando proceda. Puedes solicitar una copia de las garantías aplicables por correo. El alojamiento web y los proveedores de mapas pueden recibir la dirección IP, información técnica y, al cargar mapas, la zona solicitada. Consulta https://firebase.google.com/support/privacy y https://policies.google.com/privacy/frameworks?hl=es."],
+    ["Durante cuánto tiempo","Conservamos los datos de cuenta mientras esté activa. Mantenemos las participaciones, trazas y resultados mientras sean necesarios para el historial, la clasificación y la revisión de la prueba. Los mensajes compartidos pueden permanecer en las conversaciones de sus destinatarios. Conservamos la información de incidencias y la prueba de aceptación mientras sea necesario para resolverlas o atender posibles responsabilidades durante los plazos aplicables. Después se elimina o anonimiza la información que ya no sea necesaria."],
+    ["Datos en este dispositivo","Para mantener la sesión, trabajar sin cobertura y sincronizar al reconectar, el dispositivo puede guardar datos de cuenta y carrera. Usa un dispositivo de confianza. Si lo compartes, comprueba que hayas sincronizado los cambios y cierra la sesión al terminar."],
+    ["Tus derechos",`Puedes solicitar acceso, rectificación, supresión, limitación del tratamiento, oposición y portabilidad cuando proceda. Puedes retirar un consentimiento sin afectar al tratamiento anterior. Escribe a ${LEGAL.contact} indicando tu solicitud y el usuario afectado. No envíes contraseñas. Podremos pedirte los datos imprescindibles para verificar tu identidad. Puedes reclamar ante la Agencia Española de Protección de Datos en https://www.aepd.es/.`]
+  ]]
+];
+function legalCopy(){
+  return ["MILITOPO · Orientación deportiva","Versión "+LEGAL.version,...legalSections.map(([title,items])=>
+    [title.toUpperCase(),...items.map(([h,p])=>h+"\n"+p)].join("\n\n"))].join("\n\n");
+}
+function downloadLegal(){
+  try{
+    const url=URL.createObjectURL(new Blob([legalCopy()],{type:"text/plain;charset=utf-8"}));
+    const a=document.createElement("a");
+    a.href=url;a.download="MILITOPO_Condiciones_"+LEGAL.version+".txt";
+    document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  }catch{setMessage("No se pudo guardar la copia. Puedes abrir y copiar los textos desde el formulario.","error")}
+}
+function legalHtml(){
+  const marks=['<path d="M6 3h9l4 4v14H5V3h1m8 0v5h5M9 12h6m-6 4h4"/>','<path d="M12 2 4 5v6c0 6 5 9 8 11 3-2 8-5 8-11V5zM9 12l2 2 4-5"/>'];
+  return `<section id="m2AuthLegalField" hidden aria-labelledby="m2LegalHeading">
+    <div class="mt81-title"><strong id="m2LegalHeading">Antes de crear tu cuenta</strong><small>Versión ${LEGAL.version.split("-").reverse().join("/")}</small></div>
+    <p>Alta gratuita para mayores de 18 años. El GPS y la cámara se solicitan al usar las funciones que los necesitan.</p>
+    <p><b>${legalEscape(LEGAL.controller)}</b> gestiona tus datos para prestarte el servicio, proteger las cuentas y cumplir obligaciones legales. Usamos Firebase, con tratamiento en EE. UU. Al participar, la organización puede ver tu trazado y los participantes pueden consultar la clasificación.</p>
+    <p>Para ejercer tus derechos, incluido el acceso, la rectificación o la supresión, escribe a <a href="mailto:${legalEscape(LEGAL.contact)}">${legalEscape(LEGAL.contact)}</a>.</p>
+    ${legalSections.map(([title,items],i)=>`<details class="mt81-text"><summary><svg aria-hidden="true" viewBox="0 0 24 24">${marks[i]}</svg>${title}</summary><div>${items.map(([h,p])=>`<h4>${legalEscape(h)}</h4><p>${legalEscape(p)}</p>`).join("")}</div></details>`).join("")}
+    <button id="m2LegalDownload" type="button">Guardar una copia en TXT</button>
+    <label class="m2-auth-check"><input id="m2AuthLegalAccept" type="checkbox" autocomplete="off" disabled><span>He leído y acepto las condiciones de uso.</span></label>
+    <label class="m2-auth-check"><input id="m2AuthAdult" type="checkbox" autocomplete="off" disabled><span>Confirmo que tengo 18 años o más.</span></label>
+    <p id="m2LegalNote">Al crear tu cuenta quedará constancia de ambas confirmaciones y de que has recibido la información de privacidad.</p>
+    <p id="m2LegalError" role="alert" hidden></p>
+  </section>`;
+}
+const legalChecks=["m2AuthLegalAccept","m2AuthAdult"];
+function resetLegal(){
+  for(const id of legalChecks)if(el(id)){el(id).checked=false;el(id).removeAttribute("aria-invalid")}
+  const error=el("m2LegalError");if(error){error.hidden=true;error.textContent=""}
+  el("m2AuthLegalField")?.querySelectorAll("details").forEach(d=>d.open=false);
+}
+function checkLegal(){
+  const missing=legalChecks.find(id=>!el(id)?.checked);
+  const error=el("m2LegalError");
+  if(error){
+    error.hidden=!missing;
+    error.textContent=!missing?"":missing===legalChecks[0]?"Para crear la cuenta debes aceptar las condiciones de uso.":"Para crear la cuenta debes confirmar que tienes al menos 18 años.";
+  }
+  for(const id of legalChecks)el(id)?.setAttribute("aria-invalid",String(id===missing));
+  if(!missing)return true;
+  el(missing)?.focus({preventScroll:true});
+  el(missing)?.closest("label")?.scrollIntoView({block:"center"});
+  return false;
+}
 
 const ROOT_ICON_URL = new URL("../../../icons/militopo-512.png", import.meta.url).href;
 const TRUSTED_DEVICE_KEY = "militopo_v2_trusted_device";
@@ -191,6 +248,7 @@ function requestBranchSelectorAfterLogin() {
 const state = {
   services: null,
   mode: "login",
+  pendingSignup: null,
   busy: false,
   currentUser: null,
   role: "runner",
@@ -329,10 +387,12 @@ function buildUi() {
 
         <div id="m2AuthVerifyView" class="m2-auth-verify" hidden>
           <div style="font-size:2rem">✉️</div>
-          <h3>Verifica tu correo</h3>
-          <p>Hemos enviado un enlace de verificación a <strong id="m2AuthVerifyEmail"></strong>.</p>
-          <p>Abre el correo, pulsa el enlace y vuelve aquí. <strong>Revisa también SPAM o correo no deseado.</strong></p>
+          <h3 id="m2VerifyHeading">Verifica tu correo</h3>
+          <p id="m2VerifySent">Hemos enviado un enlace de verificación a <strong id="m2AuthVerifyEmail"></strong>.</p>
+          <p id="m2VerifySteps">Abre el correo, pulsa el enlace y vuelve aquí. <strong>Revisa también SPAM o correo no deseado.</strong></p>
           <div class="m2-auth-verify-actions">
+            <label id="m2RetryName" class="m2-auth-field" hidden>Usuario único<input id="m2RetryUsername" maxlength="24" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+            <button type="button" class="m2-auth-primary" id="m2RetrySignup" hidden>REINTENTAR REGISTRO</button>
             <button id="m2AuthVerifiedBtn" class="m2-auth-primary" type="button">YA LO HE VERIFICADO</button>
             <button id="m2AuthResendBtn" class="m2-auth-secondary" type="button">REENVIAR CORREO</button>
             <button id="m2AuthDifferentBtn" class="m2-auth-link" type="button">Usar otra cuenta</button>
@@ -525,7 +585,14 @@ async function saveAccountPhotoBlob(blob) {
 
 function setBusy(busy) {
   state.busy = Boolean(busy);
-  ["m2AuthSubmit", "m2AuthVerifiedBtn", "m2AuthResendBtn", "m2AccountSave", "m2AccountResetPassword", "m2AccountLogout", "m2AccountPhotoBtn"].forEach(id => {
+  for(const id of ["m2AuthLoginTab","m2AuthRegisterTab",...legalChecks]){
+    const node=el(id);
+    if(node)node.disabled=state.busy||(legalChecks.includes(id)&&state.mode!=="register");
+  }
+  for(const id of ["m2AuthName","m2AuthUsername","m2AuthEmail","m2AuthPassword","m2AuthPasswordConfirm","m2RetryUsername"]){
+    if(el(id))el(id).readOnly=state.busy;
+  }
+  ["m2AuthSubmit","m2RetrySignup","m2AuthDifferentBtn", "m2AuthVerifiedBtn", "m2AuthResendBtn", "m2AccountSave", "m2AccountResetPassword", "m2AccountLogout", "m2AccountPhotoBtn"].forEach(id => {
     const node = el(id);
     if (node) node.disabled = state.busy;
   });
@@ -534,6 +601,11 @@ function setBusy(busy) {
 function setMode(mode) {
   state.mode = mode === "register" ? "register" : "login";
   const register = state.mode === "register";
+  if(!register)resetLegal();
+  for(const id of legalChecks){
+    const box=el(id);
+    if(box){box.disabled=!register||state.busy;box.required=register;box.setAttribute("aria-describedby","m2LegalNote m2LegalError")}
+  }
   el("m2AuthLoginTab")?.classList.toggle("is-active", !register);
   el("m2AuthRegisterTab")?.classList.toggle("is-active", register);
   if (el("m2AuthNameField")) el("m2AuthNameField").hidden = !register;
@@ -573,12 +645,19 @@ function showMainView() {
 }
 
 function showVerifyView(user) {
+  if(state.pendingSignup?.uid!==user.uid)state.pendingSignup=null;
+  const pending=Boolean(state.pendingSignup);
+  el("m2VerifyHeading").textContent=pending?"Registro pendiente":"Verifica tu correo";
+  el("m2RetrySignup").hidden=!pending;
+  el("m2RetryName").hidden=!pending;
+  el("m2RetryUsername").value=state.pendingSignup?.username||"";
+  for(const id of ["m2VerifySent","m2VerifySteps","m2AuthVerifiedBtn","m2AuthResendBtn"])el(id).hidden=pending;
   state.currentUser = user;
   if (el("m2AuthMainView")) el("m2AuthMainView").hidden = true;
   if (el("m2AuthVerifyView")) el("m2AuthVerifyView").hidden = false;
   if (el("m2AuthVerifyEmail")) el("m2AuthVerifyEmail").textContent = user?.email || "tu correo";
   if (el("militopoV2AuthOverlay")) el("militopoV2AuthOverlay").hidden = false;
-  setVerifyMessage("");
+  setVerifyMessage(pending?"Falta confirmar el usuario y la aceptación. Comprueba la conexión y pulsa Reintentar registro sin cerrar esta pantalla. Si persiste, escribe a "+LEGAL.contact+".":"",pending?"error":"");
 }
 
 
@@ -624,7 +703,17 @@ async function claimUsername(user, raw, displayName, acceptLegal = false) {
       throw usernameError("username/locked", `Tu cuenta ya tiene el usuario @${currentKey}.`);
     }
     const now = serverTimestamp();
-    if (acceptLegal) transaction.set(doc(firestore,"users",user.uid,"legalAcceptances",LEGAL.version), {
+    const proof=acceptLegal?doc(firestore,"users",user.uid,"legalAcceptances",LEGAL.version):null;
+    if(proof&&state.pendingSignup?.uid===user.uid){
+      // Si Firestore confirmó el lote pero se perdió la respuesta, conservar la prueba original.
+      const saved=await transaction.get(proof);
+      if(saved.exists()){
+        const a=saved.data();
+        if(a.version!==LEGAL.version||!a.termsAccepted||!a.privacyInformed||!a.adultConfirmed||currentKey!==key||!directorySnap.exists())throw Error("Alta pendiente de revisión.");
+        return;
+      }
+    }
+    if(proof) transaction.set(proof, {
       version:LEGAL.version, acceptedAt:now, termsAccepted:true, privacyInformed:true, adultConfirmed:true
     });
     transaction.set(directoryRef, {
@@ -1088,6 +1177,37 @@ async function sendVerification(user) {
   }
 }
 
+// Solo memoria. La contraseña nunca forma parte del reintento.
+async function completeSignup(user,name,username){
+  const current=()=>state.services.auth.currentUser?.uid===user.uid;
+  if(!current())return;
+  try{
+    await claimUsername(user,username,name,true);
+  }catch(error){
+    if(!current())return;
+    clearPostLoginSelector();
+    state.pendingSignup={uid:user.uid,username,name};
+    showVerifyView(user);
+    if(error.code==="username/taken")setVerifyMessage("Ese usuario acaba de ocuparse. Elige otro y vuelve a intentar el registro.","error");
+    return;
+  }
+  if(!current())return;
+  state.pendingSignup=null;
+  resetLegal();
+  try{await updateProfile(user,{displayName:name})}catch{/* El nombre ya se guardó junto al usuario. */}
+  if(!current())return;
+  showVerifyView(user);
+  try{
+    await sendVerification(user);
+    if(current())setVerifyMessage("Correo de verificación enviado. Revisa también el correo no deseado. Abre el enlace y pulsa Ya lo he verificado.","ok");
+  }catch(error){
+    if(current()){
+      el("m2VerifySent").hidden=true;
+      setVerifyMessage(friendlyError(error)+" Pulsa Reenviar correo para volver a intentarlo.","error");
+    }
+  }
+}
+
 async function handleSubmit(event) {
   event.preventDefault();
   if (state.busy) return;
@@ -1096,9 +1216,10 @@ async function handleSubmit(event) {
   const remember = Boolean(el("m2AuthRemember")?.checked);
   if (!email || !password) return setMessage("Introduce correo y contraseña.", "error");
 
+  let signup=null;
   if (state.mode === "register") {
     if (!legalReady()) return setMessage("El registro está pendiente de completar la información legal del responsable.", "error");
-    if (!el("m2AuthLegalAccept")?.checked || !el("m2AuthAdult")?.checked) return setMessage("Debes aceptar las condiciones y confirmar que tienes 18 años o más.", "error");
+    if (!checkLegal()) return;
     const name = String(el("m2AuthName")?.value || "").trim();
     const username = normalizeUsername(el("m2AuthUsername")?.value || "");
     const confirm = String(el("m2AuthPasswordConfirm")?.value || "");
@@ -1106,12 +1227,15 @@ async function handleSubmit(event) {
     if (!validUsername(username)) return setMessage("Elige un @usuario de 3–24 caracteres: letras, números, punto, guion o guion bajo.", "error");
     if (password.length < 8) return setMessage("Usa una contraseña de al menos 8 caracteres.", "error");
     if (password !== confirm) return setMessage("Las contraseñas no coinciden.", "error");
+    setBusy(true);
     try {
       if (!(await usernameAvailable(username))) return setMessage(`@${username} ya está utilizado. Elige otro.`, "error");
     } catch (error) {
       console.error("[MILITOPO V2 Auth] username availability", error);
       return setMessage("No se pudo comprobar el @usuario. Comprueba Internet y vuelve a intentarlo.", "error");
-    }
+    } finally {setBusy(false)}
+    if(state.mode!=="register"||!checkLegal())return;
+    signup={name,username};
   }
 
   // Login interactivo: no reutilizar el hint/snapshot de una cuenta runner anterior.
@@ -1130,20 +1254,11 @@ async function handleSubmit(event) {
     if (persistenceMode === "memory") {
       writeBoolStorage(KEEP_SESSION_KEY, false);
     }
-    if (state.mode === "register") {
+    if (signup) {
+      if(state.mode!=="register"||!checkLegal())return;
+      const {name,username}=signup;
       const credential = await createUserWithEmailAndPassword(state.services.auth, email, password);
-      const name = String(el("m2AuthName")?.value || "").trim();
-      const username = normalizeUsername(el("m2AuthUsername")?.value || "");
-      if (name) await updateProfile(credential.user, { displayName: name });
-      await claimUsername(credential.user, username, name, true);
-      showVerifyView(credential.user);
-      try {
-        await sendVerification(credential.user);
-        setVerifyMessage("Correo de verificación enviado. Revisa también SPAM o correo no deseado. Abre el enlace del correo y después pulsa YA LO HE VERIFICADO.", "ok");
-      } catch (verificationError) {
-        console.error("[MILITOPO V2 Auth] verification email", verificationError);
-        setVerifyMessage(`${friendlyError(verificationError)} Puedes pulsar REENVIAR CORREO para intentarlo otra vez.`, "error");
-      }
+      await completeSignup(credential.user, name, username);
     } else {
       interactiveLoginEmail = email;
       const credential = await signInCompatible(state.services.auth, email, password);
@@ -1223,6 +1338,14 @@ async function saveAccount(event) {
 
 async function init() {
   buildUi();
+  el("m2LegalDownload")?.addEventListener("click",downloadLegal);
+  for(const id of legalChecks)el(id)?.addEventListener("change",()=>{
+    if(el("m2LegalError"))el("m2LegalError").hidden=true;
+    for(const key of legalChecks)el(key)?.removeAttribute("aria-invalid");
+  });
+  for(const id of ["m2AuthEmail","m2AuthUsername"])el(id)?.addEventListener("input",()=>{
+    if(state.mode==="register"&&legalChecks.some(key=>el(key)?.checked))resetLegal();
+  });
   // I5.4: en iOS standalone el badge fixed puede perderse entre navegaciones aunque
   // la sesión siga guardada. Pintamos de inmediato desde el snapshot local y Firebase
   // lo confirmará/actualizará después.
@@ -1262,7 +1385,16 @@ async function init() {
     } finally { setBusy(false); }
   });
 
+  el("m2RetrySignup")?.addEventListener("click",async()=>{
+    const pending=state.pendingSignup,user=state.services.auth.currentUser;
+    if(state.busy||!pending||pending.uid!==user?.uid)return;
+    const username=normalizeUsername(el("m2RetryUsername").value);
+    if(!validUsername(username))return setVerifyMessage("Elige un usuario de 3 a 24 caracteres con letras, números, punto, guion o guion bajo.","error");
+    setBusy(true);
+    try{await completeSignup(user,pending.name,username)}finally{setBusy(false)}
+  });
   async function checkVerification() {
+    if(state.pendingSignup)return;
     if (state.busy) return;
     const user = state.services?.auth?.currentUser || state.currentUser;
     if (!user) {
@@ -1300,7 +1432,7 @@ async function init() {
   }
 
   el("m2AuthResendBtn")?.addEventListener("click", async () => {
-    if (!state.currentUser) return;
+    if (state.pendingSignup||!state.currentUser) return;
     setBusy(true);
     try {
       await sendVerification(state.currentUser);
@@ -1311,6 +1443,8 @@ async function init() {
   });
 
   el("m2AuthDifferentBtn")?.addEventListener("click", async () => {
+    if(state.busy)return;
+    state.pendingSignup=null;
     await signOut(state.services.auth);
     state.currentUser = null;
     showMainView();
@@ -1374,6 +1508,7 @@ async function init() {
   onAuthStateChanged(state.services.auth, async user => {
     try {
       if (!user) {
+        state.pendingSignup=null;
         if (explicitLogoutInProgress) return;
         // I2.1/I5.4: Firebase Auth puede tardar en rehidratarse en iOS standalone.
         // Mantener visualmente el badge/snapshot durante una ventana corta NO concede
@@ -1412,6 +1547,7 @@ async function init() {
       }
       state.currentUser = user;
       if (!user.emailVerified) {
+        if(state.mode==="register"&&state.busy)return;
         showVerifyView(user);
         return;
       }
