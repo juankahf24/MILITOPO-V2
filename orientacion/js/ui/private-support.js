@@ -1228,9 +1228,9 @@ const guideTopics=[
   "Selecciona la salida, cada baliza y la meta. Toca el mapa o utiliza la opción de coordenadas. Comprueba que cada punto queda en su sitio.",
   "Revisa el borde del PDF. Si una baliza queda fuera, corrige el punto o cambia el encuadre en el paso 3. Continuar igualmente no modifica el PDF.",
   "En Score revisa los puntos por baliza. Con pinzas asigna las marcas. Pulsa Continuar a IOF para revisar las fichas."]],
- ["iof","06 · Descripciones IOF","Confirma cada ficha","iof símbolos croquis c d e f g h flecha situación pendiente pinza vista previa ampliar tabla PDF medidas",[
+ ["iof","06 · Descripciones IOF","Confirma cada ficha","iof símbolos croquis c d e f g h flecha situación pendiente pinza vista previa ampliar tabla PDF medidas norte flecha cruce claro depresión al pie",[
   "Comprueba el punto seleccionado. D identifica el elemento. G indica dónde está la baliza respecto a ese elemento. Usa los demás campos cuando correspondan.",
-  "La vista previa utiliza los dibujos del PDF. Pulsa Ampliar para ver las columnas A–D y E–H en dos filas. En Score, la primera columna muestra los puntos asignados. El orden de paso se determina al crear el recorrido. Revisa los símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
+  "La vista previa usa los mismos símbolos que el PDF. En C puedes comprobar la dirección de la flecha y en G la posición del punto respecto al elemento. Pulsa Ampliar para ver las columnas A–D y E–H en dos filas. En Score, la primera columna muestra los puntos asignados. El orden de paso se determina al crear el recorrido. Revisa los símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
   "Sigue el contador hasta completar las pendientes. Si el punto está mal situado, vuelve a Colocación."]],
  ["routes","07 · Recorridos","Construye cada recorrido","ruta r01 quitado actualizar guardar restaurar balizas bloques mixta",[
   "Indica cuántos recorridos necesitas y cuántas balizas tendrá cada uno. Selecciona un recorrido y toca las balizas en el plano o la lista.",
