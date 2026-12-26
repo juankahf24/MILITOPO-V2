@@ -675,3 +675,21 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+
+/* Paso 6. La imagen IOF conserva la escala relativa del PDF. */
+#militopoPremiumBuilder .io82{min-width:0;max-width:100%;margin:0;padding:0;background:#0d2823;border:1px solid #6e8d7e;border-radius:13px;overflow:hidden}
+#militopoPremiumBuilder .io82 .io82-zoom{display:flex!important;align-items:center;justify-content:space-between;width:100%;min-height:44px;padding:8px 11px!important;gap:4px;background:#102f29!important;border:none!important;border-radius:0!important;color:#fff!important;box-shadow:none!important;font-size:13px!important;font-weight:750!important;text-transform:none!important;letter-spacing:0!important}
+#militopoPremiumBuilder .io82-zoom>span:last-child{display:flex;align-items:center;gap:6px;color:#f4ca74!important;font-weight:670}
+#militopoPremiumBuilder .io82-zoom:focus-visible{outline:2px solid #f4ca74;outline-offset:-3px}
+#militopoPremiumBuilder .io82-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));background:#fff!important;color:#111414!important}
+#militopoPremiumBuilder .io82-zoom[aria-expanded="true"]+.io82-row{grid-template-columns:repeat(4,minmax(0,1fr))}
+#militopoPremiumBuilder .io82-col{min-width:0;display:grid;grid-template-rows:23px auto;position:relative;background:#fff!important}
+#militopoPremiumBuilder .io82-col:not(:last-child)::after{content:"";position:absolute;inset:0 0 0 auto;width:1px;background:#354440;pointer-events:none}
+#militopoPremiumBuilder .io82-col:is(:nth-child(3),:nth-child(6))::after{width:2px;background:#111414}
+#militopoPremiumBuilder .io82-zoom[aria-expanded="true"]+.io82-row .io82-col:nth-child(4)::after{display:none}
+#militopoPremiumBuilder .io82-col>b{display:grid;place-items:center;line-height:1!important;letter-spacing:0!important;font:700 12px Arial,sans-serif!important;color:#102f29!important;background:#e8edec!important;border-block:1px solid #293d39}
+#militopoPremiumBuilder .io82-cell{min-width:0;height:clamp(38px,10vw,76px);display:flex;align-items:center;justify-content:center;overflow:hidden;padding:0!important;color:#111414!important;background:white!important}
+#militopoPremiumBuilder .io82-zoom[aria-expanded="true"]+.io82-row .io82-cell{height:clamp(60px,21vw,112px)}
+#militopoPremiumBuilder .io82 .io82-cell :is(img,svg){display:block!important;box-shadow:none!important;object-fit:contain!important;width:86%!important;height:86%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;filter:none!important;opacity:1!important;border:0!important;border-radius:0!important;background:white!important}
+#militopoPremiumBuilder .io82 .io82-cell svg{height:100%!important;width:100%!important}
+#militopoPremiumBuilder .io82>small:not([hidden]){display:block;color:#ffcbab!important;padding:8px}
