@@ -11581,7 +11581,11 @@ function militopoPremiumIofModel(id){
             f:String(readIofDimension(fValue)?.kind||fValue||""),g:String(desc.g||""),h:String(desc.h||""),
             combo:String(desc.combo||""),text:String(desc.text||point.desc||"")
         },
-        previewHtml:fieldIofCells(id,desc),
+        get previewHtml(){return fieldIofCells(id,desc);},
+        get printSymbols(){
+            const info=getIofDescription(id);
+            return Array.from("cdefgh",field=>String(info[field+"Symbol"]||info[field]||"").trim());
+        },
         readableText:buildIofDescriptionText(id),
         options:{
             get c(){return options.c??=optionModel("c")},
