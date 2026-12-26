@@ -1191,6 +1191,12 @@ export {openMailbox};
 // C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
 // En cada versión, revisar las guías, búsquedas y accesos de las funciones modificadas.
 const guideTopics=[
+ ["signup","Cuenta y privacidad","Crea una cuenta y revisa las condiciones","alta crear cuenta registro condiciones de uso privacidad protección datos responsable edad 18 años mayor correo verificación GPS cámara aceptación guardar copia TXT baja derechos",[
+  "En Crear cuenta, revisa el nombre, el usuario y el correo. El alta es gratuita para mayores de 18 años. Necesitas conexión para registrar la cuenta.",
+  "Antes de enviar el formulario puedes desplegar Condiciones de uso e Información de privacidad. Guardar una copia en TXT incluye ambos textos y su versión, sin tus credenciales.",
+  "Marca tú mismo la aceptación de las condiciones y la confirmación de edad. Si cambias el correo o el usuario, vuelve a confirmarlas. Recibir la información de privacidad no activa el GPS ni la cámara.",
+  "Si ves Registro pendiente, mantén la pantalla abierta y pulsa Reintentar registro al recuperar la conexión. Tras completar el alta, abre el enlace que llega a tu correo y vuelve para pulsar Ya lo he verificado. Si ya tenías cuenta, usa Entrar.",
+  "Para consultas sobre tus datos o para pedir la baja, escribe a Juanka.hf.24@gmail.com sin incluir contraseñas. En Comunidad puedes gestionar la visibilidad de tus estadísticas."]],
  ["alerts","Avisos","Controla tus avisos","punto amarillo barra inferior campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
   "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
   "Toca un aviso para ir a su apartado. Abrir la bandeja no acepta plazas ni lee mensajes. Marcar los cambios de carrera como vistos solo afecta al directo y los resultados de esta bandeja.",
@@ -1222,9 +1228,9 @@ const guideTopics=[
   "Selecciona la salida, cada baliza y la meta. Toca el mapa o utiliza la opción de coordenadas. Comprueba que cada punto queda en su sitio.",
   "Revisa el borde del PDF. Si una baliza queda fuera, corrige el punto o cambia el encuadre en el paso 3. Continuar igualmente no modifica el PDF.",
   "En Score revisa los puntos por baliza. Con pinzas asigna las marcas. Pulsa Continuar a IOF para revisar las fichas."]],
- ["iof","06 · Descripciones IOF","Confirma cada ficha","ios símbolos croquis c d e f g h flecha situación pendiente pinza",[
+ ["iof","06 · Descripciones IOF","Confirma cada ficha","iof símbolos croquis c d e f g h flecha situación pendiente pinza vista previa ampliar tabla PDF medidas",[
   "Comprueba el punto seleccionado. D identifica el elemento. G indica dónde está la baliza respecto a ese elemento. Usa los demás campos cuando correspondan.",
-  "Revisa la fila de símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
+  "La vista previa utiliza los dibujos del PDF. Pulsa Ampliar para ver las columnas A–D y E–H en dos filas. En Score, la primera columna muestra los puntos asignados. El orden de paso se determina al crear el recorrido. Revisa los símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
   "Sigue el contador hasta completar las pendientes. Si el punto está mal situado, vuelve a Colocación."]],
  ["routes","07 · Recorridos","Construye cada recorrido","ruta r01 quitado actualizar guardar restaurar balizas bloques mixta",[
   "Indica cuántos recorridos necesitas y cuántas balizas tendrá cada uno. Selecciona un recorrido y toca las balizas en el plano o la lista.",
@@ -1385,7 +1391,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   const [id,tag,title,,tips]=a;
   const c=here?context:null;
   const extra=c?.extra||"";
-  const related=({type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","history","gps","alerts"],organize:["calendar","organizerProfile","friends","manage","type","alerts"],supervision:["organizerProfile","calendar","manage"],organizerProfile:["supervision","calendar","history","friends"],manage:["invite","print","chat"],publish:["manage","print"],calendar:["organize","type","manage"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
+  const related=({signup:["friends","alerts"],type:["routes","gps"],points:["iof","map"],iof:["points","routes"],map:["print","points"],routes:["review","path"],invite:["roster"],roster:["manage","chat"],active:["gps","chat"],run:["invites","history","gps","alerts","signup"],organize:["calendar","organizerProfile","friends","manage","type","alerts"],supervision:["organizerProfile","calendar","manage"],organizerProfile:["supervision","calendar","history","friends","signup"],manage:["invite","print","chat"],publish:["manage","print"],calendar:["organize","type","manage"],history:["friends"],friends:["chat"],chat:["friends","alerts"],alerts:["chat","invites"],invites:["alerts","active"]})[id]||[];
   main.innerHTML=`${here?"":button("return","Todas las guías","back","hc-back")}
   <article class="hc-lead"><small>${esc(tag)}</small><h3>${esc(title)}</h3>
   ${extra?`<p>${esc(extra)}</p>`:""}</article>
