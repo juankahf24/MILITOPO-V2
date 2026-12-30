@@ -163,8 +163,9 @@ async function open(entries,options){
       range.value=elapsed;
       range.style.setProperty("--played",(duration?elapsed*100/duration:0)+"%");
       const real=mode.value==="real";
-      times[0].textContent=real?clock.format(origin+elapsed):options.time(elapsed);
-      const label=times[0].textContent+" de "+times[1].textContent;
+      const current=real?clock.format(origin+elapsed):options.time(elapsed);
+      if(times[0].textContent!==current)times[0].textContent=current;
+      const label=current+" de "+times[1].textContent;
       if(range.getAttribute("aria-valuetext")!==label)range.setAttribute("aria-valuetext",label);
       for(const t of tracks){
         const at=(real?origin:t.start)+elapsed;
