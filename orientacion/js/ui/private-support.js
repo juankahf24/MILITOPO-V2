@@ -1191,11 +1191,13 @@ export {openMailbox};
 // C5 · Guías locales. La consulta no guarda cambios ni inicia acciones de carrera.
 // En cada versión, revisar las guías, búsquedas y accesos de las funciones modificadas.
 const guideTopics=[
- ["signup","Cuenta y privacidad","Crea una cuenta y revisa las condiciones","alta crear cuenta registro condiciones de uso privacidad protección datos responsable edad 18 años mayor correo verificación GPS cámara aceptación guardar copia TXT baja derechos",[
+ ["signup","Cuenta y privacidad","Crea una cuenta y revisa las condiciones","eliminar cuenta solicitar baja borrar cuenta supresión reducir movimiento transiciones alta crear cuenta registro condiciones de uso privacidad protección datos responsable edad 18 años mayor correo verificación GPS cámara aceptación guardar copia TXT baja derechos",[
   "En Crear cuenta, revisa el nombre, el usuario y el correo. El alta es gratuita para mayores de 18 años. Necesitas conexión para registrar la cuenta.",
   "Antes de enviar el formulario puedes desplegar Condiciones de uso e Información de privacidad. Guardar una copia en TXT incluye ambos textos y su versión, sin tus credenciales.",
   "Marca tú mismo la aceptación de las condiciones y la confirmación de edad. Si cambias el correo o el usuario, vuelve a confirmarlas. Recibir la información de privacidad no activa el GPS ni la cámara.",
   "Si ves Registro pendiente, mantén la pantalla abierta y pulsa Reintentar registro al recuperar la conexión. Tras completar el alta, abre el enlace que llega a tu correo y vuelve para pulsar Ya lo he verificado. Si ya tenías cuenta, usa Entrar.",
+  "Desde Perfil → Datos o Mis datos puedes solicitar la eliminación de tu cuenta. También puedes hacerlo aquí. Revisa la información antes de enviar la solicitud. El equipo de soporte debe tramitarla.",
+  "Para evitar las animaciones de inicio y del selector, activa Reducir movimiento o Quitar animaciones en los ajustes de accesibilidad del teléfono.",
   "Para consultas sobre tus datos o para pedir la baja, escribe a Juanka.hf.24@gmail.com sin incluir contraseñas. En Comunidad puedes gestionar la visibilidad de tus estadísticas."]],
  ["alerts","Avisos","Controla tus avisos","punto amarillo barra inferior campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
   "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
@@ -1273,11 +1275,12 @@ const guideTopics=[
   "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
- ["manage","Gestionar carrera","De la publicación a los resultados","organizador inscripciones turnos descarga cierre live seguimiento incidencias tabla traza autorizar salidas clasificación revisiones análisis comparador ampliar mapa sincronización tiempo real hora real saltar 10 segundos reproductor GPS velocidad x20 20x",[
+ ["manage","Gestionar carrera","De la publicación a los resultados","tiempo oficial cronómetro meta ordenar columnas organizador inscripciones turnos descarga cierre live seguimiento incidencias tabla traza autorizar salidas clasificación revisiones análisis comparador ampliar mapa sincronización tiempo real hora real saltar 10 segundos reproductor GPS velocidad x20 20x",[
   "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
   "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
   "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida.",
   "Los botones de gestión se distinguen por el color. El candado indica que el paso está bloqueado. La tabla de seguimiento se desliza horizontalmente con la columna Participante.",
+  "En la tabla LIVE toca una cabecera para ordenar. Al cambiar una posición, las otras filas conservan sus datos. El tiempo oficial confirmado en meta permanece fijo mientras siguen los demás.",
   "En Live usa los accesos a mapa y tabla. Si están habilitados, también verás incidencias y autorizaciones de salida. Selecciona un corredor para ver su traza.",
   "Resultados reúne resultados, clasificación y revisiones. Desliza la tabla para ver las columnas y elige General o un recorrido en Clasificación. Excel y PDF se habilitan al finalizar.",
   "En Análisis, si la carrera admite GPS, abre Reproductor y elige hasta diez participantes. Puedes comparar desde cero o por hora real. Pulsa Ampliar mapa y reproducir para ver la comparación a pantalla completa.",
@@ -1315,6 +1318,7 @@ const guideTopics=[
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
  ["history","Histórico y perfil","Revisa tus resultados","buscador buscar filtros nombre recorrido modalidad código incompletas no salió datos editar foto resumen rendimiento estadísticas racha salidas recientes finalizadas controles histórico récords tiempos puntos distancia reclamación pestañas barra clasificación recorrido velocidad reproductor GPS x20 20x tramos balizas retroceder avanzar 10 segundos capas MapAnt IGN aéreo encuadrar plano reiniciar",[
+  "Los puestos de las carreras se consultan al acercarte a cada tarjeta. Con conexión, vuelve a entrar en Histórico para reintentar si indica No disponible.",
   "En Histórico puedes buscar por nombre, código de carrera, recorrido o modalidad entre los resultados cargados. Los cuatro filtros cuentan las coincidencias. La X borra el texto y Todas reúne los estados.",
   "En Carreras → Histórico abre Ver resultado con conexión. La barra muestra Resumen y Clasificación. Si tomaste la salida, también verás Tramos y Balizas con móvil o Tarjeta con pinzas.",
   "En Clasificación elige General o un recorrido. Desliza la fila si hay más recorridos. Puedes desplazar la tabla para consultar todas las columnas.",
@@ -1367,7 +1371,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
  const say=(text="")=>{status.hidden=!text;status.textContent=text};
  const stop=()=>{active=false;if(dialog.open)dialog.close()};
  const current=()=>active&&dialog.open&&valid();
- const online=()=>{if(tab==="chat"&&current())contact()};
+ const online=()=>{if(tab==="chat"&&current()&&!el("[data-privacy]"))contact()};
  const check=()=>{if(!valid())stop()};
  const clean=()=>{
   active=false;stopAuth?.();window.removeEventListener("pagehide",stop);window.removeEventListener("online",online);window.removeEventListener("offline",online);
@@ -1398,6 +1402,7 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   ${c?.message?`<section class="hc-note ${c.pending?"is-pending":""}"><small>${esc(c.label)}</small><p>${esc(c.message)}</p>${c.go?button("fix",c.action||"Ir al pendiente","go","hc-action"):""}</section>`:""}
   ${c?.others?`<details class="hc-other"><summary>Ver los demás pendientes (${c.others.length})</summary>${c.others.map(text=>`<p>${esc(text)}</p>`).join("")}</details>`:""}
   ${c?.warning?`<section class="hc-note is-pending"><small>Encuadre del PDF</small><p>${esc(c.warning)}</p>${c.locate?button("locate","Ver punto en el mapa","now"):""}</section>`:""}
+  ${id==="signup"?button("privacy","Solicitar eliminación de cuenta","go","hc-action"):""}
   <h4>Cómo hacerlo</h4><ol>${tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ol>
   ${here&&related.length?"<h4>También te puede servir</h4>"+related.map(k=>card(hcFind(k))).join(""):""}
   ${here?button("exit",c?"Volver al paso":"Volver a MILITOPO","back","hc-back"):button("return","Volver a las guías","back","hc-back")}`;
@@ -1424,8 +1429,49 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   select("chat");
   main.innerHTML=`<article class="hc-lead"><small>Soporte de MILITOPO</small><h3>¿Sigues con dudas?</h3><p>Indica qué pantalla estabas usando, qué pulsaste y qué aviso apareció.</p></article>
   ${navigator.onLine?button("support","Conversaciones de soporte","chat","hc-action")+button("channels","Ver canales de contacto","go"):"<p>Necesitas conexión para contactar. Puedes seguir consultando las guías.</p>"}
+  ${button("privacy","Solicitar eliminación de cuenta","go")}
   <section class="hc-note"><small>Antes de enviarlo</small><p>Evita incluir contraseñas, códigos de acceso, enlaces privados o datos personales de otras personas.</p></section>
   <p>Para consultar una inscripción, abre Chat → Organización y elige tu carrera.</p>`;
+ }
+ // Solicitud privada, sin privilegios de administración ni borrado desde el cliente.
+ let requestId="",requestUid="",requestSent=false;
+ function privacy(){
+  select("chat");
+  main.innerHTML=`<article data-privacy class="hc-lead"><small>Cuenta y privacidad</small><h3>Eliminar mi cuenta</h3>
+   <p>La solicitud se envía al equipo de MILITOPO desde tu cuenta. La baja se tramita después de revisar tu identidad. Puedes seguir la respuesta en Soporte.</p></article>
+   <section class="hc-note"><small>Qué implica</small>
+   <p>Al completarse perderás el acceso. Se eliminarán tu perfil, tu foto y tu conversación de soporte. Los registros de carreras se conservan. Puedes consultar el tratamiento de otros datos con el equipo.</p>
+   <p>Si tienes una carrera en curso, termínala y sincronízala primero.</p></section>
+   ${requestSent?'<p role="status">Solicitud enviada a soporte. Tu cuenta sigue activa hasta que se tramite.</p>':
+    '<p>Al confirmar, pedirás la eliminación de tu cuenta y de tus datos asociados.</p>'+button("confirm-privacy","Enviar solicitud de eliminación","go","hc-action")}
+   ${button("chat",requestSent?"Volver a Contacto":"Cancelar","back","hc-back")}
+   <p>También puedes solicitarlo por correo a Juanka.hf.24@gmail.com. No compartas tu contraseña.</p>`;
+  main.focus({preventScroll:true});
+ }
+ async function requestRemoval(btn){
+  if(busy||requestSent||!current())return;
+  busy=true;btn.disabled=true;say("Enviando la solicitud…");
+  try{
+   const svc=services||await getServices?.();
+   if(!current()||!btn.isConnected)return;
+   const actor=svc?.auth?.currentUser;
+   if(!actor?.uid||!actor.emailVerified||!svc.callable||navigator.onLine===false)throw Error();
+   const uid=actor.uid;
+   const role=(await actor.getIdTokenResult()).claims.role;
+   if(!current()||!btn.isConnected||svc.auth.currentUser?.uid!==uid)return;
+   if(role==="super_admin"){
+    say("Usa el correo indicado para coordinar la baja con otra persona administradora.");return;
+   }
+   if(!requestId||requestUid!==uid){requestId=crypto.randomUUID();requestUid=uid;}
+   const result=await svc.callable("privateSupport",{action:"send",uid,id:requestId,
+    text:"Solicito la eliminación de mi cuenta de MILITOPO y de mis datos asociados. Quiero recibir confirmación de la tramitación."});
+   if(!current()||svc.auth.currentUser?.uid!==uid)return;
+   if(!result?.data?.ok)throw Error();
+   requestSent=true;
+   if(btn.isConnected)privacy();
+  }catch{
+   if(current()&&btn.isConnected)say("No se pudo confirmar el envío. Revisa la conexión y tu cuenta verificada. Puedes reintentar o escribir al correo indicado.");
+  }finally{busy=false;btn.disabled=false;}
  }
  async function connect(btn,k){
   if(busy)return;
@@ -1450,13 +1496,15 @@ export function openGuide({topic="run",services=null,getServices=null,context=nu
   if(k==="book"||k==="return")library(k==="return");
   if(k==="clear"){q="";library();el("input").focus()}
   if(k==="chat")contact();
+  if(k==="privacy")privacy();
+  if(k==="confirm-privacy")void requestRemoval(b);
   if(k.startsWith("page-")){
    scroll=tab==="book"?main.scrollTop:0;
    article(hcFind(k.slice(5)));main.focus({preventScroll:true});
   }
   if(k==="channels"||k==="support")void connect(b,k);
  });
- article(initial,true);
+ if(topic==="privacy")privacy();else article(initial,true);
  return dialog;
 }
 
