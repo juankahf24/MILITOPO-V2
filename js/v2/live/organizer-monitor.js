@@ -61,11 +61,13 @@ function canManage() {
 function esc(value) {
   return String(value ?? "").replace(/[&<>'"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;","'":"&#39;",'"':"&quot;"}[ch]));
 }
+let timeFormat;
+const zoneFormats = new Map();
 function fmtTime(value) {
   const n = Number(value || 0);
   if (!n) return "—";
   try {
-    return new Intl.DateTimeFormat("es-ES", { hour:"2-digit", minute:"2-digit", second:"2-digit" }).format(new Date(n));
+    return (timeFormat??=new Intl.DateTimeFormat("es-ES", { hour:"2-digit", minute:"2-digit", second:"2-digit" })).format(new Date(n));
   } catch (_) { return "—"; }
 }
 function fmtAgo(value) {
@@ -99,13 +101,14 @@ function refreshOfficialClocks() {
     const finish = Number(tr.dataset.finishedAt || 0);
     const syncEl = tr.querySelector("[data-role='last-sync']");
     if (syncEl) updateClockCell(syncEl, fmtAgo(Number(tr.dataset.lastSeen || 0)));
-    if (!start) return;
+    // La cifra confirmada en meta puede incluir correcciones de organización.
+    if (!start || finish || tr.dataset.ticking!=="1") return;
     const raw = Math.max(0, (finish || Date.now()) - start);
     const penalty = Math.max(0, Number(tr.dataset.penaltyMs || 0));
     const rawEl = tr.querySelector("[data-role='real-time']");
     const officialEl = tr.querySelector("[data-role='official-time']");
     const scoreEl=tr.querySelector("[data-score-gross]");
-    if(scoreEl)scoreEl.textContent=liveScore(Number(scoreEl.dataset.scoreGross),raw);
+    if(scoreEl)updateClockCell(scoreEl,liveScore(Number(scoreEl.dataset.scoreGross),raw));
     if (rawEl) rawEl.dataset.sortValue = String(raw);
     if (officialEl) officialEl.dataset.sortValue = String(raw + penalty);
     if (rawEl) updateClockCell(rawEl, fmtDuration(raw));
@@ -228,6 +231,7 @@ function participantRows() {
   });
 }
 async function hydrateParticipantProfiles() {
+  const scope=eventEpoch,loads=state.profileLoads;
   const source = state.runId ? state.participants : state.roster;
   const rows = Object.values(source || {}).filter(Boolean);
   const pending = rows.filter(row => {
@@ -240,11 +244,14 @@ async function hydrateParticipantProfiles() {
   if (!pending.length) return;
 
   const { firestore } = await services();
+  if(scope!==eventEpoch)return;
   await Promise.allSettled(pending.map(async row => {
     const uid = String(row.uid || "").trim();
-    state.profileLoads.add(uid);
+    if(loads.has(uid))return;
+    loads.add(uid);
     try {
       const snap = await getDoc(doc(firestore, "users", uid));
+      if(scope!==eventEpoch)return;
       const profile = snap.exists() ? (snap.data() || {}) : {};
       const hydrated = {
         displayName: String(profile.displayName || "").trim(),
@@ -255,13 +262,14 @@ async function hydrateParticipantProfiles() {
       if (state.participants?.[uid]) Object.assign(state.participants[uid], hydrated);
       if (state.roster?.[uid]) Object.assign(state.roster[uid], hydrated);
     } catch (error) {
-      console.warn("[MILITOPO F2C] perfil participante", uid, error);
+      if(scope!==eventEpoch)return;
+      console.warn("[MILITOPO F2C] No se pudo actualizar un perfil.");
       state.profileCache.set(uid, {});
     } finally {
-      state.profileLoads.delete(uid);
+      loads.delete(uid);
     }
   }));
-  render();
+  if(scope===eventEpoch)render();
 }
 function normalizedStatus(row) {
   const raw = String(row?.status || "not_started").toLowerCase();
@@ -284,7 +292,7 @@ function liveSignal(row, participantStatus, runStatus, eventStatus, runId, now =
 const GPS_WINDOW_MS = 30000;
 let incidentsVisible = false;
 let stopIncidentObserver, incidentTimer;
-function renderIncidents(panel) {
+function renderIncidents(panel, rows) {
   clearTimeout(incidentTimer);
   const section = panel.querySelector("#m2LiveIncidents");
   const list = section.querySelector("[data-incident-list]");
@@ -294,7 +302,7 @@ function renderIncidents(panel) {
   const now = Date.now();
   let nextCheck = Infinity;
   const entries = [];
-  for (const row of participantRows()) {
+  for (const row of rows || participantRows()) {
     const status = normalizedStatus(row);
     let issue, detail;
     if (["ready","not_started"].includes(status) && row.startAuthorization?.status === "pending") {
@@ -328,7 +336,14 @@ let approvalContext = "";
 
 function slotTime(slot){
   if(!slot?.at)return "Manual";
-  return new Intl.DateTimeFormat("es-ES",{timeZone:slot.zone||"Europe/Madrid",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}).format(slot.at);
+  const zone=slot.zone||"Europe/Madrid";
+  try{
+    if(!zoneFormats.has(zone)){
+      if(zoneFormats.size>=12)zoneFormats.clear();
+      zoneFormats.set(zone,new Intl.DateTimeFormat("es-ES",{timeZone:zone,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit"}));
+    }
+    return zoneFormats.get(zone).format(slot.at);
+  }catch(_){return fmtTime(slot.at);}
 }
 function fieldTimeline(row){
   const slot=row.startSlot,zone=slot?.zone;
@@ -455,6 +470,9 @@ function renderApprovals(panel, rows) {
   }
 }
 
+// Una entrada por cuerpo de tabla. Se invalida con la cuenta, la carrera o la sesión.
+// No guardar coordenadas, trayectos ni objetos de Firebase en la caché visual.
+const liveTables = new WeakMap();
 function render() {
   const panel = ensurePanel();
   if (!panel) return;
@@ -464,8 +482,12 @@ function render() {
   const body = panel.querySelector("#m2F2CBody");
   const rows = participantRows();
   renderApprovals(panel, rows);
-  renderIncidents(panel);
+  renderIncidents(panel, rows);
   if (!canManage()) {
+    liveTables.delete(body);
+    body.replaceChildren();
+    run.textContent="";
+    for(const id of ["Total","Pending","Racing","Finished"])updateClockCell(panel.querySelector("#m2F2C"+id),"0");
     chip.textContent = "SIN PERMISOS";
     message.textContent = "Se necesita una cuenta verificada de ORGANIZADOR o SÚPER ADMINISTRADOR.";
     syncClockTimer();
@@ -498,6 +520,7 @@ function render() {
     ? `Sesión: ${state.runId} · ${runLabel} · ${rows.length} participante${rows.length === 1 ? "" : "s"}`
     : `Pre-salida · ${rows.length} corredor${rows.length === 1 ? "" : "es"} inscrito${rows.length === 1 ? "" : "s"}`;
 
+  if(!rows.length)liveTables.delete(body);
   if (!state.runId && !rows.length) {
     body.innerHTML = `<tr><td colspan="11">Todavía no hay corredores inscritos para el seguimiento.</td></tr>`;
     syncClockTimer();
@@ -508,7 +531,12 @@ function render() {
     syncClockTimer();
     return;
   }
-  body.innerHTML = rows.map(row => {
+  const scope=JSON.stringify([state.auth.uid,state.eventId,state.runId,state.courseFormat,state.scoreRules]);
+  const cache=liveTables.get(body);
+  const old=cache?.scope===scope?cache.rows:new Map();
+  const next=new Map();
+  let structural=old.size!==rows.length, changed=false;
+  const nodes=rows.map((row,index) => {
     const st = normalizedStatus(row);
     const cls = st === "finished" ? "finished" : st === "racing" ? "racing" : "pending";
     const label = row.manualFinishIncomplete ? "ABANDONO" : (PARTICIPANT_STATUS_ES[st] || st.toUpperCase());
@@ -518,6 +546,20 @@ function render() {
     const gps = row.gps || {};
     const hasGps = Number.isFinite(gps.lat) && Number.isFinite(gps.lng) && Number(gps.updatedAt || 0) > 0;
     const gpsActive = gps.active === true;
+    const id=String(row.uid||row.participantId||("#"+index));
+    const key=next.has(id)?"duplicate:"+index+":"+id:id;
+    // El reloj tiene su propio ciclo. Solo importa lo que cambia la fila visible.
+    const signature=JSON.stringify([st,label,name,sub,signal.label,hasGps,gpsActive,gps.updatedAt,gps.accuracy,
+      row.startSlot,row.online,row.lastSeen,row.startedAt,row.finishedAt,row.officialDurationMs,row.penaltyMs,
+      row.controlExpectedCount,row.routeControlCount,row.controlCompletedCount,row.discardedControlCount,
+      row.lastControlId,row.lastControlAt,row.discardedControls,row.mixedBlock,row.mixedBlockCount,
+      row.mixedType,row.courseFormat,row.score?.gross]);
+    const prev=old.get(key);
+    if(prev?.node.parentNode===body && prev.signature===signature){
+      next.set(key,prev);return prev.node;
+    }
+    changed=true;
+    const template=document.createElement("template");
     const gpsLabel = !state.runId ? "—" : hasGps
       ? `${gpsActive ? "● GPS" : "○ ÚLTIMO"} ${Number.isFinite(gps.accuracy)?"±"+Math.round(gps.accuracy)+" m · ":""}${fmtTime(gps.updatedAt)}`
       : "SIN GPS";
@@ -538,7 +580,7 @@ function render() {
     const rawDuration = hasStarted ? Math.max(0, (finishedAt || Date.now()) - startedAt) : null;
     const finalOfficial = st === "finished" && row.officialDurationMs != null && Number.isFinite(Number(row.officialDurationMs)) ? Math.max(0, Number(row.officialDurationMs)) : (rawDuration == null ? null : rawDuration + finalPenalty);
     const lastSeen = state.runId?Math.max(0,Number(row.lastSeen||0)):0;
-    return `<tr data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
+    template.innerHTML=`<tr data-ticking="${st==="racing"?1:0}" data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
       <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
       <td><span class="m2-f2c-state ${cls}">${esc(label)}</span>${state.runId?fieldTimeline(row):""}</td>
       <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${row.mixedBlock?`<small style="display:block">Bloque ${Number(row.mixedBlock)}/${Number(row.mixedBlockCount)} · ${esc(({linear:"Lineal",free:"Libre",finish:"Meta",done:"Completo"})[row.mixedType]||"Mixta")}</small><small style="display:block">Última · ${esc(row.lastControlId==="FINISH"?"Meta":row.lastControlId||"—")}</small>`:state.courseFormat==="score"?`<small style="display:block" data-score-gross="${Number(row.score?.gross||0)}">${esc(liveScore(Number(row.score?.gross||0),rawDuration||0))}</small>`:(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
@@ -551,11 +593,26 @@ function render() {
       <td data-sort-value="${esc(startedAt || "")}">${esc(fmtTime(startedAt))}</td>
       <td data-sort-value="${esc(finishedAt || "")}">${esc(fmtTime(finishedAt))}</td>
     </tr>`;
-  }).join("");
-  window.MILITOPO_TABLE_SORT?.bind(body);
+    const node=template.content.firstElementChild;
+    next.set(key,{node,signature});
+    if(prev?.node.parentNode!==body)structural=true;
+    else if(!structural)prev.node.replaceWith(node);
+    return node;
+  });
+  const sorted=!!body.closest("table")?.querySelector("th[aria-sort]");
+  if(structural)body.replaceChildren(...nodes);
+  else if(changed&&!sorted)nodes.forEach((node,i)=>{
+    if(node!==body.children[i])body.insertBefore(node,body.children[i]||null);
+  });
+  liveTables.set(body,{scope,rows:next});
+  if(changed||structural)window.MILITOPO_TABLE_SORT?.bind(body);
   syncClockTimer();
 }
+// Evitar que una lectura lenta de la carrera anterior vuelva a instalar sus escuchas.
+let eventEpoch=0,rosterEpoch=0,runEpoch=0,binding="";
 function clearListeners() {
+  eventEpoch++;rosterEpoch++;runEpoch++;binding="";
+  state.profileLoads=new Set();state.profileCache.clear();
   try { state.unsubActive?.(); } catch (_) {}
   try { state.unsubParticipants?.(); } catch (_) {}
   try { state.unsubRoster?.(); } catch (_) {}
@@ -563,9 +620,11 @@ function clearListeners() {
   state.unsubParticipants = null;
   state.unsubRoster = null;
 }
-async function resolveOwner(eventId) {
+async function resolveOwner(eventId,epoch) {
   const { firestore } = await services();
+  if(epoch!==eventEpoch)return;
   const snap = await getDoc(doc(firestore, "events", eventId));
+  if(epoch!==eventEpoch)return;
   if (!snap.exists()) throw new Error("EVENT_NOT_FOUND");
   const data = snap.data() || {};
   const ownerUid = String(data.ownerUid || "").trim();
@@ -576,15 +635,19 @@ async function resolveOwner(eventId) {
   return ownerUid;
 }
 async function bindRoster() {
+  if(!canManage()||!state.ownerUid)return;
+  const epoch=++rosterEpoch;
   try { state.unsubRoster?.(); } catch (_) {}
   state.unsubRoster = null;
   state.roster = {};
   if (!state.eventId) { render(); return; }
   try {
     const { firestore } = await services();
+    if(epoch!==rosterEpoch)return;
     // Antes de iniciar una sesión, la fuente de verdad es el censo Firestore.
     // Esto evita depender de que el espejo RTDB haya terminado de sincronizar.
     state.unsubRoster = onSnapshot(collection(firestore, "events", state.eventId, "members"), snap => {
+      if(epoch!==rosterEpoch)return;
       const next = {};
       snap.forEach(memberDoc => {
         const row = memberDoc.data() || {};
@@ -612,11 +675,13 @@ async function bindRoster() {
       render();
       hydrateParticipantProfiles();
     }, error => {
-      console.error("[MILITOPO F2C] roster firestore", error);
+      if(epoch!==rosterEpoch)return;
+    console.error("[MILITOPO F2C] roster firestore", error);
       state.lastError = "No se pudo leer el censo del evento en tiempo real.";
       render();
     });
   } catch (error) {
+    if(epoch!==rosterEpoch)return;
     console.error("[MILITOPO F2C] bindRoster", error);
     state.lastError = "No se pudo preparar el censo Live V2.";
     render();
@@ -624,14 +689,17 @@ async function bindRoster() {
 }
 
 async function bindParticipants() {
+  const epoch=++runEpoch;
   try { state.unsubParticipants?.(); } catch (_) {}
   state.unsubParticipants = null;
   state.participants = {};
   render();
   if (!state.runId || !state.ownerUid || !state.eventId) return;
   const { database } = await services();
+  if(epoch!==runEpoch)return;
   const path = `v2/live/${state.ownerUid}/${state.eventId}/runs/${state.runId}/participants`;
   state.unsubParticipants = onValue(ref(database, path), snap => {
+    if(epoch!==runEpoch)return;
     state.participants = snap.exists() ? (snap.val() || {}) : {};
     for (const [uid, cached] of state.profileCache.entries()) {
       if (state.participants?.[uid]) Object.assign(state.participants[uid], cached);
@@ -640,6 +708,7 @@ async function bindParticipants() {
     render();
     hydrateParticipantProfiles();
   }, error => {
+    if(epoch!==runEpoch)return;
     console.error("[MILITOPO F2C] participants", error);
     state.lastError = "No se pudo leer la tabla Live V2 del organizador.";
     render();
@@ -648,11 +717,15 @@ async function bindParticipants() {
 async function bindEvent(eventId) {
   const nextId = String(eventId || "").trim();
   if (!nextId || !canManage()) return;
+  if(binding===nextId)return;
   if (nextId === state.eventId && state.unsubActive) {
     if (!state.unsubRoster) await bindRoster();
     return;
   }
   clearListeners();
+  const epoch=eventEpoch;
+  binding=nextId;
+  state.courseFormat="linear";state.scoreRules=null;
   state.eventId = nextId;
   state.ownerUid = "";
   state.runId = "";
@@ -662,35 +735,49 @@ async function bindEvent(eventId) {
   state.lastError = "";
   render();
   try {
-    state.ownerUid = await resolveOwner(nextId);
+    const owner=await resolveOwner(nextId,epoch);
+    if(epoch!==eventEpoch)return;
+    state.ownerUid=owner;
     await bindRoster();
+    if(epoch!==eventEpoch)return;
     const { database } = await services();
+    if(epoch!==eventEpoch)return;
     const activePath = `v2/live/${state.ownerUid}/${state.eventId}/activeRun`;
     state.unsubActive = onValue(ref(database, activePath), snap => {
+      if(epoch!==eventEpoch)return;
       const active = snap.exists() ? (snap.val() || {}) : {};
       const nextRunId = String(active.runId || "").trim();
       const changed = nextRunId !== state.runId;
       state.runId = nextRunId;
       state.runStatus = String(active.status || "").toLowerCase();
       state.lastError = "";
-      render();
-      if (changed) bindParticipants();
+      if (changed) void bindParticipants();
+      else render();
     }, error => {
-      console.error("[MILITOPO F2C] activeRun", error);
+      if(epoch!==eventEpoch)return;
+    console.error("[MILITOPO F2C] activeRun", error);
       state.lastError = "No se pudo conectar con la sesión Live V2.";
       render();
     });
   } catch (error) {
+    if(epoch!==eventEpoch)return;
     console.error("[MILITOPO F2C] bindEvent", error);
     state.lastError = "No se pudo preparar el monitor Live V2 para este evento.";
     render();
-  }
+  } finally { if(epoch===eventEpoch)binding=""; }
 }
 function eventIdNow(detail = null) {
   return String(detail?.eventId || globalThis.MILITOPO_V2_EVENT_STATUS?.eventId || document.getElementById("eventId")?.value || "").trim();
 }
 function onAuth(event) {
-  state.auth = event?.detail || globalThis.MILITOPO_V2_AUTH || null;
+  const before=state.auth;
+  state.auth = event?.type==="militopo:v2-auth-signed-out"?null:(event?.detail || globalThis.MILITOPO_V2_AUTH || null);
+  if(!canManage()||before?.uid!==state.auth?.uid||before?.role!==state.auth?.role){
+    clearListeners();
+    Object.assign(state,{eventId:"",ownerUid:"",runId:"",runStatus:"",eventStatus:"draft",
+      courseFormat:"linear",scoreRules:null,lastError:"",roster:{},participants:{}});
+    render();
+  }
   ensurePanel();
   const id = eventIdNow();
   if (id) bindEvent(id);
@@ -699,6 +786,7 @@ function init() {
   hideLegacyOrganizerLive();
   ensurePanel();
   globalThis.addEventListener("militopo:v2-auth-ready", onAuth);
+  globalThis.addEventListener("militopo:v2-auth-signed-out", onAuth);
   globalThis.addEventListener("militopo:v2-event-status", event => {
     const d = event?.detail || {};
     if (d.status) state.eventStatus = String(d.status).toLowerCase();
