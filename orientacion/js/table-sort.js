@@ -26,7 +26,14 @@
       const numeric = a.row.cells[sort.column].hasAttribute("data-sort-value") && Number.isFinite(Number(a.value)) && Number.isFinite(Number(b.value));
       return sort.direction * (numeric ? Number(a.value)-Number(b.value) : collator.compare(a.value,b.value));
     });
-    if (entries.some((entry,i) => entry.row !== rows[i])) body.append(...entries.map(entry => entry.row));
+    // Mover solamente las filas desordenadas. Para una inversión completa usar un único lote.
+    let moved=0;
+    for(let i=0;i<entries.length;i++){
+      const row=entries[i].row;
+      if(row===body.rows[i])continue;
+      if(++moved>8){body.append(...entries.map(entry=>entry.row));break;}
+      body.insertBefore(row,body.rows[i]||null);
+    }
   }
   function bind(body) {
     const table = body?.closest("table");
