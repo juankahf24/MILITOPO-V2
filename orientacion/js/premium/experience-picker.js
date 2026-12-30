@@ -77,6 +77,7 @@ window.createMilitopoExperiencePicker = (() => {
       choice.fade?.cancel();
       choice.button.classList.remove("mor-selected");
       delete root.dataset.entering;
+      root.removeAttribute("aria-busy");
       choice=null;
       window.removeEventListener("pagehide",root.resetChoice);
     };
@@ -93,7 +94,7 @@ window.createMilitopoExperiencePicker = (() => {
       if(show?.()===false)return false;
       const current=choice;
       if(current&&!reduced()&&root.animate){
-        current.fade=root.animate([{opacity:1},{opacity:0}],{duration:480,easing:"ease-in-out",fill:"forwards"});
+        current.fade=root.animate([{opacity:1},{opacity:0}],{duration:220,easing:"ease-in-out",fill:"forwards"});
         await current.fade.finished.catch(()=>{});
       }
       return choice===current&&!signal?.aborted;
@@ -103,7 +104,8 @@ window.createMilitopoExperiencePicker = (() => {
       if(!button||button.disabled||choice||button.getAttribute("aria-busy")==="true"||globalThis.MILITOPO_TRANSITION?.active?.())return;
       root.querySelector("[data-mor-error]").textContent="";
       const offset=Math.max(0,-root.getBoundingClientRect().top);
-      choice={button,until:performance.now()+(reduced()?0:2100)};
+      root.setAttribute("aria-busy","true");
+      choice={button,until:performance.now()+(reduced()?0:190)};
       root.dataset.entering=button.dataset.morChoice;
       button.classList.add("mor-selected");
       root.scrollTop=offset;

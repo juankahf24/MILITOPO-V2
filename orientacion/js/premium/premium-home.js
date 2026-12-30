@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.83";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.84";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -200,6 +200,7 @@ function profileHtml(){
     case "admin": content='<div data-profile-admin></div>';break;
     default: content=`<article class="mpp-r4-identity"><button type="button" class="mpp-r4-avatar" data-mpp-action="profile-photo" aria-label="Ver o editar foto">${profileAvatar(u,a)}</button><div class="mpp-r4-identity-main"><h2>${esc(u.displayName||a.displayName||a.email||"Usuario MILITOPO")}</h2>${username?`<strong>@${esc(username)}</strong>`:""}<small>${esc(a.email||"")}</small></div><span class="mpp-r4-role" data-badge="${role()==="super_admin"?"super_admin":"organizer"}">${role()==="super_admin"?'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 16 2 6l6 4 4-7 4 7 6-4-2 10H4Z" fill="currentColor" fill-opacity=".32"/><path d="M5 20h14"/></svg> Súper admin':'<svg class="mt75-art" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 22V3m0 1c5-5 9 4 15-1v11c-6 5-10-4-15 1z" fill="currentColor" fill-opacity=".24"/><path d="m9 9 2 2 5-4"/></svg> Organizador'}</span></article>
 ${personalProfileHtml(u,a.email||"")}
+<button type="button" class="mt-privacy-link" data-mpp-action="privacy">Solicitar eliminación de cuenta</button>
 
 ${p.profileError?`<p class="mpp-r4-inline-note">${esc(p.profileError)}</p>`:""}`;
   }
@@ -587,18 +588,18 @@ async function run(action){
     catch(error){message("No se pudo cerrar sesión. "+String(error?.message||error));}
     finally{state.logoutBusy=false;}return true;
   }
-  if(action==="contact-help"){
+  if(action==="contact-help"||action==="privacy"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.83");
-     openGuide({topic:({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.84");
+     openGuide({topic:action==="privacy"?"privacy":({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
     return true;
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.83");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.84");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
