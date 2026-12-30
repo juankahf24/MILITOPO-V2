@@ -21,7 +21,7 @@
   if (incoming?.inline && !reduced()) canvas.classList.add('mp-cross-hold');
   standalone.addEventListener?.('change', syncDisplayMode);
   addEventListener('pageshow', syncDisplayMode);
-  const CONFIG = Object.freeze({minimumMs:3800, exitMs:400, backgroundMs:550, lettersMs:2750, timeoutMs:30000});
+  const CONFIG = Object.freeze({minimumMs:1450, exitMs:230, backgroundMs:110, lettersMs:1120, timeoutMs:30000});
   const base = new URL('../../../', document.currentScript.src);
   const animations = new WeakMap();
   let entryKind = 'local';
@@ -88,12 +88,26 @@
     });
   }
 
+  // Solo el acabado visual tiene un presupuesto. El acceso y los datos siguen siendo obligatorios.
+  async function artwork(job, signal, ms) {
+    let timer;
+    try {
+      await untilAborted(signal, Promise.race([job, new Promise(done => {
+        timer = setTimeout(done, reduced() ? 0 : ms);
+      })]));
+    } finally { clearTimeout(timer); }
+  }
+
   function waitFor(test, signal) {
     return new Promise((resolve, reject) => {
-      const observer = new MutationObserver(check);
+      let frame = 0;
+      const observer = new MutationObserver(() => {
+        if (!frame) frame = requestAnimationFrame(() => { frame = 0; check(); });
+      });
       const poll = setInterval(check, 100);
       function finish(fn, result) {
         observer.disconnect();
+        cancelAnimationFrame(frame);
         clearInterval(poll);
         signal.removeEventListener('abort', cancel);
         fn(result);
@@ -352,14 +366,14 @@
     // Allow <picture> to select its source, including after a rotation during loading.
     try {
       if (image.decode) {
-        try { await untilAborted(signal, image.decode()); }
+        try { await artwork(image.decode(), signal, 420); }
         catch (error) {
           if (signal.aborted) throw error;
           await painted(signal);
-          await untilAborted(signal, image.decode());
+          await artwork(image.decode(), signal, 420);
         }
       } else if (!image.complete) {
-        await untilAborted(signal, new Promise((resolve,reject) => { image.onload = resolve; image.onerror = reject; }));
+        await artwork(new Promise((resolve,reject) => { image.onload = resolve; image.onerror = reject; }), signal, 420);
       }
       if (image.naturalWidth) await fade(scene, 1, 0, signal);
     } catch (error) {
@@ -392,7 +406,7 @@
       return image.decode?.();
     });
     if (document.fonts) jobs.push(document.fonts.ready);
-    await untilAborted(signal, Promise.allSettled(jobs));
+    await artwork(Promise.allSettled(jobs), signal, 340);
     await painted(signal);
   }
 
@@ -402,14 +416,14 @@
     state.root.querySelector('.mp-loader-copy').style.removeProperty('opacity');
     try {
       if (!state.splash && state.root.isConnected) {
-        await fade(state.root, 1, state.welcome ? 380 : 120, signal);
+        await fade(state.root, 1, state.welcome ? 230 : 120, signal);
         await coverReady(state, signal);
         await painted(signal);
       }
       state.intro = state.splash ? Promise.all([
         playScene(state, signal), delay(reduced() ? 0 : CONFIG.minimumMs, signal)
-      ]) : state.welcome ? delay(Math.max(0, (reduced() ? 620 : 2260) - (performance.now() - state.welcome.start)), signal)
-        : state.orientation ? delay(reduced() ? 450 : 1840, signal) : Promise.resolve();
+      ]) : state.welcome ? delay(Math.max(0, (reduced() ? 0 : 1320) - (performance.now() - state.welcome.start)), signal)
+        : state.orientation ? delay(reduced() ? 0 : 660, signal) : Promise.resolve();
       const ready = Promise.resolve().then(() => task(signal)).then(async view => {
         if (signal.aborted) throw signal.reason;
         state.entryPending = false;
@@ -419,7 +433,7 @@
       const [view] = await untilAborted(signal, Promise.all([ready, state.intro]));
       if (state.leaving) return;
       if (state.root.isConnected && !retainedFrame) {
-        await fade(state.root, 0, state.logout || state.orientation || state.welcome ? 580 : state.splash ? CONFIG.exitMs : 260, signal);
+        await fade(state.root, 0, state.logout || state.orientation || state.welcome ? 260 : state.splash ? CONFIG.exitMs : 165, signal);
       }
       release(state, {ok:true, value:view});
     } catch (error) {
@@ -487,14 +501,14 @@
         // La salida real se inicia enseguida. La espera es solo visual.
         const logo = state.root.querySelector('.mp-loading-logo');
         const show = async () => {
-          await fade(state.root, 1, 450, signal);
+          await fade(state.root, 1, 225, signal);
           if (logo?.decode) await Promise.race([logo.decode().catch(()=>{}),delay(500,signal)]);
           await painted(signal);
-          await delay(reduced() ? 400 : 1500, signal);
+          await delay(reduced() ? 0 : 800, signal);
         };
         await untilAborted(signal, Promise.all([show(),Promise.resolve().then(beforeLeave)]));
       } else {
-        await fade(state.root, 1, state.welcome || orientation ? 370 : 120, signal);
+        await fade(state.root, 1, state.welcome || orientation ? 220 : 120, signal);
         await coverReady(state, signal);
         await painted(signal);
         if (beforeLeave) await untilAborted(signal, beforeLeave());
@@ -632,8 +646,8 @@
   function soft(node) {
     if (active || !node || reduced() || !node.animate) return;
     animations.get(node)?.cancel();
-    animations.set(node, node.animate([{opacity:.55, transform:'translateY(5px)'},{opacity:1, transform:'translateY(0)'}],
-      {duration:240, easing:'cubic-bezier(.2,.65,.3,1)'}));
+    animations.set(node, node.animate([{opacity:.82, transform:'translateY(3px)'},{opacity:1, transform:'translateY(0)'}],
+      {duration:175, easing:'cubic-bezier(.2,.65,.3,1)'}));
   }
 
   globalThis.MILITOPO_TRANSITION = Object.freeze({config:CONFIG, navigate, prepareLogin, welcomeLogin, waitFor, bootEntry, soft, settleView,
