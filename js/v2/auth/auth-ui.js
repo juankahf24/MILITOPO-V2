@@ -1274,6 +1274,7 @@ async function handleSubmit(event) {
     console.error("[MILITOPO V2 Auth]", error);
     setMessage(friendlyError(error), "error");
   } finally {
+    if (!signup && !globalThis.__MILITOPO_AUTH_NAVIGATING) globalThis.MILITOPO_TRANSITION?.finishLogin?.();
     setBusy(false);
     if (state.mode === "login") el("m2AuthSubmit").textContent = "ENTRAR";
   }
