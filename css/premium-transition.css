@@ -430,11 +430,7 @@ body[data-screen="access"] { background:#0b1009; }
   }
 }
 
-/* Keep the outgoing screen visible until the next document can paint. */
-@view-transition {
-  navigation: auto;
-}
-
+/* The controller opts into native snapshots only for inline mode changes. */
 html.mp-cross-hold::view-transition-old(root) {
   animation-play-state: paused;
 }
@@ -513,23 +509,68 @@ html.mp-cross-hold::view-transition-old(root) {
   display: none;
 }
 
-/* The canvas backs the fixed welcome surface during visual viewport changes. */
+/* Safari can expose the area below the layout viewport while dismissing
+   the keyboard. Extend the paint, not the height of the scrollable form. */
+#militopoV2AuthOverlay:not([hidden]) {
+  box-shadow:0 50vh 0 2px #07140e;
+}
+/* The branch selector is already mounted behind the form on the home page.
+   Keep its buttons out of the paint order even before the submit event. */
+#militopoV2AuthOverlay:not([hidden]) ~ #startupModeOverlay {
+  visibility:hidden!important;
+  opacity:0!important;
+  pointer-events:none!important;
+  transition:none!important;
+}
+html.mp-login-lock, html.mp-login-lock body {
+  overscroll-behavior:none;
+}
+html.mp-login-lock #militopoV2AuthOverlay:not([hidden]) {
+  overscroll-behavior:none;
+  scroll-behavior:auto;
+}
+html.mp-login-lock #militopoV2AuthOverlay :is(#m2AuthSubmit,.m2-auth-tab):disabled {
+  opacity:1;
+}
+#m2AuthSubmit, #startupOriBtn { -webkit-tap-highlight-color:transparent; }
+
+/* The last frame on the source, the receiving document's canvas and its
+   first frame share one color. Only the destination animates the artwork. */
 :root {
   --mp-welcome-edge: #191509;
   --mp-welcome-art: radial-gradient(ellipse at 50% 55%, #92783f54, transparent 64%),
     linear-gradient(170deg, #141b12, #2b2515 58%, var(--mp-welcome-edge));
 }
-html:root.mp-welcome-canvas {
-  background: var(--mp-welcome-art) !important;
-  background-color: var(--mp-welcome-edge) !important;
+html:root.mp-welcome-canvas, html:root.mp-orientation-canvas,
+#mpPremiumTransition:is(.mp-welcome,.mp-orientation) {
+  background:#07110b!important;
 }
-
-#mpPremiumTransition.mp-welcome {
+#mpPremiumTransition:is(.mp-welcome,.mp-orientation) {
   width: 100%;
-  height: 100vh;
-  height: var(--mp-viewport-height);
-  background: var(--mp-welcome-art);
+  box-shadow:0 -70px 0 2px #07110b,0 50vh 0 2px #07110b;
+  transition:none;
+  will-change:opacity;
 }
+#mpPremiumTransition:is(.mp-welcome,.mp-orientation)::before {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  opacity:0;
+  background:var(--mp-welcome-art);
+}
+#mpPremiumTransition.mp-orientation::before {
+  background:radial-gradient(ellipse at 50% 40%,#203326,#0b1c13 53%,#06100c 98%);
+}
+#mpPremiumTransition:is(.is-welcome-ready,.is-orientation-ready)::before {opacity:1}
+@media (prefers-reduced-motion:no-preference) {
+  #mpPremiumTransition:is(.mp-welcome,.mp-orientation)::before {transition:opacity .34s ease-out}
+}
+#militopoOrientationModes[data-mp-landed] .mor-tiles .mor-tile {
+  animation:none;
+}
+#militopoOrientationModes #morModeHeading[tabindex="-1"]:focus {outline:none}
 #mpPremiumTransition.mp-welcome .mp-welcome-content {
   position: static;
   transform: none;
@@ -572,10 +613,6 @@ html:root.mp-welcome-canvas {
 #mpPremiumTransition.mp-welcome .mp-welcome-title { max-height:84%;overflow:auto;min-width:0 }
 #mpPremiumTransition.mp-welcome .mp-welcome-title strong {min-width:0;line-height:1.16}
 #mpPremiumTransition.mp-welcome .mp-welcome-title strong:empty {display:none}
-html:root.mp-orientation-canvas,
-#mpPremiumTransition.mp-orientation {
-  background:radial-gradient(ellipse at 50% 40%,#203326,#0b1c13 53%,#06100c 98%)!important;
-}
 #mpPremiumTransition.mp-orientation:not(.has-error) .mp-loader-copy {
   animation:none;transition:none;opacity:0;visibility:hidden;
 }
