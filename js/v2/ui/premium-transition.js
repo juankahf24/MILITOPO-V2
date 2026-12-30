@@ -56,7 +56,17 @@
     }
   }
 
-  // Cross-document navigation can retain the source snapshot while the destination starts.
+  // Only an inline change of mode needs a native snapshot. In particular,
+  // pageswap/skipTransition can arrive too late in WebKit to prevent a
+  // second image of the login or the branch selector over our own cover.
+  let nativeTransition;
+  function retainModeFrame() {
+    if (reduced() || nativeTransition) return;
+    nativeTransition = document.createElement('style');
+    nativeTransition.textContent = '@view-transition{navigation:auto}';
+    document.head.append(nativeTransition);
+  }
+  if (incoming?.inline) retainModeFrame();
   addEventListener('pageswap', event => {
     if (!pendingButton?.leaving || reduced()) event.viewTransition?.skipTransition();
   });
@@ -67,6 +77,8 @@
   });
   const revealDocument = () => {
     retainedFrame = false;
+    nativeTransition?.remove();
+    nativeTransition = null;
     canvas.classList.remove('mp-cross-hold');
   };
 
@@ -129,10 +141,15 @@
   async function fade(node, to, duration, signal) {
     if (signal.aborted) throw signal.reason;
     const from = Number(getComputedStyle(node).opacity);
-    node.style.opacity = String(to);
-    if (from === to || reduced() || !duration || !node.animate) return;
-    const fx = node.animate([{opacity:from}, {opacity:to}], {duration, easing:'ease-in-out'});
-    try { await untilAborted(signal, fx.finished); }
+    if (from === to || reduced() || !duration || !node.animate) {
+      node.style.opacity = String(to);
+      return;
+    }
+    const fx = node.animate([{opacity:from}, {opacity:to}], {duration, easing:'ease-in-out', fill:'both'});
+    try {
+      await untilAborted(signal, fx.finished);
+      node.style.opacity = String(to);
+    }
     finally { fx.cancel(); }
   }
  const letters=word=>[...word].map((letter,index)=>`<span style="--letter:${index}" aria-hidden="true">${letter}</span>`).join('');
@@ -141,7 +158,7 @@
   // Reutilizar el PNG transparente del selector en todas las rutas de entrada.
   const brandUrl = new URL("orientacion/assets/militopo-logo.png", base).href;
 
-  function mount({kind, splash=false, entering=false, welcome=null, modeEntry=false}) {
+  function mount({kind, splash=false, entering=false, welcome=null, orientation=false, modeEntry=false}) {
     const root = document.createElement('dialog');
     root.id = 'mpPremiumTransition';
     root.setAttribute('aria-label', splash ? 'Cargando MILITOPO' : 'Cambio de pantalla');
@@ -158,6 +175,10 @@
       `<div class="mp-loader-copy"><p class="mp-loader-status" role="status" aria-live="polite"></p><div class="mp-loader-actions"></div></div>`;
     if (!splash && !welcome) {
       root.classList.add('mp-screen-change');
+      if (orientation) {
+        root.classList.add('mp-orientation');
+        root.setAttribute('aria-label','Entrando en Orientación');
+      }
       const badge = document.createElement('img');
       badge.className = 'mp-loading-logo';
       badge.alt = '';
@@ -187,18 +208,14 @@
     if (!modeEntry) document.body.append(root);
     root.addEventListener('cancel', event => event.preventDefault());
     root.addEventListener('wheel', event => event.preventDefault(), {passive:false});
-    const state = {root, scene, content, kind, splash, welcome, promise:null, resolve:null, controller:null, timer:0, leaving:false, entryPending:Boolean(kind)};
+    const state = {root, scene, content, kind, splash, welcome, orientation, promise:null, resolve:null, controller:null, timer:0, leaving:false, entryPending:Boolean(kind)};
     state.promise = new Promise(resolve => { state.resolve = resolve; });
     active = state;
-    if (welcome) {
+    if (welcome || orientation) {
       // A single fixed surface avoids switching compositing layers while iOS
       // is resizing the viewport around its keyboard.
       root.setAttribute('open', '');
-      if (!entering) {
-        guardFocus(state);
-        // El título arranca después del primer repintado estable.
-      }
-      canvas.classList.remove('mp-welcome-canvas');
+      if (!entering || orientation) guardFocus(state);
     } else if (modeEntry) {
       // pagereveal precedes the first animation frame. With no retained frame,
       // keep the entry status accessible until the authenticated view is ready.
@@ -245,7 +262,12 @@
   const viewportGeometry = viewport => [viewport.width, viewport.height, viewport.offsetTop, viewport.offsetLeft,
     viewport.scale, document.documentElement.clientHeight, window.scrollY].join('/');
   let loginViewportReady;
+  function finishLogin() {
+    loginViewportReady = null;
+    canvas.classList.remove('mp-login-lock');
+  }
   function prepareLogin() {
+    canvas.classList.add('mp-login-lock');
     const field = document.activeElement;
     if (field?.matches("input,textarea")) field.blur();
     const viewport = window.visualViewport;
@@ -268,6 +290,18 @@
     });
   }
 
+  // The keyboard may send a final resize after blur, especially with
+  // password autofill. Keep the opaque surface while the next layout settles.
+  async function stableFrame(signal) {
+    const viewport = window.visualViewport;
+    const limit = performance.now() + 550;
+    let before;
+    do {
+      before = viewport && viewportGeometry(viewport);
+      await painted(signal);
+    } while (viewport && before !== viewportGeometry(viewport) && performance.now() < limit);
+  }
+
   function configureLogout(state, arriving) {
     state.logout = true;
     state.root.classList.add('mp-signing-out');
@@ -278,7 +312,9 @@
   async function coverReady(state, signal) {
     if (state.orientation && !state.leaving) {
       const img = state.root.querySelector('.mp-loading-logo');
-      if (img?.decode) await Promise.race([img.decode().catch(()=>{}),delay(1200,signal)]);
+      if (img?.decode) await artwork(img.decode().catch(()=>{}), signal, 550);
+      // Avoid moving the title when an offline or very late logo arrives.
+      if (img && !img.naturalWidth) img.remove();
       await painted(signal);
       state.root.classList.add('is-orientation-ready');
       return;
@@ -295,10 +331,18 @@
     clearTimeout(state.timer);
     state.controller?.abort();
     if (state.guard) document.removeEventListener('focusin', state.guard);
-    if (!state.welcome && state.root.open && state.root.close) state.root.close();
+    if (!state.welcome && !state.orientation && state.root.open && state.root.close) state.root.close();
     state.root.remove();
-    if (state.welcome) document.documentElement.classList.remove('mp-welcome-canvas');
+    if (state.welcome) finishLogin();
+    canvas.classList.remove('mp-welcome-canvas','mp-orientation-canvas');
     revealDocument();
+    if (result.ok && result.value?.id === 'militopoOrientationModes') {
+      // Announce the page, without momentarily outlining a choice the user
+      // hasn't made. Tab still reaches the first action with its focus ring.
+      const heading = result.value.querySelector('#morModeHeading');
+      if (heading) heading.tabIndex = -1;
+      (heading || result.value.querySelector('[data-mor-choice]'))?.focus({preventScroll:true});
+    }
     state.resolve(result);
   }
 
@@ -327,7 +371,7 @@
       document.body.append(state.root);
       activateModal(state);
     }
-    if (state.welcome) guardFocus(state);
+    if (state.welcome || state.orientation) guardFocus(state);
     state.root.classList.add('has-error');
     revealDocument();
     state.root.querySelector('.mp-loader-copy').style.opacity = '1';
@@ -406,7 +450,13 @@
       return image.decode?.();
     });
     if (document.fonts) jobs.push(document.fonts.ready);
-    await artwork(Promise.allSettled(jobs), signal, 340);
+    const picker = view?.id === 'militopoOrientationModes';
+    if (picker) {
+      for (const img of view.querySelectorAll('img.mor-logo,img.mor-scenery')) {
+        if (img.decode) jobs.push(img.decode());
+      }
+    }
+    await artwork(Promise.allSettled(jobs), signal, picker ? 750 : 340);
     await painted(signal);
   }
 
@@ -417,13 +467,15 @@
     try {
       if (!state.splash && state.root.isConnected) {
         await fade(state.root, 1, state.welcome ? 230 : 120, signal);
-        await coverReady(state, signal);
-        await painted(signal);
+        if (!state.orientation) {
+          await coverReady(state, signal);
+          await painted(signal);
+        }
       }
       state.intro = state.splash ? Promise.all([
         playScene(state, signal), delay(reduced() ? 0 : CONFIG.minimumMs, signal)
       ]) : state.welcome ? delay(Math.max(0, (reduced() ? 0 : 1320) - (performance.now() - state.welcome.start)), signal)
-        : state.orientation ? delay(reduced() ? 0 : 660, signal) : Promise.resolve();
+        : state.orientation ? coverReady(state, signal).then(() => delay(reduced() ? 0 : 660, signal)) : Promise.resolve();
       const ready = Promise.resolve().then(() => task(signal)).then(async view => {
         if (signal.aborted) throw signal.reason;
         state.entryPending = false;
@@ -432,6 +484,11 @@
       });
       const [view] = await untilAborted(signal, Promise.all([ready, state.intro]));
       if (state.leaving) return;
+      if (state.welcome || state.orientation) {
+        canvas.classList.remove('mp-welcome-canvas','mp-orientation-canvas');
+        if (state.welcome) finishLogin();
+        await stableFrame(signal);
+      }
       if (state.root.isConnected && !retainedFrame) {
         await fade(state.root, 0, state.logout || state.orientation || state.welcome ? 260 : state.splash ? CONFIG.exitMs : 165, signal);
       }
@@ -481,13 +538,8 @@
         throw error;
       }
     }
-    const state = active || mount({entering:true, welcome});
+    const state = active || mount({entering:true, welcome, orientation});
     if (logout) configureLogout(state, false);
-    if (orientation) {
-      state.orientation = true;
-      state.root.classList.add('mp-orientation');
-      state.root.setAttribute('aria-label','Entrando en Orientación');
-    }
     state.leaving = true;
     if (state.splash && state.intro) {
       try {
@@ -529,6 +581,7 @@
   }
 
   function forgetHandoff() {
+    revealDocument();
     try {
       sessionStorage.removeItem('militopo_screen_handoff');
       sessionStorage.removeItem('militopo_v2_allow_navigation_once');
@@ -536,6 +589,7 @@
   }
 
   function commitNavigation(url, replace, inline, welcome=null, logout=false, orientation=false) {
+    if (inline) retainModeFrame();
     try {
       sessionStorage.setItem('militopo_screen_handoff', JSON.stringify({url:url.href, time:Date.now(), inline, welcome, logout, orientation, source:location.pathname}));
       sessionStorage.setItem('militopo_v2_allow_navigation_once', '1');
@@ -552,7 +606,8 @@
       const prepare = await waitFor(() => globalThis.MILITOPO_RUNNER_PREPARE, signal);
       const ready = () => globalThis.MILITOPO_RUNNER_ENTRY_READY || globalThis.MILITOPO_RUNNER_OFFLINE_READY;
       if (!ready() && !await prepare()) await waitFor(ready, signal);
-      return document.querySelector('[data-runner-panel].is-active');
+      const picker = document.getElementById('militopoOrientationModes');
+      return visible(picker) ? picker : document.querySelector('[data-runner-panel].is-active');
     }
     await waitFor(() => globalThis.MILITOPO_ENTRY_AUTH_READY, signal);
     const login = () => document.getElementById('militopoV2AuthOverlay');
@@ -631,14 +686,8 @@
     const modes = new URL('orientacion/', base).pathname;
     const runner = new URL('orientacion/participante/', base).pathname;
     const modeEntry = handoff?.inline && ((kind === 'runner' && from === modes) || (kind === 'orientation' && from === runner));
-    const state = mount({kind, splash:!internal, welcome, modeEntry});
+    const state = mount({kind, splash:!internal, welcome, orientation:orientationEntry && !!handoff, modeEntry});
     if (kind === 'access' && handoff?.logout) configureLogout(state, true);
-    if (orientationEntry && handoff?.orientation) {
-      state.orientation = true;
-      state.root.classList.add('mp-orientation');
-      state.root.setAttribute('aria-label','Entrando en Orientación');
-      canvas.classList.remove('mp-orientation-canvas');
-    }
     void present(state, signal => entryTask(kind, signal));
     return state.promise;
   }
@@ -650,7 +699,7 @@
       {duration:175, easing:'cubic-bezier(.2,.65,.3,1)'}));
   }
 
-  globalThis.MILITOPO_TRANSITION = Object.freeze({config:CONFIG, navigate, prepareLogin, welcomeLogin, waitFor, bootEntry, soft, settleView,
+  globalThis.MILITOPO_TRANSITION = Object.freeze({config:CONFIG, navigate, prepareLogin, finishLogin, welcomeLogin, waitFor, bootEntry, soft, settleView,
     runInline, active:() => Boolean(active || pendingButton), isEntering:kind => active?.kind === kind && active.entryPending});
   addEventListener('pagehide', () => {
     pendingButton?.clear?.();
@@ -664,6 +713,8 @@
     globalThis.__MILITOPO_AUTH_NAVIGATING = false;
     pendingButton?.stop();
     pendingButton = null;
+    finishLogin();
+    revealDocument();
     if (active) release(active, {ok:false, cancelled:true});
   });
 })();
