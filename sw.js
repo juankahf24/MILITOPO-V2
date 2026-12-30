@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.83";
+const BUILD_ID="2.1.84";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -25,8 +25,8 @@ const APP_SHELL=[
   "./assets/tactical-gold/field-contours.webp",
   "./orientacion/assets/militopo-logo.png",
 
-  "./css/premium-transition.css?v=2.1.71",
-  "./js/v2/ui/premium-transition.js?v=2.1.71",
+  "./css/premium-transition.css?v=2.1.84",
+  "./js/v2/ui/premium-transition.js?v=2.1.84",
   "./assets/transition/militopo-portrait.webp",
   "./assets/transition/militopo-landscape.webp",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
@@ -37,8 +37,8 @@ const APP_SHELL=[
   "./",
   "./index.html",
   "./js/v2/ui/pwa-update.js?v=2.1.58",
-  "./styles.css?v=2.0.78",
-  "./app.js?v=2.1.30",
+  "./styles.css?v=2.1.84",
+  "./app.js?v=2.1.84",
   "./manifest.webmanifest",
   "./icons/militopo-192.png",
   "./icons/militopo-512.png",
@@ -51,11 +51,11 @@ const APP_SHELL=[
   "./js/v2/ui/confirm-dialog.js?v=v2-r5a1-confirmaciones-20261005",
   "./js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
   "./js/v2/auth/roles.js",
-  "./js/v2/auth/auth-ui.css?v=2.1.83",
+  "./js/v2/auth/auth-ui.css?v=2.1.84",
   "./js/v2/data/classification-export.js?v=2.0.39",
   "./js/v2/auth/end-session.js?v=2.1.70",
   "./acceso.html",
-  "./js/v2/auth/auth-ui.js?v=2.1.83",
+  "./js/v2/auth/auth-ui.js?v=2.1.84",
   "./js/v2/data/invitation-inbox.js?v=v2-r5e4-rechazo-servidor-20261006",
   "./js/v2/maps/race-plan-history.js?v=v2-h4-1-runner-map-parity-20260925",
   "./js/v2/live/runner-dashboard.js?v=2.1.72",
@@ -132,14 +132,17 @@ function isAppCode(url,req){
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
-  "./": "01FJc/f4hZ0nTNsxKVltyqdejm+DbHy9eDbl9rmJb30=",
-  "./index.html": "01FJc/f4hZ0nTNsxKVltyqdejm+DbHy9eDbl9rmJb30=",
+  "./": "Rsh+70642fcFrnD41kt0AYLHAV5QHhkf60wFH9emhzU=",
+  "./index.html": "Rsh+70642fcFrnD41kt0AYLHAV5QHhkf60wFH9emhzU=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "./css/premium-transition.css?v=2.1.71": "wvNx/TKLfJ6N6ICzfKAYec8tXB0jRk9wkQ89rA/KMXU=",
-  "./js/v2/ui/premium-transition.js?v=2.1.71": "rBHShdfkos6WTtj8iYOd8hQbqt6wRhOx19AX1JBWn9I=",
+  "./css/premium-transition.css?v=2.1.84": "ZphvUqIEl4iqoDQhWLvunPYrU66d0WocVjygEzcNbpE=",
+  "./js/v2/ui/premium-transition.js?v=2.1.84": "skPwr0y2zD6oISVdcrVwfiposO64edjek2v0JyUCuKs=",
   "./js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU=",
-  "./js/v2/auth/auth-ui.js?v=2.1.83": "etQ3nOdIydUK0h97NVn6nyhS5B73EhripfsdgxQMg4E="
+  "./js/v2/auth/auth-ui.js?v=2.1.84": "etQ3nOdIydUK0h97NVn6nyhS5B73EhripfsdgxQMg4E=",
+  "./styles.css?v=2.1.84": "r9PSZfUzJvloPa/txhxjj+GxPuj/DFrPZg3ARnFQ++4=",
+  "./app.js?v=2.1.84": "XwEmTcBdGUfOQOAcZYokrIY7mA5Hz4s4rUuT5NGZoss=",
+  "./js/v2/auth/auth-ui.css?v=2.1.84": "NKoQDWe3c1c/YoN57H+llC76XyrwhRLRBzPlQp3W8ac="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -314,8 +317,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.83"?[
-    "Paso 6 · Corregidos 30 símbolos IOF en la vista previa y el PDF, incluidas las flechas de dirección y el cruce."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.84"?[
+    "Entrada y cambios de modo más rápidos, con menos movimiento en accesibilidad.",
+    "LIVE mantiene las filas sin cambios y respeta los tiempos oficiales de meta.",
+    "Histórico carga los puestos al desplazarte. Perfil permite solicitar la eliminación de la cuenta."
   ]:[],scope:"root"});
 });
 

@@ -4123,11 +4123,10 @@ function openMapModal() {
 
     const STARTUP_OVERLAY_FADE_MS = 520;
     const STARTUP_CONTENT_REVEAL_DELAY_MS = 96;
-    const STARTUP_SEQUENCE_READY_MS = 2140;
+    const STARTUP_SEQUENCE_READY_MS = 840;
     const STARTUP_GUIDE_POST_REVEAL_DELAY_MS = 90;
     const STARTUP_ASSET_SOURCES = [
-        "icons/militopo-startup-premium-2048x3072.jpg",
-        "icons/militopo-startup-1536.png",
+        ...(TOPOGRAFIA_ACTIVA ? ["icons/militopo-startup-premium-2048x3072.jpg","icons/militopo-startup-1536.png"] : []),
         "icons/militopo-512.png"
     ];
     let startupAssetsPreloadPromise = null;
@@ -4561,7 +4560,7 @@ function openMapModal() {
             if (overlay) openStartupOverlaySmooth();
         };
         requestAnimationFrame(finalizeInitialMode);
-        preloadStartupAssets();
+        if (openTopografia) preloadStartupAssets();
 
         if (TOPOGRAFIA_ACTIVA) document.getElementById("startupTopoBtn")?.addEventListener("click", () => enterStartupMode("topografica"));
         document.getElementById("startupOriBtn")?.addEventListener("click", () => enterStartupMode("orientacion"));
