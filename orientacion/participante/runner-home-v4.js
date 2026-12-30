@@ -1,6 +1,6 @@
 import {mixedHits,modeText,modeBadges,runnerModes,measures} from "../js/core/race-modes.js?v=2.1.53";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.83";
+import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.84";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js?v=2.1.70";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -9,11 +9,11 @@ import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/ra
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
 import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.60";
-import "./runner-history-v2.js?v=2.1.83";
+import "./runner-history-v2.js?v=2.1.84";
 // El historial también muestra el plano en carrera y debe estar disponible al iniciar.
 // El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
 async function loadPersonalAnalysis() {
-  try { return await import("./runner-analysis.js?v=2.1.83"); }
+  try { return await import("./runner-analysis.js?v=2.1.84"); }
   catch (error) {
     console.warn("[MILITOPO] Análisis individual", error);
     throw new Error("No se pudo cargar el análisis. Comprueba la conexión y vuelve a abrir el resultado.");
@@ -275,7 +275,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.83&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.84&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -410,7 +410,8 @@ async function enableOrganizerModeIfAuthorized(user){
 
 function statusES(s){return ({draft:"BORRADOR",prepared:"PREPARADO",published:"PUBLICADA",live:"EN DIRECTO",finished:"FINALIZADA",archived:"FINALIZADA",incomplete:"INCOMPLETO",not_started:"NO SALIÓ"})[String(s||"").toLowerCase()]||String(s||"").toUpperCase();}
 function formatDuration(ms){const n=Number(ms);if(!Number.isFinite(n)||n<0)return "—";const total=Math.floor(n/1000),h=Math.floor(total/3600),m=Math.floor((total%3600)/60),s=total%60;return h>0?`${h}:${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}`:`${m}:${String(s).padStart(2,"0")}`;}
-function formatDate(ms){const n=Number(ms);if(!Number.isFinite(n)||n<=0)return "";try{return new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"}).format(new Date(n));}catch(_){return "";}}
+let shortDate;
+function formatDate(ms){const n=Number(ms);if(!Number.isFinite(n)||n<=0)return "";try{return (shortDate??=new Intl.DateTimeFormat("es-ES",{day:"2-digit",month:"short",year:"numeric"})).format(new Date(n));}catch(_){return "";}}
 function formatKm(m){const n=Number(m);return Number.isFinite(n)&&n>0?`${(n/1000).toFixed(2)} km`:"0.00 km";}
 function formatKmCompact(km){const n=Number(km);if(!Number.isFinite(n)||n<=0)return "0 km";const digits=n>=100?0:1;return `${n.toFixed(digits).replace(".",",")} km`;}
 function formatPenalty(ms){const n=Math.max(0,Number(ms||0));return n>0?`+${formatDuration(n)}`:"0:00";}
@@ -447,22 +448,24 @@ function markTab(button,selected){
   if(selected)button.parentElement.style.setProperty("--tab-index",Array.prototype.indexOf.call(button.parentElement.children,button));
 }
 function setMainTab(tab){
+  const previous=currentMainTab;
   currentMainTab=["home","races","profile"].includes(tab)?tab:"home";
   document.querySelectorAll("[data-runner-tab]").forEach(btn=>markTab(btn,btn.dataset.runnerTab===currentMainTab));
   document.querySelectorAll("[data-runner-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.runnerPanel===currentMainTab));
-  globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
+  if(previous!==currentMainTab)globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-runner-panel="${currentMainTab}"]`));
   if(currentMainTab==="races"){markVisibleInvitesSeen();updateInviteNotifications();}
-  if(currentMainTab==="races"&&currentRaceTab==="history")hydrateVisibleRanks();
+  hydrateVisibleRanks();
   if(currentMainTab==="profile"){renderProfileStats();}
   window.scrollTo({top:0,behavior:"auto"});
 }
 function setRaceTab(tab){
+  const previous=currentRaceTab;
   currentRaceTab=["active","invites","history"].includes(tab)?tab:"active";
   document.querySelectorAll("[data-race-tab]").forEach(btn=>markTab(btn,btn.dataset.raceTab===currentRaceTab));
   document.querySelectorAll("[data-race-panel]").forEach(panel=>panel.classList.toggle("is-active",panel.dataset.racePanel===currentRaceTab));
-  if(currentRaceTab==="history")hydrateVisibleRanks();
+  hydrateVisibleRanks();
   if(currentMainTab==="races"&&currentRaceTab==="invites"){markVisibleInvitesSeen();updateInviteNotifications();}
-  globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-race-panel="${currentRaceTab}"]`));
+  if(previous!==currentRaceTab)globalThis.MILITOPO_TRANSITION?.soft(document.querySelector(`[data-race-panel="${currentRaceTab}"]`));
 }
 
 async function enterRace(eventId){
@@ -870,7 +873,7 @@ function updateHistoryFilterCounts(rows){
 }
 let historyRankTimer=0;
 function renderHistory(reset=false,typing=false){
-  clearTimeout(historyRankTimer);
+  cancelVisibleRanks();
   const list=els.historyEvents;if(!list)return;
   if(reset)historyVisible=HISTORY_PAGE;
   text(els.historyCount,historyRows.length);
@@ -956,19 +959,58 @@ function bindHistoricalClassification(root,data){
   }
   root.querySelectorAll('[data-class-photo-uid]').forEach(btn=>btn.addEventListener('click',()=>{const uid=String(btn.dataset.classPhotoUid||''),photoURL=String(btn.dataset.classPhotoUrl||''),name=String(btn.dataset.classPhotoName||'Corredor');if(uid&&uid===String(currentUser?.uid||''))openProfilePhotoMenu({photoURL:profile?.photoURL||photoURL,name,canChange:true,onSave:saveRunnerPhotoBlob});else openProfilePhotoViewer({photoURL,name})}))}
 
-async function hydrateVisibleRanks(){
-  if(currentMainTab!=="races"||currentRaceTab!=="history")return;
-  const nodes=[...document.querySelectorAll("[data-rank-event]")];
-  await Promise.allSettled(nodes.map(async node=>{
-    const eventId=String(node.dataset.rankEvent||"");if(!eventId||node.dataset.loaded==="1")return;node.dataset.loaded="1";
-    try{const data=await getClassification(eventId),my=data?.my;if(!my){node.classList.remove("loading");node.querySelector("strong").textContent="Sin puesto";return;}
+// Cargar solo los puestos próximos a la ventana. Cancelar la cola al cambiar de filtro,
+// cuenta o pestaña y compartir las lecturas en vuelo a través de classificationCache.
+let rankObserver=null,rankGeneration=0,rankInFlight=0;
+const rankQueue=[];
+function cancelVisibleRanks(){
+  rankGeneration++;
+  clearTimeout(historyRankTimer);
+  rankObserver?.disconnect();rankObserver=null;
+  rankQueue.length=0;
+}
+function pumpRanks(){
+  while(rankInFlight<3 && rankQueue.length){
+    const {node,generation,uid}=rankQueue.shift();
+    const eventId=node.dataset.rankEvent;
+    const valid=()=>generation===rankGeneration && node.isConnected && uid===currentUser?.uid
+      && currentMainTab==="races" && currentRaceTab==="history" && node.dataset.rankEvent===eventId;
+    if(!eventId||!valid()||node.dataset.loaded==="1")continue;
+    rankInFlight++;
+    getClassification(eventId).then(data=>{
+      if(!valid())return;
+      node.dataset.loaded="1";
+      const my=data?.my;
+      if(!my){node.classList.remove("loading");node.querySelector("strong").textContent="Sin puesto";return;}
       const generalCount=my.generalRankedCount||my.generalCount||"—";
       const routeCount=my.routeRankedCount||my.routeCount||"—";
       const general=my.generalRank?`<span class="rank-line"><em>GENERAL</em><b>${esc(my.generalRank)}º de ${esc(generalCount)}</b></span>`:`<span class="rank-line"><em>GENERAL</em><b>${my.byRouteOnly?"Por recorrido":"Sin puesto"}</b></span>`;
       const route=my.routeId?`<span class="rank-line"><em>${esc(my.routeId)}</em><b>${my.routeRank?`${esc(my.routeRank)}º de ${esc(routeCount)}`:"Sin puesto"}</b></span>`:"";
       node.classList.remove("loading");node.innerHTML=`<small>CLASIFICACIÓN</small><div class="rank-lines">${general}${route}</div>`;
-    }catch(_){node.classList.remove("loading");node.querySelector("strong").textContent="No disponible";}
-  }));
+    }).catch(()=>{
+      if(!valid())return;
+      node.classList.remove("loading");
+      const label=node.querySelector("strong");if(label)label.textContent="No disponible";
+    }).finally(()=>{rankInFlight--;pumpRanks();});
+  }
+}
+function hydrateVisibleRanks(){
+  cancelVisibleRanks();
+  const uid=currentUser?.uid,generation=rankGeneration;
+  if(!uid||currentMainTab!=="races"||currentRaceTab!=="history")return;
+  const nodes=document.querySelectorAll('[data-rank-event]:not([data-loaded="1"])');
+  if(!nodes.length)return;
+  const enqueue=node=>rankQueue.push({node,uid,generation});
+  if(!globalThis.IntersectionObserver){nodes.forEach(enqueue);pumpRanks();return;}
+  rankObserver=new IntersectionObserver((entries,observer)=>{
+    if(generation!==rankGeneration)return;
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      observer.unobserve(entry.target);enqueue(entry.target);
+    }
+    pumpRanks();
+  },{rootMargin:"240px 0px"});
+  nodes.forEach(node=>rankObserver.observe(node));
 }
 
 function renderDashboardHighlights(){
@@ -1552,23 +1594,25 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.83");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.84");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
-document.getElementById("rhHelp")?.addEventListener("click",async e=>{
+async function runnerHelp(e){
  const origin=e.currentTarget,uid=auth?.currentUser?.uid;
  try{
-  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.83");
-  const topic=currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.84");
+  const topic=origin.id==="mtPrivacy"?"privacy":currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
   openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
  }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
-});
+}
+document.getElementById("rhHelp")?.addEventListener("click",runnerHelp);
+document.getElementById("mtPrivacy")?.addEventListener("click",runnerHelp);
 document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSupport("messages"));
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.83");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.84");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });
