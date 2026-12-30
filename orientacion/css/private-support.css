@@ -1628,3 +1628,16 @@ html:has(#mt80RaceDesk[open]),body:has(#mt80RaceDesk[open]){overflow:hidden!impo
 #r8AdminOverlay button.mt78-event[aria-busy=true]>.mt78-top b{display:none!important}
 #r8AdminOverlay button.mt78-event[aria-busy=true]>.mt78-top::after{content:"Cargando…"!important;font:650 13px system-ui!important;color:#ffe09a!important}
 }
+
+/* Acceso secundario. El envío exige confirmación en una pantalla independiente. */
+button.mt-privacy-link.mt-privacy-link{
+ display:block;width:100%;min-height:44px;margin:10px auto 4px;padding:10px 12px;
+ border:1px solid #9dbbaa45;border-radius:14px;color:#c5dcd2;background:#0d231d;
+ font-size:14px;font-weight:600;line-height:1.35;letter-spacing:normal;text-transform:none;
+ white-space:normal;box-shadow:none;
+}
+button.mt-privacy-link:focus-visible,#mtGuide [data-hc="confirm-privacy"]:focus-visible{
+ outline:2px solid #ffdc91;outline-offset:3px
+}
+#mtGuide main:has([data-privacy]){overflow-wrap:anywhere}
+#mtGuide [data-hc="confirm-privacy"]{color:#ffd4c7;background:#482823;border:1px solid #bd806b}

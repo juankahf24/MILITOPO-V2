@@ -111,7 +111,7 @@ body.mor-choice-open{overflow-x:clip}
   #militopoOrientationModes .mor-tile:hover .mor-scenery{transform:scale(1.035)}
 }
 @media(prefers-reduced-motion:no-preference){
-  .mor-tiles .mor-tile{animation:morIn .4s ease-out backwards}
+  .mor-tiles .mor-tile{animation:morIn .25s ease-out backwards}
   .mor-tiles .mor-tile:nth-child(2){animation-delay:.06s}
 }
 @media(prefers-reduced-motion:reduce){
@@ -144,12 +144,16 @@ body.mor-organizer-shell #militopoR1Topbar,body.mor-organizer-shell .r1-compass,
 }
 #militopoOrientationModes .mor-selected .mor-load{
   display:block;position:absolute;inset:0;pointer-events:none;
-  background:linear-gradient(112deg,transparent 37%,#ffe4a524 48%,transparent 59%) 115% 0 / 300% 100% no-repeat;
-  animation:morShimmer 2.1s ease-in-out infinite;
+  overflow:hidden;border-radius:inherit;
 }
-#militopoOrientationModes .mor-selected .mor-scenery{transform:scale(1.055);transition:transform 2.15s ease-out}
+#militopoOrientationModes .mor-selected .mor-load::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(112deg,transparent 20%,#ffe4a52b 48%,transparent 76%);
+  animation:morShimmer 1.05s ease-out infinite;
+}
+#militopoOrientationModes .mor-selected .mor-scenery{transform:scale(1.055);transition:transform .48s ease-out}
 #militopoOrientationModes[data-entering] button{cursor:progress;pointer-events:none}
-@keyframes morShimmer{to{background-position:-15% 0}}
+@keyframes morShimmer{from{transform:translateX(-96%)}to{transform:translateX(96%)}}
 @media(prefers-reduced-motion:reduce){
   #militopoOrientationModes .mor-selected .mor-preparing::before,#militopoOrientationModes .mor-load{display:none}
 }
