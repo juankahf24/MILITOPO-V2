@@ -10500,7 +10500,7 @@ async function prepareFreshOrganizerEvent(previousEventId, options={}){
     return true;
 }
 
-async function createNewRace(){
+async function createNewRace(fromWizard=false){
     const lock=currentMilitopoCloudDesignLock();
     const lockStatus=String(lock?.status||"").trim().toLowerCase();
     if(lockStatus==="live"){
@@ -10510,10 +10510,11 @@ async function createNewRace(){
         return false;
     }
     const previousEventId=String(state.eventId||"");
-    if(!await globalThis.MILITOPO_CONFIRM("¿Crear una carrera nueva?\n\nLa carrera actual permanecerá guardada en Firebase y en su histórico. MILITOPO abrirá ahora un borrador nuevo con otro identificador.",{title:"NUEVA CARRERA",confirmText:"CREAR CARRERA"}))return false;
+    if(fromWizard!==true&&!await globalThis.MILITOPO_CONFIRM("¿Crear una carrera nueva?\n\nLa carrera actual permanecerá guardada en Firebase y en su histórico. MILITOPO abrirá ahora un borrador nuevo con otro identificador.",{title:"NUEVA CARRERA",confirmText:"CREAR CARRERA"}))return false;
     return prepareFreshOrganizerEvent(previousEventId,{
         reason:"new-race",
-        purgeLocalRuntime:true,
+        preserveSourceDurable:fromWizard===true&&!!previousEventId,
+        purgeLocalRuntime:fromWizard!==true,
         toastPrefix:"Carrera nueva preparada"
     });
 }
@@ -10556,6 +10557,17 @@ async function reuseCurrentRaceAsNew(){
 window.MILITOPO_BUILDER_SAVE_BASICS=function(){
     if(rejectProtectedRaceMutation("guardar cambios de una carrera cerrada"))return false;
     return saveState();
+};
+window.MILITOPO_CREATE_WIZARD=()=>createNewRace(true);
+window.MILITOPO_CLEAR_DELETED=async id=>{
+    if(!id)return;
+    if(state.eventId===id){
+        __militopoCloudHeaderArmed=false;
+        await prepareFreshOrganizerEvent(id,{reason:"deleted",purgeLocalRuntime:true,toastPrefix:"Carrera eliminada · espacio disponible"});
+    }else{
+        await deleteDurableOrganizerState(id);
+        await window.MILITOPO_LIVE_PURGE_LOCAL_EVENT?.(id);
+    }
 };
 window.createNewRace=createNewRace;
 window.reuseCurrentRaceAsNew=reuseCurrentRaceAsNew;
