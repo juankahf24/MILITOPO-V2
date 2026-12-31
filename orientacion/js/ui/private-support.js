@@ -1210,13 +1210,13 @@ const guideTopics=[
  ["type","01 · Tipo","Elige cómo se compite","modalidad orden lineal libre mixta score gps qr tarjeta pinzas",[
   "Elige Lineal para seguir una secuencia u Orden libre para visitar todas las balizas asignadas en cualquier orden.",
   "En Score el corredor elige qué balizas visitar para sumar puntos. En Mixta completa los bloques en orden y respeta el tipo de cada bloque.",
-  "Elige Móvil para fichar por GPS o QR. Con pinzas prepara las marcas y entrega el plano y la tarjeta de control."]],
+  "Elige Móvil para fichar por GPS o QR. Los dibujos de las pinzas son provisionales. Comprueba las perforaciones reales antes de usar este sistema en competición."]],
  ["data","02 · Datos","Nombre y plazas","capacidad cupo descripción participantes",[
   "Escribe un nombre de al menos tres caracteres. Añade una descripción si quieres dar indicaciones al corredor.",
   "Indica las plazas previstas. La capacidad también limita el número de recorridos que puedes crear en el paso 7."]],
  ["map","03 · Plano","Prepara el plano y el PDF","papel encuadre cartografía escala mapa kmz geotiff zona ign mapant ortofoto",[
-  "Indica el total de balizas y la escala. Elige una capa o carga un plano georreferenciado. Toca el mapa para fijar la zona de trabajo.",
-  "Ajusta el encuadre del PDF con el tirador central y guarda el encuadre. Comprueba los márgenes de salida y meta.",
+  "Indica el total de balizas y la escala. Elige una capa. En Mi plano puedes cargar un GeoTIFF o KMZ o elegir uno de la lista. Toca el mapa para fijar la zona de trabajo.",
+  "Ajusta el encuadre del PDF con el tirador central y guarda el encuadre. Comprueba que salida y meta queden dentro del marco verde. En Plano del corredor puedes arrastrar cada punto azul del polígono, incluso después de cerrarlo.",
   "El zoom solo cambia lo que ves en pantalla. Para cubrir más terreno en el mismo papel, elige 1:10.000 en lugar de 1:7.500 y revisa el marco."]],
  ["time","04 · Horario","Programa la carrera","inicio final fecha duración hora penalización desempate score",[
   "Marca el inicio y un final posterior. Comprueba también el día si la actividad termina de madrugada.",
@@ -1225,7 +1225,7 @@ const guideTopics=[
  ["place","05 · Ubicación","Fija el punto de encuentro","salida llegar dirección marcador localización",[
   "Busca el lugar con su municipio o pulsa Ajustar punto exacto. Sitúa el marcador donde debe reunirse el grupo y confirma el punto.",
   "El punto de encuentro sirve para llegar a la actividad. La salida deportiva se coloca en el paso 6.",
-  "Pulsa Continuar con conexión para crear el borrador si todavía no existe."]],
+  "Pulsa Continuar para guardar el punto de encuentro y pasar a los controles. Comprueba el estado de sincronización antes de cambiar de dispositivo."]],
  ["points","06 · Colocación","Coloca los controles","balizas coordenadas plano limite borde salida meta llegada atak pinzas puntos score",[
   "Selecciona la salida, cada baliza y la meta. Toca el mapa o utiliza la opción de coordenadas. Comprueba que cada punto queda en su sitio.",
   "Revisa el borde del PDF. Si una baliza queda fuera, corrige el punto o cambia el encuadre en el paso 3. Continuar igualmente no modifica el PDF.",
@@ -1249,9 +1249,14 @@ const guideTopics=[
   "Comprueba los requisitos. Corregir te lleva al paso correspondiente. Revisa también los avisos del encuadre aunque puedas continuar.",
   "Cuando esté todo preparado, publica con conexión y confirma la operación. Publicar permite invitar. La carrera todavía no ha empezado.",
   "Abre Gestionar carrera para revisar las inscripciones. Cierra la lista solo cuando estés seguro de quién correrá."]],
- ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir",[
+ ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir eliminar borrar carrera ubicación ajustar borde PDF biblioteca plano KMZ GeoTIFF polígono vértices pinzas",[
   "En Inicio verás Carrera actual. Abre Gestionar carrera para consultar sus opciones o continúa el asistente si es un borrador.",
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
+  "Crear nueva carrera abre un borrador propio. Al continuar se conserva el paso en este dispositivo y se intenta sincronizar el diseño. Espera la confirmación de Firebase antes de cambiar de móvil.",
+  "En Plano, toca Mi plano para buscar en MILITOPO o en este dispositivo, o importar un GeoTIFF o KMZ. La diana del mapa usa tu ubicación. Pulsa Ajustar borde, arrastra la cruz verde y guarda el encuadre.",
+  "En Plano del corredor, elige Polígono y arrastra los puntos azules para corregirlos. Termina el polígono, revisa la vista y guarda el plano.",
+  "En Carreras, Eliminar carrera borra también resultados y trazas para todos. Es irreversible. Solo el titular o el súper administrador puede hacerlo y nunca en directo. Si hay un corte, revisa la eliminación pendiente.",
+  "Los dibujos de las pinzas son de ensayo. Falta cotejarlos con las perforaciones reales.",
   "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
  ["supervision","Administración · Carreras","Supervisa una carrera de otro organizador","súper administrador ficha de supervisión clasificación recorrido dorsal controles balizas tarjeta resultado mediana puntos GPS provisional abrir reutilizar",[
