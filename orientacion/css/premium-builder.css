@@ -693,3 +693,45 @@ dialog.mp-punch {box-sizing:border-box;width:min(34rem,95vw);max-height:88dvh;ov
 #militopoPremiumBuilder .io82 .io82-cell :is(img,svg){display:block!important;box-shadow:none!important;object-fit:contain!important;width:86%!important;height:86%!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;filter:none!important;opacity:1!important;border:0!important;border-radius:0!important;background:white!important}
 #militopoPremiumBuilder .io82 .io82-cell svg{height:100%!important;width:100%!important}
 #militopoPremiumBuilder .io82>small:not([hidden]){display:block;color:#ffcbab!important;padding:8px}
+/* Cartografía y biblioteca */
+#militopoPremiumBuilder .mp86-inputs{display:grid;grid-template-columns:1fr 1.4fr;gap:12px;align-items:start}
+#militopoPremiumBuilder .mp86-inputs .mpb-field{min-width:0;margin:0}
+#militopoPremiumBuilder .mp86-inputs .mpb-field :is(span,small){text-transform:none;letter-spacing:0;font:550 12px/1.35 system-ui}
+#militopoPremiumBuilder .mp86-inputs :is(select,input){width:100%;min-width:0;font-size:16px;letter-spacing:0;text-transform:none;padding-inline:8px}
+#militopoPremiumBuilder .mp86-choice{margin:14px 0 8px;display:grid;gap:6px;min-width:0}
+#militopoPremiumBuilder .mp86-choice nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:4px;background:#0c231f;border:1px solid #37584e;border-radius:20px}
+#militopoPremiumBuilder .mp86-choice nav button{border:1px solid transparent;display:grid;justify-items:center;gap:5px;align-content:center;margin:0;min-width:0;height:64px;padding:0;border-radius:16px;background:none;color:#deeee7;text-transform:none;font:680 clamp(11px,3vw,14px)/1.2 system-ui;letter-spacing:0;transition:background .2s,transform .15s}
+#militopoPremiumBuilder .mp86-choice nav button[aria-pressed=true]{background:linear-gradient(130deg,#61492e,#303623);color:#ffe09f;border-color:#dbb66a}
+#militopoPremiumBuilder .mp86-choice button:active{transform:scale(.94)}
+.mp86-choice svg,.mp86-gps svg{width:24px;height:24px;color:#8cebc8}
+.mp86-choice button:nth-child(2) svg{color:#9fcafa}.mp86-choice button:nth-child(3) svg{color:#ffb796}.mp86-choice button:last-child svg{color:#d2bbff}
+#militopoPremiumBuilder .mp86-choice .mpb-map-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:3px;padding:3px 4px;margin:0}
+#militopoPremiumBuilder .mp86-choice :is(b,.mpb-map-actions span,small){font:520 13px/1.35 system-ui;color:#c0dbd1;letter-spacing:0;text-transform:none;overflow-wrap:anywhere}
+#militopoPremiumBuilder .mp86-wrap{position:relative;min-width:0;width:100%;height:365px;height:clamp(335px,51dvh,580px);min-height:335px;padding:0;display:block;border-radius:20px}
+#militopoPremiumBuilder #mpbPlanMap{height:100%;min-height:0;width:100%}
+#militopoPremiumBuilder button.mp86-gps{position:absolute;z-index:850;right:11px;top:11px;display:grid;place-items:center;min-height:44px;width:44px;height:44px;padding:0;background:#092920c9;border:1px solid #ffffff99;backdrop-filter:blur(8px);border-radius:15px;box-shadow:0 3px 12px #08130d40}
+#militopoPremiumBuilder button.mp86-gps[aria-busy] svg{opacity:.45}
+#militopoPremiumBuilder .mp86-frame{display:grid;gap:12px;border:1px solid #386255;border-radius:20px;background:linear-gradient(145deg,#18372e,#0c211d);padding:16px;margin:12px 0;color:#e3f1e7;letter-spacing:0;text-transform:none}
+.mp86-frame header{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
+.mp86-frame header span{font-size:12px;color:#93e5c4}
+.mp86-frame ol{list-style:none;padding:0;margin:0;counter-reset:item;display:grid;gap:10px}
+.mp86-frame li{padding-left:33px;position:relative;font-size:14px;line-height:1.45}
+.mp86-frame li::before{counter-increment:item;content:counter(item);position:absolute;left:0;top:0;width:24px;height:24px;background:#254e42;color:#9cf4cf;display:grid;place-items:center;border-radius:9px;font-weight:700}
+.mp86-frame p{margin:0;color:#f8d990;font-size:13px}
+#militopoPremiumBuilder .mp86-tools{position:absolute;display:grid;grid-template-columns:1fr 1.5fr;gap:5px;bottom:22px;left:8px;right:8px;background:#081d18e8;border-radius:15px;padding:8px;z-index:850;color:#edfff8;font-size:12px;text-align:center}
+.mp86-tools span{grid-column:1/-1}
+#militopoPremiumBuilder .mp86-tools[hidden]{display:none}
+#militopoPremiumBuilder :is(.mp86-frame,.mp86-tools) button{padding:9px;min-height:43px;letter-spacing:0;text-transform:none;font:700 14px/1.25 system-ui;background:#1a3b32;border:1px solid #55786a;border-radius:12px;color:#eff8ed;flex:1}
+#militopoPremiumBuilder :is(.mp86-frame,.mp86-tools) :is([data-mpb-print-adjust],[data-accept-frame]){background:linear-gradient(115deg,#ffe5a4,#e8b157);color:#12241d;flex:2}
+dialog.mp86-dialog{box-sizing:border-box;width:min(92vw,480px);margin:auto;max-height:82dvh;padding:18px;border:1px solid #4d7263;border-radius:23px;background:linear-gradient(145deg,#183c31,#0b201a);color:#f5f2e6;font:500 15px/1.4 system-ui;overflow:auto;overscroll-behavior:contain}
+dialog.mp86-dialog::backdrop{background:#010a08b8;backdrop-filter:blur(5px)}
+.mp86-dialog header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:10px;font-size:21px}
+dialog.mp86-dialog :is(button,input){box-sizing:border-box;display:block;width:100%;padding:12px;border-radius:14px;min-height:44px;color:#e9fff4;background:#15332c;border:1px solid #426356;text-align:left;font:600 15px/1.35 system-ui;overflow-wrap:anywhere;text-transform:none;letter-spacing:0;margin:6px 0}
+dialog.mp86-dialog input{background:#0b211c;font-size:16px}
+dialog.mp86-dialog [data-new]{background:linear-gradient(110deg,#ffe6a9,#edb851);color:#10251c;padding:15px}
+dialog.mp86-dialog small{display:block;font-weight:500;margin-top:3px}
+dialog.mp86-dialog [data-close]{padding:4px;width:44px;text-align:center;font-size:24px;margin:0}
+dialog.mp86-dialog h3{margin:18px 0 8px;font-size:14px;color:#91e7c4}
+dialog.mp86-dialog [aria-pressed=true]{border-color:#f6cb75;color:#ffdd97}
+dialog.mp86-dialog p:empty{display:none}
+@media(max-width:480px){#militopoPremiumBuilder .mp86-inputs{grid-template-columns:1fr}}
