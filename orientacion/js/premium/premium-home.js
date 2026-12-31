@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.85";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.86";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -142,7 +142,7 @@ function filteredRows(){
     return matches&&(state.filter==="all"||state.filter==="draft"&&isEditable(value)||value===state.filter||state.filter==="closed"&&value==="finished");
   });
 }
-function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);const cards=rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${pending55(row.eventId)}${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Compartir plano y recorridos</button>`:""}</article>`).join("");
+function raceListHtml(){const all=filteredRows(),rows=all.slice(0,state.raceLimit);const cards=rows.map(row=>`<article><div><span class="mpp-r3-status" data-status="${esc(status(row.status))}">${statusLabel(row.status)}</span><h3>${esc(row.eventName||"Carrera")}</h3><small>${esc(row.eventId)}${role()==="super_admin"?(row.own?" · PROPIA":" · OTRO ORGANIZADOR"):""}</small><span class="mpp-r3-created">${icon("calendar")} Creada: ${esc(createdLabel(row.createdMs))}</span></div>${pending55(row.eventId)}${modeBadges(row)}${raceFactsHtml(row)}<div class="mpp-r5-race-actions"><button type="button" data-mpp-reuse="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}>REUTILIZAR</button><button type="button" data-mpp-load="${esc(row.eventId)}">ABRIR</button></div>${(row.own||role()==="super_admin")?`<button type="button" class="mp86-remove" data-remove-race="${esc(row.eventId)}" ${status(row.status)==="live"?"disabled":""}><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3m-10 0 1 15h12l1-15m-9 4v7m4-7v7" stroke="currentColor" fill="none" stroke-width="2" stroke-linecap="round"/></svg>${status(row.status)==="live"?"Finaliza antes de eliminar":"Eliminar carrera"}</button>`:""}${role()==="super_admin"&&status(row.status)!=="live"?`<button style="grid-column:1/-1;width:100%;padding:11px;color:#f1d68c;border:1px solid #92783f;background:#14251a;border-radius:12px;font-weight:700" type="button" data-mt-design="${esc(row.eventId)}">Compartir plano y recorridos</button>`:""}</article>`).join("");
   const loading=state.busy||!!searchTimer,more=all.length>rows.length;
   const empty=loading?"Buscando carreras…":!navigator.onLine?"Sin conexión. La carrera local sigue disponible.":
     state.rowsError?"Listado pendiente de actualizar.":!page.done?"Cargando carreras…":state.rows.length?
@@ -162,11 +162,69 @@ function refreshRaceList(){const target=$(".mpp-r3-race-list",state.root);if(tar
   target.innerHTML=html;paintOpening();lastListTarget=target;lastListHtml=html;
 }}
 
+function eraseKey(){return "mt86:deletion:"+encodeURIComponent(state.auth.uid)}
+function unfinished(){
+  try{return JSON.parse(localStorage.getItem(eraseKey())||"null")}catch{return null}
+}
+function eraseDialog(row,retry=false){
+  if(!row||!canManage()||(!row.own&&role()!=="super_admin")||row.status==="live"||state.pendingRecoveryId)return;
+  const uid=state.auth.uid,id=row.eventId,key=eraseKey(),dlg=document.createElement("dialog");
+  dlg.className="mp86-dialog";dlg.setAttribute("aria-label","Eliminar carrera");
+  dlg.innerHTML=`<header><strong>Eliminar carrera</strong><button type="button" aria-label="Cancelar" data-close>×</button></header>
+   <b>${esc(row.eventName)}</b><small>${esc(id)} · ${row.own?"Tu carrera":"De otro organizador"}</small>
+   <p>Se borrarán el diseño de la carrera, inscripciones, invitaciones, chat, recorridos, fichajes, trazas GPS, PDF asociado y resultados para todos. Se conservan las cuentas y los planos independientes de la biblioteca.</p>
+   <p>Es irreversible. Escribe <b>ELIMINAR</b> para confirmar.</p>
+   <input aria-label="Escribe ELIMINAR" autocomplete="off" autocapitalize="characters" spellcheck="false">
+   <p role="status"></p><button type="button" data-erase disabled>Eliminar definitivamente</button><button type="button" data-cancel>Cancelar</button>`;
+  document.body.append(dlg);dlg.onclose=()=>dlg.remove();dlg.showModal();
+  const field=$("input",dlg),confirm=$("[data-erase]",dlg),note=$("[role=status]",dlg);
+  let busy=false;
+  dlg.oncancel=e=>{if(busy)e.preventDefault()};
+  $("[data-cancel]",dlg).onclick=$("[data-close]",dlg).onclick=()=>{if(!busy)dlg.close()};
+  field.oninput=()=>{confirm.disabled=busy||field.value.trim().toUpperCase()!=="ELIMINAR"};
+  confirm.onclick=async()=>{
+    if(busy||field.value.trim().toUpperCase()!=="ELIMINAR"||!canManage()||state.auth.uid!==uid)return;
+    if(!navigator.onLine){note.textContent="Necesitas conexión para eliminar.";return}
+    if(!retry&&unfinished()&&unfinished().eventId!==id){note.textContent="Resuelve primero la eliminación pendiente.";return}
+    busy=true;field.disabled=confirm.disabled=true;note.textContent="Verificando y eliminando…";
+    try{
+      const {auth,callable}=await globalThis.MILITOPO_V2.firebase();
+      if(auth.currentUser?.uid!==uid||state.auth?.uid!==uid)throw Error();
+      const packet={eventId:id,owner:row.owner,own:row.own,rawStatus:row.rawStatus,status:row.status,version:row.version,eventName:row.eventName};
+      localStorage.setItem(key,JSON.stringify(packet));
+      const {data}=await callable("mtEliminarCarrera",{eventId:id,owner:row.owner,name:row.eventName,status:row.rawStatus,version:row.version,confirm:"ELIMINAR"});
+      if(!data?.deleted||data.eventId!==id)throw Error();
+      localStorage.removeItem(key);
+      if(state.auth?.uid!==uid){dlg.close();return}
+      let cleaned=true;
+      try{
+        await globalThis.MILITOPO_CLEAR_DELETED?.(id);
+        for(const k of ["militopo_premium_builder_event_draft_v3:"+id,"militopo_premium_event_meta_v1:"+id,"mt54:pending:"+encodeURIComponent(uid)+":"+encodeURIComponent(id)])localStorage.removeItem(k);
+      }catch{cleaned=false}
+      state.rows=state.rows.filter(r=>r.eventId!==id);cover=null;invalidateList();
+      dlg.close();setScreen("races");render(true);void fetchRows(true);
+      message(cleaned?"Carrera eliminada.":"Eliminada en Firebase. Reabre la aplicación para actualizar la vista.");
+    }catch(err){
+      const code=String(err?.code||"").split("/").pop();
+      if(["failed-precondition","permission-denied","aborted","not-found","invalid-argument","unauthenticated"].includes(code))localStorage.removeItem(key);
+      note.textContent=({"permission-denied":"Solo puedes eliminar carreras propias, salvo si eres súper administrador.","failed-precondition":"No se puede eliminar esta carrera en su estado actual.","not-found":"Revisa la activación del borrado en Firebase y actualiza la lista.","aborted":"El estado o los datos han cambiado. Actualiza la lista antes de eliminar."})[code]||"Sin confirmación. Revisa la conexión y la activación de Firebase. Puedes reintentar la misma operación.";
+      busy=false;field.disabled=confirm.disabled=false;if(state.opened)render(true);
+    }
+  };
+}
+function pendingLocal86(){
+  const id=current().eventId;
+  if(!id||!pending55(id)||state.rows.some(r=>r.eventId===id)||!isEditable(status(current().status)))return "";
+  return `<button type="button" class="mpp-r3-wide-create" data-mpp-action="builder">Continuar borrador local · ${esc(current().eventName||id)}</button>`;
+}
 function racesHtml(){return `<section class="mpp-r3-page-head" data-mpp-races-head>
   <h1>${role()==="super_admin"?"Todas las carreras":"Mis carreras"}</h1>
 </section>
 <section class="mpp-r3-section mpp-r3-races">
   <button class="mpp-r3-wide-create" type="button" data-mpp-action="create">${icon("plus")} Crear nueva carrera</button>
+  ${premium.get("event-builder")?.hasRecoverableDraft?.()?'<button type="button" class="mpp-r3-wide-create" data-recover-previous>Recuperar borrador local anterior</button>':""}
+  ${unfinished()?'<button type="button" class="mpp-r3-wide-create" data-retry-delete>Revisar eliminación pendiente</button>':""}
+  ${pendingLocal86()}
   <div class="mpp-r3-filters"><div class="mt-search" role="search">${icon("search")}<input data-mpp-search type="search" enterkeyhint="search" autocorrect="off" spellcheck="false" autocapitalize="off" aria-label="Buscar por nombre, código, modalidad o fichaje" placeholder="Nombre, modo o fichaje" value="${esc(state.search)}" autocomplete="off"><button type="button" aria-label="Borrar búsqueda" data-clear-search ${state.search?"":"hidden"}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m7 7 10 10M17 7 7 17"/></svg></button></div><select data-mpp-filter aria-label="Filtrar carreras">${[["all","Todas"],["draft","En preparación"],["published","Publicadas"],["live","En directo"],["closed","Finalizadas"]].map(([value,label])=>`<option value="${value}" ${state.filter===value?"selected":""}>${label}</option>`).join("")}</select><button type="button" data-mpp-action="refresh" aria-label="Actualizar carreras">${icon("refresh")}</button></div><button class="mpp-catalogue" type="button" data-mt-design="">${icon("route")} Planos y recorridos compartidos</button><p class="mpp-r3-sort-note">Más recientes primero · Prueba a buscar «mixta pinzas»</p><div class="mpp-r3-race-list">${raceListHtml()}</div></section>`}
 function formatDistance(m){const km=Math.max(0,Number(m)||0)/1000;return `${km.toLocaleString("es-ES",{minimumFractionDigits:1,maximumFractionDigits:1})} km`}
 function formatDuration(ms){if(ms==null||!Number.isFinite(Number(ms)))return "—";const seconds=Math.round(Math.max(0,Number(ms))/1000),hours=Math.floor(seconds/3600),mins=Math.floor(seconds%3600/60),secs=seconds%60;return hours?`${hours}:${String(mins).padStart(2,"0")}:${String(secs).padStart(2,"0")}`:`${mins}:${String(secs).padStart(2,"0")}`}
@@ -364,7 +422,7 @@ const needsRaces=()=>state.opened&&canManage()&&(state.screen==="races"||statsVi
 function rowFromHeader(snap,uid,admin){
   const data=snap.data()||{};
   if(!data.ownerUid||(!admin&&data.ownerUid!==uid)||(data.eventId&&data.eventId!==snap.id)||String(data.kind||"orientation")!=="orientation")return null;
-  return {own:data.ownerUid===uid,eventId:snap.id,eventName:String(data.eventName||data.name||"Carrera"),
+  return {owner:data.ownerUid,rawStatus:data.status,version:Math.floor(eventTimestampMs(data.updatedAt)||0),own:data.ownerUid===uid,eventId:snap.id,eventName:String(data.eventName||data.name||"Carrera"),
     status:status(data.status),liveRunId:data.liveRunId||"",createdMs:eventTimestampMs(data.createdAt),courseFormat:data.courseFormat,
     punchMethod:data.punchMethod,participantCount:data.participantCount,controlCount:data.controlCount,
     courseSyncedCount:data.courseSyncedCount,controlsPerRoute:data.controlsPerRoute};
@@ -492,7 +550,7 @@ function invalidateList(){
 async function getBuilder(){for(let i=0;i<22;i++){const builder=premium.get("event-builder");if(builder?.open)return builder;await new Promise(r=>setTimeout(r,90))}return null}
 async function openBuilder(fresh=false,requestedStep=null){if(!canManage())return false;const builder=await getBuilder();if(!builder){message("El asistente no está disponible. Comprueba que todos los archivos Premium están subidos.");return false}
   if(!fresh&&!current().eventId){setScreen("races");message("Primero selecciona una carrera o crea una nueva.");return false}
-  const result=builder.open(fresh?{fresh:true}:{resumeCurrent:true,...(Number.isInteger(requestedStep)?{step:requestedStep}:{})});if(result===false){message("No se pudo abrir el asistente.");return false}close();return true}
+  const result=fresh?await builder.createNow():builder.open({resumeCurrent:true,...(Number.isInteger(requestedStep)?{step:requestedStep}:{})});if(result===false){message("No se pudo abrir el asistente.");return false}close();return true}
 let pendingOpen=null;
 function paintOpening(){
   if(!state.root||!pendingOpen)return;
@@ -591,7 +649,7 @@ async function run(action){
   if(action==="contact-help"||action==="privacy"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.85");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.86");
      openGuide({topic:action==="privacy"?"privacy":({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -599,7 +657,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.85");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.86");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -826,6 +884,13 @@ async function openDesignPanel(id){
 }
 
 function onClick(e){
+  const remove=e.target.closest("[data-remove-race]");
+  if(remove){eraseDialog(state.rows.find(r=>r.eventId===remove.dataset.removeRace));return}
+  if(e.target.closest("[data-retry-delete]")){eraseDialog(unfinished(),true);return}
+  if(e.target.closest("[data-recover-previous]")){
+    const b=premium.get("event-builder");
+    if(b?.hasRecoverableDraft()&&b.open({fresh:false}))close();return;
+  }
   const catalogue=e.target.closest("[data-mt-design]");
   if(catalogue){void openDesignPanel(catalogue.dataset.mtDesign);return}
   const search=e.target.closest(".mt-search");
