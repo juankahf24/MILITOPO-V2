@@ -60,7 +60,14 @@ function partialEdits(d){
     Object.keys(d.pendingItineraryEditors||{}).length||(d.courseFormat==="mixed"&&Object.entries(d.mixedEdits||{}).some(([id,e])=>
       JSON.stringify(e.blocks)!==JSON.stringify(d.mixedCourses?.[id])&&(d.mixedCourses?.[id]||e.blocks?.some(b=>b.controls.length)))));
 }
+// El paso, el zoom y el punto seleccionado son locales y no ensucian la ficha.
+function content89(draft){
+  const {_builderPosition,_localOwnerUid,...data}=draft||{};
+  return JSON.stringify(data);
+}
 function saveIndicator(message,tone){
+  const retry=state.root?.querySelector("[data-retry89]");
+  if(retry)retry.hidden=tone!=="failed";
   const n=state.root?.querySelector?.("[data-save-indicator]");
   if(n){n.textContent=message;n.dataset.tone=tone}
 }
@@ -92,7 +99,9 @@ function saveDraft(){
     const _builderPosition={views:viewports,step:state.step,phase:state.controlsPhase,control:state.selectedControlId,route:state.selectedRouteId};
     const serialized=JSON.stringify({...state.draft,_builderPosition});
     if(serialized!==previous)localStorage.setItem(key,serialized);
-    if(serialized!==previous||!state.localSaveMessage||state.localSaveError||!navigator.onLine)
+    const edited=serialized!==previous&&content89(state.draft)!==content89(previous?JSON.parse(previous):null);
+    if(edited&&state.opened&&state.eventId&&!state.busy&&!state.publishing)queueEdits89();
+    if(edited||!state.localSaveMessage||state.localSaveError||!navigator.onLine)
       draftSaveStatus(!navigator.onLine?"Sin conexión · guardado solo aquí":state.eventId?"Guardado aquí · pendiente de sincronizar":"Borrador en este dispositivo",false,state.eventId||!navigator.onLine?"pending":"local");
     return true;
   }catch(error){console.warn("[MILITOPO Premium Builder] almacenamiento local",error);draftSaveStatus("No se pudo guardar aquí. Mantén esta pantalla abierta y revisa el almacenamiento o la cuenta.",true);return false}
@@ -111,7 +120,7 @@ function preserveBeforeSuspend(){
   if(!state.opened||!state.draft||state.publishing||state.busy||state.hydrating||currentDraftOwner()!==state.draftOwnerUid)return;
   syncInputs();preservePendingEditor();
   if(!state.eventId||!["draft","prepared"].includes(lifecycleStatus()))return;
-  if((seenCopy60||designSignature60()!==initialDesign60)&&!retainDesign54())
+  if((seenCopy60||idle89||designSignature60()!==initialDesign60)&&!retainDesign54())
     draftSaveStatus("No se pudo proteger el diseño. Mantén abierto el asistente y revisa el espacio disponible.",true);
 }
 function pendingResumeRoute(draft){
@@ -565,7 +574,7 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.88");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.89");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing||inPdf()?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
@@ -621,7 +630,7 @@ async function builderHelp(origin){
 }
 
 
-function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span><h2>${title}</h2><p>${copy}</p></div>`}
+function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" role="status">${esc(state.localSaveMessage||"")}</span><button type="button" data-retry89 ${state.saveTone==="failed"?"":"hidden"}>Reintentar sincronización</button><h2>${title}</h2><p>${copy}</p></div>`}
 
 function renderType(){return `<section class="mpb-step">${stepHead(1,"Competición","Configuración del recorrido y de la tarjeta del corredor.","MODALIDAD")}
   <label class="mpb-field"><span>ORDEN DE LAS BALIZAS</span>
@@ -1065,7 +1074,7 @@ async function mountIofPrintPreview(panel){
     if(!value)return;
     if(!/^<svg[\s>]/i.test(value)){iofPreviewText(cell,value,false);return;}
     try{
-      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.88");
+      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.89");
       const image=new Image();
       image.alt="Símbolo IOF "+("CDEFGH"[i]);
       image.src=await symbolImage(value,i===1?model.description?.d:"");
@@ -1982,7 +1991,7 @@ async function syncMetadata(eventId,attempt=0,isCurrent=()=>true,stage=null){if(
   if(stage){
     const classic=meta.punchMethod==="classic";
     if(classic)fields.classicPunchAssignments=deleteField();
-    stage({fields,assignments:classic?assignments:null});
+    stage({fields:{...fields,controlCount:meta.premiumControlCount,controlsPerRoute:meta.premiumControlsPerRoute,maxUniqueRoutes:meta.premiumRouteCount},assignments:classic?assignments:null});
     return true;
   }
   if(meta.punchMethod==="classic"){
@@ -2545,7 +2554,7 @@ async function onClick(e){
     if (!valid() || maskDialog?.open) return;
     if (!globalThis.L) { notify("El mapa todavía no está disponible."); return; }
     try {
-      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.88");
+      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.89");
       if (!valid() || maskDialog?.open) return;
       maskDialog = openMaskEditor({
         center:state.planMap?.getCenter() || [Number(draft.mapCenterLat), Number(draft.mapCenterLon)],
@@ -2602,6 +2611,7 @@ async function onClick(e){
     footer();return;
   }
   if(t.matches("[data-frame-cancel]")){state.printAdjust=false;renderPrintFrame();fitPrintFrame(state.planMap);footer();return}
+  if(t.matches("[data-retry89]")){checkpoint86(0);return}
   if(t.matches("[data-mpb-save-exit]")){await saveAndExit();return}
   if((state.busy||state.publishing)&&t.matches("[data-mpb-next],[data-mpb-back],[data-mpb-jump],[data-mpb-publish-shortcut]"))return;
   if(t.matches("[data-mpb-publish-shortcut]")){
@@ -2644,7 +2654,33 @@ async function createNow(){
   }catch(error){console.warn("Crear borrador",error);notify("No se pudo preparar la carrera. Comprueba el espacio y la conexión.");return false}
   finally{creating86=false;for(const b of controls)b.disabled=false}
 }
+let idle89=0;
+function queueEdits89(delay=1100){
+  if(!state.opened||!state.eventId||state.busy||state.hydrating||state.publishing||!printEditable())return;
+  const draft=state.draft;
+  clearTimeout(idle89);
+  idle89=setTimeout(()=>{
+    idle89=0;
+    if(state.opened&&state.draft===draft&&!state.busy&&!state.publishing)checkpoint86(0);
+  },delay);
+}
+function resumeSync89(){
+  if(!state.opened){wakeExit60();return}
+  if(navigator.onLine&&(seenCopy60||idle89)&&!state.metadataSyncBusy)queueEdits89(350);
+}
+function syncFailure89(reason){
+  if(/conflicto|cambiaron en la nube/i.test(reason))return ["Hay otra versión en Firebase. Se conserva tu copia local sin sobrescribirla.","conflict"];
+  if(/permiso|permission|propietario|denied|no editable|no está editable/i.test(reason))return ["Guardado local · comprueba el propietario, los permisos y el estado de la carrera.","blocked"];
+  if(/sesión|cuenta|unauthenticated/i.test(reason))return ["Guardado local · comprueba la sesión de organizador.","failed"];
+  if(!navigator.onLine||/sin conexión/i.test(reason))return ["Sin conexión · guardado aquí. Se reintentará al conectar.","pending"];
+  if(/falta confirmar/i.test(reason))return ["Guardado local · Firebase aún no ha confirmado la creación.","failed"];
+  if(/sin confirmación|deadline/i.test(reason))return ["Guardado local · Firebase ha tardado demasiado en responder.","failed"];
+  if(/resource-exhausted/i.test(reason))return ["Guardado local · límite de Firebase. Inténtalo más tarde.","blocked"];
+  if(/invalid-argument/i.test(reason))return ["Guardado local · Firebase no ha aceptado los datos de la carrera.","blocked"];
+  return ["Guardado local · sin confirmación de Firebase.","failed"];
+}
 function checkpoint86(delay=80){
+  clearTimeout(idle89);idle89=0;
   clearTimeout(checkpointTimer);
   if(!state.opened||!state.draft||state.hydrating)return;
   if(!saveDraft()){notify("No se pudo guardar en el móvil. No cierres el asistente.");return}
@@ -2654,6 +2690,8 @@ function checkpoint86(delay=80){
   if(!retainDesign54()){
     draftSaveStatus("Revisa el almacenamiento o la copia de otra ventana antes de salir",true);return;
   }
+  clearTimeout(idle89);idle89=0;
+  state.headerRetries86=2;
   if(!navigator.onLine)return;
   draftSaveStatus("Guardado en este dispositivo · sincronizando…",false,"working");
   const valid=()=>state.opened&&state.draft===draft&&state.eventId===id&&!state.busy&&!state.publishing&&currentDraftOwner()===state.draftOwnerUid&&printEditable();
@@ -2667,12 +2705,12 @@ function checkpoint86(delay=80){
     await syncCurrentDraftMetadata();
   },delay);
 }
-function open(opts={}){state.headerRetries86=0;if(!canManage())return false;stopExit60();acceptedCoverage="";pendingCoverage=null;state.locationResults=[];state.importState=null;state.publicationEpoch++;state.printAdjust=false;state.printFocusPending=false;state.draftOwnerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");ensure();const ctx=bridge()?.shell?.current?.()||{};if(opts.resumeCurrent&&opts.eventId&&String(opts.eventId)!==String(ctx.eventId||"")){notify("Abre primero la carrera en Mis carreras.");return false}state.mode=opts.resumeCurrent?"resume":"create";state.eventId=state.mode==="resume"?String(opts.eventId||ctx.eventId||"").trim():"";if(state.mode==="resume"&&!state.eventId){notify("Carga una carrera antes de continuar la preparación.");return false}state.freshPristine=Boolean(opts.fresh&&state.mode==="create");state.hydrating=true;state.draft=opts.newDraft?freshDraft():state.mode==="resume"?hydrateExisting(state.eventId):(opts.fresh?freshDraft():readDraft());
+function open(opts={}){clearTimeout(idle89);idle89=0;clearTimeout(checkpointTimer);state.headerRetries86=0;if(!canManage())return false;stopExit60();acceptedCoverage="";pendingCoverage=null;state.locationResults=[];state.importState=null;state.publicationEpoch++;state.printAdjust=false;state.printFocusPending=false;state.draftOwnerUid=String((state.auth||globalThis.MILITOPO_V2_AUTH)?.uid||"");ensure();const ctx=bridge()?.shell?.current?.()||{};if(opts.resumeCurrent&&opts.eventId&&String(opts.eventId)!==String(ctx.eventId||"")){notify("Abre primero la carrera en Mis carreras.");return false}state.mode=opts.resumeCurrent?"resume":"create";state.eventId=state.mode==="resume"?String(opts.eventId||ctx.eventId||"").trim():"";if(state.mode==="resume"&&!state.eventId){notify("Carga una carrera antes de continuar la preparación.");return false}state.freshPristine=Boolean(opts.fresh&&state.mode==="create");state.hydrating=true;state.draft=opts.newDraft?freshDraft():state.mode==="resume"?hydrateExisting(state.eventId):(opts.fresh?freshDraft():readDraft());
   const recovered=restoreDesign54();
   if(recovered===null){state.hydrating=false;notify("No se pudo recuperar el diseño local. Conserva los datos de este dispositivo y revisa la sesión.");return false}
-  if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}restorePosition(opts.step);if(recovered)draftSaveStatus("Copia local recuperada · pendiente de sincronizar",false,"pending");state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}rememberDesign60();return true}
+  if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}restorePosition(opts.step);if(recovered)draftSaveStatus("Copia local recuperada · pendiente de sincronizar",false,"pending");state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}rememberDesign60();if(recovered)resumeSync89();return true}
 function resumeCurrent(){return open({resumeCurrent:true})}
-function close(){if(state.opened&&document.getElementById("mtGuide")?.open)document.getElementById("mtGuide").close();pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
+function close(){clearTimeout(idle89);idle89=0;clearTimeout(checkpointTimer);if(state.opened&&document.getElementById("mtGuide")?.open)document.getElementById("mtGuide").close();pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
 premium.register("event-builder",Object.freeze({open,createNow,hasRecoverableDraft,resumeCurrent,close,getExportMapLayer,createIgnPreview,
   isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
@@ -2683,6 +2721,11 @@ globalThis.addEventListener("militopo:v2-auth-ready",e=>{
   if(!auth?.emailVerified||!canManage()||currentDraftOwner()!==state.draftOwnerUid)close();
 });
 globalThis.addEventListener("militopo:v2-orientation-import",e=>{if(!state.opened||!state.draft||state.draftOwnerUid!==currentDraftOwner()||state.step!==2)return;const d=e.detail||{};state.importState={message:d.message||d.stage||"Procesando plano…",state:d.state||"progress"};updateImportStatus();if(d.state==="success"){const c=d.map||runtimeCustomMap();state.draft.mapLayer="custom";state.draft.customMapId=c?.id||"";state.draft.customMapName=c?.name||d.fileName||"Plano propio";state.draft.customMapFormat=c?.format||"";if(c?.bounds&&globalThis.L){delete viewports.plan;const b=L.latLngBounds(c.bounds),m=b.getCenter();setWorkCenter(m.lat,m.lng,14,true)}saveDraft();if(state.opened&&state.step===2)laterInView(render,40)}});
+for(const kind of ["militopo:premium-controls-updated","militopo:premium-iof-updated","militopo:r2-route-updated"]){
+  globalThis.addEventListener(kind,()=>{
+    if(state.opened&&state.step>=5&&designSignature60()!==initialDesign60)queueEdits89();
+  });
+}
 globalThis.addEventListener("militopo:premium-controls-updated",()=>{queueViewRefresh(5,refreshControlsUi)});
 globalThis.addEventListener("militopo:premium-iof-updated",()=>{if(!iofWriting)queueViewRefresh(5,refreshControlsUi)});
 globalThis.addEventListener("militopo:r2-route-updated",()=>{queueViewRefresh(6,renderKeepScroll)});
@@ -2698,45 +2741,54 @@ async function syncCurrentDraftMetadata(){
       state.publicationEpoch===epoch&&state.draft===draft&&String(auth?.uid||"")===uid&&
       String(state.eventId||"")===eventId&&String(ctx.eventId||"")===eventId&&["draft","prepared"].includes(String(ctx.status||"").toLowerCase());
   };
-  if(!current()||!state.opened)return false;
+  if(!current()||!state.opened){
+    if(state.opened&&!state.busy)draftSaveStatus(navigator.onLine?"Guardado local · comprueba la sesión y la carrera seleccionada.":"Sin conexión · guardado aquí.",false,navigator.onLine?"failed":"pending");
+    return false;
+  }
   if(!saveDraft())return false;
   state.metadataSyncBusy=true;
-  const revision=JSON.stringify(draft);
+  const revision=JSON.stringify(draft),design=designSignature60();
   draftSaveStatus("Sincronizando configuración…",false,"working");
   try{
     // Al reconectar, verificar también la versión antes de reenviar una ficha.
-    const valid=()=>current()&&state.opened&&!state.busy&&JSON.stringify(draft)===revision&&localStorage.getItem(recoveryKey54())===copy;
+    const valid=()=>current()&&state.opened&&!state.busy&&JSON.stringify(draft)===revision&&designSignature60()===design&&localStorage.getItem(recoveryKey54())===copy;
     let write;
     const ready=await syncMetadata(eventId,0,valid,fields=>{write={...fields,current:valid}});
-    const ok=Boolean(ready&&write&&valid()&&(await confirmCloudStructure(eventId,valid,write)).ok);
-    if(ok&&valid()){
+    if(!validMetadataDates(draft))return false;
+    const result=ready&&write&&valid()?await confirmCloudStructure(eventId,valid,write):{ok:false};
+    if(!valid())return false;
+    const ok=result.ok;
+    if(ok){
       if(copy){localStorage.removeItem(recoveryKey54());seenCopy60=null}
-      initialDesign60=designSignature60();
+      initialDesign60=design;
+      draftSaveStatus(partialEdits(draft)?"Guardado en Firebase · edición sin terminar en este dispositivo":"Guardado en Firebase · paso guardado aquí",false,"ok");
       premium.get("organizer-home")?.onDraftSaved?.({eventId,eventName:draft.name,courseFormat:draft.courseFormat,punchMethod:draft.punchMethod});
+    }else{
+      const [message,tone]=syncFailure89(result.error||"");
+      if(tone==="failed"&&state.headerRetries86>0&&copy){
+        const wait=state.headerRetries86--===2?1800:5500;
+        draftSaveStatus("Guardado local · reintentando sincronización…",false,"pending");
+        clearTimeout(checkpointTimer);
+        checkpointTimer=setTimeout(()=>{if(valid())void syncCurrentDraftMetadata()},wait);
+      }else draftSaveStatus(message,false,tone);
     }
-    if(!ok&&valid()&&copy&&state.headerRetries86>0){
-      state.headerRetries86--;
-      clearTimeout(checkpointTimer);
-      checkpointTimer=setTimeout(()=>{if(valid())void syncCurrentDraftMetadata()},1700);
-    }
-    if(current()&&JSON.stringify(draft)===revision&&!state.busy)draftSaveStatus(ok?"Guardado en Firebase · paso guardado aquí":"Guardado local · sincronización pendiente",false,ok?"ok":"failed");
     return ok;
   }catch(error){if(current())draftSaveStatus("Borrador local conservado · no se confirmó la sincronización");console.warn("[MILITOPO Premium Builder] reconexión",error);return false}
   finally{
     state.metadataSyncBusy=false;
-    const again=state.metadataSyncAgain||(current()&&JSON.stringify(draft)!==revision);
+    const again=state.metadataSyncAgain||(current()&&(JSON.stringify(draft)!==revision||(seenCopy60&&seenCopy60!==copy)||designSignature60()!==design));
     state.metadataSyncAgain=false;
-    if(again&&current())setTimeout(()=>{if(current())void syncCurrentDraftMetadata()},300);
+    if(again&&state.opened&&!state.busy&&!idle89)queueEdits89(400);
   }
 }
 globalThis.addEventListener("offline",()=>{if(state.opened&&!state.busy&&!state.publishing)preserveBeforeSuspend()});
-globalThis.addEventListener("online",()=>{if(state.opened)void syncCurrentDraftMetadata();else wakeExit60()});
+globalThis.addEventListener("online",resumeSync89);
 globalThis.addEventListener("pagehide",preserveBeforeSuspend);
-globalThis.addEventListener("pageshow",wakeExit60);
+globalThis.addEventListener("pageshow",resumeSync89);
 globalThis.addEventListener("storage",e=>{
   if(retryExit55&&(!e.key||e.key===recoveryKey54())&&e.newValue!==seenCopy60)stopExit60();
 });
-document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")preserveBeforeSuspend();else wakeExit60()});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")preserveBeforeSuspend();else resumeSync89()});
 
 ["online","offline"].forEach(type=>globalThis.addEventListener(type,refreshPublicationAvailability));
 
