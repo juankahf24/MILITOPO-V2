@@ -402,7 +402,14 @@ async function syncLatest(review = null) {
         else tx.set(op.ref, op.data, op.options);
       }
       });
-      if(exitWrite&&current())rememberRevision(packet.eventId,exitWrite.fields.updatedAtLocal);
+      // La escritura ya fue confirmada. Una edición llegada durante el commit
+      // invalida el aviso de éxito, pero la base de la siguiente edición es esta.
+      if(current()){
+        if(exitWrite)rememberRevision(packet.eventId,exitWrite.fields.updatedAtLocal);
+        remote.checkpoints = new Map([...wantedCheckpoints].map(([id,item])=>[id,item.hash]));
+        remote.courses = new Map([...wantedCourses].map(([id,item])=>[id,item.hash]));
+        rememberConfirmedRemote(packet.eventId,remote);
+      }
     };
     let mutations = 0;
 
@@ -465,9 +472,6 @@ async function syncLatest(review = null) {
       await commitChecked();
       assertCurrent();
 
-      remote.checkpoints = new Map([...wantedCheckpoints].map(([id, item]) => [id, item.hash]));
-      remote.courses = new Map([...wantedCourses].map(([id, item]) => [id, item.hash]));
-      rememberConfirmedRemote(packet.eventId, remote);
       if (review || packet.requestId) clearConflict(packet.eventId);
       state.confirmedPacket = packetSignature(packet);
       paintStatus(`✅ Estructura sincronizada · ${packet.checkpoints.length} puntos · ${packet.courses.length} recorridos`, "ok");
@@ -478,8 +482,7 @@ async function syncLatest(review = null) {
 
     await commitChecked();
     assertCurrent();
-    rememberConfirmedRemote(packet.eventId, remote);
-      if (review || packet.requestId) clearConflict(packet.eventId);
+    if (review || packet.requestId) clearConflict(packet.eventId);
     state.confirmedPacket = packetSignature(packet);
     paintStatus(`☁️ Estructura al día · ${packet.checkpoints.length} puntos · ${packet.courses.length} recorridos`, "ok");
     try { globalThis.dispatchEvent(new CustomEvent("militopo:v2-orientation-structure-synced", { detail: { eventId: packet.eventId, checkpointCount: packet.checkpoints.length, courseCount: packet.courses.length, changed: false, reason: packet.reason } })); } catch (_) {}

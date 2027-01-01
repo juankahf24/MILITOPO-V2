@@ -159,6 +159,14 @@ async function syncLatest() {
       }
     }
 
+    // Al crear sí se necesita la cabecera. Con un borrador pendiente, C2
+    // guarda los datos y el diseño juntos tras comprobar la revisión remota.
+    if(known.exists){
+      const owner=encodeURIComponent(uid),id=encodeURIComponent(header.eventId);
+      if(packet.fromBuilder||document.body?.classList.contains("militopo-premium-builder-open")||
+         localStorage.getItem("mt54:pending:"+owner+":"+id)||
+         localStorage.getItem("militopo_c2_confirmed_"+owner+"_"+id+"_conflict"))return false;
+    }
     paintStatus("☁️ Guardando cabecera del evento en Firestore…", "warn");
     if (!known.exists) {
       await setDoc(ref, {
@@ -199,6 +207,7 @@ function acceptOrientationPacket(detail) {
   state.latest = {
     armed: Boolean(detail.armed),
     reason: String(detail.reason || ""),
+    fromBuilder: document.body?.classList.contains("militopo-premium-builder-open"),
     header: normalizeHeader(detail.header)
   };
   if (!state.latest.armed) {
