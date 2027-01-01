@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.86";
+const BUILD_ID="2.1.87";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -25,8 +25,8 @@ const APP_SHELL=[
   "./assets/tactical-gold/field-contours.webp",
   "./orientacion/assets/militopo-logo.png",
 
-  "./css/premium-transition.css?v=2.1.86",
-  "./js/v2/ui/premium-transition.js?v=2.1.86",
+  "./css/premium-transition.css?v=2.1.87",
+  "./js/v2/ui/premium-transition.js?v=2.1.87",
   "./assets/transition/militopo-portrait.webp",
   "./assets/transition/militopo-landscape.webp",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
@@ -55,7 +55,7 @@ const APP_SHELL=[
   "./js/v2/data/classification-export.js?v=2.0.39",
   "./js/v2/auth/end-session.js?v=2.1.70",
   "./acceso.html",
-  "./js/v2/auth/auth-ui.js?v=2.1.86",
+  "./js/v2/auth/auth-ui.js?v=2.1.87",
   "./js/v2/data/invitation-inbox.js?v=v2-r5e4-rechazo-servidor-20261006",
   "./js/v2/maps/race-plan-history.js?v=v2-h4-1-runner-map-parity-20260925",
   "./js/v2/live/runner-dashboard.js?v=2.1.72",
@@ -132,14 +132,14 @@ function isAppCode(url,req){
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
-  "./": "+xOV4w+zyGhFWxLhaGh/Ch0tw0h80F6p8tF8BIzQMg8=",
-  "./index.html": "+xOV4w+zyGhFWxLhaGh/Ch0tw0h80F6p8tF8BIzQMg8=",
+  "./": "1v7+a+tpMHfutn5y5GrGhz3A5D2g9Sp3yMb4KgH+Sm0=",
+  "./index.html": "1v7+a+tpMHfutn5y5GrGhz3A5D2g9Sp3yMb4KgH+Sm0=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "./css/premium-transition.css?v=2.1.86": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
-  "./js/v2/ui/premium-transition.js?v=2.1.86": "eDcaw9GkfhepkoUwuWAeaCYsD78EpX0UmaQcwJiwdVQ=",
+  "./css/premium-transition.css?v=2.1.87": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
+  "./js/v2/ui/premium-transition.js?v=2.1.87": "eDcaw9GkfhepkoUwuWAeaCYsD78EpX0UmaQcwJiwdVQ=",
   "./js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU=",
-  "./js/v2/auth/auth-ui.js?v=2.1.86": "B9jFMI7F0t94+8wZE6azGT9PrO8ZC74mY3dKJpZ7WNM=",
+  "./js/v2/auth/auth-ui.js?v=2.1.87": "B9jFMI7F0t94+8wZE6azGT9PrO8ZC74mY3dKJpZ7WNM=",
   "./styles.css?v=2.1.84": "r9PSZfUzJvloPa/txhxjj+GxPuj/DFrPZg3ARnFQ++4=",
   "./app.js?v=2.1.84": "XwEmTcBdGUfOQOAcZYokrIY7mA5Hz4s4rUuT5NGZoss=",
   "./js/v2/auth/auth-ui.css?v=2.1.84": "NKoQDWe3c1c/YoN57H+llC76XyrwhRLRBzPlQp3W8ac="
@@ -317,10 +317,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.86"?[
-    "Crear carrera inicia el borrador y Continuar guarda el avance.",
-    "Mi plano reúne los mapas integrados y los del dispositivo. Ajusta el PDF y mueve los vértices del polígono.",
-    "Los organizadores pueden eliminar carreras propias tras activar la función de Firebase."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.87"?[
+    "Plano orientación y ubicación con más detalle en el paso 3.",
+    "En el paso 6 coloca las balizas, ajusta el PDF y completa las fichas IOF.",
+    "Salida, balizas numeradas y meta comparten símbolos en la edición del plano."
   ]:[],scope:"root"});
 });
 
