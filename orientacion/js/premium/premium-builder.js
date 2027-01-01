@@ -227,7 +227,7 @@ function scoreMax(ids){return ids.reduce((n,id)=>n+Number(scoreConfig().points[i
 const punchLabels = {mobile:"Móvil · GPS o QR",classic:"Clásico · pinzas y tarjeta"};
 function formatLabel(draft){return courseLabels[draft.courseFormat] || "Modalidad desconocida";}
 function punchLabel(draft){return punchLabels[draft.punchMethod] || "Fichaje desconocido";}
-function mapLabel(v){return ({mapant:"MAPANT",ign:"IGN",pnoa:"AÉREO",custom:"MI PLANO"})[v]||"MAPANT"}
+function mapLabel(v){return ({mapant:"MAPANT",ign:"IGN",pnoa:"AÉREO",custom:"PLANO ORIENTACIÓN"})[v]||"MAPANT"}
 function validCoords(){const la=String(state.draft.lat??"").trim(),lo=String(state.draft.lon??"").trim();if(!la||!lo)return false;const a=Number(la),o=Number(lo);return Number.isFinite(a)&&a>=-90&&a<=90&&Number.isFinite(o)&&o>=-180&&o<=180}
 function validWorkCenter(){if(!String(state.draft.mapCenterLat??"").trim()||!String(state.draft.mapCenterLon??"").trim())return false;const a=Number(state.draft.mapCenterLat),o=Number(state.draft.mapCenterLon);return Number.isFinite(a)&&a>=-90&&a<=90&&Number.isFinite(o)&&o>=-180&&o<=180}
 function activeCustomMap(){
@@ -392,7 +392,7 @@ function restorePosition(requested){
   const selected=pos&&points.find(p=>p.id===pos.control);
   state.selectedControlId=selected?.id||points.find(p=>!pointPlaced(p))?.id||
     (points.length?firstPendingIofPoint(points):snap?.selectedPointId)||"START";
-  state.controlsPhase=state.step===5&&pos?.step===5&&pos.phase==="iof"?"iof":"placement";
+  state.controlsPhase=state.step===5&&pos?.step===5&&["iof","pdf"].includes(pos.phase)?pos.phase:"placement";
   state.controlMethod="map";state.coordFormat="utm";state.atakPreview=null;state.atakFileName="";
   const route=pos?.route;
   state.selectedRouteId=typeof route==="string"&&/^R\d{2}$/.test(route)&&
@@ -510,18 +510,18 @@ function progress(){
 }
 function continueIssue(){
   if(state.step===steps.length-1)return "";
-  return state.step===5&&state.controlsPhase==="placement"?controlsPlacementMessage():validateStep();
+  return inPdf()?controlsPlacementMessage()||pdfIssue():state.step===5&&state.controlsPhase==="placement"?controlsPlacementMessage():validateStep();
 }
 function footer(){
   const body=$("[data-mpb-body]",ensure()),f=$("[data-mpb-foot]",ensure()),last=state.step===steps.length-1;
   if(f)f.innerHTML="";if(!body)return;
   const placing=state.step===5&&state.controlsPhase==="placement";const reason=continueIssue(),locked=Boolean(reason);
   clearGuide(body);
-  const inIof=state.step===5&&!placing;
+  const inIof=state.step===5&&state.controlsPhase==="iof";
   if(!inIof)$(".io53-feedback",state.root).hidden=true;
-  const forward=locked?(inIof?"VER PENDIENTES":"CONTINUAR · PENDIENTE"):state.busy?"PREPARANDO…":placing?"CONTINUAR A IOF":inIof?"IR A RECORRIDOS":"CONTINUAR";
+  const forward=locked?(inIof?"VER PENDIENTES":"CONTINUAR · PENDIENTE"):state.busy?"PREPARANDO…":placing?"IR AL PDF":inPdf()?"CONTINUAR A IOF":inIof?"IR A RECORRIDOS":"CONTINUAR";
   const pendingLabel=locked?"Ver qué falta para continuar. "+reason:forward;
-  const back=`<button type="button" class="mpb-flow-btn mpb-flow-back" data-mpb-back ${state.step===0||state.busy||state.publishing?"disabled":""}><span>←</span><b>${inIof?"COLOCACIÓN":"ATRÁS"}</b></button>`;
+  const back=`<button type="button" class="mpb-flow-btn mpb-flow-back" data-mpb-back ${state.step===0||state.busy||state.publishing?"disabled":""}><span>←</span><b>${inIof?"PLANO PDF":inPdf()?"COLOCACIÓN":"ATRÁS"}</b></button>`;
   const next=last?`<button type="button" class="mpb-flow-btn mpb-flow-next" data-mpb-publish-shortcut ${state.busy||state.publishing||lifecycleStatus()==="published"?"disabled":""}><b>${lifecycleStatus()==="published"?"PUBLICADA":"REVISAR PUBLICACIÓN"}</b><span>✓</span></button>`:`<button type="button" class="mpb-flow-btn mpb-flow-next ${locked?"is-locked":""}" data-mpb-next aria-label="${esc(pendingLabel)}" ${state.busy||state.publishing?"disabled":""}><b>${forward}</b><span>${locked?"🔒":"→"}</span></button>`;
   const save=`<button type="button" class="mpb-flow-btn mpb-flow-exit" data-mpb-save-exit ${state.busy||state.publishing?"disabled":""}><span>▣</span><b>${state.busy?"GUARDANDO…":"GUARDAR Y SALIR"}</b></button>`;
   const msg=state.blockerMessage||"";
@@ -531,7 +531,7 @@ function footer(){
     // evento 'change' de Safari ocurre entre pointerdown y click: reconstruir
     // el footer en ese momento se comía la pulsación (incluso PUBLICAR).
     const backButton=existing.querySelector("[data-mpb-back]");
-    if(backButton)backButton.querySelector("b").textContent=inIof?"COLOCACIÓN":"ATRÁS";
+    if(backButton)backButton.querySelector("b").textContent=inIof?"PLANO PDF":inPdf()?"COLOCACIÓN":"ATRÁS";
     if(backButton)backButton.disabled=state.step===0||state.busy||state.publishing;
     const saveButton=existing.querySelector("[data-mpb-save-exit]");
     if(saveButton){saveButton.disabled=state.busy||state.publishing;const label=saveButton.querySelector("b");if(label)label.textContent=state.busy?"GUARDANDO…":"GUARDAR Y SALIR";}
@@ -561,15 +561,15 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.86");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.87");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
-  const topic=["type","data","map","time","place",placing?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
+  const topic=["type","data","map","time","place",placing||inPdf()?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
   const note={extra:[formatLabel(state.draft),punchLabel(state.draft)].join(" · ")};
   const items=step===8?preflightItems():[],pending=items.filter(x=>!x.ok),first=pending[0];
-  const reason=step===8?first?.detail:placing?controlsPlacementMessage():stepIssue(step);
+  const reason=step===8?first?.detail:placing?controlsPlacementMessage():inPdf()?pdfIssue():stepIssue(step);
   if(step===6)note.extra+=" · "+state.selectedRouteId+" · "+state.routeDraftControls.length+"/"+controlsPerRoute()+" balizas";
-  if(step===5&&!placing){const io=iofSummary();note.extra+=" · "+io.complete+"/"+io.total+" fichas confirmadas"}
+  if(step===5&&phase==="iof"){const io=iofSummary();note.extra+=" · "+io.complete+"/"+io.total+" fichas confirmadas"}
   if(disabled()){
    note.label="En curso";note.message="Espera a que termine la operación para continuar.";
   }else if(step===8&&lifecycleStatus()==="published"){
@@ -577,7 +577,7 @@ async function builderHelp(origin){
   }else if(first||reason){
    note.pending=true;note.label=first?"Pendientes · "+pending.length+" de "+items.length:"Para continuar";
    const describe=x=>{
-    if(x.step===2&&x.label==="Aviso · encuadre PDF")return "Paso 3 · Guarda el encuadre del PDF.";
+    if(x.step===5&&x.label==="Aviso · encuadre PDF")return "Paso 6 · Guarda el encuadre del PDF.";
     if(x.label==="Datos de carrera")return "Paso 2 · Pon un nombre de al menos 3 caracteres.";
     if(x.label==="Horario")return "Paso 4 · Indica el inicio y un final posterior.";
     return "Paso "+(x.step+1)+" · "+x.label+" — "+x.detail;
@@ -605,9 +605,9 @@ async function builderHelp(origin){
    };
   }else{
    note.label=step===8?"Publicación":"En este paso";
-   note.message=step===8?publicationAvailability(true):placing?"Los puntos están colocados. Continúa a IOF para confirmar las fichas.":step===5?"Fichas completas. Puedes pasar a Recorridos.":"Sin requisitos pendientes. Puedes continuar.";
+   note.message=step===8?publicationAvailability(true):placing?"Los puntos están colocados. Continúa al plano PDF.":inPdf()?"Encuadre guardado. Puedes editar la visibilidad o seguir con las fichas IOF.":step===5?"Fichas completas. Puedes pasar a Recorridos.":"Sin requisitos pendientes. Puedes continuar.";
   }
-  if([2,5,8].includes(step)){
+  if([5,8].includes(step)){
    const cov=pdfCoverage(),id=cov?.out[0]||cov?.near[0];
    note.warning=pdfWarning(cov);
    if(id&&placing&&!disabled())note.locate=()=>{if(valid()&&!disabled())locatePdfPoint(id)};
@@ -617,7 +617,7 @@ async function builderHelp(origin){
 }
 
 
-function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span>${needsReview55()?'<button type="button" data-review55 style="display:block;padding:9px 0;background:none;color:#f5d992;border:0;text-decoration:underline">Revisar cambios pendientes</button>':""}<h2>${title}</h2><p>${copy}</p></div>`}
+function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" aria-hidden="true">${esc(state.localSaveMessage||"")}</span><h2>${title}</h2><p>${copy}</p></div>`}
 
 function renderType(){return `<section class="mpb-step">${stepHead(1,"Competición","Configuración del recorrido y de la tarjeta del corredor.","MODALIDAD")}
   <label class="mpb-field"><span>ORDEN DE LAS BALIZAS</span>
@@ -649,11 +649,11 @@ function printGeometry(){
     view?{lat:view.lat,lon:view.lng}:null;
   const settings=printSettings();
   if(state.printAdjust)settings.pdfPlanCenterManual=state.pendingFrame;
-  return globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.(settings,[],fallback);
+  return globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.(settings,printPoints(),fallback);
 }
 // Usa la misma proyección, centro, margen, escala y zona de símbolos que el PDF.
 function pdfCoverage(points=controlOrder(),geometry=printGeometry()){
-  if(!geometry?.bounds)return null;
+  if(!geometry?.bounds||(!inPdf()&&!state.draft.pdfPlanCenterManual))return null;
   const placed=points.filter(pointPlaced).map(p=>({id:p.id,lat:Number(p.lat),lon:Number(p.lon)}));
   const g=globalThis.MILITOPO_PRINT_SETTINGS.geometry({...printSettings(),pdfPlanCenterManual:geometry.center},placed);
   const {north,south,east,west}=g.bounds;
@@ -748,16 +748,95 @@ function placementNote(id,action){
   const c=pdfCoverage(),label=pointLabel({id});
   return label+(c?.out.includes(id)?" fuera del PDF":c?.near.includes(id)?" cerca del borde del PDF":" "+action);
 }
+function inPdf(){return state.step===5&&state.controlsPhase==="pdf"}
+function printPoints(){
+  return controlOrder().filter(pointPlaced).map(p=>({id:p.id,lat:Number(p.lat),lon:Number(p.lon)}));
+}
+function pdfIssue(){
+  if(!printEditable())return "";
+  return state.printAdjust?"Guarda el ajuste del borde o pulsa Cancelar.":!state.draft.pdfPlanCenterManual?"Confirma el encuadre del PDF antes de continuar.":"";
+}
+function renderRunnerPdf(){
+ return `<div class="mp87-pdf mpb-step-map">
+    <label class="mpb-field"><span>ESCALA DEL PDF IMPRESO</span><select id="mpbPrintScale" ${printEditable()?"":"disabled"}><option value="7500" ${Number(state.draft.planScale)===7500?"selected":""}>1:7.500 · 1 cm = 75 m</option><option value="10000" ${Number(state.draft.planScale)!==7500?"selected":""}>1:10.000 · 1 cm = 100 m</option></select><small>A4 horizontal · Tamaño real (100 %).</small></label>
+  <div class="mpb-map-preview-wrap mp86-wrap"><div id="mpbPlanMap" class="mpb-plan-map" aria-label="Encuadre con salida, balizas y llegada"></div>
+    <div class="mp86-tools" hidden><span>Arrastra la cruz para mover el borde</span><button type="button" data-frame-cancel>Cancelar</button><button type="button" data-accept-frame>Guardar encuadre</button></div></div>
+  ${printFramePanel()}
+  <div data-plan-contours>${contourLegendField()}</div>
+  <div class="mpb-card mpb-runner-plan"><div class="mpb-section-label"><span>PLANO DEL CORREDOR</span></div>
+  <p>Oculta terreno o deja ventanas y pasillos visibles en el PDF individual y en el mapa del corredor.</p>
+  <button type="button" class="mpb-btn mpb-btn-soft" data-edit-plan-mask aria-describedby="mpbMaskHelp" ${maskEditorBlocker()?"disabled":""}>Editar visibilidad del plano</button>
+  <p id="mpbMaskHelp" role="status" ${maskEditorBlocker()?"":"hidden"}>${maskEditorBlocker()}</p></div>
+ </div>`;
+}
+async function initRunnerPdf(){
+ const generation=viewGeneration;
+ if(!inPdf()||!state.opened||!globalThis.L)return;
+ await ensureSelectedMapReady();
+ if(generation!==viewGeneration||!inPdf()||!state.opened)return;
+ const el=$("#mpbPlanMap",state.root);
+ if(!el)return;
+ if(state.draft.mapLayer==="custom"&&!activeCustomMap()){
+   el.textContent="Abre Plano orientación en el paso 3 y vuelve a seleccionar tu plano.";
+   return;
+ }
+ const g=printGeometry();if(!g)return;
+ const map=state.planMap=L.map(el,{maxZoom:25,zoomSnap:.25,zoomDelta:.5}).setView([g.center.lat,g.center.lon],15);
+ replacePlanBase();
+ frameInView(()=>{map.invalidateSize({pan:false});renderPrintFrame();fitPrintFrame(map);focusPrintMap()});
+}
 function printFramePanel(){return `<section class="mp86-frame">
   <header><strong>Encuadre del PDF</strong><span>A4 horizontal</span></header>
-  <ol><li>Elige la escala y acerca el mapa a la zona de carrera.</li>
+  <ol><li>Comprueba el marco verde. Puedes centrarlo en los controles o cambiar la escala.</li>
   <li>Pulsa <b>Ajustar borde</b>. Arrastra la cruz del centro para mover el rectángulo verde. La escala determina su tamaño.</li>
-  <li>Comprueba que toda la zona quede dentro y pulsa <b>Guardar encuadre</b>. Imprime al 100 %.</li></ol>
+  <li>Guarda el encuadre y, si quieres ocultar terreno, edita la visibilidad más abajo.</li></ol>
   <p data-mpb-print-status role="status"></p>
-  <div class="mpb-print-actions"><button type="button" class="mpb-btn mpb-btn-soft" data-mpb-print-adjust ${printEditable()?"":"disabled"}>Ajustar borde</button><button type="button" class="mpb-btn mpb-btn-ghost" data-frame-cancel hidden>Cancelar</button>
+  <div class="mpb-print-actions">
+  <button type="button" class="mpb-btn mpb-btn-soft" data-fit-points ${printEditable()?"":"disabled"}>Centrar en controles</button>
+  <button type="button" class="mpb-btn mpb-btn-gold" data-save-suggestion ${state.draft.pdfPlanCenterManual||!printEditable()?"hidden":""}>Usar este encuadre</button><button type="button" class="mpb-btn mpb-btn-soft" data-mpb-print-adjust ${printEditable()?"":"disabled"}>Ajustar borde</button><button type="button" class="mpb-btn mpb-btn-ghost" data-frame-cancel hidden>Cancelar</button>
   <button type="button" data-see-frame>Ver borde</button></div></section>`;}
+// Un solo dibujo para la zona, el encuadre, la colocación y la máscara del corredor.
+function paintOrientation(ctx,id,x,y,selected=false){
+  ctx.save();ctx.translate(x,y);ctx.lineJoin="round";
+  const ink="#9b259f",start=id==="START",end=id==="FINISH";
+  if(selected){ctx.beginPath();ctx.arc(0,0,13,0,Math.PI*2);ctx.strokeStyle="#ffcc51";ctx.lineWidth=3;ctx.stroke()}
+  ctx.beginPath();
+  if(start){ctx.moveTo(0,-10);ctx.lineTo(-9,6);ctx.lineTo(9,6);ctx.closePath()}
+  else{
+    ctx.arc(0,0,end?10:8,0,Math.PI*2);
+    if(end){ctx.moveTo(6,0);ctx.arc(0,0,6,0,Math.PI*2)}
+  }
+  ctx.strokeStyle="#ffffff";ctx.lineWidth=4;ctx.stroke();
+  ctx.strokeStyle=ink;ctx.lineWidth=2.3;ctx.stroke();
+  if(!start&&!end){
+    ctx.font="bold 13px sans-serif";ctx.textAlign="left";ctx.textBaseline="middle";
+    ctx.strokeStyle="#fff";ctx.lineWidth=3.5;ctx.strokeText(id,12,-4);
+    ctx.fillStyle=ink;ctx.fillText(id,12,-4);
+  }
+  ctx.restore();
+}
+function orientationIcon(id,selected=false){
+ const el=document.createElement("canvas");
+ el.width=138;el.height=68;el.style.cssText="display:block;width:69px!important;height:34px!important;max-width:none!important;pointer-events:none";
+ el.dataset.orientation=id;
+ const ctx=el.getContext("2d");ctx.scale(2,2);paintOrientation(ctx,id,17,17,selected);
+ return L.divIcon({html:el,className:"mp87-symbol",iconSize:[34,34],iconAnchor:[17,17]});
+}
+function drawOrientationPoints(layer){
+ for(const p of printPoints())L.marker([p.lat,p.lon],{icon:orientationIcon(p.id),interactive:false,keyboard:false,title:pointLabel(p)}).addTo(layer);
+}
 function renderPrintFrame(){
   const g=printGeometry();if(!g)return;
+  if(!inPdf()){
+    if(state.planMap&&state.step===2){
+      state.printLayer?.remove();
+      state.printLayer=L.layerGroup().addTo(state.planMap);
+      drawOrientationPoints(state.printLayer);
+    }
+    return;
+  }
+  const quick=$("[data-save-suggestion]",state.root);
+  if(quick)quick.hidden=state.printAdjust||Boolean(state.draft.pdfPlanCenterManual)||!printEditable();
   const toolbar=$(".mp86-tools",state.root);
   if(toolbar)toolbar.hidden=!state.printAdjust;
   const toggle=$("[data-mpb-print-adjust]",state.root);
@@ -778,22 +857,31 @@ function renderPrintFrame(){
   if(!state.planMap||!globalThis.L)return;
   if(state.printLayer)state.printLayer.remove();state.printLayer=L.layerGroup().addTo(state.planMap);
   const rectangle=L.rectangle([[g.bounds.south,g.bounds.west],[g.bounds.north,g.bounds.east]],{color:"#00b965",weight:3,fillOpacity:0.035,interactive:false,dashArray:"8 5"}).addTo(state.printLayer);
-  if(state.eventId){
-    for(const point of controlOrder().filter(pointPlaced))
-      L.circleMarker([Number(point.lat),Number(point.lon)],{interactive:false,color:"#fff",weight:2,fill:true,fillOpacity:1,fillColor:"#a61564",radius:5}).addTo(state.printLayer);
-  }
-  if(state.printAdjust){const marker=L.marker([g.center.lat,g.center.lon],{draggable:true,title:"Arrastra el centro del PDF",icon:L.divIcon({className:"mpb-print-center",html:'<svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path d="M22 4v36M4 22h36M16 10l6-6 6 6M16 34l6 6 6-6M10 16l-6 6 6 6M34 16l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' ,iconSize:[44,44],iconAnchor:[22,22]})}).addTo(state.printLayer);marker.on("drag",()=>{const ll=marker.getLatLng(),next=globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.({...printSettings(),pdfPlanCenterManual:{lat:ll.lat,lon:ll.lng}},g.pts);if(next)rectangle.setBounds([[next.bounds.south,next.bounds.west],[next.bounds.north,next.bounds.east]])});marker.on("dragend",()=>{const ll=marker.getLatLng().wrap();state.pendingFrame={lat:Math.max(-85,Math.min(85,ll.lat)),lon:ll.lng};renderPrintFrame()});}
+  drawOrientationPoints(state.printLayer);
+  if(state.printAdjust){
+    const map=state.planMap,center=map.latLngToLayerPoint([g.center.lat,g.center.lon]);
+    const placed=printPoints().map(p=>map.latLngToLayerPoint([p.lat,p.lon]));
+    const offset=[[0,0],[0,-50],[0,50],[-54,0],[54,0]].find(([dx,dy])=>
+      placed.every(p=>Math.abs(center.x+dx-p.x-10)>42||Math.abs(center.y+dy-p.y)>31))||[0,0];
+    const marker=L.marker([g.center.lat,g.center.lon],{draggable:true,title:"Arrastra el centro del PDF",icon:L.divIcon({className:"mpb-print-center",html:'<svg viewBox="0 0 44 44" aria-hidden="true" focusable="false"><path d="M22 4v36M4 22h36M16 10l6-6 6 6M16 34l6 6 6-6M10 16l-6 6 6 6M34 16l6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' ,iconSize:[44,44],iconAnchor:[22-offset[0],22-offset[1]]})}).addTo(state.printLayer);marker.on("drag",()=>{const ll=marker.getLatLng(),next=globalThis.MILITOPO_PRINT_SETTINGS?.geometry?.({...printSettings(),pdfPlanCenterManual:{lat:ll.lat,lon:ll.lng}},g.pts);if(next)rectangle.setBounds([[next.bounds.south,next.bounds.west],[next.bounds.north,next.bounds.east]])});marker.on("dragend",()=>{const ll=marker.getLatLng().wrap();state.pendingFrame={lat:Math.max(-85,Math.min(85,ll.lat)),lon:ll.lng};renderPrintFrame()});}
 }
 function fitPrintFrame(map){const g=printGeometry();if(!g||!map)return;const bounds=L.latLngBounds([[g.bounds.south,g.bounds.west],[g.bounds.north,g.bounds.east]]);map.fitBounds(bounds,{paddingTopLeft:[22,24],paddingBottomRight:[22,state.printAdjust?106:28],maxZoom:18,animate:false});}
 function focusPrintMap(){
   const el=state.root?.querySelector("#mpbPlanMap");
-  if(!state.printFocusPending||!state.opened||state.step!==2||!state.planMap||!el?.isConnected||state.planMap.getContainer?.()!==el)return;
+  if(!state.printFocusPending||!state.opened||!inPdf()||!state.planMap||!el?.isConnected||state.planMap.getContainer?.()!==el)return;
   state.printFocusPending=false;
   state.planMap.invalidateSize();fitPrintFrame(state.planMap);
   el.setAttribute("tabindex","-1");el.focus({preventScroll:true});
   el.scrollIntoView({block:"center",inline:"nearest",behavior:globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
 }
-function showPrintMap(){state.printFocusPending=true;if(state.step!==2){state.step=2;render();return}renderPrintFrame();focusPrintMap();}
+function showPrintMap(){
+  if(!inPdf()){
+    const reason=controlsPlacementMessage();
+    if(reason){guideMissing(5,reason);return}
+    state.step=5;state.controlsPhase="pdf";state.printFocusPending=true;render();saveDraft();return;
+  }
+  state.printFocusPending=true;renderPrintFrame();focusPrintMap();
+}
 
 
 function contourLegendField(){
@@ -816,7 +904,7 @@ function layerRail(){
  ["mapant","MAPANT","M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z M9 3v15m6-12v15","Orientación y curvas de nivel"],
  ["ign","IGN","M2 19 10 4l4 8 3-5 5 12z M7 10l3 2 3-2","Cartografía del IGN"],
  ["pnoa","Aéreo","M3 7h5l2-3h4l2 3h5v13H3z M16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0","Ortofoto del terreno"],
- ["custom","Mi plano","M3 5h7l2 3h9v12H3z M12 11v6m-3-3h6","Biblioteca y archivos"]];
+ ["custom","Plano orientación","M3 5h7l2 3h9v12H3z M12 11v6m-3-3h6","Biblioteca y archivos"]];
  return layers.map(([key,title,path,hint])=>`<button type="button" data-mpb-layer="${key}" aria-label="${title}" title="${hint}" aria-pressed="${state.draft.mapLayer===key}" ${key==="custom"?'aria-haspopup="dialog"':""}>${planIcon(path)}<span>${title}</span></button>`).join("");
 }
 function layerCaption(){
@@ -825,8 +913,8 @@ function layerCaption(){
 }
 function mapLibrary(){
  const modal=document.createElement("dialog"),draft=state.draft;
- modal.className="mp86-dialog";modal.setAttribute("aria-label","Mi plano");
- modal.innerHTML=`<header><strong>Mi plano</strong><button type="button" aria-label="Cerrar" data-close>×</button></header>
+ modal.className="mp86-dialog";modal.setAttribute("aria-label","Plano orientación");
+ modal.innerHTML=`<header><strong>Plano orientación</strong><button type="button" aria-label="Cerrar" data-close>×</button></header>
  <button type="button" data-new><b>＋ Cargar nuevo plano</b><small>GeoTIFF o KMZ georreferenciado</small></button>
  <input type="search" aria-label="Buscar plano" placeholder="Buscar por nombre">
  <div data-list></div><p role="status"></p>`;
@@ -865,23 +953,17 @@ function mapLibrary(){
  search.oninput=draw;modal.showModal();draw();
  Promise.resolve(globalThis.refreshOrientationMapLibrary?.()).then(()=>{if(!modal.dataset.busy)draw()}).catch(()=>{if(valid())status.textContent="No se pudo actualizar la lista. Puedes cargar un archivo."});
 }
-function renderPlan(){const importText=state.importState?.message||"";return `<section class="mpb-step mpb-step-map">${stepHead(3,"Plano de carrera","Elige la cartografía, marca la zona y prepara la hoja del corredor.","CARTOGRAFÍA")}
+function renderPlan(){const importText=state.importState?.message||"";return `<section class="mpb-step mpb-step-map">${stepHead(3,"Plano de carrera","Selecciona la capa y toca el mapa para fijar la zona. En el paso 6 podrás ajustar el PDF con las balizas ya colocadas.","CARTOGRAFÍA")}
   <div class="mp86-inputs">
   <label class="mpb-field"><span>BALIZAS TOTALES</span><input id="mpbTotalControls" type="number" inputmode="numeric" min="1" max="80" step="1" value="${state.draft.controlCount}" ${printEditable()?"":"disabled"}><small>De 1 a 80 balizas, además de salida y llegada.</small></label>
-  <label class="mpb-field"><span>ESCALA DEL PDF IMPRESO</span><select id="mpbPrintScale" ${printEditable()?"":"disabled"}><option value="7500" ${Number(state.draft.planScale)===7500?"selected":""}>1:7.500 · 1 cm = 75 m</option><option value="10000" ${Number(state.draft.planScale)!==7500?"selected":""}>1:10.000 · 1 cm = 100 m</option></select><small>A4 horizontal · Tamaño real (100 %).</small></label>
+
   </div>
   <div class="mp86-choice"><nav aria-label="Capa base">${layerRail()}</nav>
   <div class="mpb-map-actions"><b data-layer-label>${esc(layerCaption())}</b><span>${state.draft.mapAreaConfirmed&&validWorkCenter()?`Zona · ${Number(state.draft.mapCenterLat).toFixed(4)}, ${Number(state.draft.mapCenterLon).toFixed(4)}`:"Toca el mapa para fijar la zona"}</span></div>
   <small data-mpb-import-status role="status">${esc(importText)}</small></div>
   <div class="mpb-map-preview-wrap mp86-wrap"><div id="mpbPlanMap" class="mpb-plan-map" aria-label="Vista previa del plano"></div>
   <button class="mp86-gps" type="button" data-mpb-map-geolocate aria-label="Centrar en mi ubicación">${planIcon("M12 2v4m0 12v4M2 12h4m12 0h4M20 12a8 8 0 1 1-16 0 8 8 0 0 1 16 0M14 12a2 2 0 1 1-4 0 2 2 0 0 1 4 0")}</button>
-  <div class="mp86-tools" hidden><span>Arrastra la cruz para mover el borde</span><button type="button" data-frame-cancel>Cancelar</button><button type="button" data-accept-frame>Guardar encuadre</button></div></div>
-  ${printFramePanel()}
-  <div data-plan-contours>${contourLegendField()}</div>
-  <div class="mpb-card mpb-runner-plan"><div class="mpb-section-label"><span>PLANO DEL CORREDOR</span></div>
-  <p>Oculta terreno o deja ventanas y pasillos visibles en el PDF individual y en el mapa del corredor.</p>
-  <button type="button" class="mpb-btn mpb-btn-soft" data-edit-plan-mask aria-describedby="mpbMaskHelp" ${maskEditorBlocker()?"disabled":""}>Editar visibilidad del plano</button>
-  <p id="mpbMaskHelp" role="status" ${maskEditorBlocker()?"":"hidden"}>${maskEditorBlocker()}</p></div></section>`}
+  </div></section>`}
 function renderSchedule(){return `<section class="mpb-step">${stepHead(4,"Programa la carrera","Define la ventana operativa del evento. La hora informa y prepara; nunca inicia la carrera automáticamente.","TIEMPO")}
   <div class="mpb-card mpb-form-card"><div class="mpb-form mpb-form-two">${field("mpbStart","INICIO","datetime-local",state.draft.startAt)}${field("mpbEnd","FINAL PREVISTO","datetime-local",state.draft.endAt)}</div></div>
   ${scoreMode()?scoreSchedule():""}
@@ -1111,22 +1193,13 @@ function controlsPanelHtml(s=snapshot()){
   return `${summary}<div class="mpb-control-toolbar"><div><span>BALIZAS TOTALES</span><strong>${controls.length}</strong></div><small>Definidas en el paso 3</small></div><p class="mpb-placement-label">¿CÓMO QUIERES COLOCAR LOS PUNTOS?</p>${methodCards}<div class="mpb-selected-control"><div><small>PUNTO ACTIVO</small><strong>${esc(pointLabel(selected))}</strong><span>${pointPlaced(selected)?"Colocado. Puedes corregir su posición o pasar a otro.":"Aún no colocado."}</span></div><b>${pointPlaced(selected)?"✓":"+"}</b></div>${controlStripHtml(list,iof)}${state.controlMethod==="manual"?coordinateCard:state.controlMethod==="atak"?atakCard:`<p class="mpb-controls-hint">Toca el mapa para colocar <strong>${esc(pointLabel(selected))}</strong>. Después elige el siguiente punto; puedes alternar a coordenadas o ATAK cuando quieras.</p>`}<div class="mpb-control-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-fit-controls>VER TODOS</button><button type="button" class="mpb-btn mpb-btn-danger" data-mpb-clear-point ${pointPlaced(selected)?"":"disabled"}>BORRAR PUNTO</button></div><div class="mpb-controls-progress"><i style="width:${total?Math.round(placed/total*100):0}%"></i></div><p class="mpb-controls-hint ${placed===total?"is-done":""}">${placed===total?"Todos los puntos colocados. Pulsa CONTINUAR A IOF para editar sus descripciones.":controlsPlacementMessage()}</p>`;
 }
 function changeControlsPhase(phase){
-  if(!["placement","iof"].includes(phase)||phase===state.controlsPhase)return;
-  const body=$("[data-mpb-body]",state.root),layout=$(".mpb-controls-layout",body);
-  const y=body.scrollTop,x=$(".mpb-control-strip",layout)?.scrollLeft||0;
-  destroyMaps();
-  state.controlsPhase=phase;state.blockerMessage="";
-  for(const btn of body.querySelectorAll(".mpb-control-substeps [data-mpb-controls-phase]")){
-    const active=btn.dataset.mpbControlsPhase===phase;
-    btn.classList.toggle("is-active",active);
-    btn.setAttribute("aria-pressed",String(active));
-  }
+  if(!["placement","pdf","iof"].includes(phase)||phase===state.controlsPhase||state.busy||state.publishing)return;
+  if(phase!=="placement"&&controlsPlacementMessage()){guideMissing(5,controlsPlacementMessage());return}
+  if(inPdf()&&state.printAdjust){notify("Guarda el ajuste o pulsa Cancelar antes de cambiar de pestaña.");return}
+  if(phase==="iof"&&pdfIssue()){guideMissing(5,pdfIssue());return}
   if(phase==="iof"&&!iofSummary().pending.includes(state.selectedControlId))state.selectedControlId=firstPendingIofPoint(controlOrder());
-  layout.outerHTML=controlLayoutHtml();
-  footer();
-  body.scrollTop=y;
-  $(".mpb-control-strip",body).scrollLeft=x;
-  if(phase==="placement")initControlsMap();else iofGuide();
+  state.controlsPhase=phase;state.blockerMessage="";render();checkpoint86();
+  if(phase==="iof")iofGuide();
 }
 function getExportMapLayer(eventId){
   if(!state.draftOwnerUid||state.draftOwnerUid!==currentDraftOwner())return null;
@@ -1139,16 +1212,16 @@ function controlMapHint(){
 }
 function updateControlMapHint(){const el=$("[data-mpb-control-map-hint]",state.root);if(el)el.textContent=controlMapHint();}
 function renderControls(){
-  const positionMode=state.controlsPhase!=="iof",actions=assignmentButtons();
-  return `<section class="mpb-step mpb-step-controls">${stepHead(6,"Controles y descripciones IOF","Coloca todos los puntos y abre Descripciones IOF. Confirma la salida, cada baliza y la llegada para pasar a Recorridos.","DISEÑO TÉCNICO")}
-  ${actions?`<div class="mpb-punch-block" data-assignments>${actions}</div>`:""}
-  <div class="mpb-control-substeps"><button type="button" class="${positionMode?"is-active":""}" data-mpb-controls-phase="placement" aria-pressed="${positionMode}">01 · COLOCACIÓN</button><button type="button" class="${positionMode?"":"is-active"}" data-mpb-controls-phase="iof" aria-pressed="${!positionMode}">02 · DESCRIPCIONES IOF</button></div>
-  <div data-pdf-alert role="status" aria-live="polite">${pdfWarningPanel(pdfCoverage())}</div>
-  ${controlLayoutHtml()}</section>`;
+  const actions=inPdf()?"":assignmentButtons();
+  return `<section class="mpb-step mpb-step-controls">${stepHead(6,"Controles y descripciones IOF","Coloca los puntos, ajusta el PDF y confirma las fichas IOF antes de pasar a Recorridos.","DISEÑO TÉCNICO")}
+  ${actions&&!inPdf()?`<div class="mpb-punch-block" data-assignments>${actions}</div>`:""}
+  <nav class="mpb-control-substeps mp87-tabs" aria-label="Diseño del recorrido">
+  ${[["placement","Colocación"],["pdf","Plano PDF"],["iof","Fichas IOF"]].map(([key,title],i)=>`<button type="button" class="${state.controlsPhase===key?"is-active":""}" data-mpb-controls-phase="${key}" aria-pressed="${state.controlsPhase===key}"><small>0${i+1}</small>${title}</button>`).join("")}</nav>
+  ${inPdf()?renderRunnerPdf():`<div data-pdf-alert role="status" aria-live="polite">${pdfWarningPanel(pdfCoverage())}</div>${controlLayoutHtml()}`}</section>`;
 }
 function controlLayoutHtml(){
   const positionMode=state.controlsPhase!=="iof";
-  return `<div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div><button type="button" data-pdf-fit aria-label="Mostrar encuadre del PDF" style="position:absolute;right:9px;top:9px;z-index:650;background:#102419dc;color:#fff4ce;font-size:12px;border:1px solid currentColor;border-radius:10px;padding:9px 12px;font-weight:800">Ver PDF</button><div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div>`;
+  return `<div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div>${state.draft.pdfPlanCenterManual?`<button type="button" data-pdf-fit aria-label="Mostrar encuadre del PDF" style="position:absolute;right:9px;top:9px;z-index:650;background:#102419dc;color:#fff4ce;font-size:12px;border:1px solid currentColor;border-radius:10px;padding:9px 12px;font-weight:800">Ver PDF</button>`:""}<div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div>`;
 }
 
 function existingRouteCount(){return Number(snapshot()?.routeCount)||0}
@@ -1247,7 +1320,7 @@ function renderItinerary(){
       }).join("")}</section>`;
   }
   if(!state.itineraryDraftPoints.length)loadItineraryDraft(state.selectedRouteId);const sum=itinerarySummary(),count=routeTargetCount(),done=Array.from({length:count},(_,i)=>itineraryComplete(routeId(i+1))).filter(Boolean).length;return `<section class="mpb-step mpb-step-itinerary">${stepHead(8,"Dibuja el itinerario real","MILITOPO parte de la línea directa entre controles. Toca el mapa para añadir vértices por los caminos reales y ajusta el recorrido a lo que se puede transitar.","ITINERARIO REAL")}<div class="mpb-itinerary-layout"><aside class="mpb-itinerary-panel mpb-card"><div class="mpb-section-label"><span>RECORRIDO</span><small>${done}/${count} guardados</small></div>${itineraryRouteListHtml()}<div class="mpb-itinerary-metrics"><article><small>DISTANCIA DIRECTA</small><strong>${formatKm(sum.direct)}</strong></article><article><small>ITINERARIO ESTIMADO</small><strong>${formatKm(sum.real)}</strong></article><article><small>DIFERENCIA</small><strong>${sum.direct?`${sum.diff>=0?"+":""}${sum.diff.toFixed(0)} %`:"—"}</strong></article></div><div class="mpb-itinerary-actions"><button type="button" data-mpb-itinerary-undo ${state.itineraryDraftPoints.some(p=>!p.anchorId)?"":"disabled"}>↶ DESHACER VÉRTICE</button><button type="button" data-mpb-itinerary-reset>↺ VOLVER A LÍNEA DIRECTA</button></div><p class="mpb-itinerary-help">Toca el mapa cerca del tramo que quieras desviar. MILITOPO insertará un vértice en ese segmento. Los puntos de control permanecen fijos. Al finalizar la carrera, se comparará el GPS de cada corredor con el itinerario guardado de su recorrido. Es una referencia de análisis, no una obligación de seguir ese camino ni una ruta óptima certificada.</p><button type="button" class="mpb-btn mpb-btn-primary" data-mpb-itinerary-save>${savedItinerary(state.selectedRouteId)?"ACTUALIZAR":"GUARDAR"} ITINERARIO ${esc(state.selectedRouteId)}</button></aside><div class="mpb-itinerary-map-wrap"><div id="mpbItineraryMap" class="mpb-itinerary-map" aria-label="Editor del itinerario real"></div><div class="mpb-map-badge mpb-map-badge-bottom"><small>${esc(state.selectedRouteId)}</small><strong>TOCA PARA AÑADIR VÉRTICES</strong></div></div></div></section>`}
-function printPreflight(){const g=printGeometry(),ok=Boolean(state.draft.pdfPlanCenterManual),warning=pdfWarning(pdfCoverage(controlOrder(),g));return {label:warning?"Aviso · encuadre PDF":"Impresión del plano",ok,detail:warning||(ok&&g?`Encuadre guardado · 1:${g.planScale.toLocaleString("es-ES")} · A4 horizontal`:"Guarda el encuadre en el paso 3."),step:2};}
+function printPreflight(){const g=printGeometry(),ok=Boolean(state.draft.pdfPlanCenterManual),warning=pdfWarning(pdfCoverage(controlOrder(),g));return {label:warning?"Aviso · encuadre PDF":"Impresión del plano",ok,detail:warning||(ok&&g?`Encuadre guardado · 1:${g.planScale.toLocaleString("es-ES")} · A4 horizontal`:"Guarda el encuadre en el paso 6 · PDF."),step:5};}
 function preflightItems(){const s=snapshot(),pinProblem=state.draft.punchMethod==="classic"?punchIssue((s?.controls||[]).map(p=>p.id),state.draft.classicPunches):"",io=iofSummary(),routeCount=routeTargetCount(),pointError=pointDesignProblem(s),routeErrors=Array.from({length:routeCount},(_,i)=>routeDesignProblem(routeId(i+1),s)),itineraryErrors=freeOrder()?[]:Array.from({length:routeCount},(_,i)=>itineraryDesignProblem(routeId(i+1),s)),routeDone=routeErrors.filter(x=>!x).length,itDone=itineraryErrors.filter((x,i)=>!x&&!routeErrors[i]).length,a=new Date(state.draft.startAt),b=new Date(state.draft.endAt);return [
   {label:"Datos de carrera",ok:String(state.draft.name||"").trim().length>=3,detail:[state.draft.name||"Nombre pendiente",formatLabel(state.draft),punchLabel(state.draft)].join(" · "),step:1},
   {label:"Plano y zona",ok:["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer)&&state.draft.mapAreaConfirmed&&validWorkCenter()&&(state.draft.mapLayer!=="custom"||Boolean(activeCustomMap())),detail:`${mapLabel(state.draft.mapLayer)} · zona ${validWorkCenter()?"fijada":"pendiente"}`,step:2},
@@ -1293,12 +1366,12 @@ function renderReview(){
 
 function render(){
   if(state.step!==5)acceptedCoverage="";
-  if(state.step!==2)state.printAdjust=false;
+  if(!inPdf()){state.printAdjust=false;state.printFocusPending=false}
   destroyMaps();draftSaveStatus(state.localSaveMessage||(state.draft._localOwnerUid?"Borrador recuperado en este dispositivo":state.eventId?"Diseño abierto":"Guardado local al editar"),Boolean(state.localSaveError),state.saveTone);const title=$("[data-mpb-title]",ensure());if(title)title.textContent=state.eventId?"PREPARAR CARRERA":"NUEVA CARRERA";progress();
   const body=$("[data-mpb-body]",ensure());body.innerHTML=[renderType,renderData,renderPlan,renderSchedule,renderLocation,renderControls,renderRoutesStep,renderItinerary,renderReview][state.step]();footer();body.scrollTop=0;
-  if(state.step===5)void mountIofPrintPreview(body);
+  if(state.step===5&&state.controlsPhase==="iof")void mountIofPrintPreview(body);
   if(mixedMode()&&state.step===6)bindMixed(body);
-  if(state.step===2)laterInView(initPlanMap,40);if(state.step===5&&state.controlsPhase==="placement")laterInView(initControlsMap,40);if(state.step===6)laterInView(initRoutesMap,40);if(state.step===7&&!freeOrder())laterInView(initItineraryMap,40);
+  if(state.step===2)laterInView(initPlanMap,40);if(inPdf())laterInView(initRunnerPdf,40);if(state.step===5&&state.controlsPhase==="placement")laterInView(initControlsMap,40);if(state.step===6)laterInView(initRoutesMap,40);if(state.step===7&&!freeOrder())laterInView(initItineraryMap,40);
 }
 function syncInputs(){
   const v=id=>$("#"+id,state.root)?.value;
@@ -1316,13 +1389,14 @@ function stepIssue(step){
   if(step===3&&scoreMode()&&scoreProblem(3))return scoreProblem(3);
   if(step===1&&state.draft.name.trim().length<3)return "Pon un nombre de al menos 3 caracteres.";
   if(step===2&&mixedMode()&&Number(state.draft.controlCount)<2)return "Mixta requiere al menos dos balizas. Aumenta las balizas totales.";
-  if(step===2){if(printEditable() && (state.printAdjust || !state.draft.pdfPlanCenterManual))return "Guarda el encuadre del PDF en este paso.";if(!["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer))return "Selecciona el plano de la carrera.";if(state.draft.mapLayer==="custom"&&!activeCustomMap())return "Carga o selecciona un plano propio antes de continuar.";if(!state.draft.mapAreaConfirmed||!validWorkCenter())return "Fija la zona de trabajo tocando el mapa o usando tu ubicación."}
+  if(step===2){if(!["mapant","ign","pnoa","custom"].includes(state.draft.mapLayer))return "Selecciona el plano de la carrera.";if(state.draft.mapLayer==="custom"&&!activeCustomMap())return "Carga o selecciona un plano propio antes de continuar.";if(!state.draft.mapAreaConfirmed||!validWorkCenter())return "Fija la zona de trabajo tocando el mapa o usando tu ubicación."}
   if(step===3){const a=new Date(state.draft.startAt),b=new Date(state.draft.endAt);if(Number.isNaN(a.getTime())||Number.isNaN(b.getTime()))return "Indica el inicio y el final previsto.";if(b<=a)return "El final previsto debe ser posterior al inicio."}
   if(step===4&&!validCoords())return "Selecciona una ubicación: busca un lugar o pulsa AJUSTAR PUNTO EXACTO y confirma el marcador.";
   if(step===5&&mixedMode()&&Number(state.draft.controlCount)<2)return "Mixta requiere al menos dos balizas.";
   if(step===5){
     const placement=controlsPlacementMessage();
     if(placement)return placement;
+    if(pdfIssue())return pdfIssue();
     if(scoreMode()&&scoreProblem(5))return scoreProblem(5);
     if(state.draft.punchMethod==="classic"){
       const problem=punchIssue(assignmentIds(),state.draft.classicPunches);
@@ -1368,7 +1442,7 @@ function missingTarget(step,category=""){
       return "#mpbPlanMap";
     }
     if(mixedMode()&&Number(d.controlCount)<2)return "#mpbTotalControls";
-    if(printEditable()&&(state.printAdjust||!d.pdfPlanCenterManual))return "[data-mpb-print-adjust]";
+
     if(!["mapant","ign","pnoa","custom"].includes(d.mapLayer))return "[data-mpb-layer]";
     if(d.mapLayer==="custom"&&!activeCustomMap())return '[data-mpb-layer="custom"]';
     return "#mpbPlanMap";
@@ -1384,6 +1458,7 @@ function missingTarget(step,category=""){
   }
   if(step===4)return d.locationName?.trim()?"[data-mpb-precision-open]":"#mpbLocationSearch";
   if(step===5){
+    if(!controlsPlacementMessage()&&pdfIssue()){state.controlsPhase="pdf";return "[data-mpb-print-adjust]"}
     const points=controlOrder(),missing=points.find(p=>!pointPlaced(p));
     if(category==="Score"||(!category&&!missing&&scoreMode()&&scoreProblem(5)))return "[data-score-workshop]";
     if(category==="Pinzas asignadas"||(!category&&!missing&&d.punchMethod==="classic"&&punchIssue(assignmentIds(),d.classicPunches)))return "[data-punch-workshop]";
@@ -1456,15 +1531,18 @@ async function next(){
   preservePendingEditor();
   const problem=continueIssue();
   if(problem){guideMissing(state.step,problem);return}
-  if(state.step===5&&!await allowPdfOverflow())return;
+  if(state.step===5&&state.controlsPhase!=="placement"&&!await allowPdfOverflow())return;
   state.blockerMessage="";
   if(state.step===5&&state.controlsPhase==="placement"){
+    state.controlsPhase="pdf";render();checkpoint86();return;
+  }
+  if(inPdf()){
     state.controlsPhase="iof";
     state.selectedControlId=firstPendingIofPoint(controlOrder());
     render();checkpoint86();iofGuide();return;
   }
   if(state.step===4){if(!await ensureEventForControls())return}state.step=Math.min(steps.length-1,state.step+1);if(state.step===5)state.controlsPhase="placement";if(state.step===6){state.draft.controlsPerRoute=Math.min(state.draft.controlCount,controlsPerRoute());ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);saveDraft();render();checkpoint86()}
-function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase==="iof"){state.controlsPhase="placement";state.blockerMessage="";render();return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);
+function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase!=="placement"){changeControlsPhase(inPdf()?"placement":"pdf");return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);
   if(state.step===6){ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}
   render()}
 async function jump(n,category=""){
@@ -1500,7 +1578,7 @@ async function initPlanMap(){if(state.step!==2||!state.opened||!globalThis.L)ret
     await ensureSelectedMapReady();
     if(generation!==viewGeneration||!state.opened||state.step!==2)return;
     if(state.draft.mapLayer==="custom"&&state.draft.customMapId===id&&!activeCustomMap())
-      notify("No se encontró el plano guardado. Vuelve a elegirlo en Mi plano. Se muestra el mapa de referencia.");
+      notify("No se encontró el plano guardado. Vuelve a elegirlo en Plano orientación. Se muestra el mapa de referencia.");
   }
   const el=$("#mpbPlanMap",state.root);if(!el)return;destroyMaps();let center=[40.4168,-3.7038],zoom=12;const custom=activeCustomMap();if(validWorkCenter()){center=[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)];zoom=Number(state.draft.mapZoom)||13}else if(state.draft.mapLayer==="custom"&&custom?.bounds){const b=L.latLngBounds(custom.bounds);center=[b.getCenter().lat,b.getCenter().lng];zoom=14;setWorkCenter(center[0],center[1],zoom,true)}state.planMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);replacePlanBase();if(!mapView(state.planMap,"plan")&&state.draft.mapLayer==="custom"&&custom?.bounds){try{state.planMap.fitBounds(custom.bounds,{padding:[18,18],maxZoom:19,animate:false});const c=state.planMap.getCenter();setWorkCenter(c.lat,c.lng,state.planMap.getZoom(),true)}catch(_){}}if(validWorkCenter())state.planMarker=L.circleMarker([Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)],{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);state.planMap.on("click",e=>{if(state.printAdjust)return;setWorkCenter(e.latlng.lat,e.latlng.lng,state.planMap.getZoom(),true);if(state.planMarker)state.planMarker.setLatLng(e.latlng);else state.planMarker=L.circleMarker(e.latlng,{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap);renderPrintFrame();const line=$(".mpb-map-actions span",state.root);if(line)line.textContent=`ZONA FIJADA · ${e.latlng.lat.toFixed(4)}, ${e.latlng.lng.toFixed(4)}`});state.planMap.on("zoomend",()=>{if(validWorkCenter()){state.draft.mapZoom=state.planMap.getZoom();saveDraft()}});frameInView(()=>{state.planMap?.invalidateSize?.({pan:false});renderPrintFrame();focusPrintMap()})}
 function renderControlMarkers(){
@@ -1515,7 +1593,7 @@ function renderControlMarkers(){
       radius:21,weight:4,interactive:false,fill:false,color:outside?"#d32720":"#e19400"
     }).addTo(state.controlMarkers);
     const marker=L.marker([Number(p.lat),Number(p.lon)],{
-      icon:mapMarkerIcon(mapMarkerHtml(p.id,{selected:p.id===state.selectedControlId})),
+      icon:orientationIcon(p.id,p.id===state.selectedControlId),
       draggable:printEditable(),bubblingMouseEvents:false,
       title:`${pointLabel(p)} · arrastra para mover`
     }).addTo(state.controlMarkers);
@@ -1617,7 +1695,7 @@ async function applyAtakImport(){
   if(!result?.ok)return notify(result?.error||"No se pudo importar el GPX.");
   state.atakPreview=null;state.atakFileName="";
   const first=controlOrder().find(p=>!pointPlaced(p));state.selectedControlId=first?.id||"START";
-  renderKeepScroll();showCenterNotice("PUNTOS ATAK IMPORTADOS",`${result.imported} puntos actualizados. ${pdfWarning(pdfCoverage())||"Comprueba su posición antes de continuar a IOF."}`,{icon:"militopo"});
+  renderKeepScroll();showCenterNotice("PUNTOS ATAK IMPORTADOS",`${result.imported} puntos actualizados. ${pdfWarning(pdfCoverage())||"Comprueba su posición antes de ajustar el PDF."}`,{icon:"militopo"});
 }
 function refreshControlsUi(){
   updateControlMapHint();
@@ -1830,7 +1908,7 @@ async function selectCustomMap(id){
 }
 function updateImportStatus(){const el=$("[data-mpb-import-status]",state.root);if(el&&state.importState?.message)el.textContent=state.importState.message}
 function importPlan(){const input=document.getElementById("orientationGeoTiffInput");if(!input){notify("El importador de planos no está disponible todavía.");return}input.click()}
-function geolocateWorkArea(){if(!navigator.geolocation){notify("Este dispositivo no ofrece ubicación.");return}const btn=$("[data-mpb-map-geolocate]",state.root);if(btn){btn.disabled=true;btn.setAttribute("aria-busy","true")}const generation=viewGeneration;navigator.geolocation.getCurrentPosition(pos=>{if(generation!==viewGeneration||!state.opened)return;setWorkCenter(pos.coords.latitude,pos.coords.longitude,15,true);if(state.planMap){state.planMap.setView([pos.coords.latitude,pos.coords.longitude],15,{animate:true});if(state.planMarker)state.planMarker.setLatLng([pos.coords.latitude,pos.coords.longitude]);else state.planMarker=L.circleMarker([pos.coords.latitude,pos.coords.longitude],{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap)}renderPrintFrame();const line=$(".mpb-map-actions span",state.root);if(line)line.textContent=`ZONA FIJADA · ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;if(btn){btn.disabled=false;btn.removeAttribute("aria-busy")}},()=>{if(generation!==viewGeneration||!state.opened)return;if(btn){btn.disabled=false;btn.removeAttribute("aria-busy")}notify("No se pudo obtener tu ubicación.")},{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
+function geolocateWorkArea(){if(!navigator.geolocation){notify("Este dispositivo no ofrece ubicación.");return}const btn=$("[data-mpb-map-geolocate]",state.root);if(btn){btn.disabled=true;btn.setAttribute("aria-busy","true")}const generation=viewGeneration;navigator.geolocation.getCurrentPosition(pos=>{if(generation!==viewGeneration||!state.opened)return;setWorkCenter(pos.coords.latitude,pos.coords.longitude,Math.max(18,state.planMap?.getZoom()||0),true);if(state.planMap){state.planMap.setView([pos.coords.latitude,pos.coords.longitude],Number(state.draft.mapZoom),{animate:false});if(state.planMarker)state.planMarker.setLatLng([pos.coords.latitude,pos.coords.longitude]);else state.planMarker=L.circleMarker([pos.coords.latitude,pos.coords.longitude],{radius:7,weight:3,color:"#fff",fillColor:"#f59e0b",fillOpacity:1}).addTo(state.planMap)}renderPrintFrame();const line=$(".mpb-map-actions span",state.root);if(line)line.textContent=`ZONA FIJADA · ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`;if(btn){btn.disabled=false;btn.removeAttribute("aria-busy")}},()=>{if(generation!==viewGeneration||!state.opened)return;if(btn){btn.disabled=false;btn.removeAttribute("aria-busy")}notify("No se pudo obtener tu ubicación.")},{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function geolocate(){if(!navigator.geolocation){notify("Este dispositivo no ofrece ubicación.");return}const btn=$("[data-mpb-geolocate]",state.root);if(btn){btn.disabled=true;btn.innerHTML="⌖ <span>LOCALIZANDO…</span>"}const generation=viewGeneration;navigator.geolocation.getCurrentPosition(pos=>{if(generation!==viewGeneration||!state.opened)return;setMeetingPoint(pos.coords.latitude,pos.coords.longitude,{name:state.draft.locationName||"Mi ubicación",zoom:16});if(btn){btn.disabled=false;btn.innerHTML="⌖ <span>MI UBICACIÓN</span>"}notify(`Ubicación obtenida · precisión ±${Math.round(pos.coords.accuracy||0)} m`)},err=>{if(generation!==viewGeneration||!state.opened)return;if(btn){btn.disabled=false;btn.innerHTML="⌖ <span>MI UBICACIÓN</span>"}notify(err.code===1?"Permite el acceso a ubicación para usar este botón.":"No se pudo obtener la ubicación.")},{enableHighAccuracy:true,timeout:12000,maximumAge:15000})}
 function useWorkCenter(){if(!validWorkCenter())return;setMeetingPoint(state.draft.mapCenterLat,state.draft.mapCenterLon,{name:state.draft.locationName||"Punto de encuentro de la carrera",zoom:15});notify("Centro del plano usado como punto de encuentro.")}
 
@@ -2057,15 +2135,6 @@ function stopExit60(){cancelExit60?.()}
 function wakeExit60(){
   if(!state.opened&&navigator.onLine&&retryExit55)void retryExit55();
 }
-function needsReview55(){
-  if(!state.eventId||!state.draftOwnerUid)return false;
-  try{
-    const key="militopo_c2_confirmed_"+encodeURIComponent(state.draftOwnerUid)+"_"+encodeURIComponent(state.eventId)+"_conflict";
-    return Boolean(localStorage.getItem(recoveryKey54())&&localStorage.getItem(key));
-  }catch{return false}
-}
-// El botón siempre termina en el centro una vez verificada la copia. La red
-// tiene un breve margen para evitar mostrar "pendiente" en guardados rápidos.
 async function finishExit55(reviewing=false){
   if(!retainDesign54()){
     try{
@@ -2314,7 +2383,7 @@ async function onInput(event){
     if(!printEditable()){notify("El diseño publicado está bloqueado.");return}
     state.draft.planScale=Number(target.value)===7500?7500:10000;
     target.value=String(state.draft.planScale);
-    applyPrintSettings();saveDraft();renderPrintFrame();return;
+    applyPrintSettings();saveDraft();renderPrintFrame();if(inPdf()&&state.planMap)fitPrintFrame(state.planMap);footer();return;
   }
   if(target?.id==="mpbAtakFile"&&event.type==="change"){const file=target.files?.[0];await readAtakFile(file);target.value="";return}
   if(target?.id==="mpbRouteCount"){if(event?.type==="change")await handleRouteCountChange(target.value);return}
@@ -2408,17 +2477,17 @@ async function onClick(e){
   }
   if(t.matches("[data-edit-plan-mask]")){
     const draft = state.draft;
-    const valid = () => state.opened && state.step === 2 && state.draft === draft &&
+    const valid = () => state.opened && inPdf() && state.draft === draft &&
       state.draftOwnerUid === currentDraftOwner() && canManage() && !maskEditorBlocker();
     if (!valid() || maskDialog?.open) return;
     if (!globalThis.L) { notify("El mapa todavía no está disponible."); return; }
     try {
-      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.86");
+      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.87");
       if (!valid() || maskDialog?.open) return;
       maskDialog = openMaskEditor({
         center:state.planMap?.getCenter() || [Number(draft.mapCenterLat), Number(draft.mapCenterLon)],
         zoom:state.planMap?.getZoom() ?? (Number(draft.mapZoom) || 13),
-        value:draft.planMask, layer:previewLayer(), bounds:printGeometry()?.bounds,
+        paintOrientation, value:draft.planMask, layer:previewLayer(), bounds:printGeometry()?.bounds,
         controls:controlOrder().filter(pointPlaced).map(p=>({id:p.id,lat:Number(p.lat),lng:Number(p.lon)})),
         save(mask) {
           if (!valid()) return false;
@@ -2427,7 +2496,7 @@ async function onClick(e){
           const pristine = state.freshPristine;
           state.freshPristine = false;
           if (!saveDraft()) {draft.planMask=previous;state.freshPristine=pristine;return false;}
-          applyPrintSettings();
+          applyPrintSettings();checkpoint86();
           return true;
         }
       });
@@ -2443,11 +2512,17 @@ async function onClick(e){
   if(t.matches("[data-pdf-fit]")){if(state.controlMap)fitPrintFrame(state.controlMap);return}
   if(t.matches("[data-pdf-locate]")){locatePdfPoint(t.dataset.pdfLocate);return}
   if(t.matches("[data-mpb-print-review]")){state.printAdjust=false;showPrintMap();return}
-  if(t.matches("[data-mpb-print-adjust],[data-accept-frame]")){
+  if(t.matches("[data-fit-points],[data-save-suggestion]")){
+    if(!inPdf()||!state.planMap||!printEditable())return;
+    state.pendingFrame=globalThis.MILITOPO_PRINT_SETTINGS.geometry({...printSettings(),pdfPlanCenterManual:null},printPoints()).center;
+    state.printAdjust=true;
+    if(t.matches("[data-fit-points]")){showPrintMap();footer();return}
+  }
+  if(t.matches("[data-mpb-print-adjust],[data-accept-frame],[data-save-suggestion]")){
     if(!printEditable()||!state.planMap)return;
     if(!state.printAdjust){
       const center=state.planMap.getCenter().wrap();
-      state.pendingFrame=state.draft.pdfPlanCenterManual||{lat:Math.max(-85,Math.min(85,center.lat)),lon:center.lng};
+      state.pendingFrame=state.draft.pdfPlanCenterManual||printGeometry()?.center||{lat:center.lat,lon:center.lng};
       state.printAdjust=true;showPrintMap();
     }else{
       const previous=state.draft.pdfPlanCenterManual;
@@ -2457,12 +2532,11 @@ async function onClick(e){
       if(!validWorkCenter()||!state.draft.mapAreaConfirmed){
         setWorkCenter(state.pendingFrame.lat,state.pendingFrame.lon,state.planMap.getZoom(),true);
       }
-      state.printAdjust=false;applyPrintSettings();renderPrintFrame();checkpoint86();
+      state.printAdjust=false;applyPrintSettings();renderPrintFrame();fitPrintFrame(state.planMap);checkpoint86();
     }
     footer();return;
   }
-  if(t.matches("[data-frame-cancel]")){state.printAdjust=false;renderPrintFrame();footer();return}
-  if(t.matches("[data-review55]")){await saveAndExit(true);return}
+  if(t.matches("[data-frame-cancel]")){state.printAdjust=false;renderPrintFrame();fitPrintFrame(state.planMap);footer();return}
   if(t.matches("[data-mpb-save-exit]")){await saveAndExit();return}
   if((state.busy||state.publishing)&&t.matches("[data-mpb-next],[data-mpb-back],[data-mpb-jump],[data-mpb-publish-shortcut]"))return;
   if(t.matches("[data-mpb-publish-shortcut]")){

@@ -1,4 +1,4 @@
-export function openMaskEditor({layer, center, zoom, value, bounds, controls, save}) {
+export function openMaskEditor({layer, center, zoom, value, bounds, controls, paintOrientation, save}) {
   const api = globalThis.MilitopoPlanMask;
   const empty = {version:1, hidden:false, shapes:[]};
   const history = [api.normalize(value) || empty];
@@ -80,10 +80,9 @@ export function openMaskEditor({layer, center, zoom, value, bounds, controls, sa
       ctx.strokeStyle = "#44ff99";ctx.lineWidth = 3;
       ctx.strokeRect(nw.x,nw.y,se.x-nw.x,se.y-nw.y);ctx.restore();
     }
-    ctx.lineWidth=2;ctx.strokeStyle=ctx.fillStyle="#a11183";ctx.font="bold 12px sans-serif";
     for (const p of controls) {
-      const a = project(p);
-      ctx.beginPath();ctx.arc(a.x,a.y,6,0,2*Math.PI);ctx.stroke();ctx.fillText(p.id,a.x+9,a.y-4);
+      const a=project(p);
+      paintOrientation(ctx,p.id,a.x,a.y);
     }
   }
   function queue() { if (!frame) frame = requestAnimationFrame(redraw); }
