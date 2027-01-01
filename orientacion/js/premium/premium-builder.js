@@ -510,7 +510,11 @@ function progress(){
 }
 function continueIssue(){
   if(state.step===steps.length-1)return "";
-  return inPdf()?controlsPlacementMessage()||pdfIssue():state.step===5&&state.controlsPhase==="placement"?controlsPlacementMessage():validateStep();
+  if(state.step===5){
+    if(state.controlsPhase==="placement")return controlsPlacementMessage();
+    if(state.controlsPhase==="iof")return stepIssue(5,false);
+  }
+  return validateStep();
 }
 function footer(){
   const body=$("[data-mpb-body]",ensure()),f=$("[data-mpb-foot]",ensure()),last=state.step===steps.length-1;
@@ -519,9 +523,9 @@ function footer(){
   clearGuide(body);
   const inIof=state.step===5&&state.controlsPhase==="iof";
   if(!inIof)$(".io53-feedback",state.root).hidden=true;
-  const forward=locked?(inIof?"VER PENDIENTES":"CONTINUAR · PENDIENTE"):state.busy?"PREPARANDO…":placing?"IR AL PDF":inPdf()?"CONTINUAR A IOF":inIof?"IR A RECORRIDOS":"CONTINUAR";
+  const forward=locked?(inIof?"VER PENDIENTES":"CONTINUAR · PENDIENTE"):state.busy?"PREPARANDO…":placing?"CONTINUAR A IOF":inIof?"IR AL PLANO PDF":inPdf()?"IR A RECORRIDOS":"CONTINUAR";
   const pendingLabel=locked?"Ver qué falta para continuar. "+reason:forward;
-  const back=`<button type="button" class="mpb-flow-btn mpb-flow-back" data-mpb-back ${state.step===0||state.busy||state.publishing?"disabled":""}><span>←</span><b>${inIof?"PLANO PDF":inPdf()?"COLOCACIÓN":"ATRÁS"}</b></button>`;
+  const back=`<button type="button" class="mpb-flow-btn mpb-flow-back" data-mpb-back ${state.step===0||state.busy||state.publishing?"disabled":""}><span>←</span><b>${inIof?"COLOCACIÓN":inPdf()?"FICHAS IOF":"ATRÁS"}</b></button>`;
   const next=last?`<button type="button" class="mpb-flow-btn mpb-flow-next" data-mpb-publish-shortcut ${state.busy||state.publishing||lifecycleStatus()==="published"?"disabled":""}><b>${lifecycleStatus()==="published"?"PUBLICADA":"REVISAR PUBLICACIÓN"}</b><span>✓</span></button>`:`<button type="button" class="mpb-flow-btn mpb-flow-next ${locked?"is-locked":""}" data-mpb-next aria-label="${esc(pendingLabel)}" ${state.busy||state.publishing?"disabled":""}><b>${forward}</b><span>${locked?"🔒":"→"}</span></button>`;
   const save=`<button type="button" class="mpb-flow-btn mpb-flow-exit" data-mpb-save-exit ${state.busy||state.publishing?"disabled":""}><span>▣</span><b>${state.busy?"GUARDANDO…":"GUARDAR Y SALIR"}</b></button>`;
   const msg=state.blockerMessage||"";
@@ -531,7 +535,7 @@ function footer(){
     // evento 'change' de Safari ocurre entre pointerdown y click: reconstruir
     // el footer en ese momento se comía la pulsación (incluso PUBLICAR).
     const backButton=existing.querySelector("[data-mpb-back]");
-    if(backButton)backButton.querySelector("b").textContent=inIof?"PLANO PDF":inPdf()?"COLOCACIÓN":"ATRÁS";
+    if(backButton)backButton.querySelector("b").textContent=inIof?"COLOCACIÓN":inPdf()?"FICHAS IOF":"ATRÁS";
     if(backButton)backButton.disabled=state.step===0||state.busy||state.publishing;
     const saveButton=existing.querySelector("[data-mpb-save-exit]");
     if(saveButton){saveButton.disabled=state.busy||state.publishing;const label=saveButton.querySelector("b");if(label)label.textContent=state.busy?"GUARDANDO…":"GUARDAR Y SALIR";}
@@ -561,13 +565,13 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.87");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.88");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing||inPdf()?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
   const note={extra:[formatLabel(state.draft),punchLabel(state.draft)].join(" · ")};
   const items=step===8?preflightItems():[],pending=items.filter(x=>!x.ok),first=pending[0];
-  const reason=step===8?first?.detail:placing?controlsPlacementMessage():inPdf()?pdfIssue():stepIssue(step);
+  const reason=step===8?first?.detail:step===5?continueIssue():stepIssue(step);
   if(step===6)note.extra+=" · "+state.selectedRouteId+" · "+state.routeDraftControls.length+"/"+controlsPerRoute()+" balizas";
   if(step===5&&phase==="iof"){const io=iofSummary();note.extra+=" · "+io.complete+"/"+io.total+" fichas confirmadas"}
   if(disabled()){
@@ -605,7 +609,7 @@ async function builderHelp(origin){
    };
   }else{
    note.label=step===8?"Publicación":"En este paso";
-   note.message=step===8?publicationAvailability(true):placing?"Los puntos están colocados. Continúa al plano PDF.":inPdf()?"Encuadre guardado. Puedes editar la visibilidad o seguir con las fichas IOF.":step===5?"Fichas completas. Puedes pasar a Recorridos.":"Sin requisitos pendientes. Puedes continuar.";
+   note.message=step===8?publicationAvailability(true):placing?"Los puntos están colocados. Continúa con las fichas IOF.":inPdf()?"Encuadre guardado. Puedes editar la visibilidad o pasar a Recorridos.":step===5?"Fichas completas. Continúa con el plano PDF.":"Sin requisitos pendientes. Puedes continuar.";
   }
   if([5,8].includes(step)){
    const cov=pdfCoverage(),id=cov?.out[0]||cov?.near[0];
@@ -1053,7 +1057,7 @@ async function mountIofPrintPreview(panel){
   };
   const id=box.dataset.io82, cells=box.querySelectorAll(".io82-cell"),row=box.querySelector(".io82-row");
   for(let i=0;i<2;i++)iofPreviewText(cells[i],cells[i].textContent,i===0);
-  const values=r2()?.getIofModel?.(id)?.printSymbols||[];
+  const model=r2()?.getIofModel?.(id),values=model?.printSymbols||[];
   const bad=[];
   // Cada render conserva sus propias celdas, incluso al cambiar rápido de baliza.
   await Promise.all(values.map(async(value,i)=>{
@@ -1061,10 +1065,10 @@ async function mountIofPrintPreview(panel){
     if(!value)return;
     if(!/^<svg[\s>]/i.test(value)){iofPreviewText(cell,value,false);return;}
     try{
-      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.84");
+      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.88");
       const image=new Image();
       image.alt="Símbolo IOF "+("CDEFGH"[i]);
-      image.src=await symbolImage(value);
+      image.src=await symbolImage(value,i===1?model.description?.d:"");
       if(box.isConnected)cell.replaceChildren(image);
     }catch{
       bad.push("CDEFGH"[i]);
@@ -1163,23 +1167,26 @@ function controlsPlacementMessage(){
   if(!missing.length)return pointDesignProblem();
   return `Falta colocar ${missing.slice(0,6).map(pointLabel).join(", ")}${missing.length>6?"…":""} (${list.length-missing.length}/${list.length}).`;
 }
-function controlStripHtml(list,iof){
-  const pending=new Set(iof.pending||[]);
-  const known=iof.total===list.length&&iof.complete+pending.size===iof.total;
-  const badge=(label,done)=>`<span class="mpb-check ${done?"is-saved":""}" aria-hidden="true"><i>${done?"✓":"○"}</i>${label}</span>`;
-  return `<div class="mpb-control-strip" aria-label="Colocación y descripción IOF">${list.map(p=>{
-    const placed=pointPlaced(p),complete=known?!pending.has(p.id):Boolean(r2()?.getIofModel?.(p.id)?.complete);
-    const selected=p.id===state.selectedControlId;
-    const label=[pointLabel(p),placed?"Colocado":"Sin colocar",complete?"IOF completa":"IOF pendiente"].join(" · ");
-    return `<button type="button" class="${selected?"is-selected":""}" data-mpb-point="${esc(p.id)}" aria-pressed="${selected}" aria-label="${esc(label)}">
-      <small>${esc(p.id==="START"?"SAL":p.id==="FINISH"?"META":p.id)}</small>
-      ${badge("Pos.",placed)}${badge("IOF",complete)}
-    </button>`;
-  }).join("")}</div>`;
+function placementProgress(list,controls,iof){
+  const done=controls.filter(pointPlaced).length,total=controls.length,left=total-done;
+  const flag=(id,name)=>{
+    const ok=pointPlaced(list.find(p=>p.id===id));
+    return `<span class="${ok?"placed":""}">${ok?"✓":"○"} ${name}</span>`;
+  };
+  return `<section class="mp88-count" aria-label="Progreso de colocación">
+    <div class="io53-count"><span>Balizas colocadas</span><strong>${done} <small>de ${total}</small></strong></div>
+    <div class="io53-meter" role="progressbar" aria-label="Balizas colocadas" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${total}"><i style="width:${100*done/Math.max(1,total)}%"></i></div>
+    <div class="mp88-flags">${flag("START","Salida")}<b role="status">${!left?"Todas colocadas":left===1?"Falta 1 baliza":"Faltan "+left+" balizas"}</b>${flag("FINISH","Llegada")}</div>
+    <nav class="mpb-control-strip io53-strip" aria-label="Elegir punto para colocar">${list.map(p=>{
+      const active=state.selectedControlId===p.id,ok=pointPlaced(p);
+      const label=p.id==="START"?"Salida":p.id==="FINISH"?"Llegada":p.id;
+      const confirmed=iof?.total===list.length&&!iof.pending?.includes(p.id);
+      return `<button type="button" class="${active?"is-selected":""} ${ok?"is-saved":""}" data-mpb-point="${esc(p.id)}" aria-pressed="${active}" aria-label="${esc(label)}, ${ok?"colocado":"pendiente"}${confirmed?", IOF confirmada":""}"><span aria-hidden="true">${ok?"✓":"○"}</span>${esc(label)}</button>`;
+    }).join("")}</nav>
+  </section>`;
 }
 function controlsPanelHtml(s=snapshot()){
   const list=controlOrder(s),placed=list.filter(pointPlaced).length,total=list.length,controls=s?.controls||[],selected=list.find(p=>p.id===state.selectedControlId)||list[0],iof=iofSummary(),positionMode=state.controlsPhase!=="iof";
-  const summary=`<div class="mpb-controls-summary"><article class="${pointPlaced(list.find(p=>p.id==="START"))?"is-ok":""}"><small>SALIDA</small><strong>${pointPlaced(list.find(p=>p.id==="START"))?"LISTA":"PENDIENTE"}</strong></article><article class="${controls.every(pointPlaced)?"is-ok":""}"><small>BALIZAS</small><strong>${controls.filter(pointPlaced).length}/${controls.length}</strong></article><article class="${pointPlaced(list.find(p=>p.id==="FINISH"))?"is-ok":""}"><small>LLEGADA</small><strong>${pointPlaced(list.find(p=>p.id==="FINISH"))?"LISTA":"PENDIENTE"}</strong></article><article class="${iof.allComplete?"is-ok":""}"><small>IOF</small><strong>${iof.complete}/${iof.total}</strong></article></div>`;
   if(!positionMode){
     if(selected)state.selectedControlId=selected.id;
     return iofRibbon(list,iof)+iofEditorHtml(selected,list,iof);
@@ -1190,13 +1197,13 @@ function controlsPanelHtml(s=snapshot()){
   const coordinateCard=`<div class="mpb-coordinates-card"><div class="mpb-section-label"><span>${esc(pointLabel(selected))}</span><small>WGS84</small></div><div class="mpb-coordinate-switch"><button type="button" data-mpb-coord-format="utm" class="${state.coordFormat!=="latlon"?"is-current":""}">UTM</button><button type="button" data-mpb-coord-format="latlon" class="${state.coordFormat==="latlon"?"is-current":""}">LATITUD / LONGITUD</button></div>${state.coordFormat==="latlon"?`<div class="mpb-coordinate-fields"><label>LATITUD<input id="mpbPointLat" type="text" inputmode="decimal" autocomplete="off" placeholder="40.416800" value="${esc(lat)}"></label><label>LONGITUD<input id="mpbPointLon" type="text" inputmode="decimal" autocomplete="off" placeholder="-3.703800" value="${esc(lon)}"></label></div>`:`<label class="mpb-coordinate-utm">COORDENADA UTM<input id="mpbPointUtm" type="text" autocapitalize="characters" spellcheck="false" autocomplete="off" placeholder="30T 463941 4106198" value="${esc(selectedUtm)}"></label>`}<p>Selecciona SALIDA, una baliza o LLEGADA; introduce sus coordenadas y guarda. Las dos formas quedan sincronizadas en MILITOPO.</p><button class="mpb-btn mpb-btn-primary" type="button" data-mpb-save-coordinates>GUARDAR PUNTO Y SIGUIENTE →</button></div>`;
   const preview=state.atakPreview;
   const atakCard=`<div class="mpb-atak-panel"><div class="mpb-atak-brand"><img src="../assets/atak.png" alt="ATAK"><div><strong>IMPORTACIÓN ATAK · GPX</strong><small>Recupera START, FINISH y B01–B${String(controls.length).padStart(2,"0")}</small></div></div><button type="button" class="mpb-btn mpb-btn-soft" data-mpb-choose-atak>SELECCIONAR ARCHIVO GPX</button><input id="mpbAtakFile" type="file" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden><small>El archivo se analiza antes de aplicar ningún cambio.</small>${preview?`<div class="mpb-atak-summary"><strong>${esc(state.atakFileName||"Archivo GPX")}</strong><b>${preview.matches.length} coincidencia${preview.matches.length===1?"":"s"}</b>${preview.error?`<p class="is-error">${esc(preview.error)}</p>`:""}<div class="mpb-atak-points">${preview.matches.map(p=>`<span>✓ ${esc(p.id)}</span>`).join("")}</div>${preview.skipped.length?`<p>${preview.skipped.length} punto(s) omitidos: ${esc(preview.skipped.slice(0,5).map(x=>`${x.id} (${x.reason})`).join(" · "))}</p>`:""}</div><button type="button" class="mpb-btn mpb-btn-primary" data-mpb-apply-atak ${preview.matches.length?"":"disabled"}>REVISADO · IMPORTAR ${preview.matches.length} PUNTOS</button>`:""}</div>`;
-  return `${summary}<div class="mpb-control-toolbar"><div><span>BALIZAS TOTALES</span><strong>${controls.length}</strong></div><small>Definidas en el paso 3</small></div><p class="mpb-placement-label">¿CÓMO QUIERES COLOCAR LOS PUNTOS?</p>${methodCards}<div class="mpb-selected-control"><div><small>PUNTO ACTIVO</small><strong>${esc(pointLabel(selected))}</strong><span>${pointPlaced(selected)?"Colocado. Puedes corregir su posición o pasar a otro.":"Aún no colocado."}</span></div><b>${pointPlaced(selected)?"✓":"+"}</b></div>${controlStripHtml(list,iof)}${state.controlMethod==="manual"?coordinateCard:state.controlMethod==="atak"?atakCard:`<p class="mpb-controls-hint">Toca el mapa para colocar <strong>${esc(pointLabel(selected))}</strong>. Después elige el siguiente punto; puedes alternar a coordenadas o ATAK cuando quieras.</p>`}<div class="mpb-control-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-fit-controls>VER TODOS</button><button type="button" class="mpb-btn mpb-btn-danger" data-mpb-clear-point ${pointPlaced(selected)?"":"disabled"}>BORRAR PUNTO</button></div><div class="mpb-controls-progress"><i style="width:${total?Math.round(placed/total*100):0}%"></i></div><p class="mpb-controls-hint ${placed===total?"is-done":""}">${placed===total?"Todos los puntos colocados. Pulsa CONTINUAR A IOF para editar sus descripciones.":controlsPlacementMessage()}</p>`;
+  return `<div class="mp88-panel-note">Fichas IOF · ${iof.complete}/${iof.total}</div><p class="mpb-placement-label">¿CÓMO QUIERES COLOCAR LOS PUNTOS?</p>${methodCards}<div class="mpb-selected-control"><div><small>PUNTO ACTIVO</small><strong>${esc(pointLabel(selected))}</strong><span>${pointPlaced(selected)?"Colocado. Puedes corregir su posición o pasar a otro.":"Aún no colocado."}</span></div><b>${pointPlaced(selected)?"✓":"+"}</b></div>${state.controlMethod==="manual"?coordinateCard:state.controlMethod==="atak"?atakCard:`<p class="mpb-controls-hint">Toca el mapa para colocar <strong>${esc(pointLabel(selected))}</strong>. Después elige el siguiente punto; puedes alternar a coordenadas o ATAK cuando quieras.</p>`}<div class="mpb-control-actions"><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-fit-controls>VER TODOS</button><button type="button" class="mpb-btn mpb-btn-danger" data-mpb-clear-point ${pointPlaced(selected)?"":"disabled"}>BORRAR PUNTO</button></div><p class="mpb-controls-hint ${placed===total?"is-done":""}">${placed===total?"Todos los puntos colocados. Pulsa CONTINUAR A IOF para editar sus descripciones.":controlsPlacementMessage()}</p>`;
 }
 function changeControlsPhase(phase){
   if(!["placement","pdf","iof"].includes(phase)||phase===state.controlsPhase||state.busy||state.publishing)return;
   if(phase!=="placement"&&controlsPlacementMessage()){guideMissing(5,controlsPlacementMessage());return}
   if(inPdf()&&state.printAdjust){notify("Guarda el ajuste o pulsa Cancelar antes de cambiar de pestaña.");return}
-  if(phase==="iof"&&pdfIssue()){guideMissing(5,pdfIssue());return}
+  if(phase==="pdf"&&stepIssue(5,false)){guideMissing(5,stepIssue(5,false));return}
   if(phase==="iof"&&!iofSummary().pending.includes(state.selectedControlId))state.selectedControlId=firstPendingIofPoint(controlOrder());
   state.controlsPhase=phase;state.blockerMessage="";render();checkpoint86();
   if(phase==="iof")iofGuide();
@@ -1213,15 +1220,55 @@ function controlMapHint(){
 function updateControlMapHint(){const el=$("[data-mpb-control-map-hint]",state.root);if(el)el.textContent=controlMapHint();}
 function renderControls(){
   const actions=inPdf()?"":assignmentButtons();
-  return `<section class="mpb-step mpb-step-controls">${stepHead(6,"Controles y descripciones IOF","Coloca los puntos, ajusta el PDF y confirma las fichas IOF antes de pasar a Recorridos.","DISEÑO TÉCNICO")}
+  return `<section class="mpb-step mpb-step-controls">${stepHead(6,"Controles y descripciones IOF","Coloca los puntos, confirma sus fichas IOF y ajusta el plano del corredor.","DISEÑO TÉCNICO")}
   ${actions&&!inPdf()?`<div class="mpb-punch-block" data-assignments>${actions}</div>`:""}
   <nav class="mpb-control-substeps mp87-tabs" aria-label="Diseño del recorrido">
-  ${[["placement","Colocación"],["pdf","Plano PDF"],["iof","Fichas IOF"]].map(([key,title],i)=>`<button type="button" class="${state.controlsPhase===key?"is-active":""}" data-mpb-controls-phase="${key}" aria-pressed="${state.controlsPhase===key}"><small>0${i+1}</small>${title}</button>`).join("")}</nav>
+  ${[["placement","Colocación"],["iof","Fichas IOF"],["pdf","Plano PDF"]].map(([key,title],i)=>`<button type="button" class="${state.controlsPhase===key?"is-active":""}" data-mpb-controls-phase="${key}" aria-pressed="${state.controlsPhase===key}"><small>0${i+1}</small>${title}</button>`).join("")}</nav>
+  ${state.controlsPhase==="placement"?`<div data-mp88-progress>${placementFromSnapshot()}</div>`:""}
   ${inPdf()?renderRunnerPdf():`<div data-pdf-alert role="status" aria-live="polite">${pdfWarningPanel(pdfCoverage())}</div>${controlLayoutHtml()}`}</section>`;
+}
+function placementLayerMenu(){
+  const choices=[["ign","IGN"],["pnoa","Aéreo"],["mapant","MAPANT"]];
+  if(state.draft.customMapId)choices.push(["custom",state.draft.customMapName||"Plano orientación"]);
+  return `<div class="mp88-layers">
+    <button type="button" data-mp88-toggle aria-controls="mp88List" aria-expanded="false" aria-label="Capas de colocación">${planIcon("M2 7l10-5 10 5-10 5z M2 12l10 5 10-5 M2 17l10 5 10-5")}</button>
+    <div id="mp88List" role="group" aria-label="Capa de referencia" hidden>
+      <small>Solo para colocar</small>
+      ${choices.map(([id,label])=>`<button type="button" data-mp88-base="${id}" aria-pressed="${id===state.draft.mapLayer}">${esc(label)}</button>`).join("")}
+    </div>
+  </div>`;
+}
+function togglePlacementLayers(show){
+  const menu=$("#mp88List",state.root);
+  if(!menu)return false;
+  const wasOpen=!menu.hidden;
+  menu.hidden=!show;
+  $("[data-mp88-toggle]",state.root).setAttribute("aria-expanded",String(!!show));
+  return wasOpen;
+}
+function changePlacementLayer(kind){
+  const map=state.controlMap;
+  if(!map||state.step!==5||state.controlsPhase!=="placement")return;
+  const custom=runtimeCustomMap();
+  if(kind==="custom"&&(!state.draft.customMapId||custom?.id!==state.draft.customMapId||!custom.url||!custom.bounds)){
+    notify("Abre tu plano en el paso 3 para usarlo en este dispositivo.");return;
+  }
+  let layer;
+  try{
+    layer=kind==="custom"?L.imageOverlay(custom.url,custom.bounds,{interactive:false}):
+      kind==="mapant"?createMapantPreview({maxZoom:25}):createIgnPreview(kind);
+    layer.addTo(map);
+    state.controlBase?.remove();
+    state.controlBase=layer;
+  }catch(e){layer?.remove?.();notify("No se pudo cambiar de capa.");return}
+  for(const button of state.root.querySelectorAll("[data-mp88-base]"))button.setAttribute("aria-pressed",String(button.dataset.mp88Base===kind));
+  const label=$(".mpb-controls-map-wrap .mpb-map-badge small",state.root);
+  if(label)label.textContent=mapLabel(kind);
+  togglePlacementLayers(false);
 }
 function controlLayoutHtml(){
   const positionMode=state.controlsPhase!=="iof";
-  return `<div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div>${state.draft.pdfPlanCenterManual?`<button type="button" data-pdf-fit aria-label="Mostrar encuadre del PDF" style="position:absolute;right:9px;top:9px;z-index:650;background:#102419dc;color:#fff4ce;font-size:12px;border:1px solid currentColor;border-radius:10px;padding:9px 12px;font-weight:800">Ver PDF</button>`:""}<div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div>`;
+  return `<div class="mpb-controls-layout ${positionMode?"":"is-iof-only"}"><aside class="mpb-controls-panel mpb-card" data-mpb-controls-panel>${controlsPanelHtml()}</aside>${positionMode?`<div class="mpb-controls-map-wrap"><div id="mpbControlsMap" class="mpb-controls-map" aria-label="Mapa para colocar controles"></div>${placementLayerMenu()}${state.draft.pdfPlanCenterManual?`<button type="button" data-pdf-fit aria-label="Mostrar encuadre del PDF" style="position:absolute;right:60px;top:10px;z-index:650;background:#102419dc;color:#fff4ce;font-size:12px;border:1px solid currentColor;border-radius:10px;padding:9px 12px;font-weight:800">Ver PDF</button>`:""}<div class="mpb-map-badge"><small>${esc(mapLabel(state.draft.mapLayer))}</small><strong data-mpb-control-map-hint role="status">${esc(controlMapHint())}</strong></div></div>`:""}</div>`;
 }
 
 function existingRouteCount(){return Number(snapshot()?.routeCount)||0}
@@ -1384,7 +1431,7 @@ function syncInputs(){
 function validateStep(step=state.step){
   syncInputs();return stepIssue(step);
 }
-function stepIssue(step){
+function stepIssue(step,includePdf=true){
 
   if(step===3&&scoreMode()&&scoreProblem(3))return scoreProblem(3);
   if(step===1&&state.draft.name.trim().length<3)return "Pon un nombre de al menos 3 caracteres.";
@@ -1396,7 +1443,7 @@ function stepIssue(step){
   if(step===5){
     const placement=controlsPlacementMessage();
     if(placement)return placement;
-    if(pdfIssue())return pdfIssue();
+
     if(scoreMode()&&scoreProblem(5))return scoreProblem(5);
     if(state.draft.punchMethod==="classic"){
       const problem=punchIssue(assignmentIds(),state.draft.classicPunches);
@@ -1405,6 +1452,7 @@ function stepIssue(step){
     const io=iofSummary();
     if(!io.allComplete&&!io.pending.length)return "Espera a que se carguen las descripciones IOF y revísalas.";
     if(!io.allComplete)return `Revisa la ficha de ${iofPointName({id:firstPendingIofPoint(controlOrder())}).toLowerCase()} y pulsa Confirmar. Fichas pendientes · ${io.pending.length}.`;
+    if(includePdf&&pdfIssue())return pdfIssue();
   }
   if(step===6&&mixedMode()&&controlsPerRoute()<2)return "Selecciona al menos dos balizas por recorrido.";
   if(step===6&&!routesComplete()){const s=snapshot(),specific=pointDesignProblem(s)||Array.from({length:routeTargetCount()},(_,i)=>routeDesignProblem(routeId(i+1),s)).find(Boolean);if(specific)return specific;const per=controlsPerRoute(),pending=[];for(let i=1;i<=routeTargetCount();i++){const id=routeId(i),d=routeDetails(id);if(!d||d.controls?.length!==per)pending.push(id)}return `Pendiente: guardar ${pending.slice(0,6).join(", ")}${pending.length>6?"…":""}.`}
@@ -1458,7 +1506,9 @@ function missingTarget(step,category=""){
   }
   if(step===4)return d.locationName?.trim()?"[data-mpb-precision-open]":"#mpbLocationSearch";
   if(step===5){
-    if(!controlsPlacementMessage()&&pdfIssue()){state.controlsPhase="pdf";return "[data-mpb-print-adjust]"}
+    if(!controlsPlacementMessage()&&pdfIssue()&&(!stepIssue(5,false)||["Impresión del plano","Aviso · encuadre PDF"].includes(category))){
+      state.controlsPhase="pdf";return "[data-mpb-print-adjust]";
+    }
     const points=controlOrder(),missing=points.find(p=>!pointPlaced(p));
     if(category==="Score"||(!category&&!missing&&scoreMode()&&scoreProblem(5)))return "[data-score-workshop]";
     if(category==="Pinzas asignadas"||(!category&&!missing&&d.punchMethod==="classic"&&punchIssue(assignmentIds(),d.classicPunches)))return "[data-punch-workshop]";
@@ -1531,18 +1581,19 @@ async function next(){
   preservePendingEditor();
   const problem=continueIssue();
   if(problem){guideMissing(state.step,problem);return}
-  if(state.step===5&&state.controlsPhase!=="placement"&&!await allowPdfOverflow())return;
+  if(inPdf()&&!await allowPdfOverflow())return;
   state.blockerMessage="";
-  if(state.step===5&&state.controlsPhase==="placement"){
+  if(state.step===5&&state.controlsPhase==="iof"){
     state.controlsPhase="pdf";render();checkpoint86();return;
   }
-  if(inPdf()){
+  if(state.step===5&&state.controlsPhase==="placement"){
     state.controlsPhase="iof";
     state.selectedControlId=firstPendingIofPoint(controlOrder());
     render();checkpoint86();iofGuide();return;
   }
   if(state.step===4){if(!await ensureEventForControls())return}state.step=Math.min(steps.length-1,state.step+1);if(state.step===5)state.controlsPhase="placement";if(state.step===6){state.draft.controlsPerRoute=Math.min(state.draft.controlCount,controlsPerRoute());ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}if(state.step===7&&!freeOrder())loadItineraryDraft(state.selectedRouteId);saveDraft();render();checkpoint86()}
-function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase!=="placement"){changeControlsPhase(inPdf()?"placement":"pdf");return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);
+function back(){preservePendingEditor();if(state.step===5&&state.controlsPhase!=="placement"){changeControlsPhase(inPdf()?"iof":"placement");return}syncInputs();state.blockerMessage="";state.step=Math.max(0,state.step-1);
+  if(state.step===5)state.controlsPhase="pdf";
   if(state.step===6){ensureRouteSelection();loadRouteDraft(state.selectedRouteId)}
   render()}
 async function jump(n,category=""){
@@ -1652,7 +1703,7 @@ async function searchLocation(){cancelLocationSearch();syncInputs();const q=Stri
   const current=()=>locationSearch===controller&&!controller.signal.aborted&&state.opened&&state.step===4;
   const btn=$("[data-mpb-location-search]",state.root);if(btn){btn.disabled=true;btn.textContent="BUSCANDO…"}try{const url=`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=es&addressdetails=1&q=${encodeURIComponent(q)}`;const res=await fetch(url,{signal:controller.signal,headers:{Accept:"application/json"}});if(!res.ok)throw new Error(`HTTP ${res.status}`);const rows=await res.json();if(!current())return;state.locationResults=(Array.isArray(rows)?rows:[]).filter(row=>Number.isFinite(Number(row.lat))&&Number.isFinite(Number(row.lon))).map(row=>({lat:Number(row.lat),lon:Number(row.lon),displayName:String(row.display_name||q),title:String(row.name||row.display_name||q).split(",")[0]}));if(!state.locationResults.length){state.draft.lat="";state.draft.lon="";saveDraft();notify("No se encontraron resultados. Prueba con calle + municipio o un lugar más conocido.")}renderKeepScroll()}catch(error){if(!current())return;console.warn("[MILITOPO Premium Builder] búsqueda de ubicación",error);notify("No se pudo completar la búsqueda. Comprueba la conexión e inténtalo otra vez.")}finally{if(locationSearch===controller)cancelLocationSearch()}}
 function selectLocationResult(index){const row=state.locationResults?.[Number(index)];if(!row)return;state.draft.locationName=row.displayName||state.draft.locationName;setMeetingPoint(row.lat,row.lon,{name:state.draft.locationName,zoom:16});state.locationResults=[];saveDraft();renderKeepScroll();notify("Ubicación seleccionada")}
-async function initControlsMap(){if(state.step!==5||state.controlsPhase!=="placement"||!state.opened||!globalThis.L)return;const generation=viewGeneration;await ensureSelectedMapReady();if(generation!==viewGeneration||!state.opened)return;const el=$("#mpbControlsMap",state.root);if(!el)return;try{state.controlMap?.remove?.()}catch(_){ }const hasMeeting=validCoords();let center=hasMeeting?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=hasMeeting?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);if(!hasMeeting&&!validWorkCenter()&&pts.length){center=[Number(pts[0].lat),Number(pts[0].lon)];zoom=15}state.controlMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.controlMap.attributionControl?.setPrefix(false);state.controlBase=previewLayer();state.controlBase?.addTo?.(state.controlMap);const custom=activeCustomMap();if(state.draft.mapLayer==="custom"&&custom?.bounds&&!hasMeeting&&!validWorkCenter()&&!pts.length){try{state.controlMap.fitBounds(custom.bounds,{padding:[18,18],maxZoom:19,animate:false})}catch(_){ }}state.controlMarkers=L.layerGroup().addTo(state.controlMap);renderControlMarkers();state.controlMap.on("click",e=>{if(state.controlMethod==="map")placeSelectedControl(e.latlng.lat,e.latlng.lng)});const map=state.controlMap;laterInView(()=>{
+async function initControlsMap(){if(state.step!==5||state.controlsPhase!=="placement"||!state.opened||!globalThis.L)return;const generation=viewGeneration;await ensureSelectedMapReady();if(generation!==viewGeneration||!state.opened)return;const el=$("#mpbControlsMap",state.root);if(!el)return;try{state.controlMap?.remove?.()}catch(_){ }const hasMeeting=validCoords();let center=hasMeeting?[Number(state.draft.lat),Number(state.draft.lon)]:validWorkCenter()?[Number(state.draft.mapCenterLat),Number(state.draft.mapCenterLon)]:[40.4168,-3.7038],zoom=hasMeeting?16:Math.max(7,Number(state.draft.mapZoom)||13);const pts=controlOrder().filter(pointPlaced);if(!hasMeeting&&!validWorkCenter()&&pts.length){center=[Number(pts[0].lat),Number(pts[0].lon)];zoom=15}state.controlMap=L.map(el,{zoomControl:true,maxZoom:25,zoomSnap:.25,zoomDelta:.5,bounceAtZoomLimits:false}).setView(center,zoom);state.controlMap.attributionControl?.setPrefix(false);state.controlBase=previewLayer();state.controlBase?.addTo?.(state.controlMap);const custom=activeCustomMap();if(state.draft.mapLayer==="custom"&&custom?.bounds&&!hasMeeting&&!validWorkCenter()&&!pts.length){try{state.controlMap.fitBounds(custom.bounds,{padding:[18,18],maxZoom:19,animate:false})}catch(_){ }}state.controlMarkers=L.layerGroup().addTo(state.controlMap);renderControlMarkers();state.controlMap.on("click",e=>{if(togglePlacementLayers(false))return;if(state.controlMethod==="map")placeSelectedControl(e.latlng.lat,e.latlng.lng)});const map=state.controlMap;laterInView(()=>{
     if(!map||map!==state.controlMap)return;
     map.invalidateSize?.();
     const focus=state.pdfFocus;state.pdfFocus=null;
@@ -1695,10 +1746,22 @@ async function applyAtakImport(){
   if(!result?.ok)return notify(result?.error||"No se pudo importar el GPX.");
   state.atakPreview=null;state.atakFileName="";
   const first=controlOrder().find(p=>!pointPlaced(p));state.selectedControlId=first?.id||"START";
-  renderKeepScroll();showCenterNotice("PUNTOS ATAK IMPORTADOS",`${result.imported} puntos actualizados. ${pdfWarning(pdfCoverage())||"Comprueba su posición antes de ajustar el PDF."}`,{icon:"militopo"});
+  renderKeepScroll();showCenterNotice("PUNTOS ATAK IMPORTADOS",`${result.imported} puntos actualizados. ${pdfWarning(pdfCoverage())||"Comprueba su posición antes de confirmar las fichas IOF."}`,{icon:"militopo"});
+}
+function placementFromSnapshot(){
+  const s=snapshot();
+  return placementProgress(controlOrder(s),s?.controls||[],iofSummary());
 }
 function refreshControlsUi(){
   updateControlMapHint();
+  const bar=$("[data-mp88-progress]",state.root);
+  if(bar){
+    const old=$(".mpb-control-strip",bar)?.scrollLeft||0;
+    bar.innerHTML=placementFromSnapshot();
+    const strip=$(".mpb-control-strip",bar),active=$(".is-selected",strip);
+    strip.scrollLeft=old;
+    if(active)strip.scrollLeft=active.offsetLeft-strip.offsetLeft-(strip.clientWidth-active.offsetWidth)/2;
+  }
   const panel=$("[data-mpb-controls-panel]",state.root);
   if(panel){
     const x=$(".mpb-control-strip",panel)?.scrollLeft||0;
@@ -2482,7 +2545,7 @@ async function onClick(e){
     if (!valid() || maskDialog?.open) return;
     if (!globalThis.L) { notify("El mapa todavía no está disponible."); return; }
     try {
-      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.87");
+      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.88");
       if (!valid() || maskDialog?.open) return;
       maskDialog = openMaskEditor({
         center:state.planMap?.getCenter() || [Number(draft.mapCenterLat), Number(draft.mapCenterLon)],
@@ -2509,6 +2572,8 @@ async function onClick(e){
     return;
   }
   if(t.matches("[data-mpb-restore-local],[data-mpb-layer]"))state.freshPristine=false;
+  if(t.matches("[data-mp88-toggle]")){togglePlacementLayers(t.getAttribute("aria-expanded")!=="true");return}
+  if(t.matches("[data-mp88-base]")){changePlacementLayer(t.dataset.mp88Base);return}
   if(t.matches("[data-pdf-fit]")){if(state.controlMap)fitPrintFrame(state.controlMap);return}
   if(t.matches("[data-pdf-locate]")){locatePdfPoint(t.dataset.pdfLocate);return}
   if(t.matches("[data-mpb-print-review]")){state.printAdjust=false;showPrintMap();return}
