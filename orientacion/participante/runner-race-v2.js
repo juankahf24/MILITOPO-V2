@@ -49,7 +49,7 @@
   }
   function runnerLogoSrc(){return location.pathname.includes("/orientacion/participante/")?"../../icons/militopo-512.png?v=r6a1-runner-brand-20261006":"icons/militopo-512.png?v=r6a1-runner-brand-20261006";}
   function emitLocalSnapshot(){
-    try{window.dispatchEvent(new CustomEvent("militopo:v2-race-local-snapshot",{detail:{event:state.event?{...state.event}:null,auth:state.auth?{...state.auth}:null,runId:state.runId,participant:state.participant?{...state.participant}:null,controlPlan:state.controlPlan?JSON.parse(JSON.stringify(state.controlPlan)):null,localArrivalAt:Number(state.localArrivalAt||0),status:String(state.participant?.status||"")}}));}catch(_){}
+    try{window.dispatchEvent(new CustomEvent("militopo:v2-race-local-snapshot",{detail:{event:state.event?{...state.event}:null,auth:state.auth?{...state.auth}:null,runId:state.runId,participant:state.participant?{...state.participant}:null,controlPlan:state.controlPlan?JSON.parse(JSON.stringify(state.controlPlan)):null,localArrivalAt:Number(state.localArrivalAt||0),pendingClose:!state.finishConfirmed||!state.trackComplete,status:String(state.participant?.status||"")}}));}catch(_){}
   }
   function hasUsableRecovery(snapshot){const p=snapshot?.participant||null,plan=snapshot?.controlPlan||null,st=String(p?.status||snapshot?.status||"").toLowerCase();return Boolean(p&&plan&&["racing","started"].includes(st)&&Number(p.startedAt||0)>0);}
   function rememberArrival(...values){
@@ -480,7 +480,8 @@
   async function showFinishSummary({incomplete=false}={}){
     const panel=el("m2raceSummary");if(!panel)return;state.summaryOpen=true;
     el("m2raceSummaryTitle").textContent=incomplete?"Carrera terminada · ABANDONO":"Carrera terminada ✓";
-    el("m2raceSummarySub").textContent=incomplete?"Has finalizado manualmente sin validar LLEGADA. El resultado se registra como abandono.":"Balizas, llegada, track y resultado están sincronizados con el organizador.";
+    el("m2raceSummarySub").textContent=incomplete?"Has finalizado manualmente sin validar LLEGADA. El resultado se registra como abandono.":"Resultado confirmado. Comprobando trazado.";
+    displayTrackStatus();
     const basic=state.participant||{};
     const rawFallback=basic.startedAt&&basic.finishedAt?Math.max(0,Number(basic.finishedAt)-Number(basic.startedAt)):null;
     const cs=controlsApi()?.snapshot?.()||{};
@@ -522,7 +523,7 @@
   const startAuthorization = globalThis.createRunnerStartAuthorization({el, raceToken, isCurrent, services});
   function syncStartGate(){
     const gpsReady = Boolean(state.gpsPrepared || gpsApi()?.snapshot?.().active);
-    startAuthorization.render(state.participant, gpsReady, state.runClosed);
+    startAuthorization.render(state.localArrivalAt?null:state.participant, gpsReady, state.runClosed);
   }
   function updateGpsUi(status,detail={}){
     const pill=el("m2raceGpsPill"),text=el("m2raceGpsText"),btn=el("m2raceGpsActivate");
@@ -667,19 +668,20 @@
     const showPlan=Boolean(state.controlPlan?.planMask && ["started","racing"].includes(st) && !state.runClosed && !state.localArrivalAt);
     el("m2racePlan").hidden=!showPlan;
     if(!showPlan) globalThis.MilitopoRunnerPlan?.close();
-    pill.textContent=label;pill.className="m2race-state"+(st==="racing"||st==="started"?" racing":st==="finished"?" finished":"");
+    pill.textContent=state.localArrivalAt&&!state.finishConfirmed?"META GUARDADA":label;pill.className="m2race-state"+(st==="racing"||st==="started"?" racing":st==="finished"?" finished":"");
     el("m2raceStartAt").textContent=fmtTime(row.startedAt);el("m2raceFinishAt").textContent=fmtTime(row.finishedAt||state.localArrivalAt);
     el("m2raceRouteId").textContent=row.participantId&&row.routeId?`${row.participantId} · ${row.routeId}`:(row.routeId||"—");
     const unordered=["score","free","mixed"].includes(state.controlPlan?.courseFormat);
     el("m2raceRouteDistance").textContent=unordered?"—":fmtKm(row.routeDistanceKm);el("m2raceRouteControls").textContent=Number.isFinite(Number(row.routeControlCount))?String(Number(row.routeControlCount)):"—";el("m2raceRouteClimb").textContent=unordered||row.routePositiveM==null?"—":`${Number(row.routePositiveM)} m`;el("m2raceRouteDifficulty").textContent=unordered?"Libre":String(row.routeDifficulty||"—");el("m2raceRouteSequence").textContent=unordered?"Orden libre · "+state.controlPlan.controls.map(p=>p.checkpointId).sort().join(" · "):routeSequence(row.routePoints)||"Recorrido asignado. Secuencia no disponible.";
     const start=el("m2raceStart"),finish=el("m2raceFinish");const pendingResult=st==="finished"&&!state.finishConfirmed;
-    start.hidden=!["ready","not_started"].includes(st);finish.hidden=!["racing","started"].includes(st)&&!pendingResult;
+    start.hidden=!!state.localArrivalAt||!state.participant||!!row.startedAt||!["ready","not_started"].includes(st);finish.hidden=!["racing","started"].includes(st)&&!pendingResult;
     finish.textContent=pendingResult?"REINTENTAR RESULTADO":state.localArrivalAt?"REINTENTAR SINCRONIZACIÓN":"TERMINAR CARRERA";finish.disabled=Boolean(state.autoFinishing||state.finishWait);syncStartGate();
     const hasFinishTarget=Boolean(state.controlPlan?.finish);el("m2raceActionNote").textContent=pendingResult?"Participación finalizada, pero el resultado oficial aún no está confirmado. Puedes reintentarlo sin borrar el track.":state.localArrivalAt?"Llegada guardada. Puedes reintentar la sincronización.":state.controlPlan?.scoreRules?"Valida la meta por QR o activa la llegada GPS. Terminar sin fichar supone abandono.":hasFinishTarget?"LLEGADA finaliza automáticamente por GPS/QR.":"Puedes terminar manualmente cuando lo necesites.";
     const resultText=el("m2raceResultText");if(resultText)resultText.textContent=row.manualFinishIncomplete?"Carrera terminada manualmente como ABANDONO.":"Llegada y resultado sincronizados con el organizador.";
     el("m2raceResult").hidden=st!=="finished"||!state.finishConfirmed;if(st==="finished")el("m2raceConfirm").classList.remove("open");updateTimer();controlsApi()?.setRaceStatus?.(st);updateControlUi("status");
-    try{window.dispatchEvent(new CustomEvent("militopo:v2-race-participant",{detail:{event:state.event?{...state.event}:null,auth:state.auth?{...state.auth}:null,runId:state.runId,participant:{...row},controlPlan:state.controlPlan?JSON.parse(JSON.stringify(state.controlPlan)):null,localArrivalAt:Number(state.localArrivalAt||0),status:st}}));}catch(_){}emitLocalSnapshot();
-    if(st==="finished"){gpsApi()?.stop?.("finished").catch?.(()=>{});controlsApi()?.stop?.();}
+    try{window.dispatchEvent(new CustomEvent("militopo:v2-race-participant",{detail:{event:state.event?{...state.event}:null,auth:state.auth?{...state.auth}:null,runId:state.runId,participant:{...row},controlPlan:state.controlPlan?JSON.parse(JSON.stringify(state.controlPlan)):null,localArrivalAt:Number(state.localArrivalAt||0),pendingClose:!state.finishConfirmed||!state.trackComplete,status:st}}));}catch(_){}emitLocalSnapshot();
+    if(st==="finished"&&state.finishConfirmed){controlsApi()?.stop?.();}
+    if(state.localArrivalAt&&!state.finishConfirmed||pendingResult)paintPendingFinish();
     if(state.localArrivalAt)updateGpsUi("stopped");
     if(["racing","started"].includes(st)&&!state.finishWait&&!state.localArrivalAt&&!gpsApi()?.snapshot?.().active&&!state.gpsTried){state.gpsTried=true;gpsApi()?.resumeIfGranted?.(gpsContext()).catch?.(()=>{});updateGpsUi("idle",{message:"GPS disponible. Actívalo si no se recupera automáticamente."});}
   }
@@ -696,7 +698,13 @@
     state.unsubParticipant=null;state.unsubActive=null;
     const pRef=api.ref(`v2/live/${state.event.ownerUid}/${state.event.eventId}/runs/${state.runId}/participants/${state.auth.uid}`);
     const activeRef=api.ref(`v2/live/${state.event.ownerUid}/${state.event.eventId}/activeRun`);
-    state.unsubParticipant=api.onValue(pRef,snap=>{if(!isCurrent(token)||binding!==state.bindingEpoch)return;const remote=snap.val()||{};state.participant=snap.exists()?{...(state.participant||{}),...remote,startAuthorization:remote.startAuthorization||null}:null;render();});
+    state.unsubParticipant=api.onValue(pRef,snap=>{if(!isCurrent(token)||binding!==state.bindingEpoch)return;const remote=snap.val()||{};if(!snap.exists()||!remote.status)return;
+      const prev=state.participant||{};
+      if(prev.status==="finished"&&remote.status!=="finished")return;
+      if((prev.startedAt||state.localArrivalAt||["started","racing"].includes(prev.status))&&["ready","not_started"].includes(remote.status))return;
+      state.participant={...prev,...remote,startedAt:remote.startedAt||prev.startedAt,finishedAt:remote.finishedAt||prev.finishedAt,
+        startAuthorization:prev.startAuthorization?.status==="approved"?prev.startAuthorization:remote.startAuthorization||prev.startAuthorization};
+      render();});
     state.unsubActive=api.onValue(activeRef,snap=>{if(!isCurrent(token)||binding!==state.bindingEpoch)return;const a=snap.val()||{};state.runClosed=String(a.runId||"")!==token.context.runId||a.status!=="active";syncStartGate();if(String(a.runId||"")!==token.context.runId)return;if(String(a.status||"")==="finished"){gpsApi()?.stop?.("event_finished").catch?.(()=>{});el("m2raceSyncTitle").textContent="Evento finalizado";el("m2raceSyncText").textContent="El organizador ha cerrado la sesión Live V2.";try{window.dispatchEvent(new CustomEvent("militopo:v2-race-event-finished",{detail:{event:state.event?{...state.event}:null,runId:state.runId}}));}catch(_){}if(String(state.participant?.status||"")!=="finished"){el("m2raceStart").disabled=true;el("m2raceFinish").disabled=true;}}});
     state.liveBound=true;return true;
   }
@@ -723,13 +731,17 @@
     return true;
   }
   function paintPendingFinish(){
-    if(state.localArrivalAt){paintPendingArrival();return;}
+    const b=el("m2raceFinish");
+    b.textContent=state.autoFinishing?"CONFIRMANDO RESULTADO…":"REINTENTAR SINCRONIZACIÓN";
+    b.disabled=!!(state.autoFinishing||state.finishWait);
+    el("m2raceActionNote").textContent=state.closeProblem||"La hora de llegada está guardada. No vuelvas a salir.";
+    if(state.localArrivalAt){paintPendingArrival();if(state.closeProblem)el("m2raceSyncText").textContent=state.closeProblem;return;}
     el("m2raceSyncTitle").textContent="Resultado pendiente";
     el("m2raceSyncText").textContent="Participación finalizada. Recuperando el resultado oficial y sincronizando el track pendiente…";
   }
 
   async function reconcileLive(){
-    if(!navigator.onLine||!state.event?.eventId||!state.auth?.uid)return false;
+    if(state.finishWait||state.finishConfirmed||!navigator.onLine||!state.event?.eventId||!state.auth?.uid)return false;
     if(state.reconnectPromise)return state.reconnectPromise;
     const token=raceToken();
     state.reconnectPromise=(async()=>{
@@ -772,11 +784,13 @@
   }
 
   async function open(detail){
+    if(state.trackTask && detail?.runId===state.runId && detail?.event?.eventId===state.event?.eventId && detail?.auth?.uid===state.auth?.uid){ensureRoot().hidden=false;return;}
     if(state.finishWait){
       if(isCurrent(state.finishWait.token)){ensureRoot().hidden=false;return;}
       endFinishWait(state.finishWait);
     }
-    globalThis.MilitopoRunnerPlan?.close();state.epoch+=1;state.runClosed=false;clearListeners();state.event=detail?.event||null;state.auth=detail?.auth||null;state.runId=String(detail?.runId||"");state.recovered=Boolean(detail?.recovered);state.gpsTried=false;state.gpsPrepared=false;state.preStartFix=null;state.controlPlan=null;state.participant=null;state.localArrivalAt=0;state.arrivalTrackPrepared=false;state.autoFinishing=false;state.summaryOpen=false;state.finishConfirmed=false;state.finishRetryCount=0;state.offlineRecovered=false;state.reconnectPromise=null;
+    globalThis.MilitopoRunnerPlan?.close();state.epoch+=1;state.runClosed=false;clearListeners();state.event=detail?.event||null;state.auth=detail?.auth||null;state.runId=String(detail?.runId||"");state.recovered=Boolean(detail?.recovered);state.gpsTried=false;state.gpsPrepared=false;state.preStartFix=null;state.controlPlan=null;state.participant=null;state.localArrivalAt=0;state.arrivalTrackPrepared=false;state.autoFinishing=false;state.summaryOpen=false;state.finishConfirmed=false;clearTimeout(state.closeTimer);clearTimeout(state.trackTimer);
+    Object.assign(state,{closeTimer:null,trackTimer:null,trackTask:null,trackComplete:false,trackAttempts:0,trackProblem:"",closeProblem:""});state.finishRetryCount=0;state.offlineRecovered=false;state.reconnectPromise=null;
     if(!state.event||!state.auth||!state.runId)return;
     const token=raceToken(),recovery=detail?.recoverySnapshot||null;
     const root=ensureRoot();unbusy();root.hidden=false;document.body.style.overflow="hidden";el("m2raceStartConfirm").classList.remove("open");el("m2raceRouteCard").hidden=true;el("m2raceRouteToggle").textContent="VER RECORRIDO";el("m2raceTitle").textContent=state.event.eventName||"Carrera";el("m2raceDescription").textContent=String(state.event.description||"").trim().slice(0,500);el("m2raceDescription").hidden=!el("m2raceDescription").textContent;el("m2raceEvent").innerHTML=`<strong>${esc(state.auth.displayName||state.auth.username||"Corredor")}</strong> · ${esc(state.event.eventId||"")}`;el("m2raceSyncTitle").textContent=state.recovered?"Recuperando carrera":"Sincronización activa";el("m2raceSyncText").textContent=state.recovered?(navigator.onLine===false?"Restaurando la carrera desde este dispositivo…":"Reconectando con tu sesión Live V2…"):"Conectando a la sesión Live V2…";updateGpsUi("idle");updateTrackUi("ready");
@@ -845,7 +859,7 @@
   }
   async function startRace(){
     const token=raceToken();
-    if (state.runClosed || (state.participant?.startAuthorization?.status !== "approved" && !["started","racing"].includes(state.participant?.status))) return;
+    if (state.localArrivalAt || state.finishConfirmed || state.runClosed || (state.participant?.startAuthorization?.status !== "approved" && !["started","racing"].includes(state.participant?.status))) return;
     if(state.busy||state.finishWait||state.localArrivalAt||!isCurrent(token)||!["ready","not_started","racing","started"].includes(String(state.participant?.status||"").toLowerCase()))return;
     if(state.startWait&&isCurrent(state.startWait.token))return;
     const wait={token};state.startWait=wait;let requested=false,registered=false;
@@ -890,14 +904,46 @@
     }
   }
 
-  // F2.9: no repetir indefinidamente conflictos irreparables ni gastar llamadas
-  // cada 1,6 s. La recuperación manual permanece disponible si RTDB ya terminó.
+  // La llegada oficial y el trazado tienen acuses independientes.
+  function displayTrackStatus(){
+    const note=el("m2raceSummarySub");
+    if(!note||!state.finishConfirmed)return;
+    const label=state.participant?.manualFinishIncomplete?"Abandono confirmado. ":"Resultado confirmado. ";
+    const t=trackApi()?.snapshot?.()||{};
+    note.textContent=label+(state.trackComplete?
+      (t.hasStorageGap||gpsApi()?.health?.()?.restored?"Envíos terminados. Revisa posibles huecos en la ruta.":"Trazado enviado."):
+      (state.trackProblem||"Sincronizando el trazado GPS. Mantén abierta la aplicación.")+(!state.trackProblem&&t.pending?" · "+t.pending+" pendientes":""));
+    let retry=el("m2TrackRetry");
+    if(!retry){
+      retry=document.createElement("button");retry.id="m2TrackRetry";retry.type="button";retry.className="m2race-action";
+      retry.textContent="Reintentar envío del trazado";retry.onclick=()=>syncTrack(raceToken());note.after(retry);
+    }
+    retry.hidden=state.trackComplete||!!state.trackTask;
+    retry.style.display=retry.hidden?"none":"";
+  }
+  function syncTrack(token){
+    if(!isCurrent(token)||!state.finishConfirmed||state.trackComplete||state.trackTask)return;
+    clearTimeout(state.trackTimer);
+    state.trackProblem="";
+    state.trackTask=Promise.resolve().then(async()=>{
+      if(!isCurrent(token)||!await prepareTrackForFinish(token)||!isCurrent(token))return;
+      
+      if(!isCurrent(token))return;
+      state.trackComplete=true;render();
+    }).catch(err=>{
+      if(!isCurrent(token))return;
+      state.trackProblem=String(err?.message||"Trazado pendiente. Se volverá a intentar.");
+      if(navigator.onLine!==false)state.trackTimer=setTimeout(()=>syncTrack(token),Math.min(90000,5000*2**Math.min(state.trackAttempts++,5)));
+    }).finally(()=>{if(isCurrent(token)){state.trackTask=null;displayTrackStatus();}});
+    displayTrackStatus();
+  }
   function scheduleResultRetry(error,pass){
-    const code=String(error?.code||"").toLowerCase().replace(/^functions\//,"");
+    const code=String(error?.code||"").toLowerCase().split("/").pop();
     if(error?.details?.reason==="RUN_CHANGED"||["failed-precondition","permission-denied","unauthenticated","invalid-argument","not-found"].includes(code))return;
-    if(state.finishConfirmed||navigator.onLine===false||state.finishRetryCount>=3)return;
-    const delays=[1600,4000,9000];const delay=delays[state.finishRetryCount++];
-    laterForRace(()=>autoFinishFromArrival({pass,retry:true}).catch(()=>{}),delay);
+    if(state.finishConfirmed||navigator.onLine===false)return;
+    const t=raceToken(),delay=[5000,15000,45000,90000][Math.min(3,state.finishRetryCount++)];
+    clearTimeout(state.closeTimer);
+    state.closeTimer=setTimeout(()=>{if(isCurrent(t))autoFinishFromArrival({pass,retry:true}).catch(()=>{});},delay);
   }
 
   async function autoFinishFromArrival(detail={}){
@@ -911,7 +957,8 @@
     if(navigator.onLine===false){paintPendingArrival();return;}
     updateTimer();closeQrScanner();state.autoFinishing=true;
     const wait=beginFinishWait(token);
-    busy(recovery?"Resultado pendiente":"🏁 Llegada validada",recovery?"Recuperando el resultado oficial sin modificar tu llegada…":"Sincronizando balizas y LLEGADA…");
+    clearTimeout(wait.timer);clearTimeout(state.closeTimer);state.closeProblem="";
+    paintPendingFinish();
     try{
       if(navigator.onLine===false)throw new Error("Sin conexión. La llegada está guardada y se cerrará al recuperar cobertura.");
       if(controls?.snapshot?.().runConflict){const error=new Error("La sesión activa ha cambiado. Tu llegada sigue guardada en la participación original.");error.details={reason:"RUN_CHANGED"};throw error;}
@@ -921,11 +968,9 @@
         const controlsOk=controls?.flushAndWait?await controls.flushAndWait({timeoutMs:20000,requireArrival:true}):await controls?.flush?.();
         if(!isCurrent(token))return;
         const cSnap=controls?.snapshot?.()||{};
-        if(!controlsOk||cSnap.pending>0||!cSnap.serverFinishValidated)throw new Error(`Queda pendiente la sincronización de ${Math.max(1,Number(cSnap.pending||1))} validación.`);
+        if(!controlsOk||cSnap.pending>0||!cSnap.serverFinishValidated||cSnap.runConflict)throw new Error(`Queda pendiente la sincronización de ${Math.max(1,Number(cSnap.pending||1))} validación.`);
       }
-      el("m2raceBusyText").textContent="Balizas y LLEGADA sincronizadas · cerrando GPS y track…";
-      if(!await prepareTrackForFinish(token))return;
-      el("m2raceBusyText").textContent="Todo sincronizado · confirmando FINALIZADO con el organizador…";
+      // No esperar a IndexedDB, SQLite ni a la red del trazado para cerrar el reloj.
       if(!isCurrent(token))return;const svc=await services();if(!isCurrent(token))return;
       let data=null;
       if(recovery){
@@ -942,40 +987,36 @@
           }
         }catch(error){
           const code=String(error?.code||"").toLowerCase().replace(/^functions\//,"");
-          if(code!=="not-found")throw error;
+          if(!["not-found","failed-precondition"].includes(code))throw error;
         }
       }
       if(!data){
-        const result=await svc.callable("runnerFinishRace",{eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION,pendingPasses:controls?.pendingPasses?.()||[]});
+        // El lote ya está reconocido. No volver a validar el diario entero tras sellar la llegada.
+        const result=await svc.callable("runnerFinishRace",{eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION,pendingPasses:[]});
         data=result?.data||{};
       }
       if(!isCurrent(token))return;assertRun(data,token);
+      if(data.runId!==token.context.runId)throw Error("Falta verificar la sesión de llegada.");
       if(data.resultPersisted!==true)throw new Error("El servidor todavía no ha confirmado el resultado oficial.");
       const finishedAt=Number(data.finishedAt||state.participant?.finishedAt||state.localArrivalAt);
       if(!Number.isSafeInteger(finishedAt)||finishedAt<=0)throw new Error("Falta confirmar la hora de llegada del resultado.");
       state.finishConfirmed=true;state.finishRetryCount=0;
       endFinishWait(wait);
       state.participant={...(state.participant||{}),status:"finished",finishedAt,manualFinish:recovery?Boolean(state.participant?.manualFinish):false,manualFinishIncomplete:recovery?Boolean(state.participant?.manualFinishIncomplete):false};
+      state.autoFinishing=false;
       render();
-      el("m2raceBusyTitle").textContent="Carrera finalizada ✓";
-      el("m2raceBusyText").textContent=trackApi()?.snapshot?.().hasStorageGap
-        ? "Llegada y resultado sincronizados. Atención: el track GPS tuvo fallos de almacenamiento y puede estar incompleto."
-        : "Balizas, llegada, track y resultado sincronizados correctamente.";
-      await new Promise(r=>setTimeout(r,650));
-      if(!isCurrent(token))return;unbusy();state.autoFinishing=false;
+      syncTrack(token);
       await showFinishSummary({incomplete:Boolean(state.participant?.manualFinishIncomplete)});
-      return;
-    }catch(error){if(!isCurrent(token))return;
-      const msg=String(error?.message||error||"No se pudo cerrar automáticamente.");
-      clearTimeout(wait.timer);
-      el("m2raceBusyTitle").textContent="Llegada guardada";
-      el("m2raceBusyText").textContent=`Esperando a completar la sincronización antes de finalizar… ${msg}`;
-      await new Promise(r=>setTimeout(r,1000));
-      if(!isCurrent(token))return;state.autoFinishing=false;unbusy();render();
-      if(state.localArrivalAt){paintPendingArrival();el("m2raceSyncText").textContent+=" "+msg;}
+    }catch(error){
+      if(!isCurrent(token)||state.finishConfirmed)return;
+      state.closeProblem=String(error?.message||"Resultado pendiente de confirmar.");
       scheduleResultRetry(error,pass);
-      return;
-    }finally{endFinishWait(wait);if(isCurrent(token)&&state.busy)unbusy();}
+    }finally{
+      if(isCurrent(token)){
+        state.autoFinishing=false;endFinishWait(wait);
+        if(!state.finishConfirmed){render();paintPendingFinish();el("m2raceSyncText").textContent=state.closeProblem;}
+      }
+    }
   }
 
   async function finishRace(){
@@ -999,6 +1040,7 @@
       const result=await svc.callable("runnerFinishRace",{eventId:token.context.eventId,expectedRunId:token.context.runId,clientVersion:VERSION,manualFinish:true,pendingPasses});
       const data=result?.data||{};if(!isCurrent(token))return;assertRun(data,token);
       if(data.resultPersisted!==true)throw new Error("El servidor todavía no ha confirmado el resultado oficial.");
+      state.trackComplete=true;
       state.finishConfirmed=true;state.finishRetryCount=0;
       endFinishWait(wait);
       state.participant={...(state.participant||{}),status:"finished",finishedAt:Number(data.finishedAt||Date.now()),manualFinish:true,manualFinishIncomplete:Boolean(data.manualFinishIncomplete)};
@@ -1060,13 +1102,11 @@
       if(!rememberArrival(d.pass?.passedAtMs))return;
       const panel=el("m2raceQrPanel");if(panel)panel.hidden=true;
       el("m2raceFinishAt").textContent=fmtTime(state.localArrivalAt);
-      updateTimer();
+      render();
       emitLocalSnapshot();
       paintPendingArrival();
       try{Promise.resolve(gpsApi()?.stop?.("arrival_local")).catch(()=>{});}catch(_){}
-      // H6.8: el cierre comienza desde la propia validación local de LLEGADA.
-      // runnerFinishRace recibe el diario completo y consolida la llegada en backend,
-      // por lo que ya no dependemos de un segundo evento arrival_synced.
+      // Enviar primero las validaciones. El acuse del trazado es independiente.
       laterForRace(()=>autoFinishFromArrival(d).catch(()=>{}),80);
     }
     updateControlUi(d.status||"status",d);
@@ -1075,7 +1115,11 @@
   function handleOnline(){
     if(!state.event?.eventId||!state.auth?.uid||!state.runId||!isCurrent(raceToken()))return;
     if(state.summaryOpen&&!state.classificationOfficial)laterForRace(()=>refreshFinishClassification({schedule:true}),150);
-    if(state.finishWait||state.autoFinishing)return;
+    if(state.finishConfirmed){syncTrack(raceToken());return;}
+    if(state.finishWait||state.autoFinishing||state.reconnectPromise)return;
+    if(!state.offlineRecovered&&state.localArrivalAt&&["racing","started","finished"].includes(state.participant?.status)){
+      autoFinishFromArrival({retry:true}).catch(()=>{});return;
+    }
     const status=String(state.participant?.status||"").toLowerCase();
     if(status==="finished"&&!state.finishConfirmed){
       // RTDB puede haber cerrado la participación antes de recibirse el resultado.
@@ -1086,6 +1130,9 @@
     }
   }
   window.addEventListener("online",handleOnline);
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden&&navigator.onLine!==false&&state.root&&!state.root.hidden&&(state.localArrivalAt||state.participant?.status==="finished"))handleOnline();
+  });
   window.addEventListener("militopo:v2-resilience-status",e=>{const d=e.detail||{},pill=el("m2raceResiliencePill"),text=el("m2raceResilienceText");if(!pill||!text)return;pill.className="m2race-resilience-pill";if(d.status==="awake"){pill.textContent="PANTALLA ACTIVA";pill.classList.add("ok");text.textContent="Wake Lock activo mientras corres. Si cierras o recargas, MILITOPO conserva la carrera.";}else if(d.status==="restoring"||d.status==="restoring_offline"){pill.textContent=d.status==="restoring_offline"?"RECUPERANDO OFFLINE":"RECUPERANDO";pill.classList.add("warn");text.textContent=d.status==="restoring_offline"?"Restaurando cronómetro, recorrido, controles, GPS y track desde el dispositivo…":"Reconectando carrera, GPS y track local…";}else if(d.status==="offline_protected"){pill.textContent="PROTEGIDO OFFLINE";pill.classList.add("ok");text.textContent="La carrera sigue protegida localmente y se reconciliará al volver Internet.";}else if(d.status==="unsupported"){pill.textContent="RECUPERACIÓN ACTIVA";pill.classList.add("ok");text.textContent="La recuperación de carrera está activa. Este navegador no ofrece Wake Lock de pantalla.";}else if(d.status==="released"){pill.textContent="RECUPERACIÓN ACTIVA";pill.classList.add("ok");text.textContent="La sesión queda protegida aunque la pantalla pueda apagarse.";}else{pill.textContent="PROTEGIDO";pill.classList.add("ok");text.textContent=d.message||"MILITOPO puede recuperar esta carrera si recargas la aplicación.";}});
   window.addEventListener("militopo:v2-auth-signed-out",()=>{
     state.epoch+=1;state.reconnectPromise=null;clearListeners();
