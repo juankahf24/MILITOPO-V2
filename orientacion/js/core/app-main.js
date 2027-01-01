@@ -7311,7 +7311,7 @@ async function participantPlanPdfBlob(route,member,cardMaterials,batch={}){
     const event=String(state.eventId),b=geometry.bounds,layer=getSelectedPdfLayerKey();
     if(!batch.settings)Object.assign(batch,planBatchKey(event,layer,b));
     checkPlanBatch(batch);
-    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.89"),ensureJsPdf(),ensurePlanAssets()]);
+    const [printer,JsPDF]=await Promise.all([import("../pdf/runner-print.js?v=2.1.90"),ensureJsPdf(),ensurePlanAssets()]);
     const m={...route,...member,points:route.points};
     const a=cardMaterials?cardMaterials.get(m.participantId):
         await printer.prepare(state.eventName||event,m,getIofDescription,false,{bounds:b,points:state.points});
@@ -8274,7 +8274,7 @@ async function generateZip(verificationFromButton=null){if(!globalThis.MILITOPO_
         let cardMaterials;
         const membersBySlot=new Map(roster.map(m=>[m.participantId,{...m,courseFormat:design.courseFormat||m.courseFormat,scoreRules:design.scoreRules||m.scoreRules}]));
         if(paper){
-            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.89");
+            const {addClassicCards}=await import("../premium/classic-cards.js?v=2.1.90");
             cardMaterials=await addClassicCards(zip,await ensureJsPdf(),state.eventName||state.eventId,[...membersBySlot.values()],design.classicPunchAssignments,privateZip,getIofDescription,{bounds:getPlanPdfPreviewGeometry()?.bounds,points:state.points});
         }
         zip.file("Participantes/participantes_confirmados.json",JSON.stringify(roster,null,2));
