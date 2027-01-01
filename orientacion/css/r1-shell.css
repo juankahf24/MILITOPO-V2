@@ -1935,3 +1935,37 @@ html body dialog.gps6 .gps6-range input{margin:0;padding:0!important;height:30px
  .gps6-list{display:grid;align-content:start;scroll-snap-type:none;grid-template-columns:minmax(0,1fr)}
  .gps6-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+@layer fieldFinish {
+/* El inicio se confirma en el flujo oficial de LIVE, antes de los contadores. */
+#r1Workspace #r4LiveHub.awaiting-start .r4-live-hero{order:-2}
+#r1Workspace #r4LiveHub.awaiting-start #r4LiveNotice{
+  order:-1;display:grid;grid-template-columns:minmax(0,1fr);align-items:center;
+  padding:14px!important;gap:10px!important;border:1px solid #78eac09c!important;
+  background:linear-gradient(125deg,#174339,#102922)!important
+}
+#r1Workspace #r4LiveHub.awaiting-start #r4LiveNotice strong{font:800 12px/1.3 system-ui!important;color:#a6f4ce!important;letter-spacing:.07em}
+#r1Workspace #r4LiveHub #r4LiveNotice button[data-r4-live-start]{
+  box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;gap:12px;
+  min-height:62px!important;width:100%!important;padding:13px!important;border-radius:17px!important;
+  font:800 clamp(18px,5vw,22px)/1.15 system-ui!important;letter-spacing:-.02em!important;text-transform:none!important
+}
+#r1Workspace #r4LiveHub #r4LiveNotice button[data-r4-live-start]:enabled{
+  background:linear-gradient(112deg,#c1ffe4,#72e6bb)!important;color:#082a22!important;
+  border:1px solid #ceffea!important;box-shadow:0 4px 16px #041e1866!important
+}
+#r1Workspace #r4LiveHub #r4LiveNotice button[data-r4-live-start]:enabled::before{
+  content:"";width:16px;height:20px;clip-path:polygon(5% 0,100% 50%,5% 100%);background:currentColor
+}
+
+body #r1Workspace[data-premium-tool=live] #r1WorkspaceBody .r5-premium-tool-hero{
+  margin:0 auto 8px;padding:0!important;justify-content:flex-end;box-shadow:none;
+  background:none!important;border:none!important
+}
+body #r1Workspace[data-premium-tool=live] #r1WorkspaceBody .r5-premium-tool-hero>div{display:none!important}
+body #r1Workspace[data-premium-tool=live] #r1WorkspaceBody .r5-premium-tool-hero button[data-r5-back-center]{
+  width:auto!important;min-height:44px!important;margin:0!important;
+  background:#163a31!important;color:#afe9d0!important;border:1px solid #6bba9a66!important
+}
+
+}
