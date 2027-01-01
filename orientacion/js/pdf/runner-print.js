@@ -52,8 +52,11 @@ async function logo(){
 // El editor guarda SVG con vistas de 100 o 500 unidades, imágenes embebidas
 // y símbolos compuestos. Ajustar la tinta visible, no el marco del fichero.
 const iconCache=new Map();
-export async function symbolImage(svg){
-  if(iconCache.has(svg))return iconCache.get(svg);
+export async function symbolImage(svg,elementD=""){
+  // Redimensionar después de recortar la tinta para que el ajuste no se normalice.
+  const scale=elementD==="foso_hoyo"?0.49:1;
+  const cacheKey=scale+"|"+svg;
+  if(iconCache.has(cacheKey))return iconCache.get(cacheKey);
   // Los dibujos antiguos se guardaron como fragmentos HTML. En WebKit, añadir
   // xmlns después de parsear deja sus trazos sin el espacio de nombres SVG.
   const ns="http://www.w3.org/2000/svg";
@@ -85,11 +88,11 @@ export async function symbolImage(svg){
   }
   if(r<l)throw Error("Símbolo IOF vacío");
   ctx.putImageData(pix,0,0);
-  const w=r-l+1,h=b-t+1,k=Math.min(110/Math.max(w,h),.79),out=surface(128),p=out.getContext("2d");
+  const w=r-l+1,h=b-t+1,k=scale*Math.min(110/Math.max(w,h),.79),out=surface(128),p=out.getContext("2d");
   p.fillStyle="white";p.fillRect(0,0,128,128);p.drawImage(cv,l,t,w,h,64-w*k/2,64-h*k/2,w*k,h*k);
   const url=out.toDataURL();
   if(iconCache.size>=320)iconCache.clear();
-  iconCache.set(svg,url);return url;
+  iconCache.set(cacheKey,url);return url;
 }
 export function course(m){
   const fmt=m.courseFormat||"linear",rules=m.scoreRules||{},ids=m.points.filter(id=>!["START","FINISH"].includes(id));
@@ -131,7 +134,7 @@ export async function prepare(title,m,description,paper=true,plan){
     for(const field of "cdefgh"){
       const value=String(info[field+"Symbol"]||info[field]||"").trim();
       try{
-        v.symbols.push(/^<svg[\s>]/i.test(value)?await symbolImage(value):value);
+        v.symbols.push(/^<svg[\s>]/i.test(value)?await symbolImage(value,field==="d"?info.d:""):value);
       }catch(e){throw Error("Revisa IOF "+v.id+", columna "+field.toUpperCase()+". "+e.message)}
     }
   }
