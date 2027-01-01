@@ -234,7 +234,42 @@ function sameDesign(remote, packet) {
     });
   });
 }
-async function loadRemoteIndex(firestore, eventId, validateContext = () => {}, packet=null) {
+// Una transacción puede terminar cuando la PWA ya se ha suspendido.
+// Guardar solo la huella del envío, separada por cuenta y carrera. Una fecha
+// coincidente por sí sola nunca autoriza reanudar la edición.
+async function draftReceipt90(header,keys,points,routes,pins){
+  const indexed=(items,key)=>Object.fromEntries(items.map(item=>[item[key],item]));
+  const payload=stableJson({
+    fields:Object.fromEntries(keys.map(k=>[k,header[k]])),
+    points:indexed(points,"checkpointId"),routes:indexed(routes,"courseId"),pins
+  });
+  const result=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));
+  return Array.from(new Uint8Array(result),v=>v.toString(16).padStart(2,"0")).join("");
+}
+async function sentDraft90(write,packet){
+  if(!write)return null;
+  try{
+    const keys=Object.keys(write.fields).filter(k=>k!=="classicPunchAssignments"&&k!=="updatedAt");
+    const hash=await draftReceipt90(write.fields,keys,packet.checkpoints,packet.courses,write.assignments);
+    return JSON.stringify({keys,hash,revision:write.fields.updatedAtLocal,classic:!!write.assignments});
+  }catch{return null}
+}
+async function matchesSent90(eventId,header,remote,pins,write){
+  if(!write)return false;
+  try{
+    const receipt=JSON.parse(localStorage.getItem(baselineKey(eventId)+"_sent90"));
+    if(!receipt?.revision||receipt.revision!==header.updatedAtLocal||receipt.classic!==!!write.assignments)return false;
+    const items=(group,normalize,key)=>Array.from(remote[group].keys(),id=>{
+      const item=normalize(JSON.parse(remote.documents.get(group+"/"+id)));
+      if(item[key]!==id)throw Error("Identificador modificado");
+      return item;
+    });
+    return receipt.hash===await draftReceipt90(header,receipt.keys,
+      items("checkpoints",normalizeCheckpoint,"checkpointId"),items("courses",normalizeCourse,"courseId"),
+      receipt.classic?pins?.assignments:null);
+  }catch{return false}
+}
+async function loadRemoteIndex(firestore, eventId, validateContext = () => {}, packet=null, verifySent=null) {
   validateContext();
   const known = state.remoteByEvent.get(eventId);
   paintStatus("☁️ Comprobando cambios de balizas y recorridos en Firestore…", "warn");
@@ -246,6 +281,11 @@ async function loadRemoteIndex(firestore, eventId, validateContext = () => {}, p
   const remote = { checkpoints: new Map(), courses: new Map(), documents: new Map() };
   checkpointSnap.forEach(snap => { remote.checkpoints.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`checkpoints/${snap.id}`, stableJson(snap.data() || {})); });
   courseSnap.forEach(snap => { remote.courses.set(snap.id, remoteDocumentHash(snap.data() || {})); remote.documents.set(`courses/${snap.id}`, stableJson(snap.data() || {})); });
+  if(verifySent && await verifySent(remote)){
+    validateContext();
+    return remote;
+  }
+  validateContext();
   const expected = known ? remoteFingerprint(known) : savedFingerprint(eventId);
   // Una edición local nueva puede diferir del servidor aunque la base siga
   // intacta. Solo retirar la marca al confirmar la transacción completa.
@@ -292,7 +332,7 @@ async function syncLatest(review = null) {
     paintStatus("☁️ Estructura: confirma primero el PASO 1.", "warn");
     return false;
   }
-  if (!review && (explicitReviewRequired(packet.eventId)||(state.cloudConflicts.has(packet.eventId)&&!packet.requestId))) {
+  if (!review && ((explicitReviewRequired(packet.eventId)&&!exitWrite)||(state.cloudConflicts.has(packet.eventId)&&!packet.requestId))) {
     confirmStructureSave(packet,false,"Conflicto de edición con Firestore");
     paintStatus("⚠️ La carrera cambió en la nube. No se sobrescribirán balizas ni recorridos. Tu borrador sigue conservado en este dispositivo.", "err");
     return false;
@@ -351,7 +391,14 @@ async function syncLatest(review = null) {
       return false;
     }
     // Nunca preparar escrituras usando un índice de otra sesión o anterior.
-    const remote = review ? review.remote : await loadRemoteIndex(firestore, packet.eventId, assertCurrent,packet);
+    const pinRef=exitWrite?.assignments?doc(firestore,"events",packet.eventId,"private","classicPunches"):null;
+    const pins=pinRef?(review?review.pins:(await getDocFromServer(pinRef)).data()??null):null;
+    assertCurrent();
+    let acknowledged=false;
+    const remote = review ? review.remote : await loadRemoteIndex(firestore, packet.eventId, assertCurrent,packet,async index=>{
+      acknowledged=await matchesSent90(packet.eventId,eventData,index,pins,exitWrite);
+      return acknowledged;
+    });
     assertCurrent();
     const wantedCheckpoints = desiredMap(packet.checkpoints, "checkpointId");
     const wantedCourses = desiredMap(packet.courses, "courseId");
@@ -369,10 +416,18 @@ async function syncLatest(review = null) {
     const paths=[...checkedPaths];
     const refs=paths.map(path=>doc(firestore,"events",packet.eventId,...path.split("/")));
     const revision=knownRevision(packet.eventId);
-    if(exitWrite&&!review&&revision!==null&&revision!==(eventData.updatedAtLocal||"")&&changedFields(eventData,exitWrite.fields).length)conflict();
-    const pinRef=exitWrite?.assignments?doc(firestore,"events",packet.eventId,"private","classicPunches"):null;
-    const pins=pinRef?(review?review.pins:(await getDocFromServer(pinRef)).data()??null):null;
+    if(exitWrite&&!review&&!acknowledged){
+      const different=changedFields(eventData,exitWrite.fields).length>0;
+      if(revision!==null&&revision!==(eventData.updatedAtLocal||"")&&different)conflict();
+      // Una marca antigua solo se levanta automáticamente si coinciden ambas copias.
+      if(explicitReviewRequired(packet.eventId)&&(different||!sameDesign(remote,packet)||
+        (pinRef&&stableJson(pins?.assignments)!==stableJson(exitWrite.assignments))))conflict();
+    }
+
     const commitChecked = async () => {
+      const receipt=await sentDraft90(exitWrite,packet);
+      assertCurrent();
+      const receiptKey=baselineKey(packet.eventId)+"_sent90";
       await runTransaction(firestore, async tx => {
       assertCurrent();
       const headerSnap = await tx.get(eventRef);
@@ -391,6 +446,7 @@ async function syncLatest(review = null) {
       });
       assertCurrent();
       if(exitWrite){
+        if(receipt)try{localStorage.setItem(receiptKey,receipt)}catch{}
         const {fields,assignments}=exitWrite;
         const parent=operations.find(op=>op.ref===eventRef);
         if(parent)parent.data={...fields,...parent.data};
@@ -409,6 +465,7 @@ async function syncLatest(review = null) {
         remote.checkpoints = new Map([...wantedCheckpoints].map(([id,item])=>[id,item.hash]));
         remote.courses = new Map([...wantedCourses].map(([id,item])=>[id,item.hash]));
         rememberConfirmedRemote(packet.eventId,remote);
+        if(receipt)try{if(localStorage.getItem(receiptKey)===receipt)localStorage.removeItem(receiptKey)}catch{}
       }
     };
     let mutations = 0;
@@ -660,6 +717,7 @@ function reviewArchiveText(review) {
   const data = {format: "MILITOPO-structure-conflict-v1", savedAt: review.savedAt,
     eventId: review.eventId, ownerUid: review.uid,
     scope: "Configuración, balizas y recorridos. Sin imágenes de planos ni resultados.", cloudPins:review.pins,
+    localHeader:review.exitWrite?.fields,localPins:review.exitWrite?.assignments,
     local: review.local, cloudHeader: review.header, cloudDocuments: Object.fromEntries([...review.remote.documents].map(([key, value]) => [key, JSON.parse(value)]))};
   return JSON.stringify(data, null, 2);
 }
@@ -695,7 +753,8 @@ globalThis.MILITOPO_COMPARE_STRUCTURE=async function(eventId,write){
   if(write){
     const changes=changedFields(review.header,write.fields);
     if(changes.length){
-      const summary=src=>JSON.stringify(Object.fromEntries(changes.map(k=>[k,src[k]??null])),null,2);
+      const names={eventName:"Nombre",participantCount:"Plazas",description:"Descripción",scheduledStartAt:"Inicio",scheduledEndAt:"Final",meetingPoint:"Punto de encuentro",mapSelection:"Plano",premiumControlCount:"Balizas",controlCount:"N.º de controles",premiumRouteCount:"Recorridos",controlsPerRoute:"Balizas por recorrido",courseFormat:"Modalidad",punchMethod:"Fichaje"};
+      const summary=src=>changes.map(k=>(names[k]||k)+" · "+(typeof src[k]==="object"?JSON.stringify(src[k]??"—",null,2):src[k]??"—")).join("\n");
       rows.unshift({id:"Configuración",local:true,cloud:true,text:"Dispositivo\n"+summary(write.fields)+"\n\nNube\n"+summary(review.header)});
     }
     if(write.assignments&&stableJson(write.assignments)!==stableJson(review.pins?.assignments||[]))
