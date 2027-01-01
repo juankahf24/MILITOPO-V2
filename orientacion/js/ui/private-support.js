@@ -1254,15 +1254,15 @@ const guideTopics=[
   "Comprueba los requisitos. Corregir te lleva al paso correspondiente. Revisa también los avisos del encuadre aunque puedas continuar.",
   "Cuando esté todo preparado, publica con conexión y confirma la operación. Publicar permite invitar. La carrera todavía no ha empezado.",
   "Abre Gestionar carrera para revisar las inscripciones. Cierra la lista solo cuando estés seguro de quién correrá."]],
- ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir eliminar borrar carrera ubicación ajustar borde PDF biblioteca plano KMZ GeoTIFF polígono vértices pinzas",[
+ ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir sincronización pendiente conexión permisos reintentar Firebase eliminar borrar carrera ubicación ajustar borde PDF biblioteca plano KMZ GeoTIFF polígono vértices pinzas",[
   "En Inicio verás Carrera actual. Abre Gestionar carrera para consultar sus opciones o continúa el asistente si es un borrador.",
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
-  "Crear nueva carrera abre un borrador propio. Al continuar se conserva el paso en este dispositivo y se intenta sincronizar el diseño. Espera la confirmación de Firebase antes de cambiar de móvil.",
+  "La carrera se guarda en este dispositivo. Tras editar o continuar, espera a ver Guardado en Firebase. El asistente reintenta al recuperar la conexión o reabrir el borrador. Espera la confirmación de Firebase antes de cambiar de móvil.",
   "En Plano, toca Plano orientación para buscar en MILITOPO o en este dispositivo, o importar un GeoTIFF o KMZ. La diana del mapa usa tu ubicación. En el paso 6, coloca los controles y confirma las fichas IOF antes de ajustar el plano PDF.",
   "En Plano del corredor, elige Polígono y arrastra los puntos azules para corregirlos. Termina el polígono, revisa la vista y guarda el plano.",
   "En Carreras, Eliminar carrera borra también resultados y trazas para todos. Es irreversible. Solo el titular o el súper administrador puede hacerlo y nunca en directo. Si hay un corte, revisa la eliminación pendiente.",
   "Los dibujos de las pinzas son de ensayo. Falta cotejarlos con las perforaciones reales.",
-  "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si hay sincronización pendiente, conserva la aplicación y vuelve a entrar con conexión desde el mismo dispositivo.",
+  "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si sigue pendiente, conserva los datos y pulsa Reintentar sincronización con internet. Ante un conflicto, no edites desde otra ventana ni borres la copia local.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
  ["supervision","Administración · Carreras","Supervisa una carrera de otro organizador","súper administrador ficha de supervisión clasificación recorrido dorsal controles balizas tarjeta resultado mediana puntos GPS provisional abrir reutilizar",[
   "Desde Organizar → Perfil → Usuarios → Carreras, toca el nombre o la tarjeta. La X conserva los filtros de la lista. La flecha circular actualiza la consulta sin cambiar la carrera abierta.",
@@ -1323,7 +1323,7 @@ const guideTopics=[
   "Usa Ver detalles para consultar el punto de encuentro y tu recorrido. En Chat puedes abrir el grupo de la carrera o escribir en privado desde Organización.",
   "Si no puedes asistir, busca Cancelar mi plaza debajo de Ver detalles. Revisa la carrera antes de confirmar. Si el cierre impide cancelar, avisa al organizador."]],
  ["gps","En carrera","Ficha con GPS o QR","móvil señal ubicación pitido pantalla bloqueada modo avión sin conexión cronómetro progreso tiempo oficial baliza penalización escanear QR ver recorrido",[
-  "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa y mantén MILITOPO visible y la pantalla encendida.",
+  "Consulta el sistema de fichaje de la carrera. Con móvil permite la ubicación precisa. En la web mantén MILITOPO visible y la pantalla encendida. En la APK espera al aviso «Puedes bloquear la pantalla» antes de bloquear Android.",
   "Al iniciar, consulta el tiempo oficial y el progreso. La tarjeta central muestra la siguiente baliza o las opciones de tu modalidad. Ver recorrido abre los datos del recorrido asignado.",
   "Acércate a la baliza. Comprueba que el control queda registrado. Usa el QR si está disponible y respeta el orden de tu modalidad.",
   "Valida la meta y revisa el resultado. Si quedan datos pendientes, vuelve a abrir con conexión desde el mismo dispositivo antes de cerrar sesión."]],
