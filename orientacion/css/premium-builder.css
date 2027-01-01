@@ -735,3 +735,26 @@ dialog.mp86-dialog h3{margin:18px 0 8px;font-size:14px;color:#91e7c4}
 dialog.mp86-dialog [aria-pressed=true]{border-color:#f6cb75;color:#ffdd97}
 dialog.mp86-dialog p:empty{display:none}
 @media(max-width:480px){#militopoPremiumBuilder .mp86-inputs{grid-template-columns:1fr}}
+
+/* Paso 6 · Fases de diseño y mapa del PDF */
+#militopoPremiumBuilder .mp86-inputs{grid-template-columns:1fr}
+#militopoPremiumBuilder .mp86-choice nav{grid-template-columns:repeat(3,minmax(0,1fr)) minmax(88px,1.3fr)}
+#militopoPremiumBuilder .mp86-choice nav button{height:74px;display:flex;flex-direction:column;justify-content:flex-start;align-items:center;padding-top:9px;white-space:normal}
+#militopoPremiumBuilder .mp86-choice nav button span{font:650 clamp(11px,3.2vw,14px)/1.12 system-ui;letter-spacing:0;text-transform:none;text-align:center;max-width:100%}
+#militopoPremiumBuilder .mp86-choice nav button:last-child span{max-width:88px}
+#militopoPremiumBuilder .mp87-symbol{background:none!important;border:none!important;box-shadow:none!important;padding:0!important;overflow:visible!important}
+#militopoPremiumBuilder .mp87-symbol canvas{position:static!important;border:none!important;background:transparent!important}
+#militopoPremiumBuilder .mp87-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border:1px solid #33564b;background:#0a201b;border-radius:18px}
+#militopoPremiumBuilder .mp87-tabs button{display:grid;place-items:center;gap:4px;min-width:0;padding:9px 1px;border-radius:14px;letter-spacing:0;text-transform:none;font:680 clamp(11px,3.3vw,14px)/1.2 system-ui;background:transparent;color:#e3f1e7;border:1px solid transparent;box-shadow:none}
+#militopoPremiumBuilder .mp87-tabs button small{color:#92edd2;font:800 12px/1 system-ui}
+#militopoPremiumBuilder .mp87-tabs button:nth-child(2) small{color:#9bcfff}
+#militopoPremiumBuilder .mp87-tabs button:last-child small{color:#d1b3ff}
+#militopoPremiumBuilder .mp87-tabs button.is-active{background:linear-gradient(130deg,#61492e,#303623);color:#ffe09f;border-color:#dbb66a}
+#militopoPremiumBuilder .mp87-pdf{display:block;min-width:0}
+#militopoPremiumBuilder .mp87-pdf .mpb-field{display:grid;gap:6px;margin:12px 0}
+#militopoPremiumBuilder .mp87-pdf .mpb-field :is(input,select){min-width:0;width:100%;font-size:16px;letter-spacing:0}
+#militopoPremiumBuilder .mp87-pdf .mpb-print-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+#militopoPremiumBuilder .mp87-pdf .mpb-print-actions button{width:100%;min-width:0;white-space:normal;padding:10px 4px;overflow-wrap:anywhere}
+#militopoPremiumBuilder .mp87-pdf [data-save-suggestion]{background:#98efcc;color:#0b241e;order:-1;grid-column:1/-1}
+#militopoPremiumBuilder .mp87-pdf [data-see-frame]{grid-column:1/-1}
+#militopoPremiumBuilder .mp87-pdf [data-mpb-print-status]{max-height:120px;overflow:auto}
