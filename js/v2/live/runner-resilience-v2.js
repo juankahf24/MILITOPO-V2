@@ -72,7 +72,12 @@
     if(!event?.eventId||!auth?.uid||!runId)return;
     const previous=read();
     const same=previous&&previous.event?.eventId===event.eventId&&previous.auth?.uid===auth.uid&&String(previous.runId||"")===runId;
-    const nextStatus=String(status||detail?.status||previous?.status||"").toLowerCase();
+    let nextStatus=String(status||detail?.status||previous?.status||"").toLowerCase();
+    if(same&&previous.status==="closing"&&detail?.pendingClose===undefined)nextStatus="closing";
+    if(nextStatus==="finished"){
+      if(!detail?.pendingClose){if(same)clear();return;}
+      nextStatus="closing";
+    }
     const participant=cleanParticipant(detail?.participant)||(same?previous.participant:null);
     const controlPlan=clone(detail?.controlPlan)||(same?previous.controlPlan:null);
     const localArrivalAt=Math.max(0,Number(detail?.localArrivalAt||(same?previous.localArrivalAt:0)||0));
@@ -121,7 +126,7 @@
   globalThis.addEventListener("militopo:v2-race-participant",e=>{
     const d=e.detail||{};state.status=String(d.status||"").toLowerCase();saveFrom(d,state.status);
     if(["racing","started"].includes(state.status))requestWake();
-    else if(state.status==="finished"){clear();releaseWake();emit("idle",{message:"Carrera finalizada. Recuperación ya no necesaria."});}
+    else if(state.status==="finished"&&!d.pendingClose){clear();releaseWake();emit("idle",{message:"Carrera finalizada. Recuperación ya no necesaria."});}
   });
   globalThis.addEventListener("militopo:v2-race-event-finished",()=>{clear();releaseWake();});
   globalThis.addEventListener("militopo:v2-runner-race-error",e=>{
@@ -153,7 +158,7 @@
        Una carrera que YA estaba racing/started debe abrirse desde su propia copia local
        sin esperar a Firebase/RTDB. La seguridad del servidor sigue en Rules/Functions;
        aquí solo reconstruimos la interfaz de la carrera del mismo uid guardado. */
-    if(["racing","started"].includes(state.status)){
+    if(["racing","started","closing"].includes(state.status)){
       setTimeout(()=>{
         if(raceVisible())return;
         const liveAuth=currentAuth();

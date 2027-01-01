@@ -407,13 +407,14 @@ async function sendQueued(context, runKey) {
       await deleteAcknowledged(runKey, batch);
       if (state.key !== runKey) break;
       state.queue.splice(0, batch.length);
-      state.sent += batch.length;
+      state.retryAfter=0;state.sent += batch.length;
       state.lastError = "";
       state.storageFailed = false;
       emit(state.queue.length ? "syncing" : "synced");
     } while (state.drainRequested && state.queue.length);
     return state.queue.length === 0 && !state.storageFailed;
   } catch (error) {
+    state.retryAfter=Date.now()+7000;
     state.lastError = String(error?.message || error);
     emit(navigator.onLine === false ? "offline" : "error", { message: state.lastError });
     return false;
@@ -421,6 +422,7 @@ async function sendQueued(context, runKey) {
 }
 async function start(context) {
   if (state.active && state.key === storageKey(context)) return true;
+  if (state.flushPromise && state.key === storageKey(context)) await state.flushPromise;
   if (state.flushPromise) { failStorage(new Error("Hay una sincronización GPS anterior en curso.")); return false; }
   await state.recordChain;
   state.active = false;
@@ -445,7 +447,7 @@ async function start(context) {
     return true;
   } catch (error) { failStorage(error); return false; }
 }
-function record(fix) {
+function record(fix, {deferFlush=false}={}) {
   if (!state.active || !state.key) return Promise.resolve(false);
   const p = normalizeFix(fix), runKey = state.key;
   if (!p) { failStorage(new Error("Posición GPS inválida; no se ha guardado.")); return Promise.resolve(false); }
@@ -458,7 +460,7 @@ function record(fix) {
     state.storageFailed = false;
     state.lastError = "";
     emit(navigator.onLine === false ? "offline" : "queued", { point: { ...point } });
-    if (navigator.onLine !== false && state.queue.length >= 6) flush().catch(() => {});
+    if (!deferFlush && navigator.onLine !== false && state.queue.length >= 6 && Date.now()>=(state.retryAfter||0)) flush().catch(() => {});
     return true;
   };
   const result = state.recordChain.then(work).catch(error => { failStorage(error); return false; });

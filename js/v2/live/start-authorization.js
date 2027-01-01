@@ -43,7 +43,7 @@ globalThis.createRunnerStartAuthorization = function ({ el, raceToken, isCurrent
     const request = el("m2raceRequestStart");
     const action = el("m2raceStart");
     const note = el("m2raceAuthError");
-    const waiting = !row || ["not_started", "ready"].includes(row.status || "ready");
+    const waiting = !!row && !row.startedAt && !row.finishedAt && ["not_started", "ready"].includes(row.status || "ready");
     const approval = row?.startAuthorization?.status;
     const approved = approval === "approved";
     const pending = approval === "pending";
@@ -52,13 +52,13 @@ globalThis.createRunnerStartAuthorization = function ({ el, raceToken, isCurrent
     const left=slot?.at?slot.at-clock.now():0;
     const early=left>(slot?.lead??5)*60000;
     let hint=el("m2raceSlotClock");
-    if(slot&&!hint){
+    if((slot||approved)&&!hint){
       hint=document.createElement("div");hint.id="m2raceSlotClock";
       hint.style.cssText="font:700 14px/1.3 system-ui;text-align:center;color:#ffdb89;grid-column:1/-1;font-variant-numeric:tabular-nums";
       request.before(hint);
     }
     if(hint){
-      hint.hidden=!slot;
+      hint.hidden=!waiting||runClosed||(!slot&&!approved);
       if(slot){
         const lead=slot.lead??5;
         const aviso=early?(lead?" · Solicitud desde "+lead+" min antes":" · Solicitud a tu hora"):
@@ -66,13 +66,14 @@ globalThis.createRunnerStartAuthorization = function ({ el, raceToken, isCurrent
         hint.textContent=clock.describe(slot)+(slot.at&&!approved&&!pending&&!sending?aviso:"");
       }
     }
+    if(hint&&approved&&waiting)hint.textContent="✓ Salida autorizada"+(left>0?" · "+clock.describe(slot):"");
     if(left>0){
       if(Date.now()>syncAt){syncAt=Date.now()+60000;Promise.resolve(services()).then(clock.sync).catch(()=>{});}
-      timer=setTimeout(()=>{if(isCurrent(token)&&request.isConnected&&!request.closest("[hidden]"))render(row,gpsReady,runClosed)},Math.min(left,1000));
+      timer=setTimeout(()=>{if(isCurrent(token)&&request.isConnected&&!request.parentElement.closest("[hidden]"))render(row,gpsReady,runClosed)},Math.min(left,1000));
     }
-    request.hidden = !waiting || runClosed;
+    request.hidden = !waiting || runClosed || approved;
     note.textContent = waiting && !approved && !pending && !runClosed ? failure : "";
-    if (!waiting) return;
+    if (!waiting){request.disabled=true;action.disabled=true;return;}
     request.dataset.approval = approved ? "approved" : pending ? "pending" : "new";
     request.disabled = early || !assigned || approved || pending || Boolean(sending) || runClosed;
     request.textContent = approved ? "✓  Salida autorizada" : pending ? "Solicitud enviada · pendiente"

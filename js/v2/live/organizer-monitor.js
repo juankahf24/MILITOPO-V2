@@ -550,7 +550,7 @@ function render() {
     const key=next.has(id)?"duplicate:"+index+":"+id:id;
     // El reloj tiene su propio ciclo. Solo importa lo que cambia la fila visible.
     const signature=JSON.stringify([st,label,name,sub,signal.label,hasGps,gpsActive,gps.updatedAt,gps.accuracy,
-      row.startSlot,row.online,row.lastSeen,row.startedAt,row.finishedAt,row.officialDurationMs,row.penaltyMs,
+      row.startSlot,row.online,row.lastSeen,row.startedAt,row.finishedAt,row.arrivalValidatedAt,row.officialDurationMs,row.penaltyMs,
       row.controlExpectedCount,row.routeControlCount,row.controlCompletedCount,row.discardedControlCount,
       row.lastControlId,row.lastControlAt,row.discardedControls,row.mixedBlock,row.mixedBlockCount,
       row.mixedType,row.courseFormat,row.score?.gross]);
@@ -571,7 +571,8 @@ function render() {
     const progressLabel = expectedControls > 0 ? `${completedControls}/${expectedControls}` : "—";
     const progressDone = expectedControls > 0 && completedControls >= expectedControls;
     const startedAt = Math.max(0, Number(row.startedAt || 0));
-    const finishedAt = Math.max(0, Number(row.finishedAt || 0));
+    const provisional = !row.finishedAt && !!row.arrivalValidatedAt && row.arrivalValidated===true;
+    const finishedAt = Math.max(0, Number(row.finishedAt || (provisional?row.arrivalValidatedAt:0)));
     const hasStarted = startedAt > 0 && ["racing","finished"].includes(st);
     // Durante la carrera solo cuentan penalizaciones ya ocurridas (descartes).
     // Las balizas que sigan pendientes se penalizan únicamente al finalizar.
@@ -580,7 +581,7 @@ function render() {
     const rawDuration = hasStarted ? Math.max(0, (finishedAt || Date.now()) - startedAt) : null;
     const finalOfficial = st === "finished" && row.officialDurationMs != null && Number.isFinite(Number(row.officialDurationMs)) ? Math.max(0, Number(row.officialDurationMs)) : (rawDuration == null ? null : rawDuration + finalPenalty);
     const lastSeen = state.runId?Math.max(0,Number(row.lastSeen||0)):0;
-    template.innerHTML=`<tr data-ticking="${st==="racing"?1:0}" data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
+    template.innerHTML=`<tr data-ticking="${st==="racing"&&!finishedAt?1:0}" data-started-at="${startedAt}" data-finished-at="${finishedAt}" data-penalty-ms="${finalPenalty}" data-last-seen="${lastSeen}">
       <td data-sort-value="${esc(name)}"><strong>${esc(name)}</strong><br><span style="opacity:.62">${esc(sub)}</span>${signal.visible ? `<span class="m2-f2c-signal"><span class="${signal.online ? "ok" : "off"}">${signal.label}</span><span class="gps">${esc(gpsLabel)}</span></span>` : ""}</td>
       <td><span class="m2-f2c-state ${cls}">${esc(label)}</span>${state.runId?fieldTimeline(row):""}</td>
       <td data-sort-value="${esc(expectedControls ? completedControls/expectedControls : "")}"><strong style="color:${progressDone ? "#bde99c" : "#f5d18b"}">${esc(progressLabel)}</strong>${row.mixedBlock?`<small style="display:block">Bloque ${Number(row.mixedBlock)}/${Number(row.mixedBlockCount)} · ${esc(({linear:"Lineal",free:"Libre",finish:"Meta",done:"Completo"})[row.mixedType]||"Mixta")}</small><small style="display:block">Última · ${esc(row.lastControlId==="FINISH"?"Meta":row.lastControlId||"—")}</small>`:state.courseFormat==="score"?`<small style="display:block" data-score-gross="${Number(row.score?.gross||0)}">${esc(liveScore(Number(row.score?.gross||0),rawDuration||0))}</small>`:(row.courseFormat||state.courseFormat)==="free"?`<small style="display:block">Orden libre · ${pendingControls?pendingControls+" pendientes":"Todas registradas"}</small>`:""}</td>
@@ -591,7 +592,7 @@ function render() {
       <td class="m2-f2c-time" data-role="real-time" data-sort-value="${esc(rawDuration ?? "")}">${rawDuration == null ? "—" : fmtDuration(rawDuration)}</td>
       <td data-role="last-sync" data-sort-value="${esc(lastSeen || "")}">${esc(fmtAgo(lastSeen))}</td>
       <td data-sort-value="${esc(startedAt || "")}">${esc(fmtTime(startedAt))}</td>
-      <td data-sort-value="${esc(finishedAt || "")}">${esc(fmtTime(finishedAt))}</td>
+      <td data-sort-value="${esc(finishedAt || "")}">${esc(fmtTime(finishedAt))}${provisional?"<small> · Pendiente de cierre</small>":""}</td>
     </tr>`;
     const node=template.content.firstElementChild;
     next.set(key,{node,signature});
