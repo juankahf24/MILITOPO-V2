@@ -779,3 +779,7 @@ dialog.mp86-dialog p:empty{display:none}
 #militopoPremiumBuilder .mp88-layers button[aria-pressed=true]{color:#ffe39c;background:#463f27;border-color:#dbb66a}
 #militopoPremiumBuilder .mp88-layers button[aria-pressed=true]::before{content:"✓ ";color:inherit}
 #militopoPremiumBuilder .mp87-tabs button.is-active small{color:#27200d!important}
+
+#militopoPremiumBuilder [data-retry89]{display:block;margin:7px 0 0;padding:8px 14px;min-height:44px;background:#19382e;color:#a6f2cf;border:1px solid #639981;border-radius:14px;font:650 14px/1.3 system-ui;text-transform:none;letter-spacing:normal}
+#militopoPremiumBuilder [data-retry89][hidden]{display:none!important}
+#militopoPremiumBuilder .mt-save:is([data-tone="blocked"],[data-tone="conflict"]){color:#ffc49f}
