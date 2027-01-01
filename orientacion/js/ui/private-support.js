@@ -1226,17 +1226,19 @@ const guideTopics=[
   "Busca el lugar con su municipio o pulsa Ajustar punto exacto. Sitúa el marcador donde debe reunirse el grupo y confirma el punto.",
   "El punto de encuentro sirve para llegar a la actividad. La salida deportiva se coloca en el paso 6.",
   "Pulsa Continuar para guardar el punto de encuentro y pasar a los controles. Comprueba el estado de sincronización antes de cambiar de dispositivo."]],
- ["points","06 · Colocación","Coloca los controles","balizas coordenadas plano limite borde salida meta llegada atak pinzas puntos score",[
+ ["points","06 · Colocación","Coloca los controles","balizas coordenadas plano capas progreso pendientes ign mapant aéreo limite borde salida meta llegada atak pinzas puntos score",[
   "Selecciona la salida, cada baliza y la meta. Toca el mapa o utiliza la opción de coordenadas. Comprueba que cada punto queda en su sitio.",
-  "En Plano PDF elige la escala y comprueba la propuesta centrada en los controles. Si ya tenías un borde guardado, se conserva. Centrar en controles propone uno nuevo.",
+  "El contador muestra las balizas colocadas y las que faltan. Salida y llegada tienen sus propias marcas. Pulsa un código para seleccionar el punto.",
+  "El botón de capas del mapa cambia entre IGN, Aéreo, MAPANT y el plano que hayas elegido en el paso 3. Solo cambia el fondo de Colocación. Conserva el plano de impresión.",
+  "Entra en Fichas IOF y confirma los puntos. Después, en Plano PDF elige la escala y comprueba la propuesta centrada en los controles. Si ya tenías un borde guardado, se conserva. Centrar en controles propone uno nuevo.",
   "Pulsa Usar este encuadre o Ajustar borde. Arrastra la cruz y guarda el encuadre. El zoom mueve la vista y la escala cambia el terreno impreso. Imprime al 100 %.",
-  "Después, en Editar visibilidad del plano, pinta o revela el fondo y guarda el plano. Puedes arrastrar los puntos azules de un polígono. Continúa con Fichas IOF.",
+  "Después, en Editar visibilidad del plano, pinta o revela el fondo y guarda el plano. Puedes arrastrar los puntos azules de un polígono. Continúa a Recorridos.",
   "Revisa el borde del PDF. Si una baliza queda fuera, corrige el punto o abre Plano PDF en el paso 6 para cambiar el encuadre. Continuar igualmente no modifica el PDF.",
   "En Score revisa los puntos por baliza. Con pinzas asigna las marcas. Pulsa Continuar a IOF para revisar las fichas."]],
  ["iof","06 · Descripciones IOF","Confirma cada ficha","iof símbolos croquis c d e f g h flecha situación pendiente pinza vista previa ampliar tabla PDF medidas norte flecha cruce claro depresión al pie",[
   "Comprueba el punto seleccionado. D identifica el elemento. G indica dónde está la baliza respecto a ese elemento. Usa los demás campos cuando correspondan.",
-  "La vista previa usa los mismos símbolos que el PDF. En C puedes comprobar la dirección de la flecha y en G la posición del punto respecto al elemento. Pulsa Ampliar para ver las columnas A–D y E–H en dos filas. En Score, la primera columna muestra los puntos asignados. El orden de paso se determina al crear el recorrido. Revisa los símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
-  "Sigue el contador hasta completar las pendientes. Si el punto está mal situado, vuelve a Colocación."]],
+  "La vista previa usa los mismos símbolos que el PDF. En C puedes comprobar la dirección de la flecha y en G la posición del punto respecto al elemento. Pulsa Ampliar para ver las columnas A–D y E–H en dos filas. El símbolo Foso / Hoyo de la columna D se muestra reducido también en el PDF. En Score, la primera columna muestra los puntos asignados. El orden de paso se determina al crear el recorrido. Revisa los símbolos y pulsa Confirmar. Cambiar de punto por sí solo no confirma la ficha.",
+  "Sigue el contador hasta completar las pendientes. Si el punto está mal situado, vuelve a Colocación. Al terminar, pulsa Ir al plano PDF."]],
  ["routes","07 · Recorridos","Construye cada recorrido","ruta r01 quitado actualizar guardar restaurar balizas bloques mixta",[
   "Indica cuántos recorridos necesitas y cuántas balizas tendrá cada uno. Selecciona un recorrido y toca las balizas en el plano o la lista.",
   "En Lineal importa el orden. En Mixta selecciona primero el bloque que quieres editar. En Libre y Score importa qué balizas asignas.",
@@ -1256,7 +1258,7 @@ const guideTopics=[
   "En Inicio verás Carrera actual. Abre Gestionar carrera para consultar sus opciones o continúa el asistente si es un borrador.",
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
   "Crear nueva carrera abre un borrador propio. Al continuar se conserva el paso en este dispositivo y se intenta sincronizar el diseño. Espera la confirmación de Firebase antes de cambiar de móvil.",
-  "En Plano, toca Plano orientación para buscar en MILITOPO o en este dispositivo, o importar un GeoTIFF o KMZ. La diana del mapa usa tu ubicación. En el paso 6, abre Plano PDF después de colocar los controles.",
+  "En Plano, toca Plano orientación para buscar en MILITOPO o en este dispositivo, o importar un GeoTIFF o KMZ. La diana del mapa usa tu ubicación. En el paso 6, coloca los controles y confirma las fichas IOF antes de ajustar el plano PDF.",
   "En Plano del corredor, elige Polígono y arrastra los puntos azules para corregirlos. Termina el polígono, revisa la vista y guarda el plano.",
   "En Carreras, Eliminar carrera borra también resultados y trazas para todos. Es irreversible. Solo el titular o el súper administrador puede hacerlo y nunca en directo. Si hay un corte, revisa la eliminación pendiente.",
   "Los dibujos de las pinzas son de ensayo. Falta cotejarlos con las perforaciones reales.",

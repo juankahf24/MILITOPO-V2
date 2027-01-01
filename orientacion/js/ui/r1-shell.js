@@ -36,7 +36,7 @@
      La pantalla principal de Organizer/Súper Admin conserva su diseño original SIN flechas.
      En módulos, pestañas y accesos que profundizan en otra vista sí mantenemos el chevron naranja. */
   const NAV_TARGET_SELECTOR=[
-    '[role="tab"]','button[aria-expanded]:not(.mp-power-trigger)',
+    '[role="tab"]','button[aria-expanded]:not(.mp-power-trigger):not([data-mp88-toggle])',
     '[data-r3-manager-action]','[data-r3-manager-tab]','[data-r3-back-manager]',
     '[data-r4-part-tab]','[data-r4-live-jump]','[data-r4-go-lifecycle]',
     '[data-r3-complete-routes]','[data-r2-route-choice]','[data-r5-race-choice]',
@@ -431,7 +431,7 @@
     const guide=e.target.closest("[data-hc-participants]");
     if(guide){
       const uid=globalThis.MILITOPO_V2_AUTH?.uid,tab=$("#r1WorkspaceBody")?.dataset.r5Tab;
-      import("./private-support.js?v=2.1.87").then(({openGuide})=>openGuide({
+      import("./private-support.js?v=2.1.88").then(({openGuide})=>openGuide({
        topic:tab==="roster"?"roster":"invite",origin:guide,getServices:()=>globalThis.MILITOPO_V2.firebase(),
        valid:()=>guide.isConnected&&uid===globalThis.MILITOPO_V2_AUTH?.uid&&state.workspace?.classList.contains("is-open")
       })).catch(()=>{guide.textContent="Reintentar"});return;
