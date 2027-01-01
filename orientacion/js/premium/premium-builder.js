@@ -67,7 +67,10 @@ function content89(draft){
 }
 function saveIndicator(message,tone){
   const retry=state.root?.querySelector("[data-retry89]");
-  if(retry)retry.hidden=tone!=="failed";
+  if(retry){
+    retry.hidden=!["failed","conflict"].includes(tone);
+    retry.textContent=tone==="conflict"?"Comparar versiones":"Reintentar sincronización";
+  }
   const n=state.root?.querySelector?.("[data-save-indicator]");
   if(n){n.textContent=message;n.dataset.tone=tone}
 }
@@ -574,7 +577,7 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.89");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.90");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing||inPdf()?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
@@ -630,7 +633,7 @@ async function builderHelp(origin){
 }
 
 
-function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" role="status">${esc(state.localSaveMessage||"")}</span><button type="button" data-retry89 ${state.saveTone==="failed"?"":"hidden"}>Reintentar sincronización</button><h2>${title}</h2><p>${copy}</p></div>`}
+function stepHead(n,title,copy,tag="CONFIGURACIÓN"){return `<div class="mpb-step-copy"><div class="mpb-step-eyebrow"><span>${esc(tag)}</span><b>${String(n).padStart(2,"0")} / ${String(steps.length).padStart(2,"0")}</b><button type="button" class="hc-open" data-mpb-guide aria-label="Ayuda del paso ${n}"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 1v15M5 8l4 1m-4 3 4 1m6-4 4-1m-4 5 4-1"/></svg>Ayuda</button></div><span class="mt-save" data-save-indicator data-tone="${esc(state.saveTone||"local")}" role="status">${esc(state.localSaveMessage||"")}</span><button type="button" data-retry89 ${["failed","conflict"].includes(state.saveTone)?"":"hidden"}>${state.saveTone==="conflict"?"Comparar versiones":"Reintentar sincronización"}</button><h2>${title}</h2><p>${copy}</p></div>`}
 
 function renderType(){return `<section class="mpb-step">${stepHead(1,"Competición","Configuración del recorrido y de la tarjeta del corredor.","MODALIDAD")}
   <label class="mpb-field"><span>ORDEN DE LAS BALIZAS</span>
@@ -1074,7 +1077,7 @@ async function mountIofPrintPreview(panel){
     if(!value)return;
     if(!/^<svg[\s>]/i.test(value)){iofPreviewText(cell,value,false);return;}
     try{
-      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.89");
+      const {symbolImage}=await import("../pdf/runner-print.js?v=2.1.90");
       const image=new Image();
       image.alt="Símbolo IOF "+("CDEFGH"[i]);
       image.src=await symbolImage(value,i===1?model.description?.d:"");
@@ -2260,7 +2263,12 @@ async function finishExit55(reviewing=false){
       if(/conflicto|cambiaron en la nube/i.test(result.error)){
         stop();
         if(detached)premium.get("organizer-home")?.refresh?.();
-        if(reviewing&&state.opened&&!detached)return await review55(valid,write);
+        if(reviewing&&state.opened&&!detached){
+          const saved=await review55(valid,write);
+          if(saved){done=true;refresh()}
+          else if(state.opened)draftSaveStatus(syncFailure89(result.error)[0],false,"conflict");
+          return saved;
+        }
       }else if(/permiso|permission|propietario|editable|denied/i.test(result.error))stop();
       else later();
     }catch(e){later();console.warn("[MILITOPO] Borrador pendiente",e?.code||"sin confirmar")}
@@ -2299,7 +2307,7 @@ async function review55(current,write){
   .mt-save54 button[data-local]{color:#102015;background:linear-gradient(115deg,#ffe4a1,#ecb356)}
   .mt-save54 details{margin:8px 0;overflow-wrap:anywhere}
   .mt-save54 pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#f6ead1}
-  </style><strong>MILITOPO · BORRADOR</strong><h2 id="mt54-title">Cambios en otra copia</h2>
+  </style><strong>MILITOPO · BORRADOR</strong><h2 id="mt54-title">Comparar versiones</h2>
   <div data-review></div><p role="status"></p>
   <button data-compare>Revisar</button><button data-stay>Volver</button>`;
   document.body.append(modal);
@@ -2314,7 +2322,7 @@ async function review55(current,write){
       clearInterval(timer);modal.remove();
       if(!current()||modal.returnValue!=="saved"){resolve(false);return}
       localStorage.removeItem(recoveryKey54());
-      close();notify("Carrera guardada");resolve(true);
+      seenCopy60=null;close();notify("Guardado en Firebase");resolve(true);
     };
     modal.querySelector("[data-stay]").onclick=()=>finish("stay");
     if(compare)compare.onclick=async()=>{
@@ -2331,7 +2339,7 @@ async function review55(current,write){
           body.textContent=row.text;
           el.append(label,body);panel.append(el);
         }
-        note.textContent=review.differences.length?"Abre cada fila para comparar. Reemplazar aplica la configuración, las balizas y los recorridos de este dispositivo, incluidos los cambios y eliminaciones. Se conserva una copia local de ambas versiones.":"Las fichas y recorridos coinciden. Puedes verificar de nuevo el guardado.";
+        note.textContent=review.differences.length?"Abre cada fila para comparar. Reemplazar aplica la configuración, las balizas y los recorridos de este dispositivo, incluidos los cambios y eliminaciones. Se guarda una copia local de los datos de ambas versiones antes de reemplazar.":"Las fichas y recorridos coinciden. Puedes verificar de nuevo el guardado.";
         compare.textContent=review.differences.length?"Reemplazar diseño en la nube":"Verificar y guardar";
         compare.onclick=async()=>{
           if(saving||!current())return;
@@ -2554,7 +2562,7 @@ async function onClick(e){
     if (!valid() || maskDialog?.open) return;
     if (!globalThis.L) { notify("El mapa todavía no está disponible."); return; }
     try {
-      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.89");
+      const {openMaskEditor} = await import("./plan-mask-editor.js?v=2.1.90");
       if (!valid() || maskDialog?.open) return;
       maskDialog = openMaskEditor({
         center:state.planMap?.getCenter() || [Number(draft.mapCenterLat), Number(draft.mapCenterLon)],
@@ -2611,8 +2619,15 @@ async function onClick(e){
     footer();return;
   }
   if(t.matches("[data-frame-cancel]")){state.printAdjust=false;renderPrintFrame();fitPrintFrame(state.planMap);footer();return}
-  if(t.matches("[data-retry89]")){checkpoint86(0);return}
-  if(t.matches("[data-mpb-save-exit]")){await saveAndExit();return}
+  if(t.matches("[data-retry89]")){
+    if(state.saveTone==="conflict"){
+      if(!navigator.onLine){notify("Conéctate para comparar. Tu copia sigue en este dispositivo.");return}
+      clearTimeout(checkpointTimer);clearTimeout(idle89);idle89=0;
+      await saveAndExit(true);
+    }else checkpoint86(0);
+    return
+  }
+  if(t.matches("[data-mpb-save-exit]")){await saveAndExit(state.saveTone==="conflict");return}
   if((state.busy||state.publishing)&&t.matches("[data-mpb-next],[data-mpb-back],[data-mpb-jump],[data-mpb-publish-shortcut]"))return;
   if(t.matches("[data-mpb-publish-shortcut]")){
     const pending=preflightItems().find(item=>!item.ok);
@@ -2669,7 +2684,7 @@ function resumeSync89(){
   if(navigator.onLine&&(seenCopy60||idle89)&&!state.metadataSyncBusy)queueEdits89(350);
 }
 function syncFailure89(reason){
-  if(/conflicto|cambiaron en la nube/i.test(reason))return ["Hay otra versión en Firebase. Se conserva tu copia local sin sobrescribirla.","conflict"];
+  if(/conflicto|cambiaron en la nube/i.test(reason))return ["Las versiones no coinciden. Tu borrador sigue en este dispositivo.","conflict"];
   if(/permiso|permission|propietario|denied|no editable|no está editable/i.test(reason))return ["Guardado local · comprueba el propietario, los permisos y el estado de la carrera.","blocked"];
   if(/sesión|cuenta|unauthenticated/i.test(reason))return ["Guardado local · comprueba la sesión de organizador.","failed"];
   if(!navigator.onLine||/sin conexión/i.test(reason))return ["Sin conexión · guardado aquí. Se reintentará al conectar.","pending"];
