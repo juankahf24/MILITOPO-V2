@@ -41,12 +41,28 @@ export function fieldGPS({geo,update,now=Date.now,delay=setTimeout,cancel=clearT
     if(paused||watch!=null)return;
     const run=++epoch;
     update(null,"Buscando tu posición…",true);
+    // Keep only a temporary baseline. Walking several GPS fixes can span one accuracy radius.
+    let origin=null,lastCourse=null;
     function receive({coords,timestamp}){
       if(epoch!==run)return;
       const t=Number.isFinite(timestamp)?timestamp:now();
       const p={lat:coords.latitude,lon:coords.longitude,accuracy:coords.accuracy,at:t};
       const age=Math.max(0,now()-t);
       if(!located(p)||!Number.isFinite(p.accuracy)||p.accuracy<0||age>=lifetime||last&&t<last.at)return;
+      if(!last||t-last.at>=lifetime){origin=null;lastCourse=null}
+      const h=coords.heading;
+      const moving=!Number.isFinite(coords.speed)||coords.speed>=0.45;
+      if(moving&&Number.isFinite(h)&&h>=0&&h<360){
+        lastCourse={degrees:Math.round(h)%360,at:t};
+        origin=p;
+      }else if(!origin||origin.accuracy>p.accuracy*2||t-origin.at>30000){
+        origin=p;
+      }else if(t>origin.at&&metres(origin,p)>Math.max(4,origin.accuracy,p.accuracy)){
+        const course=direction(origin,p);
+        if(course&&moving)lastCourse={degrees:course.degrees,at:t};
+        origin=p;
+      }
+      p.course=lastCourse&&t-lastCourse.at<12000?lastCourse.degrees:null;
       last=p;
       if(timer!=null)cancel(timer);
       timer=delay(()=>{
@@ -54,7 +70,7 @@ export function fieldGPS({geo,update,now=Date.now,delay=setTimeout,cancel=clearT
         last=null;timer=null;
         update(null,"Posición caducada. Buscando señal…",true);
       },lifetime-age);
-      update(p,"GPS ±"+Math.ceil(p.accuracy)+" m · Distancias en línea recta",true);
+      update(p,"GPS ±"+Math.ceil(p.accuracy)+" m · "+(p.course==null?"Camina para obtener el rumbo":"Rumbo de avance "+p.course+"°"),true);
     }
     function error(e){
       if(epoch!==run)return;

@@ -1,5 +1,5 @@
 import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.90";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.92";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -340,8 +340,10 @@ function managementCard(row,ctx,index){
   const done=kind==="publish" && ctx.eventId && !isEditable(status(ctx.status));
   const locked=!gate.ok && !done;
   const phase=status(ctx.status), closed=phase==="live"||phase==="finished"||globalThis.MILITOPO_PACKAGE?.ready();
-  const title=kind==="participants" && closed ? "Participantes" : row.label;
+  const beforeStart=kind==="live"&&phase!=="live"&&phase!=="finished";
+  const title=beforeStart?"Iniciar carrera y LIVE":kind==="participants" && closed ? "Participantes" : row.label;
   let note=gate.ok?row.description:gate.reason;
+  if(beforeStart&&gate.ok)note=closed?"Abre el panel y confirma el inicio cuando todos estén preparados.":"Cierra las inscripciones en el paso 03. Aquí podrás iniciar la carrera y seguir a los corredores.";
   if(done)note="Diseño cerrado. La carrera ya está publicada.";
   if(gate.ok && kind==="participants" && closed)note="Inscripciones cerradas. Consulta los corredores y sus recorridos.";
   if(gate.ok && kind==="starts" && phase!=="published")note="Consulta la parrilla guardada. La edición está cerrada.";
@@ -349,7 +351,7 @@ function managementCard(row,ctx,index){
   if(kind==="analysis"&&gate.ok&&globalThis.MILITOPO_PACKAGE?.isClassic?.(ctx.eventId))note="Consulta las tarjetas, las perforaciones y los resultados por recorrido.";
   const action={
     publish:"Revisar y publicar", field:"Abrir mapa y lista", participants:closed?"Ver participantes":"Gestionar invitaciones",
-    starts:"Ver turnos", package:"Descargar ZIP", live:"Abrir LIVE", "classic-finish":"Abrir control de meta",
+    starts:"Ver turnos", package:"Descargar ZIP", live:beforeStart?"Ir al inicio de carrera":"Abrir LIVE", "classic-finish":"Abrir control de meta",
     results:"Ver resultados",analysis:"Abrir análisis"
   }[kind];
   const first=kind==="publish" && ctx.eventId && isEditable(status(ctx.status));
@@ -649,7 +651,7 @@ async function run(action){
   if(action==="contact-help"||action==="privacy"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.90");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.92");
      openGuide({topic:action==="privacy"?"privacy":({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -657,7 +659,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.90");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.92");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
@@ -719,7 +721,7 @@ async function run(action){
     const valid=()=>canManage()&&state.opened&&state.auth.uid===uid&&current().eventId===id&&operationAllowed("field").ok;
     if(!valid())return false;
     try{
-      const {openField}=await import("./field-operations.js?v=2.1.48");
+      const {openField}=await import("./field-operations.js?v=2.1.92");
       if(valid())await openField({uid,id,name:ctx.eventName,phase:status(ctx.status),valid});
     }catch(error){if(valid())globalThis.alert(error.message||"No se pudo abrir el montaje.");}
     return true;
@@ -956,6 +958,13 @@ premium.register("organizer-home",Object.freeze({open,close,prepare,refresh,onDr
         $("[data-mpp-notice]",state.root)?.scrollIntoView?.({block:"nearest"});
       return ok;
     });
+  },async afterPublication(id,uid,showMap){
+    if(!canManage()||state.auth?.uid!==uid||current().eventId!==id)return false;
+    ++navigationRequest;
+    state.notice="";
+    if(!open("operations"))return false;
+    if(showMap)await run("open-field");
+    return true;
   },isOpen:()=>state.opened,showRaces:()=>open("races"),showOperations:(kind)=>{if(kind){state.operationKind=kind;return open("operation")}return open("operations")},showOperation:(kind)=>{state.operationKind=kind||"publish";return open("operation")}}),{version:"r5",purpose:"r5-guided-operations-workspaces-and-official-engines"});
 const listIdentity=a=>JSON.stringify([a?.uid,a?.role,a?.emailVerified===true]);
 let lastIdentity=listIdentity(state.auth);

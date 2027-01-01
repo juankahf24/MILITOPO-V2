@@ -577,7 +577,7 @@ async function builderHelp(origin){
  const valid=()=>state.opened&&state.step===step&&state.eventId===event&&currentDraftOwner()===uid&&canManage()&&(step!==5||state.controlsPhase===phase);
  const disabled=()=>state.busy||state.routeBusy||state.publishing;
  try{
-  const {openGuide}=await import("../ui/private-support.js?v=2.1.90");
+  const {openGuide}=await import("../ui/private-support.js?v=2.1.92");
   if(!valid())return;
   const placing=step===5&&phase==="placement";
   const topic=["type","data","map","time","place",placing||inPdf()?"points":"iof","routes",freeOrder()?"review":"path","publish"][step];
@@ -1393,7 +1393,11 @@ function preflightItems(){const s=snapshot(),pinProblem=state.draft.punchMethod=
   {label:"Recorridos",ok:!pointError&&routeDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||`${routeDone}/${routeCount} válidos`,step:6},
   freeOrder()?{label:mixedMode()?"Bloques mixtos":scoreMode()?"Recorridos Score":"Orden libre",ok:!pointError&&routeDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||`${routeDone} recorridos · ${scoreMode()?"balizas opcionales":"todas las balizas obligatorias"}`,step:7}:{label:"Itinerarios reales",ok:!pointError&&routeDone===routeCount&&itDone===routeCount&&routeCount>0,detail:pointError||routeErrors.find(Boolean)||itineraryErrors.find(Boolean)||`${itDone}/${routeCount} válidos`,step:7}
 ]}
+function waitingForSave(){
+  return state.publishWait && publicationIsCurrent(state.publishWait);
+}
 function publicationAvailability(ready=preflightReady(),editable=["draft","prepared"].includes(lifecycleStatus())){
+  if(waitingForSave())return "Esperando a Firebase. Al terminar podrás confirmar la publicación.";
   if(state.publishing)return "Publicación en curso. Espera a que termine.";
   if(!navigator.onLine)return "Sin conexión. Recupera Internet para publicar.";
   if(!editable)return "El estado actual no permite publicar esta carrera.";
@@ -1405,9 +1409,10 @@ function refreshPublicationAvailability(){
   if(!state.opened)return;
   const button=state.root?.querySelector("[data-mpb-publish]");if(!button)return;
   const ready=preflightReady(),editable=["draft","prepared"].includes(lifecycleStatus());
-  button.disabled=!ready||!editable||state.publishing||!navigator.onLine;
+  button.disabled=!!waitingForSave()||!ready||!editable||state.publishing||!navigator.onLine;
   button.setAttribute("aria-disabled",String(button.disabled));
-  button.textContent=state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA";
+  button.setAttribute("aria-busy",String(!!waitingForSave()||state.publishing));
+  button.textContent=waitingForSave()?"GUARDANDO EN FIREBASE…":state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA";
   const note=state.root.querySelector("#mpbPublishAvailability");if(note)note.textContent=publicationAvailability(ready,editable);
 }
 function renderReview(){
@@ -1417,7 +1422,7 @@ function renderReview(){
   <div class="mpb-card mpb-print-settings"><strong>IMPRESIÓN DEL PLANO</strong><p>${esc(printing.detail)}</p><button type="button" class="mpb-btn mpb-btn-ghost" data-mpb-print-review>${printing.ok?"REVISAR ENCUADRE":"AJUSTAR ENCUADRE"}</button></div>
   ${mixedMode()?mixedPreview():""}
   <div class="mpb-preflight-actions">
-    <article class="mpb-preflight-action-card is-publish"><div><small>ESTADO · ${esc(lifecycleLabel(status))}</small><strong>${published?"CARRERA PUBLICADA":"PUBLICAR CARRERA"}</strong><p>${published?(registrationClosed?(state.draft.punchMethod==="classic"?"Descarga las tarjetas de los participantes confirmados.":"Participantes cerrados. Descarga el ZIP y abre LIVE para iniciar la carrera."):"Las invitaciones ya están habilitadas."):"MILITOPO gestiona PREPARADO internamente; tú solo confirmas PUBLICAR una vez."}</p></div>${published?`<button type="button" data-mpb-registration-cta ${registrationClosed&&state.draft.punchMethod==="classic"?'data-mpb-download-package':registrationClosed?'data-mpb-open-live class="mpb-registration-start"':"data-mpb-open-participants"}>${registrationClosed?(state.draft.punchMethod==="classic"?"DESCARGAR TARJETAS":"▶ INICIAR CARRERA"):"INVITAR PARTICIPANTES →"}</button>`:`<button type="button" data-mpb-publish aria-disabled="${!all||!canPublish||state.publishing||!navigator.onLine}" aria-describedby="mpbPublishAvailability" ${all&&canPublish&&!state.publishing&&navigator.onLine?"":"disabled"}>${state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA"}</button><p id="mpbPublishAvailability" role="status" aria-live="polite">${esc(publicationAvailability(all,canPublish))}</p>`}</article>
+    <article class="mpb-preflight-action-card is-publish"><div><small>ESTADO · ${esc(lifecycleLabel(status))}</small><strong>${published?"CARRERA PUBLICADA":"PUBLICAR CARRERA"}</strong><p>${published?(registrationClosed?(state.draft.punchMethod==="classic"?"Descarga las tarjetas de los participantes confirmados.":"Participantes cerrados. Descarga el ZIP y abre LIVE para iniciar la carrera."):"Las invitaciones ya están habilitadas."):"Pulsa una vez. Primero guardaremos los cambios y después te pediremos confirmación."}</p></div>${published?`<button type="button" data-mpb-registration-cta ${registrationClosed&&state.draft.punchMethod==="classic"?'data-mpb-download-package':registrationClosed?'data-mpb-open-live class="mpb-registration-start"':"data-mpb-open-participants"}>${registrationClosed?(state.draft.punchMethod==="classic"?"DESCARGAR TARJETAS":"▶ INICIAR CARRERA"):"INVITAR PARTICIPANTES →"}</button>`:`<button type="button" data-mpb-publish aria-busy="${!!waitingForSave()||state.publishing}" aria-disabled="${!!waitingForSave()||!all||!canPublish||state.publishing||!navigator.onLine}" aria-describedby="mpbPublishAvailability" ${all&&canPublish&&!waitingForSave()&&!state.publishing&&navigator.onLine?"":"disabled"}>${waitingForSave()?"GUARDANDO EN FIREBASE…":state.publishing?"PUBLICANDO…":"PUBLICAR CARRERA"}</button><p id="mpbPublishAvailability" role="status" aria-live="polite">${esc(publicationAvailability(all,canPublish))}</p>`}</article>
   </div>
   ${published&&!registrationClosed&&state.draft.punchMethod!=="classic"?`<article class="mpb-preflight-action-card mpb-live-shortcut"><div><small>SIGUIENTE PASO · LIVE</small><strong>PREPARAR EL INICIO DE LA CARRERA</strong><p>Cierra participantes y descarga el ZIP antes de iniciar. LIVE comprobará las asignaciones y pedirá confirmación.</p></div><button type="button" data-mpb-open-live>IR A LIVE PARA INICIAR →</button></article>`:""}
   ${!all?`<div class="mpb-insight"><span>PUBLICACIÓN BLOQUEADA</span><strong>Completa primero los requisitos pendientes</strong><p>La publicación se habilita al completar los requisitos.</p></div>`:""}
@@ -2029,20 +2034,55 @@ async function offerFieldHelp(token){
   const valid=()=>publicationIsCurrent(token)&&lifecycleStatus()==="published";
   if(!valid())return;
   const open=await globalThis.MILITOPO_CONFIRM(
-    "La carrera ya está publicada y puedes invitar a los participantes.\n\nImportante: en Gestionar carrera tienes una ayuda para montar y recoger las balizas. Puedes consultar el mapa, marcar las colocadas y registrar incidencias. ¿Quieres abrirla ahora?",
-    {title:"CARRERA PUBLICADA",confirmText:"ABRIR MONTAJE Y RECOGIDA",cancelText:"AHORA NO",danger:false}
+    "Ya puedes invitar a los participantes. ¿Quieres abrir el mapa para montar las balizas?\n\nTambién podrás hacerlo después en Gestionar carrera, apartado 02.",
+    {title:"CARRERA PUBLICADA",confirmText:"ABRIR MONTAJE Y RECOGIDA",cancelText:"QUIZÁS MÁS TARDE",danger:false}
   );
-  if(!open||!valid())return;
-  const {openField}=await import("./field-operations.js?v=2.1.34");
-  if(valid())await openField({uid:token.uid,id:token.eventId,name:token.draft.name,phase:"published",valid});
+  if(!valid())return;
+  const home=premium.get("organizer-home");
+  if(!home?.afterPublication)throw new Error("No se pudo abrir la gestión.");
+  close({returnHome:false});
+  await home.afterPublication(token.eventId,token.uid,open);
+}
+// Wait for this draft's outstanding write. Never confirm a different race or overwrite another tab.
+async function waitForSavedDesign(token,current){
+  state.publishWait=token;
+  refreshPublicationAvailability();
+  const check=()=>{
+    if(!current()||state.publishWait!==token||state.busy||!printEditable())throw new Error("La carrera o la pantalla ha cambiado.");
+    if(!navigator.onLine)throw new Error("Sin conexión. Recupera Internet antes de publicar.");
+    if(localStorage.getItem(recoveryKey54())!==seenCopy60)throw new Error("Hay otra copia de la carrera. Revisa la otra ventana antes de publicar.");
+  };
+  try{
+    check();
+    const previous=activeMetadataSave;
+    const previousCopy=seenCopy60;
+    if(previous)await previous;
+    check();
+    if(state.saveTone==="conflict")throw new Error("Pulsa Comparar versiones en la parte superior antes de publicar.");
+    if(!previous||idle89||seenCopy60!==previousCopy){
+      if(idle89||seenCopy60||designSignature60()!==initialDesign60){
+        clearTimeout(idle89);idle89=0;
+        clearTimeout(checkpointTimer);
+        if(!retainDesign54())throw new Error("No se pudo guardar en el dispositivo. Revisa el almacenamiento.");
+        clearTimeout(idle89);idle89=0;
+        applyLegacyBasics();
+        globalThis.MILITOPO_BUILDER_SAVE_BASICS?.();
+        check();
+        await syncCurrentDraftMetadata();
+      }
+    }
+    check();
+    if(state.saveTone==="conflict")throw new Error("Pulsa Comparar versiones antes de publicar.");
+    if(seenCopy60||idle89||state.metadataSyncBusy||designSignature60()!==initialDesign60){
+      throw new Error(state.localSaveMessage||"Aún hay cambios sin guardar. Reintenta la publicación.");
+    }
+  }finally{
+    if(state.publishWait===token)state.publishWait=null;
+    refreshPublicationAvailability();
+  }
 }
 async function publishRace(){
-  if(state.publishing)return;
-  try{
-    if(state.eventId&&localStorage.getItem(recoveryKey54())){
-      notify("Hay un diseño pendiente en este dispositivo. Usa Guardar y salir con conexión antes de publicar.");return;
-    }
-  }catch{notify("No se pudo comprobar el borrador local. Revisa el almacenamiento antes de publicar.");return}
+  if(state.publishing||waitingForSave()||state.busy)return;
   if(!preflightReady()){notify("Completa el Preflight antes de publicar.");return}
   if(!navigator.onLine){notify("Necesitas conexión para publicar la carrera.");return}
   const token=publicationToken(),current=()=>publicationIsCurrent(token);
@@ -2052,7 +2092,20 @@ async function publishRace(){
   if(typeof refresh!=="function"||typeof advance!=="function"){notify("Ciclo de vida no disponible.");return}
   // Lock before confirmation; all later work stays bound to this race/account/view.
   state.publicationError=null;
-  state.publishing=true;refreshPublicationAvailability();
+  try{
+    await waitForSavedDesign(token,current);
+    if(!current()||state.busy)return;
+    if(!navigator.onLine||!printEditable()||!preflightReady())throw new Error(publicationAvailability());
+  }catch(error){
+    if(current()){
+      const message="No se ha publicado. "+error.message;
+      state.publicationError={token,message};
+      refreshPublicationAvailability();
+      showCenterNotice("PUBLICACIÓN EN PAUSA",message,{kind:"error",autoClose:4500});
+    }
+    return;
+  }
+  state.publishing=true;footer();refreshPublicationAvailability();
   let publicationNotice=null,confirmedPublication=false;
   const ensureCurrent=()=>{
     if(!current())throw new Error("La carrera, la sesión o la vista ha cambiado. Revisa el estado antes de volver a publicar.");
@@ -2076,7 +2129,17 @@ async function publishRace(){
       applyLegacyBasics();r2()?.configureManualRoutes?.(routeTargetCount(),controlsPerRoute());
       try{bridge()?.event?.saveRules?.()}catch(_){}
       ensureCurrent();
-      if(!await syncMetadata(token.eventId,0,current))throw new Error("No se pudieron confirmar los datos de la carrera. Revisa la conexión antes de reintentar.");
+      // Recheck the revision after consent with the same guarded writer as autosave.
+      const unchanged=()=>current()&&navigator.onLine&&!localStorage.getItem(recoveryKey54());
+      let write;
+      if(!await syncMetadata(token.eventId,0,unchanged,fields=>{write={...fields,current:unchanged}})||!write)
+        throw new Error("No se pudieron confirmar los datos. Revisa la conexión antes de reintentar.");
+      const saved=await confirmCloudStructure(token.eventId,unchanged,write);
+      if(!saved.ok){
+        const [message,tone]=syncFailure89(saved.error);
+        draftSaveStatus(message,false,tone);
+        throw new Error(tone==="conflict"?"Hay otra versión. Pulsa Comparar versiones antes de publicar.":message);
+      }
       ensureCurrent();
       // At most draft -> prepared -> published. Never advance blindly or start LIVE.
       for(let step=0;step<2;step++){
@@ -2112,7 +2175,7 @@ async function publishRace(){
     }
   }finally{
     publicationNotice?.remove();
-    state.publishing=false;
+    state.publishing=false;if(current())footer();
     // Do not rebuild another race's form or move its scroll position.
     refreshPublicationAvailability();
   }
@@ -2619,6 +2682,7 @@ async function onClick(e){
     footer();return;
   }
   if(t.matches("[data-frame-cancel]")){state.printAdjust=false;renderPrintFrame();fitPrintFrame(state.planMap);footer();return}
+  if(waitingForSave()&&t.matches("[data-mpb-save-exit],[data-mpb-back],[data-mpb-jump],[data-retry89]"))state.publishWait=null;
   if(t.matches("[data-retry89]")){
     if(state.saveTone==="conflict"){
       if(!navigator.onLine){notify("Conéctate para comparar. Tu copia sigue en este dispositivo.");return}
@@ -2725,7 +2789,7 @@ function open(opts={}){clearTimeout(idle89);idle89=0;clearTimeout(checkpointTime
   if(recovered===null){state.hydrating=false;notify("No se pudo recuperar el diseño local. Conserva los datos de este dispositivo y revisa la sesión.");return false}
   if(validCoords()&&!String(state.draft.locationName||"").trim()){state.draft.locationName="Punto seleccionado en el mapa";saveDraft()}restorePosition(opts.step);if(recovered)draftSaveStatus("Copia local recuperada · pendiente de sincronizar",false,"pending");state.root.classList.add("is-open");state.root.setAttribute("aria-hidden","false");document.body.classList.add("militopo-premium-builder-open");state.opened=true;try{render();if(state.step===5&&state.controlsPhase==="iof")iofGuide()}finally{state.hydrating=false}rememberDesign60();if(recovered)resumeSync89();return true}
 function resumeCurrent(){return open({resumeCurrent:true})}
-function close(){clearTimeout(idle89);idle89=0;clearTimeout(checkpointTimer);if(state.opened&&document.getElementById("mtGuide")?.open)document.getElementById("mtGuide").close();pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
+function close({returnHome=true}={}){clearTimeout(idle89);idle89=0;clearTimeout(checkpointTimer);if(state.opened&&document.getElementById("mtGuide")?.open)document.getElementById("mtGuide").close();pendingCoverage=null;acceptedCoverage="";if(maskDialog?.open)maskDialog.close();maskDialog=null;state.publicationEpoch++;const wasOpen=state.opened;destroyMaps();if(!state.root)return;state.root.classList.remove("is-open");state.root.setAttribute("aria-hidden","true");document.body.classList.remove("militopo-premium-builder-open");state.opened=false;if(returnHome&&wasOpen&&document.body.classList.contains("mor-organizer-shell")){queueMicrotask(()=>premium.get("organizer-home")?.open?.())}}
 
 premium.register("event-builder",Object.freeze({open,createNow,hasRecoverableDraft,resumeCurrent,close,getExportMapLayer,createIgnPreview,
   isOpen:()=>state.opened,getDraft:()=>Object.freeze({...state.draft})}),{version:"r5b-control-placement-utm-atak-20261019",purpose:"guided-controls-placement-map-utm-latlon-atak-then-iof"});
@@ -2744,7 +2808,13 @@ for(const kind of ["militopo:premium-controls-updated","militopo:premium-iof-upd
 globalThis.addEventListener("militopo:premium-controls-updated",()=>{queueViewRefresh(5,refreshControlsUi)});
 globalThis.addEventListener("militopo:premium-iof-updated",()=>{if(!iofWriting)queueViewRefresh(5,refreshControlsUi)});
 globalThis.addEventListener("militopo:r2-route-updated",()=>{queueViewRefresh(6,renderKeepScroll)});
-async function syncCurrentDraftMetadata(){
+let activeMetadataSave=null;
+function syncCurrentDraftMetadata(){
+  if(activeMetadataSave){state.metadataSyncAgain=true;return activeMetadataSave}
+  activeMetadataSave=saveCurrentDraftMetadata().finally(()=>{activeMetadataSave=null});
+  return activeMetadataSave;
+}
+async function saveCurrentDraftMetadata(){
   if(state.busy||state.publishing||!state.opened)return false;
   const copy=seenCopy60;
   try{if(state.eventId&&localStorage.getItem(recoveryKey54())!==copy)return false}catch{return false}

@@ -1,4 +1,4 @@
-import {fieldGPS,located,distance,direction} from "./field-gps.js?v=2.1.33";
+import {fieldGPS,located,distance,direction} from "./field-gps.js?v=2.1.92";
 import {allowed,localRecord,sync} from "./field-store.js?v=2.1.48";
 
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -51,7 +51,7 @@ export async function openField({uid,id,name,phase,valid}){
   let confirmed=false;
   const differentPhase=()=>!confirmed&&data?.phase!==phase;
   let filter="all",mode="list",selected="",layer="",map,base,markers,pos;
-  let gpsDot,accuracyRing,guideLine,goal="",follow=false,focusNext="",generation=data?.state.generation;
+  let gpsArrow,guideLine,goal="",follow=false,focusNext="",generation=data?.state.generation;
   let reviewing=null;
   let busy=0,notice="",gpsNote="",dead=false,editing=false,editVersion;
   const abort=new AbortController(),opts={signal:abort.signal};
@@ -98,7 +98,7 @@ export async function openField({uid,id,name,phase,valid}){
   const done=r=>pickup()?r.stage==="collected":r.stage!=="pending";
   function fallback(){
     try{map?.remove();}catch(_){}
-    map=base=markers=gpsDot=accuracyRing=guideLine=null;layer="";focusNext="";
+    map=base=markers=gpsArrow=guideLine=null;layer="";focusNext="";
     mode="list";follow=false;notice="Mapa no disponible · Lista operativa";
     expand(false);draw();
   }
@@ -239,14 +239,24 @@ export async function openField({uid,id,name,phase,valid}){
     if(!map)return;
     if(guideLine&&(!pos||!located(target))){guideLine.remove();guideLine=null;}
     if(!pos){
-      gpsDot?.remove();accuracyRing?.remove();gpsDot=accuracyRing=null;return;
+      gpsArrow?.remove();gpsArrow=null;return;
     }
     const here=coord(pos);
-    if(!gpsDot){
-      accuracyRing=L.circle(here,{radius:pos.accuracy,color:"#247ede",weight:1,fillOpacity:.14,interactive:false}).addTo(map);
-      gpsDot=L.circleMarker(here,{pane:"foPosition",radius:8,weight:3,color:"white",fillColor:"#147ae2",fillOpacity:1,interactive:false}).addTo(map);
-    }else{
-      gpsDot.setLatLng(here);accuracyRing.setLatLng(here);accuracyRing.setRadius(pos.accuracy);
+    if(!gpsArrow){
+      const icon=L.divIcon({
+        className:"fo-gps-arrow",iconSize:[40,40],iconAnchor:[20,20],
+        html:'<svg viewBox="0 0 40 40" width="40" height="40" style="display:block;filter:drop-shadow(0 1px 3px #001e38bb);transform-origin:center" aria-hidden="true"><path stroke="white" stroke-width="2.6" stroke-linejoin="round" fill="#087df1"/><path fill="#8bdcff"/></svg>'
+      });
+      gpsArrow=L.marker(here,{icon,pane:"foPosition",interactive:false,keyboard:false}).addTo(map);
+    }else gpsArrow.setLatLng(here);
+    // Rotate the internal SVG only. Leaflet translates the marker itself.
+    const arrow=gpsArrow.getElement()?.querySelector("svg");
+    if(arrow){
+      const known=Number.isFinite(pos.course);
+      arrow.style.transform="rotate("+(known?pos.course:0)+"deg)";
+      const [body,light]=arrow.querySelectorAll("path");
+      body.setAttribute("d",known?"M20 3 L35 35 L20 28 L5 35 Z":"M20 8 L32 20 L20 32 L8 20 Z");
+      light.setAttribute("d",known?"M20 8 L20 26 L9 31 Z":"M20 13 L20 27 L13 20 Z");
     }
     if(located(target)){
       const path=[here,coord(target)];
@@ -447,7 +457,7 @@ export async function openField({uid,id,name,phase,valid}){
     if(!next){close();return;}
     if(next.state.generation!==generation&&generation){
       goal="";manual();filter="all";tab="setup";if(sheet.open)sheet.close();
-      if(map){map.remove();map=null;layer="";base=markers=gpsDot=guideLine=accuracyRing=null;}
+      if(map){map.remove();map=null;layer="";base=markers=gpsArrow=guideLine=null;}
     }
     generation=next.state.generation;
     if(next.phase==="published"&&data?.phase!=="published")tab="setup";
