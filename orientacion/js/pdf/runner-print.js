@@ -319,7 +319,7 @@ export function layout(a,geo,points){
   const nodes=[a.first,...a.cells,a.last].map(v=>{
     const p=points[v.id];
     const px=x+w*(p?.lon-b.west)/(b.east-b.west),py=y+h*(b.north-p?.lat)/(b.north-b.south);
-    const start=v.id==="START",end=v.id==="FINISH",r=k*(start?10.5/Math.sqrt(3):end?5.25:3.75);
+    const start=v.id==="START",end=v.id==="FINISH",r=.75*k*(start?10.5/Math.sqrt(3):end?5.25:3.75);
     if(!(px>x+r+.4&&px<x+w-r-.4&&py>y+r+.4&&py<y+h-r-.4))
       throw Error("El símbolo de "+v.id+" queda fuera del plano. Ajusta el encuadre del paso 3.");
     return {x:px,y:py,r,start,end,label:start?"SALIDA":end?"META":v.label,id:v.id};
@@ -392,7 +392,7 @@ function drawMap(d,g,bg){
       const q=legs.find(([p])=>p===n)?.[1];
       triangle(d,n.x,n.y,n.r,q?Math.atan2(q.x-n.x,n.y-q.y):0,violet,.59*k);
     }else{
-      d.setLineWidth(.57*k).setDrawColor(violet).circle(n.x,n.y,3.75*k);
+      d.setLineWidth(.57*k).setDrawColor(violet).circle(n.x,n.y,3.75*.75*k);
       if(n.end)d.circle(n.x,n.y,n.r);
     }
   }
