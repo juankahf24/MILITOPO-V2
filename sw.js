@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.90";
+const BUILD_ID="2.1.92";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -132,8 +132,8 @@ function isAppCode(url,req){
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
-  "./": "O96Uk4X9yAP6E252sUSRih7n73QWTmR/iayF6cc8P+s=",
-  "./index.html": "O96Uk4X9yAP6E252sUSRih7n73QWTmR/iayF6cc8P+s=",
+  "./": "3v6z6Kd73kmbwTfyxlUbYkhM1Bw8iW0sCPXXwipsSbA=",
+  "./index.html": "3v6z6Kd73kmbwTfyxlUbYkhM1Bw8iW0sCPXXwipsSbA=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./css/premium-transition.css?v=2.1.90": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
@@ -317,10 +317,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.90"?[
-    "Se comprueba si Firebase ya recibió tu último guardado al interrumpirse la conexión.",
-    "Si las versiones difieren puedes compararlas desde el asistente.",
-    "Las diferencias se conservan hasta que decidas qué hacer."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.92"?[
+    "Publicar espera al guardado. Consulta en Ayuda cómo comprobar los avisos de Android.",
+    "Al cerrar o aplazar Montaje vuelves a Gestionar carrera. La flecha GPS muestra tu dirección de avance.",
+    "El inicio de carrera destaca en el apartado 06, antes del seguimiento LIVE."
   ]:[],scope:"root"});
 });
 
