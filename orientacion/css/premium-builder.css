@@ -758,3 +758,24 @@ dialog.mp86-dialog p:empty{display:none}
 #militopoPremiumBuilder .mp87-pdf [data-save-suggestion]{background:#98efcc;color:#0b241e;order:-1;grid-column:1/-1}
 #militopoPremiumBuilder .mp87-pdf [data-see-frame]{grid-column:1/-1}
 #militopoPremiumBuilder .mp87-pdf [data-mpb-print-status]{max-height:120px;overflow:auto}
+
+/* Colocación · estado del recorrido y cartografía auxiliar */
+#militopoPremiumBuilder .mp88-count{min-width:0;margin:0 0 12px;padding:13px 13px 6px;border-radius:18px;border:1px solid #375c50;background:linear-gradient(115deg,#183930,#0c211d);color:#e4f6ed}
+#militopoPremiumBuilder .mp88-count .io53-meter{height:7px;margin:10px 0}
+#militopoPremiumBuilder .mp88-count .io53-meter i{background:linear-gradient(90deg,#50d9b2,#abf4ca);transition:width .18s ease-out}
+#militopoPremiumBuilder .mp88-flags{display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;font:600 12px/1.3 system-ui;letter-spacing:0;text-transform:none;color:#b1c6be}
+#militopoPremiumBuilder .mp88-flags b{color:#ffe09f}
+#militopoPremiumBuilder .mp88-flags .placed{color:#8cf0c3}
+#militopoPremiumBuilder .mp88-count .io53-strip{position:relative;margin:10px 0 0}
+#militopoPremiumBuilder .mp88-panel-note{font:600 12px/1.4 system-ui;color:#bdd8cc;letter-spacing:0;text-transform:none}
+#militopoPremiumBuilder .mp88-layers{position:absolute;right:9px;top:9px;z-index:810;display:grid;justify-items:end;gap:5px;max-width:calc(100% - 65px)}
+#militopoPremiumBuilder .mp88-layers button{margin:0;min-height:42px;width:100%;text-align:left;text-transform:none;letter-spacing:0;font:650 14px/1.2 system-ui;background:transparent;color:#e8f5ed;border:1px solid transparent;border-radius:12px;padding:8px 11px;overflow-wrap:anywhere;white-space:normal}
+#militopoPremiumBuilder .mp88-layers [data-mp88-toggle]{width:44px;height:44px;display:grid;place-items:center;padding:0;background:#092920e6;color:#9bf0cf;border:1px solid #a2dac5a8;box-shadow:0 2px 9px #0004}
+.mp88-layers svg{width:24px;height:24px}
+#mp88List{box-sizing:border-box;width:min(192px,55vw);max-height:250px;overflow:auto;background:#0b241ff7;border:1px solid #537869;box-shadow:0 5px 16px #0005;border-radius:16px;padding:6px}
+#mp88List[hidden]{display:none!important}
+#mp88List button{overflow-wrap:anywhere;white-space:normal}
+#mp88List small{display:block;color:#9bdfc4;font:600 12px/1.25 system-ui;padding:5px 10px 7px;text-transform:none;letter-spacing:0}
+#militopoPremiumBuilder .mp88-layers button[aria-pressed=true]{color:#ffe39c;background:#463f27;border-color:#dbb66a}
+#militopoPremiumBuilder .mp88-layers button[aria-pressed=true]::before{content:"✓ ";color:inherit}
+#militopoPremiumBuilder .mp87-tabs button.is-active small{color:#27200d!important}
