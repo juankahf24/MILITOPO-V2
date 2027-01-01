@@ -583,6 +583,16 @@ function createStartDialog() {
     style.id = "m2StartDialogStyle";
     style.textContent = `
       .m2-start-dialog{box-sizing:border-box;width:min(440px,calc(100vw - 32px));max-height:calc(100dvh - 40px);overflow:auto;margin:auto;padding:26px;border:1px solid #527e63;border-radius:26px;background:linear-gradient(145deg,#183d2b,#10271c);color:#f4f7f2;box-shadow:0 24px 90px #0008;font-family:system-ui,-apple-system,sans-serif;text-align:center}
+      dialog.m2-start-dialog[data-ready="true"]{padding:22px!important;border-radius:26px!important;background:radial-gradient(ellipse at 0 0,#214337,transparent 65%),#0e201a!important;border:1px solid #608c7566!important;text-align:left!important}
+      dialog.m2-start-dialog[data-ready="true"] .m2-start-icon{background:#92edc3!important;color:#093326!important;border-radius:15px!important;margin:0 0 16px!important;width:44px!important;height:44px!important;font-size:23px!important}
+      dialog.m2-start-dialog[data-ready="true"] h2{color:#fff9e9!important;text-transform:none!important;font:750 24px/1.12 system-ui!important;letter-spacing:-.6px!important}
+      dialog.m2-start-dialog .m2-counts{display:grid;border-radius:16px;background:#020f0b55;border:1px solid #c0e0cb26;padding:0 14px;margin:12px 0 16px}
+      dialog.m2-start-dialog .m2-counts span{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;color:#e5eee7;font:500 14px/1.3 system-ui}
+      dialog.m2-start-dialog .m2-counts span+span{border-top:1px solid #ffffff20}
+      dialog.m2-start-dialog .m2-counts b{font:800 19px/1 system-ui;font-variant-numeric:tabular-nums;color:#ffdc8d}
+      dialog.m2-start-dialog[data-ready="true"] .m2-start-message{color:#c3d6c9!important;font:500 14px/1.45 system-ui!important;letter-spacing:normal!important;text-transform:none!important}
+      dialog.m2-start-dialog[data-ready="true"] button[data-confirm]{background:linear-gradient(110deg,#ffdf94,#e5af49)!important;color:#14251a!important;border:none!important}
+      dialog.m2-start-dialog[data-ready="true"] button[data-dismiss]{background:transparent!important;color:#d7e6db!important;border-color:#94baa455!important}
       .m2-start-dialog::backdrop{background:#03150dc9;backdrop-filter:blur(6px)}
       .m2-start-dialog .m2-start-icon{width:58px;height:58px;display:grid;place-items:center;margin:0 auto 16px;border-radius:50%;background:#d9eccc;color:#173e29;font-size:29px;font-weight:800}
       .m2-start-dialog[data-busy="true"] .m2-start-icon{background:transparent;border:4px solid #789e7e;border-top-color:#efd17c;animation:m2StartSpin 1s linear infinite;box-sizing:border-box}
@@ -623,7 +633,7 @@ function createStartDialog() {
     if (closed) return;
     title.textContent = heading;
     message.textContent = text;
-    dialog.dataset.busy = String(busy);
+    dialog.dataset.ready="false";dialog.dataset.busy = String(busy);
     icon.textContent = busy ? "" : "✓";
     confirm.hidden = true;
   }
@@ -642,11 +652,22 @@ function createStartDialog() {
   return {
     get closed() { return closed; }, close, dismissed,
     progress(heading, text) { writing = true; render(heading, text, true); dismiss.hidden = true; },
-    result(heading, text, allowStart = false, problem = false) {
+    result(heading, text, allowStart = false, problem = false, report = null) {
       if (closed) return Promise.resolve(false);
       writing = false;
       render(heading, text);
       icon.textContent = problem ? "!" : "✓";
+      if(allowStart&&report?.ok){
+        dialog.dataset.ready="true";
+        message.textContent="Publicada · Comprobación correcta";
+        const box=document.createElement("span");box.className="m2-counts";
+        for(const [label,value] of [["Participantes activos",report.participantCount],["Recorridos",report.routeCount],["Inscripciones excluidas",report.excludedCount]]){
+          const line=document.createElement("span"),count=document.createElement("b");
+          count.textContent=String(value);line.append(label,count);box.append(line);
+        }
+        message.append(box,"Al confirmar se activa LIVE. Las salidas se autorizan por separado.");
+        confirm.textContent="Poner en directo";
+      }
       confirm.hidden = !allowStart;
       dismiss.hidden = false; dismiss.textContent = allowStart ? "CANCELAR" : "ENTENDIDO";
       // El foco inicial se mantiene en la opción no destructiva.
@@ -807,7 +828,7 @@ async function advance(options = null) {
         await startDialog.result("INICIO BLOQUEADO", summary, false, true);
         return outcome();
       }
-      const accepted = await startDialog.result("TODO LISTO PARA INICIAR", summary + "\n\n¿Quieres poner la carrera EN DIRECTO ahora?", true);
+      const accepted = await startDialog.result("Todo listo para iniciar", summary, true, false, startReadiness);
       if (!accepted) { finalMessage = "Inicio cancelado. No se ha enviado ninguna solicitud de inicio."; rememberStartNotice(token, finalMessage); return outcome(); }
     } else if (!await confirmTransition(from, to, options)) return outcome();
     if (!currentContext(token)) return outcome();
