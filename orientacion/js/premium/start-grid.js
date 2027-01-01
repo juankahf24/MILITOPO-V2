@@ -94,6 +94,7 @@ export async function openStartGrid({id,uid,name,valid}) {
     const {mode,lanes,interval,order,alternate,first}=config;
     const hint=mode==="stagger"?"En cada turno habrá como máximo una persona por recorrido. Si solo queda un recorrido, saldrá una por turno.":mode==="mass"?"Todos los corredores compartirán la misma hora prevista.":"Sin hora asignada. La organización controla cada salida como hasta ahora.";
     return `<div class="sg-box"><small>${people.size} PARTICIPANTES CONFIRMADOS</small>
+    ${plan?btn("reset","Reiniciar turnos · sin hora"):""}
     <label>Tipo de salida<select id="sg-mode">${options(modes,mode)}</select></label><p>${hint}</p>
     ${mode==="manual"?"":`<label>Primera salida · ${esc(info.timeZone)}<input type="datetime-local" step="1" id="sg-first" value="${esc(first)}"></label>`}
     ${mode!=="stagger"?"":`<div class="sg-pair"><label>Intervalo (s)<input type="number" inputmode="numeric" id="sg-interval" min="1" max="3600" value="${interval}"></label>
@@ -112,7 +113,7 @@ export async function openStartGrid({id,uid,name,valid}) {
     const slots=new Map();
     for(const r of rows){
       if(mode==="manual")continue;
-      if((info.start && r.at<info.start)||(info.end && r.at>=info.end))throw Error("El turno de "+people.get(r.uid).bib+" queda fuera del horario de carrera. Ajusta la hora o el intervalo.");
+      if(!Number.isSafeInteger(r.at)||r.at<=0||r.at>8640000000000000-3600000)throw Error("Comprueba la fecha de salida.");
       if(mode==="mass")continue;
       const used=slots.get(r.at)||new Set(), routeId=people.get(r.uid).routeId;
       if(used.size>=lanes)throw Error("El turno está lleno. Usa Intercambiar o elige otra hora.");
@@ -120,12 +121,23 @@ export async function openStartGrid({id,uid,name,valid}) {
       used.add(routeId);slots.set(r.at,used);
     }
   }
+  function extension(){
+    const hours=plan.rows.map(r=>r.at).filter(Number.isSafeInteger);
+    if(!hours.length)return null;
+    const first=Math.min(...hours),last=Math.max(...hours);
+    const start=info.start&&first<info.start?first:info.start;
+    const end=info.end&&last>=info.end?last+3600000:info.end;
+    if(start===info.start&&end===info.end)return null;
+    const show=v=>time.date(v)+" "+time.short(v);
+    return {start:info.start,end:info.end,newStart:start,newEnd:end,
+      text:[start!==info.start?"Nuevo inicio previsto · "+show(start):"",end!==info.end?"Nuevo final previsto · "+show(end)+" (1 h después del último turno)":""].filter(Boolean).join(" · ")};
+  }
   function summary(){
     const rows=plan.rows, times=rows.map(r=>liveRows?.[r.uid]?.startSlot?.at??r.at).filter(Number.isFinite);
     const a=times.length?Math.min(...times):null,b=times.length?Math.max(...times):null;
     const cells=tab==="control"?Object.entries(attendance).map(([key,title])=>[title,rows.filter(r=>r.attendance===key).length]):
       [["Corredores",rows.length],["Primera prevista",time.short(a)],["Última prevista",time.short(b)]];
-    return `<div class="sg-stats">${cells.map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join("")}</div>
+    return `${dirty&&extension()?`<p>Al guardar se pedirá ampliar el horario. ${esc(extension().text)}</p>`:""}<div class="sg-stats">${cells.map(([k,v])=>`<div><small>${k}</small><strong>${v}</strong></div>`).join("")}</div>
     <p>${modes[plan.mode]}${a==null?"":" · "+time.date(a)+(time.date(a)!==time.date(b)?" – "+time.date(b):"")+" · "+esc(info.timeZone)}</p>`;
   }
   function timing(r){
@@ -225,6 +237,10 @@ export async function openStartGrid({id,uid,name,valid}) {
         $("#sg-summary").innerHTML=summary();list();alertText("Consulta de LIVE. Incluye los retrasos de turno disponibles.");return;
       }
       if(info.locked)return;
+      if(action==="reset"){
+        if(!plan||!confirm("¿Quitar todas las horas y pasar a salida manual? Se conserva la asistencia. Pulsa Guardar turnos para confirmar."))return;
+        apply(plan.rows.map(r=>({...r,at:null})),{mode:"manual",lanes:1,interval:60,order:"bib",alternate:false,lead:plan.lead??5});return;
+      }
       if(action==="generate"){
         config=inputSettings();
         const {first,...settings}=config;
@@ -257,9 +273,11 @@ export async function openStartGrid({id,uid,name,valid}) {
         apply(rows);
       }else if(action==="save" && dirty){
         if(!navigator.onLine)throw Error("Sin conexión. Mantén esta ventana abierta y guarda al reconectar.");
+        const proposed=extension();
+        if(proposed&&!confirm("¿Ampliar el horario de carrera y guardar los turnos?\n"+proposed.text+"\nLa carrera seguirá publicada sin iniciarse."))return;
         busy=true;main.inert=true;button.disabled=true;alertText("Guardando…");
-        const saved=await call({action:"save",plan,version:info.version,fingerprint:info.fingerprint});
-        info.version=saved.version;dirty=false;alertText("✓ Turnos y asistencia guardados · "+time.short(Date.now()));
+        const saved=await call({action:"save",plan,windowChange:proposed,version:info.version,fingerprint:info.fingerprint});
+        if(proposed){info.start=saved.start;info.end=saved.end;}info.version=saved.version;dirty=false;alertText("✓ Turnos y asistencia guardados · "+time.short(Date.now()));
       }
     }catch(error){alertText(error.message||"No se pudo completar la operación.",true)}
     finally{busy=false;main.inert=false;if(action==="save")button.disabled=!dirty;if(action==="actual")button.disabled=false}
