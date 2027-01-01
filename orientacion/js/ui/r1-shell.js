@@ -408,7 +408,7 @@
     if(state.premiumModuleKind!==kind||!state.workspace?.classList.contains("is-open"))return;
     const body=$("#r1WorkspaceBody",state.workspace),title=$("#r1WorkspaceTitle",state.workspace);
     if(!body)return;
-    const cfg={participants:["PARTICIPANTES","Invita a corredores y revisa sus recorridos."],live:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS DE CARRERA","Balizas, recorridos y rendimiento de los participantes."]}[kind];
+    const cfg={participants:["PARTICIPANTES","Invita a corredores y revisa sus recorridos."],live:currentLifecycleStatus()==="published"?["INICIAR CARRERA · LIVE","Confirma el inicio cuando todos estén preparados."]:["LIVE · SEGUIMIENTO","Sigue la carrera y consulta el mapa en directo."],results:["RESULTADOS","Consulta clasificaciones y resultados de la carrera."],analysis:["ANÁLISIS DE CARRERA","Balizas, recorridos y rendimiento de los participantes."]}[kind];
     if(title)title.textContent=cfg[0];
     state.workspace.dataset.premiumTool=kind;
     let hero=body.querySelector(".r5-premium-tool-hero");
@@ -431,7 +431,7 @@
     const guide=e.target.closest("[data-hc-participants]");
     if(guide){
       const uid=globalThis.MILITOPO_V2_AUTH?.uid,tab=$("#r1WorkspaceBody")?.dataset.r5Tab;
-      import("./private-support.js?v=2.1.90").then(({openGuide})=>openGuide({
+      import("./private-support.js?v=2.1.92").then(({openGuide})=>openGuide({
        topic:tab==="roster"?"roster":"invite",origin:guide,getServices:()=>globalThis.MILITOPO_V2.firebase(),
        valid:()=>guide.isConnected&&uid===globalThis.MILITOPO_V2_AUTH?.uid&&state.workspace?.classList.contains("is-open")
       })).catch(()=>{guide.textContent="Reintentar"});return;
@@ -442,6 +442,14 @@
   function refreshLiveHub(){
     const hub=$("#r4LiveHub");if(!hub)return;
     const status=currentLifecycleStatus(),label=lifecycleLabelEs(status);
+    const starting=status==="published";
+    hub.classList.toggle("awaiting-start",starting);
+    const title=$("#r1WorkspaceTitle");
+    const liveTitle=starting?"INICIAR CARRERA · LIVE":"LIVE · SEGUIMIENTO";
+    if(title&&state.premiumModuleKind==="live"&&title.textContent!==liveTitle)title.textContent=liveTitle;
+    const heading=$(".r4-live-hero h2",hub);
+    const headingText=starting?"Inicio de carrera":"LIVE";
+    if(heading.textContent!==headingText)heading.textContent=headingText;
     const chip=$("#r4LiveStatus",hub);if(chip){chip.textContent=label;chip.dataset.status=status}
     const total=participantHubNumber("#m2F2CTotal"),pending=participantHubNumber("#m2F2CPending"),racing=participantHubNumber("#m2F2CRacing"),finished=participantHubNumber("#m2F2CFinished");
     const values=[["#r4LiveTotal",total],["#r4LivePending",pending],["#r4LiveRacing",racing],["#r4LiveFinished",finished]];values.forEach(([id,v])=>{const el=$(id,hub);if(el)el.textContent=String(v)});
@@ -452,12 +460,16 @@
     const requests = Number(permissions?.dataset.requests || 0);
     jump.textContent = requests ? `Autorizar salidas · ${requests} pendiente${requests === 1 ? "" : "s"}` : "Autorizar salidas";
     const note=$("#r4LiveNotice",hub);if(note){
+      // A monitor update between touchstart and click must not remove the start button.
+      const key=[status,Boolean(window.MILITOPO_PACKAGE?.ready()),!!state.liveStartBusy].join(":");
+      if(note.dataset.renderKey===key)return;
+      note.dataset.renderKey=key;
       if(status==="live"){note.className="r4-live-notice is-live";note.innerHTML="<strong>EN DIRECTO</strong><span>Posiciones, progreso y tiempos se actualizan automáticamente.</span><button type=\"button\" class=\"is-danger\" data-r4-live-finish>FINALIZAR CARRERA</button>"}
       else if(status==="finished"||status==="archived"){note.className="r4-live-notice";note.innerHTML=`<strong>${label}</strong><span>Se muestra la última información registrada de la carrera.</span>`}
       else{
         const published=status==="published",closed=Boolean(window.MILITOPO_PACKAGE?.ready());
         note.className="r4-live-notice "+(closed?"is-ready":"is-warn");
-        note.innerHTML=`<strong>${closed?"PARTICIPANTES CERRADOS":label}</strong><span>${closed?"Descarga el ZIP antes de iniciar. Inicia solo cuando vaya a comenzar la actividad.":"Puedes revisar e iniciar la carrera desde este acceso. Se comprobarán participantes y recorridos antes de confirmar."}</span><button type="button" ${published?'data-r4-live-start':'data-r4-live-lifecycle'} class="r4-live-start" ${state.liveStartBusy?"disabled":""}>${state.liveStartBusy?"COMPROBANDO…":published?"▶ INICIAR CARRERA":"REVISAR ESTADO Y PUBLICACIÓN"}</button>`;
+        note.innerHTML=`<strong>${closed?"PARTICIPANTES CERRADOS":label}</strong><span>${closed?"Descarga el paquete antes de empezar. Pulsa para comprobar y confirmar el inicio.":"Revisa los participantes y cierra las inscripciones en el paso 03 antes de iniciar."}</span><button type="button" ${published?'data-r4-live-start':'data-r4-live-lifecycle'} class="r4-live-start" ${state.liveStartBusy?"disabled":""}>${state.liveStartBusy?"COMPROBANDO…":published?"Iniciar carrera":"REVISAR ESTADO Y PUBLICACIÓN"}</button>`;
       }
     }
   }

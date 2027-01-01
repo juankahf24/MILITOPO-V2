@@ -1199,7 +1199,9 @@ const guideTopics=[
   "Desde Perfil → Datos o Mis datos puedes solicitar la eliminación de tu cuenta. También puedes hacerlo aquí. Revisa la información antes de enviar la solicitud. El equipo de soporte debe tramitarla.",
   "Para evitar las animaciones de inicio y del selector, activa Reducir movimiento o Quitar animaciones en los ajustes de accesibilidad del teléfono.",
   "Para consultas sobre tus datos o para pedir la baja, escribe a Juanka.hf.24@gmail.com sin incluir contraseñas. En Comunidad puedes gestionar la visibilidad de tus estadísticas."]],
- ["alerts","Avisos","Controla tus avisos","punto amarillo barra inferior campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
+ ["alerts","Avisos","Controla tus avisos","punto 3 sin recibir Firebase vinculación Android silencio bloqueo vibración punto amarillo barra inferior campana ajustes notificaciones silenciar privacidad privados solicitudes invitaciones grupos resultados mensajes soporte pendientes todos android",[
+  "Comprueba los avisos con dos cuentas distintas y ambos móviles con internet. En la APK, Campana → Ajustes → Enviar prueba solo comprueba la conexión. Después bloquea el móvil y envía desde la otra cuenta un privado nuevo sin silenciar. Las invitaciones nuevas y el chat de carrera tienen su propio aviso.",
+  "La bandeja puede actualizarse al abrir la app aunque Android no haya mostrado una notificación. Comprueba los canales, el sonido y la vibración del teléfono. Para el chat de carrera, confirma antes la plaza del corredor.",
   "Abre la campana junto a Ayuda. Pendientes reúne solicitudes, invitaciones nuevas, conversaciones sin leer y cambios de carrera. Todos incluye también avisos silenciados desde Ajustes y resultados recientes.",
   "Toca un aviso para ir a su apartado. Abrir la bandeja no acepta plazas ni lee mensajes. Marcar los cambios de carrera como vistos solo afecta al directo y los resultados de esta bandeja.",
   "En Ajustes elige qué activa la campana para tu cuenta en este dispositivo. Los indicadores originales se conservan. Si silencias un chat privado desde Chat, se excluye también de Todos.",
@@ -1250,10 +1252,10 @@ const guideTopics=[
   "En Orden libre se visitan todas las balizas asignadas sin una secuencia fija. En Score comprueba sus valores y recuerda que hay que validar la llegada.",
   "En Mixta revisa el orden de los bloques. Las líneas solo indican tramos lineales. Si el primer bloque es lineal, enlaza con la salida. Si el último es lineal, enlaza con la meta.",
   "Si hay un error de selección, corrígelo y actualiza el recorrido en el paso 7."]],
- ["publish","09 · Preflight","Revisa antes de publicar","publicación pendiente bloqueo error invitar cierre",[
+ ["publish","09 · Preflight","Revisa antes de publicar","publicación pendiente bloqueo error invitar cierre sincronización Firebase guardar borrador",[
   "Comprueba los requisitos. Corregir te lleva al paso correspondiente. Revisa también los avisos del encuadre aunque puedas continuar.",
-  "Cuando esté todo preparado, publica con conexión y confirma la operación. Publicar permite invitar. La carrera todavía no ha empezado.",
-  "Abre Gestionar carrera para revisar las inscripciones. Cierra la lista solo cuando estés seguro de quién correrá."]],
+  "Pulsa Publicar carrera una vez con conexión. Si queda un guardado, espera la confirmación de Firebase. Ante un conflicto, compara las versiones antes de continuar.",
+  "Confirma para bloquear el diseño y habilitar invitaciones. La salida sigue pendiente. Tanto Quizás más tarde como la X de Montaje y recogida te llevan a los ocho apartados de Gestionar carrera."]],
  ["organize","Organizar","Prepara tu carrera","crear asistente centro gestionar borradores guardar salir sincronización pendiente conexión permisos reintentar Firebase eliminar borrar carrera ubicación ajustar borde PDF biblioteca plano KMZ GeoTIFF polígono vértices pinzas",[
   "En Inicio verás Carrera actual. Abre Gestionar carrera para consultar sus opciones o continúa el asistente si es un borrador.",
   "Usa la barra inferior para ir a Carreras, Comunidad o Perfil. En Carreras pulsa Crear nueva carrera o abre una guardada. En cada paso del asistente, Ayuda te indica qué falta.",
@@ -1285,10 +1287,10 @@ const guideTopics=[
   "En la barra inferior pulsa Carreras. Arriba tienes Crear nueva carrera. Si eres súper administrador, la lista se llama Todas las carreras.",
   "Busca por nombre, modalidad o fichaje. Usa el filtro de estado para localizar borradores. Abrir recupera la carrera seleccionada.",
   "Para trabajar sobre otro diseño, utiliza la opción de reutilizar o entra en Planos y recorridos compartidos. Revisa el plano, la fecha y las plazas de tu nueva carrera."]],
- ["manage","Gestionar carrera","De la publicación a los resultados","tiempo oficial cronómetro meta ordenar columnas organizador inscripciones turnos descarga cierre live seguimiento incidencias tabla traza autorizar salidas clasificación revisiones análisis comparador ampliar mapa sincronización tiempo real hora real saltar 10 segundos reproductor GPS velocidad x20 20x",[
+ ["manage","Gestionar carrera","De la publicación a los resultados","iniciar carrera inicio live tiempo oficial cronómetro meta ordenar columnas organizador inscripciones turnos descarga cierre live seguimiento incidencias tabla traza autorizar salidas clasificación revisiones análisis comparador ampliar mapa sincronización tiempo real hora real saltar 10 segundos reproductor GPS velocidad x20 20x",[
   "Confirma que la carrera seleccionada es la correcta y está publicada. En Participantes puedes invitar y revisar las plazas.",
   "Al cerrar las inscripciones se bloquean las invitaciones pendientes. Después prepara los turnos si corresponden y descarga el paquete.",
-  "Con móvil, revisa el estado de los corredores y el inicio en Live. Con pinzas prepara las tarjetas para la salida.",
+  "Con móvil, abre 06 · Iniciar carrera y LIVE. Pulsa Iniciar carrera y confirma después de las comprobaciones. Autoriza las salidas cuando corresponda. Con pinzas usa Control de meta y prepara las tarjetas.",
   "Los botones de gestión se distinguen por el color. El candado indica que el paso está bloqueado. La tabla de seguimiento se desliza horizontalmente con la columna Participante.",
   "En la tabla LIVE toca una cabecera para ordenar. Al cambiar una posición, las otras filas conservan sus datos. El tiempo oficial confirmado en meta permanece fijo mientras siguen los demás.",
   "En Live usa los accesos a mapa y tabla. Si están habilitados, también verás incidencias y autorizaciones de salida. Selecciona un corredor para ver su traza.",
@@ -1307,9 +1309,9 @@ const guideTopics=[
   "Después de cerrar participantes descarga el paquete. Comprueba que el nombre y el recorrido coinciden en el plano y la tarjeta.",
   "Imprime al 100 % o tamaño real, sin ajustar a página. Comprueba una distancia conocida en papel antes de hacer copias. Un centímetro equivale a 75 m a 1:7.500 y a 100 m a 1:10.000.",
   "Corta por la línea discontinua. Conserva las reservas de la tarjeta y evita utilizar las casillas anuladas."]],
- ["field","Montaje y recogida","Localiza cada baliza","organizador gps centrar mapa colocada recoger",[
+ ["field","Montaje y recogida","Localiza cada baliza","organizador gps centrar mapa colocada recoger flecha rumbo dirección movimiento",[
   "En Montaje y recogida abre el mapa y la lista. Verifica la pestaña activa antes de marcar puntos.",
-  "Permite la ubicación y pulsa la diana para seguir tu posición. Selecciona la baliza en la lista o en el plano y registra la acción cuando la hayas realizado."]],
+  "Permite la ubicación y pulsa la diana para seguir tu posición. El rombo marca tu ubicación hasta obtener rumbo. Al caminar, la flecha azul indica tu avance. La línea discontinua guía al destino. Selecciona la baliza en la lista o en el plano y registra la acción cuando la hayas realizado."]],
  ["run","Correr","Prepara tu próxima carrera","inicio corredor entrar invitación activa barra inferior perfil",[
   "Desde Inicio usa la barra inferior para abrir Carreras, Comunidad o Perfil. La barra sigue disponible dentro de Comunidad.",
   "Abre Carreras y revisa Invitaciones. Cuando aceptes una plaza, entra en Activas y comprueba el horario, el punto de encuentro y tu recorrido.",
@@ -1649,7 +1651,7 @@ function alertSession(auth,callable){
     if(box.dataset.screen!=="prefs"){
      box.innerHTML=`<h3>Qué muestra la campana</h3><p>Solo para esta cuenta en este dispositivo. Los avisos desactivados siguen en Todos y en su apartado.</p>
      ${Object.entries(alertTypes).map(([k,[label,icon]])=>`<button type="button" class="mt-switch" role="switch" data-alert="pref-${k}">${alertSvg(icon)}<span>${label}</span><i></i></button>`).join("")}
-     <p>Silenciar una conversación en Chat también la excluye de esta bandeja. Los avisos se comprueban con la aplicación abierta.</p>`;
+     <p>Silenciar una conversación en Chat también la excluye de esta bandeja. La web consulta los avisos al abrirla. Para recibirlos con el móvil bloqueado, activa los avisos en la APK de Android. Enviar prueba comprueba solo la conexión.</p>`;
      box.dataset.screen="prefs";signature="";
     }
     for(const b of box.querySelectorAll("[role=switch]"))b.setAttribute("aria-checked",String(prefs[b.dataset.alert.slice(5)]!==false));
