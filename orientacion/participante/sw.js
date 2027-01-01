@@ -1,12 +1,12 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.89";
+const BUILD_ID="2.1.90";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
   "../../js/v2/data/punch-reviews.js?v=2.1.53",
   "../../js/v2/data/result-labels.js?v=2.1.36",
-  "../css/plan-mask.css?v=2.1.89","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.35",
+  "../css/plan-mask.css?v=2.1.90","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.35",
   "../js/table-sort.js?v=2.1.84",
   "../../js/v2/maps/mapant-layer.js?v=2.0.78",
   "../../js/v2/maps/runner-marker.js?v=2.0.78",
@@ -16,8 +16,8 @@ const APP_SHELL=[
   "../../assets/tactical-gold/race-ridgeline.webp",
   "../../assets/tactical-gold/field-contours.webp",
 
-  "../../css/premium-transition.css?v=2.1.89",
-  "../../js/v2/ui/premium-transition.js?v=2.1.89",
+  "../../css/premium-transition.css?v=2.1.90",
+  "../../js/v2/ui/premium-transition.js?v=2.1.90",
   "../../js/v2/ui/power-menu.js?v=2.0.42",
   "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42",
   "../../assets/transition/militopo-portrait.webp",
@@ -28,12 +28,12 @@ const APP_SHELL=[
   "../js/premium/experience-picker.js?v=2.1.84",
   "../js/premium/navigation-feedback.js?v=2.1.84",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.89",
+  "../js/ui/private-support.js?v=2.1.90",
   "../css/private-support.css?v=2.1.84",
   "../js/core/race-facts.js?v=2.0.107",
   "../js/core/race-modes.js?v=2.1.53",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.89","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.90","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -41,7 +41,7 @@ const APP_SHELL=[
   "../../js/v2/auth/roles.js",
 
   "../../js/v2/ui/pwa-update.js?v=2.1.58",
-  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.89","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
+  "./","./index.html","./acceso.html","./ramas.html","../../js/v2/auth/auth-ui.js?v=2.1.90","./runner.html","./styles.css","./app.js","./manifest.webmanifest",
   "./runner-r9o-final.css?v=2.1.72",
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
@@ -119,26 +119,26 @@ const pinned=new Map(Object.entries({
   "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
   "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.89": "qmLak+XQlvy6Wc6nuh/PtyQGHXFIqcqY0upyHab5CmY=",
+  "./runner-home-v4.js?v=2.1.90": "0iUAg3f+MTzUyl0F1DPboE8wAiovAQZkTh0oIJargCE=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "acSujjxYTBiWKkSwnbPnnhZzwSTPHni9Oee7oEu1tJw=",
-  "./index.html": "acSujjxYTBiWKkSwnbPnnhZzwSTPHni9Oee7oEu1tJw=",
-  "./runner.html": "burDfaUbMVVrooz83PWanRLMlyXnFT1BZXSz9h/n5Cs=",
+  "./": "jUO341rBT3BqaKxyyXgIui290BPKalNBOJ7aQfmQGtk=",
+  "./index.html": "jUO341rBT3BqaKxyyXgIui290BPKalNBOJ7aQfmQGtk=",
+  "./runner.html": "UX1wzmmW0AXSzSvt7/zBVEsi1rDnG/vsmAeohoXF9wM=",
   "./runner-analysis.js?v=2.1.84": "G4KtPikBirW9hdmCV9irpVir1T3GMGaYTN7biJRtZUQ=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
   "./runner-live-loader.js?v=2.1.60": "i31ILWMriH8nCBkaoG888cGSTgGSE91mp2+Jp+ONXLc=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.89": "9x1p+NY3xOCfGbpF/tXKsvZD4/1QnX1zMTS3NjD6htA=",
+  "../js/ui/private-support.js?v=2.1.90": "s+FhoUiHM9j+k6ucys/1mi9zJmFrEzY26dW+mlDxksw=",
   "../css/private-support.css?v=2.1.84": "A7zRJk4a84nPYfPjA+aOlxHPKC0HHPq0jjQcvqPxygc=",
-  "../../css/premium-transition.css?v=2.1.89": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
-  "../../js/v2/ui/premium-transition.js?v=2.1.89": "eDcaw9GkfhepkoUwuWAeaCYsD78EpX0UmaQcwJiwdVQ=",
-  "../../js/v2/auth/auth-ui.js?v=2.1.89": "B9jFMI7F0t94+8wZE6azGT9PrO8ZC74mY3dKJpZ7WNM=",
+  "../../css/premium-transition.css?v=2.1.90": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
+  "../../js/v2/ui/premium-transition.js?v=2.1.90": "eDcaw9GkfhepkoUwuWAeaCYsD78EpX0UmaQcwJiwdVQ=",
+  "../../js/v2/auth/auth-ui.js?v=2.1.90": "B9jFMI7F0t94+8wZE6azGT9PrO8ZC74mY3dKJpZ7WNM=",
   "../../js/v2/auth/end-session.js?v=2.1.70": "mVm9i6HA3RGDrciT9HX1y13JhkHGWgh4xAJhpFvfRsU=",
   "../js/table-sort.js?v=2.1.84": "Ur/0MXkrTb4agN6hQ0spZ1XIwAgBM6BBAEowPUekotY=",
   "../css/orientation-modes.css?v=2.1.84": "qb1KeSwGRzDWUhIm1ypDtjqKIO6kwtM8VlgSx5MJO7k=",
   "../js/premium/experience-picker.js?v=2.1.84": "6qFoVNXuVTjRs6w+dViwIWq/NrZancZ2Zpa64/6PzZw=",
   "../../js/v2/auth/auth-ui.css?v=2.1.84": "NKoQDWe3c1c/YoN57H+llC76XyrwhRLRBzPlQp3W8ac=",
-  "../css/plan-mask.css?v=2.1.89": "SJGj0Uw+iVia4UEEXjzgAqjM7Mnq0I5nONDPvFnKd0Q="
+  "../css/plan-mask.css?v=2.1.90": "SJGj0Uw+iVia4UEEXjzgAqjM7Mnq0I5nONDPvFnKd0Q="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -355,10 +355,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.89"?[
-    "El asistente vuelve a intentar el guardado al recuperar la conexión o abrir un borrador pendiente.",
-    "El indicador distingue el guardado local de la confirmación de Firebase.",
-    "Puedes reintentar la sincronización sin salir del paso actual."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.90"?[
+    "Se comprueba si Firebase ya recibió tu último guardado al interrumpirse la conexión.",
+    "Si las versiones difieren puedes compararlas desde el asistente.",
+    "Las diferencias se conservan hasta que decidas qué hacer."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
