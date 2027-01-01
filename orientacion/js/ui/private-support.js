@@ -1262,7 +1262,7 @@ const guideTopics=[
   "En Plano del corredor, elige Polígono y arrastra los puntos azules para corregirlos. Termina el polígono, revisa la vista y guarda el plano.",
   "En Carreras, Eliminar carrera borra también resultados y trazas para todos. Es irreversible. Solo el titular o el súper administrador puede hacerlo y nunca en directo. Si hay un corte, revisa la eliminación pendiente.",
   "Los dibujos de las pinzas son de ensayo. Falta cotejarlos con las perforaciones reales.",
-  "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si sigue pendiente, conserva los datos y pulsa Reintentar sincronización con internet. Ante un conflicto, no edites desde otra ventana ni borres la copia local.",
+  "Guarda cada recorrido y usa Guardar y salir para retomar el trabajo. Si sigue pendiente, conserva los datos y pulsa Reintentar sincronización con internet. Si las versiones no coinciden, usa Comparar versiones. Volver conserva tu borrador. Reemplaza el diseño en la nube solo si los datos de este dispositivo son los correctos.",
   "Una vez publicada, invita a los corredores desde Gestionar carrera y revisa las plazas antes del cierre."]],
  ["supervision","Administración · Carreras","Supervisa una carrera de otro organizador","súper administrador ficha de supervisión clasificación recorrido dorsal controles balizas tarjeta resultado mediana puntos GPS provisional abrir reutilizar",[
   "Desde Organizar → Perfil → Usuarios → Carreras, toca el nombre o la tarjeta. La X conserva los filtros de la lista. La flecha circular actualiza la consulta sin cambiar la carrera abierta.",
