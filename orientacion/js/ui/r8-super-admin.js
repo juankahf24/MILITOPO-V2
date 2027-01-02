@@ -1,6 +1,6 @@
-import {openGuide} from "./private-support.js?v=2.1.93";
+import {openGuide} from "./private-support.js?v=2.1.95";
 import {resultLabel,rankExplanation} from "../../../js/v2/data/result-labels.js?v=2.1.36";
-import {modeBadges,measures} from "../core/race-modes.js?v=2.1.53";
+import {modeBadges,measures} from "../core/race-modes.js?v=2.1.95";
 import {eventTimestampMs as tsMs} from "../core/race-facts.js?v=2.0.107";
 /* MILITOPO · R8J · SÚPER ADMINISTRADOR
    Administración global: usuarios/roles, fichas profesionales y supervisión de carreras.
@@ -639,7 +639,7 @@ async function contactUser(uid){
   const row=state.users.find(user=>user.uid===uid);
   if(!row||!isSuperAdmin())return;
   try{
-    const {openSupport}=await import("./private-support.js?v=2.1.93");
+    const {openSupport}=await import("./private-support.js?v=2.1.95");
     await openSupport(await services(),{uid,name:row.displayName||row.email||uid,photo:row.photoURL});
   }catch(error){toast(error.message||"No se pudo abrir la conversación.");}
 }
