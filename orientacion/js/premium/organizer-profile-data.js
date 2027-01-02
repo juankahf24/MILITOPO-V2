@@ -2,7 +2,7 @@
  * No crea un segundo perfil ni guarda resultados. Usa users/{uid} y getRunnerHistory.
  * Los permisos y el uid proceden siempre de Firebase Auth, nunca del modo visual. */
 import {resultLabel} from "../../../js/v2/data/result-labels.js?v=2.1.36";
-import {measures} from "../core/race-modes.js?v=2.1.53";
+import {measures} from "../core/race-modes.js?v=2.1.95";
 import {doc,getDoc} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
 import {httpsCallable} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-functions.js";
 

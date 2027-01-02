@@ -1,5 +1,5 @@
-import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.53";
-import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.93";
+import {modeBadges, matchesRace, organizerModes, runnerModes} from "../core/race-modes.js?v=2.1.95";
+import {watchMessages,updateAlerts,openCommunity} from "../ui/private-support.js?v=2.1.95";
 import {raceFactsHtml,eventTimestampMs} from "../core/race-facts.js?v=2.0.107";
 import {bindPowerMenu,powerIcon} from "../../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml} from "../../../js/v2/race/race-info-ui.js?v=2.0.78";
@@ -8,7 +8,7 @@ import {personalProfileHtml,openPersonalProfileEditor,openPersonalPhoto} from ".
  * El mapa histórico queda como motor interno; solo se muestran pantallas del nuevo centro.
  * Roles/permisos vienen del auth real de Firebase, no del modo de navegación. */
 import {collection,getDocsFromServer,getCountFromServer,getDocFromServer,doc,query,where,orderBy,limit,startAfter} from "https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js";
-import {fetchOrganizerUnifiedProfile} from "./organizer-profile-data.js?v=2.1.53";
+import {fetchOrganizerUnifiedProfile} from "./organizer-profile-data.js?v=2.1.95";
 const premium=globalThis.MILITOPO_PREMIUM;
 if(!premium)throw new Error("MILITOPO Premium core no disponible");
 const ROLES=new Set(["organizer","super_admin"]);
@@ -651,7 +651,7 @@ async function run(action){
   if(action==="contact-help"||action==="privacy"){
     const uid=state.auth?.uid,screen=state.screen;
     try{
-     const {openGuide}=await import("../ui/private-support.js?v=2.1.93");
+     const {openGuide}=await import("../ui/private-support.js?v=2.1.95");
      openGuide({topic:action==="privacy"?"privacy":({races:"calendar",operations:"manage",operation:"manage",profile:"organizerProfile"})[screen]||"organize",
       getServices:()=>globalThis.MILITOPO_V2.firebase(),valid:()=>state.opened&&state.auth?.uid===uid&&state.screen===screen});
     }catch{message("No se pudo abrir la ayuda. Vuelve a intentarlo.")}
@@ -659,7 +659,7 @@ async function run(action){
   }
   if(action==="help" || action==="race-chat"){
     const race=action==="race-chat"?current():null;
-    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.93");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
+    try{const {openSupport}=await import("../ui/private-support.js?v=2.1.95");await openSupport({...await globalThis.MILITOPO_V2.firebase(),manager:true,raceRooms:ownChatRooms()},race?{eventId:race.eventId,name:race.eventName||"Carrera"}:null,"messages");}
     catch(error){message(error.message||"No se pudo abrir Ayuda.");}
     return true;
   }
