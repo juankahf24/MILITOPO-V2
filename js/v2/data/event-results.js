@@ -1,5 +1,5 @@
-import {raceInsights} from "../../../orientacion/js/core/race-modes.js?v=2.1.53";
-import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.53";
+import {raceInsights} from "../../../orientacion/js/core/race-modes.js?v=2.1.95";
+import {managerReviews,nearestSamples} from "./punch-reviews.js?v=2.1.95";
 import {resultLabel,rankExplanation,gpsNote} from "./result-labels.js?v=2.1.36";
 import {classificationExcel,classificationPdf,exportFilename,saveBlob} from "./classification-export.js?v=2.1.36";
 /* MILITOPO V2 · H6.1 · resultados persistentes + validación de balizas GPS/QR para el organizador.
@@ -91,7 +91,7 @@ async function loadOrganizerPlaybackResult(input = {}) {
       gap=false;
     }
   }
-  track.sort((a,b) => (a.seq - b.seq) || (a.at - b.at));
+  track.sort((a,b) => (a.at - b.at) || (a.seq - b.seq));
   const payload = { ok:true, eventId, runnerUid, result:{ id: resultSnap.id, ...(resultSnap.data() || {}) }, track };
   if(account!==state.auth?.uid||!canManage()||currentEventId()!==eventId)throw new Error("Ha cambiado la sesión o la carrera.");
   organizerPlaybackCache.set(cacheKey, payload);
@@ -130,7 +130,7 @@ function injectStyle() {
     .m2-r4-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:10px 0}.m2-r4-tab{min-height:42px;border:1px solid rgba(255,255,255,.12);border-radius:12px;background:rgba(0,0,0,.16);color:#d7ddd3;font:900 .67rem/1 system-ui;letter-spacing:.045em;cursor:pointer}.m2-r4-tab.active{background:#d8b45e;color:#211708;border-color:#f1d88e}.m2-r4-view[hidden]{display:none!important}
     .m2-h2-table-wrap,.m2-h5-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid rgba(255,255,255,.08);border-radius:13px;max-width:100%}.m2-h2-table{width:100%;border-collapse:collapse;min-width:1470px;background:rgba(0,0,0,.08)}.m2-h2-table th,.m2-h2-table td,.m2-h5-table th,.m2-h5-table td{padding:8px 7px;border-bottom:1px solid rgba(255,255,255,.055);font-size:.61rem;text-align:left;white-space:nowrap}.m2-h2-table th,.m2-h5-table th{font-size:.52rem;color:#d9c792;letter-spacing:.04em;position:sticky;top:0;background:#172219;z-index:2}.m2-h2-table td:first-child,.m2-h5-table td:nth-child(2){white-space:normal;min-width:170px}.m2-h2-state{display:inline-flex;padding:4px 7px;border-radius:999px;border:1px solid rgba(255,255,255,.13);font-size:.53rem;font-weight:900}.m2-h2-state.finished{color:#dcffd0;border-color:rgba(126,220,150,.35);background:rgba(82,145,66,.15)}.m2-h2-state.incomplete{color:#ffe4a8;border-color:rgba(245,204,121,.34);background:rgba(160,114,43,.14)}.m2-h2-state.not_started{color:#d2d8dc;opacity:.72}.m2-h2-empty{padding:18px!important;text-align:center!important;font-size:.70rem!important;color:#9ba69d}.m2-h2-num{font-variant-numeric:tabular-nums}.m2-h2-official{font-weight:950;color:#f4e2ad}.m2-h2-penalty{font-weight:900;color:#ffc98b}.m2-h2-detail{display:block;margin-top:3px;font-size:.54rem;line-height:1.3;font-weight:500;color:#aebca9;white-space:normal}.m2-h2-warning{color:#ffc490}.m2-h2-counter{font-variant-numeric:tabular-nums;font-weight:850}
     .m2-h5{margin:0}.m2-h5-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}.m2-h5-title{font:950 .78rem/1 system-ui;letter-spacing:.07em;color:#f3dfa8}.m2-h5-note{margin:7px 0 9px;font-size:.65rem;line-height:1.4;color:#9da79e}.m2-h5-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}.m2-h5-tab{min-height:35px;padding:6px 10px;border-radius:999px;border:1px solid rgba(240,193,106,.28);background:rgba(240,193,106,.06);color:#f1ede0;font:900 .61rem/1 system-ui;cursor:pointer}.m2-h5-tab.active{background:#d8b45e;color:#201608;border-color:#f2d58f}.m2-h5-table{width:100%;border-collapse:collapse;min-width:1090px}.m2-h5-rank{font-weight:950;color:#f6e2a6}.m2-h5-gap{font-variant-numeric:tabular-nums}.m2-h5-own{background:rgba(240,193,106,.08)}
-    @media(max-width:600px){.m2-h2{padding:10px}.m2-h2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-h2-heading .m2-h2-title{font-size:1.02rem}.m2-r4-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-r4-tab{min-height:44px;font-size:.61rem;min-width:0;padding:5px;overflow-wrap:anywhere}#prCount{grid-column:1/-1}}
+    @media(max-width:600px){.m2-h2{padding:10px}.m2-h2-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.m2-h2-heading .m2-h2-title{font-size:1.02rem}.m2-r4-tabs{grid-template-columns:repeat(3,minmax(0,1fr))}.m2-r4-tab{min-height:44px;font-size:.61rem;min-width:0;padding:5px;overflow-wrap:anywhere}#prCount{grid-column:auto}}
   `;
   document.head.appendChild(style);
 }
@@ -153,11 +153,11 @@ function ensurePanel() {
       <div class="m2-h2-metric"><strong id="m2H2Incomplete">0</strong><span>INCOMPLETOS</span></div>
       <div class="m2-h2-metric"><strong id="m2H2NotStarted">0</strong><span>NO SALIERON</span></div>
     </div>
-    <div class="m2-h2-tools"><div class="m2-h2-source">Resultados persistentes de la carrera</div><button id="m2H2Refresh" class="m2-h2-refresh" type="button">ACTUALIZAR</button></div>
+    <div class="m2-h2-tools"><div class="m2-h2-source">Resultados guardados</div><button id="m2H2Refresh" class="m2-h2-refresh" type="button">ACTUALIZAR</button></div>
     <div class="m2-r4-tabs" role="tablist" aria-label="Vista de resultados">
-      <button type="button" class="m2-r4-tab active" data-r4-results-view="results">RESULTADOS</button>
-      <button type="button" class="m2-r4-tab" data-r4-results-view="classification">CLASIFICACIÓN</button>
-      <button type="button" id="prCount" class="m2-r4-tab" data-r4-results-view="reviews">REVISIONES</button>
+      <button type="button" class="m2-r4-tab active" data-r4-results-view="results">Resultados</button>
+      <button type="button" class="m2-r4-tab" data-r4-results-view="classification">Clasificación</button>
+      <button type="button" id="prCount" class="m2-r4-tab" data-r4-results-view="reviews">Revisiones</button>
     </div>
     <section id="prInbox" class="pr7 m2-r4-view" aria-label="Revisiones de fichajes" hidden></section>
     <section id="m2R4ResultsView" class="m2-r4-view">
@@ -176,7 +176,7 @@ function ensurePanel() {
     const nav = step.querySelector(".nav-row");
     if (nav) nav.insertAdjacentElement("beforebegin", panel); else step.appendChild(panel);
   }
-  panel.querySelector("#m2H2Refresh")?.addEventListener("click", () => { syncInbox(true); bindResults(true); loadClassification(true); });
+  panel.querySelector("#m2H2Refresh")?.addEventListener("click", () => { organizerPlaybackCache.clear(); syncInbox(true); bindResults(true); loadClassification(true); });
   panel.addEventListener("click", event => {
     const download = event.target.closest("[data-class-export]");
     if(download){void downloadClassification(download.dataset.classExport);return;}

@@ -288,14 +288,14 @@ export function managerReviews(root,counter,api){
   let epoch=0,rows=[],filters={},page=0;
   const call=(action,args={})=>api.call({action,account:api.account,eventId:api.eventId,...args});
   const valid=n=>n===epoch&&api.active()&&root.isConnected;
-  const count=n=>{counter.textContent="REVISIONES · "+n;};
+  const count=n=>{counter.textContent="Revisiones · "+n;};
   async function refresh(onlyCount=false,control){
     const n=++epoch;
     if(control!==undefined){filters={control};page=0;}
     count("…");
     root.textContent=onlyCount?"":"Consultando revisiones…";
     if(!api.closed){
-      counter.textContent="REVISIONES";
+      counter.textContent="Revisiones";
       root.textContent="Las revisiones estarán disponibles al finalizar la carrera.";return;
     }
     try{
@@ -423,5 +423,5 @@ export function managerReviews(root,counter,api){
     }
     show();
   }
-  return {refresh,clear(){++epoch;rows=[];root.replaceChildren();counter.textContent="REVISIONES";}};
+  return {refresh,clear(){++epoch;rows=[];root.replaceChildren();counter.textContent="Revisiones";}};
 }
