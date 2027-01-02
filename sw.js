@@ -2,7 +2,7 @@
    Objetivo: una versión activa permanece inmutable mientras está controlando la app.
    Las nuevas versiones se instalan en segundo plano y solo sustituyen a la anterior
    cuando el navegador puede activar el nuevo Service Worker con seguridad. */
-const BUILD_ID="2.1.93";
+const BUILD_ID="2.1.95";
 const CACHE_PREFIX="militopo-v2-pwa-";
 const RUNTIME_PREFIX="militopo-v2-pwa-runtime-";
 const CACHE_NAME=`${CACHE_PREFIX}${BUILD_ID}`;
@@ -59,12 +59,12 @@ const APP_SHELL=[
   "./js/v2/data/invitation-inbox.js?v=v2-r5e4-rechazo-servidor-20261006",
   "./js/v2/maps/race-plan-history.js?v=v2-h4-1-runner-map-parity-20260925",
   "./js/v2/live/runner-dashboard.js?v=2.1.72",
-  "./js/v2/live/runner-track-v2.js?v=2.1.93",
-  "./js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
+  "./js/v2/live/runner-track-v2.js?v=2.1.95",
+  "./js/v2/live/runner-gps-v2.js?v=2.1.95",
   "./js/v2/live/runner-resilience-v2.js?v=2.1.93",
   "./js/v2/live/runner-controls-v2.js?v=2.0.78",
   "./js/v2/live/start-authorization.js?v=2.1.93",
-  "./js/v2/live/runner-race-v2.js?v=2.1.93"
+  "./js/v2/live/runner-race-v2.js?v=2.1.95"
 ];
 
 /* Librerías externas útiles offline. Son opcionales durante install: si un CDN falla,
@@ -132,8 +132,8 @@ function isAppCode(url,req){
 const shellName=CACHE_NAME, shellUrls=[...new Set(APP_SHELL.map(p=>new URL(p,self.registration.scope).href))];
 const pinned=new Map(Object.entries({
   "./js/v2/live/runner-dashboard.js?v=2.1.72": "yFRDeh0lmi2U2+dF4snIxQ1vAS2Ml69btY1a34bDP9U=",
-  "./": "htgSqyYuHAB9fHsPxELm2IqY5fnaqrpLhDex384RHSk=",
-  "./index.html": "htgSqyYuHAB9fHsPxELm2IqY5fnaqrpLhDex384RHSk=",
+  "./": "09HjW52nV0NkImf0yp+fPMXoWCTMu7msjiDP5dW6xLc=",
+  "./index.html": "09HjW52nV0NkImf0yp+fPMXoWCTMu7msjiDP5dW6xLc=",
   "./js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
   "./css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
   "./css/premium-transition.css?v=2.1.90": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
@@ -143,10 +143,11 @@ const pinned=new Map(Object.entries({
   "./styles.css?v=2.1.84": "r9PSZfUzJvloPa/txhxjj+GxPuj/DFrPZg3ARnFQ++4=",
   "./app.js?v=2.1.84": "XwEmTcBdGUfOQOAcZYokrIY7mA5Hz4s4rUuT5NGZoss=",
   "./js/v2/auth/auth-ui.css?v=2.1.84": "NKoQDWe3c1c/YoN57H+llC76XyrwhRLRBzPlQp3W8ac=",
-  "./js/v2/live/runner-track-v2.js?v=2.1.93": "W5Z86ZgtawoB41MgzM26WLwSGjTOgAbcFu30valpqaQ=",
+  "./js/v2/live/runner-track-v2.js?v=2.1.95": "v4cahRagJx1gtlYv/5GqXweGjWRO+5tTp5JJO2Mte34=",
   "./js/v2/live/runner-resilience-v2.js?v=2.1.93": "3R+SHrfuV8VsoiU+9hMl6vnRK7I14Z2Ear7ghXg8DBQ=",
   "./js/v2/live/start-authorization.js?v=2.1.93": "fjOETfCi3z36ANpQc6xQQ+AL5K/mzN7Zs0ES6avuLlY=",
-  "./js/v2/live/runner-race-v2.js?v=2.1.93": "Zf9I4gGQcDdCzOCm+ujENAvK0GbXfj/MRSlRhNjwWPQ="
+  "./js/v2/live/runner-race-v2.js?v=2.1.95": "Zf9I4gGQcDdCzOCm+ujENAvK0GbXfj/MRSlRhNjwWPQ=",
+  "./js/v2/live/runner-gps-v2.js?v=2.1.95": "J9mn5Bycgqw9cIRBVIJxS/MyvqgvFaJRLbSSfUxHCEk="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -321,10 +322,10 @@ self.addEventListener("message",event=>{
   const data=event.data||{};
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));
-  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.93"?[
-    "Meta sin cobertura. El resultado se confirma por separado del envío de la ruta GPS.",
-    "Reinicia turnos o amplía el horario antes de iniciar. Una autorización basta para salir.",
-    "Inicio en directo con resumen por filas y símbolos más pequeños en los planos."
+  if(data.type==="MILITOPO_GET_SW_VERSION")event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.95"?[
+    "Los fichajes y el trazado se envían automáticamente al volver la conexión.",
+    "Los reintentos continúan al abrir MILITOPO con la misma cuenta.",
+    "El histórico muestra directamente tus resultados y los tramos GPS disponibles."
   ]:[],scope:"root"});
 });
 
