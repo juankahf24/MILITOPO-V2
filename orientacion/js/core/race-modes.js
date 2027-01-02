@@ -163,9 +163,27 @@ export function raceInsights(rows){
  const uniform=events.every(r=>fmt(r)===format&&method(r)===method(events[0]));
  if(uniform)lines.push(...performanceDetails(events,format,m));
  else lines.push("Resultados agrupados por modalidad y fichaje en el desglose.");
+ const data=[];
+ const add=(label,value)=>data.push(`<div><dt>${label}</dt>${value==null?"":`<dd>${value}</dd>`}</div>`);
+ for(const line of lines.filter(Boolean)){
+   const [label,value,...more]=line.split(" · ");
+   if(label==="Huecos GPS"){
+     add("Rutas con huecos",value.split(" con cobertura")[0]);
+     if(more.length)add("Tiempo sin trazado",more[0].replace(" sin trazado",""));
+   }else if(label.endsWith(" controles válidos"))add("Controles válidos",label.replace(" controles válidos",""));
+   else if(label==="Penalización acumulada")add("Penalización total",value);
+   else{
+     add(label,value);
+     for(const detail of more)add(detail);
+   }
+ }
  const mobile=events.filter(r=>method(r)!=="classic"&&[r.controlGpsLiveCount,r.controlQrCount,r.controlTrackRecoveryCount].every(number));
- if(mobile.length)lines.push(`Fichajes registrados · GPS ${sum(mobile,"controlGpsLiveCount")} · QR ${sum(mobile,"controlQrCount")} · GPS recuperado ${sum(mobile,"controlTrackRecoveryCount")}`);
- if(m.cards)lines.push("Tarjetas válidas · "+events.filter(r=>r.classicOutcome==="valid").length+" · Incorrectas · "+events.filter(r=>r.classicOutcome==="invalid").length+" · Abandonos · "+events.filter(r=>r.classicOutcome==="withdrawn").length);
- return `<section class="mt-modes"><h3>Resumen de resultados</h3>${uniform?modeBadges(events[0]):""}${lines.filter(Boolean).map(line=>`<p>${line}</p>`).join("")}${uniform?"":rowsByMode(events).map(([k,g])=>g.length?`<h4>${formats[k]||"Sin modalidad"}</h4>`+byPunch(g,k):"").join("")}</section>`;
+ if(mobile.length){
+   add("Fichajes GPS",sum(mobile,"controlGpsLiveCount"));
+   add("Fichajes QR",sum(mobile,"controlQrCount"));
+   add("GPS recuperados",sum(mobile,"controlTrackRecoveryCount"));
+ }
+ if(m.cards)for(const [id,title] of [["valid","Tarjetas válidas"],["invalid","Incorrectas"],["withdrawn","Abandonos"]])add(title,events.filter(r=>r.classicOutcome===id).length);
+ return `<section class="mt-modes"><h3>Resumen de resultados</h3>${uniform?modeBadges(events[0]):""}<dl class="mt94-data">${data.join("")}</dl>${uniform?"":rowsByMode(events).map(([k,g])=>g.length?`<h4>${formats[k]||"Sin modalidad"}</h4>`+byPunch(g,k):"").join("")}</section>`;
 }
 
