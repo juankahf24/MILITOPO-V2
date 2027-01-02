@@ -130,9 +130,6 @@ async function saveFix(fix, force, epoch) {
   if (!current(epoch) || !state.active) return;
   const elapsed = state.lastSent ? fix.updatedAt - state.lastSent.updatedAt : Infinity;
   const moved = state.lastSent ? distanceM(state.lastSent, fix) : Infinity;
-  if (!force && elapsed < MIN_WRITE_MS) return;
-  if (!force && elapsed < FORCE_WRITE_MS && moved < MIN_MOVE_M) return;
-
   // Nunca informar de GPS protegido si IndexedDB no confirmó su escritura.
   const stored = await trackApi()?.record?.(fix);
   if (!current(epoch) || !state.active) return;
@@ -142,6 +139,9 @@ async function saveFix(fix, force, epoch) {
     emit("storage_error", { message, fix: { ...fix } });
     return;
   }
+  if (!force && elapsed < MIN_WRITE_MS) return;
+  if (!force && elapsed < FORCE_WRITE_MS && moved < MIN_MOVE_M) return;
+
   state.lastSent = { ...fix };
   if (navigator.onLine === false) {
     state.lastError = "";

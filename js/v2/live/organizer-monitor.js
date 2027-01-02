@@ -517,9 +517,14 @@ function render() {
     : "Seguimiento conectado en tiempo real.";
 
   run.textContent = state.runId
-    ? `Sesión: ${state.runId} · ${runLabel} · ${rows.length} participante${rows.length === 1 ? "" : "s"}`
+    ? `${runLabel} · ${rows.length} participante${rows.length === 1 ? "" : "s"}`
     : `Pre-salida · ${rows.length} corredor${rows.length === 1 ? "" : "es"} inscrito${rows.length === 1 ? "" : "s"}`;
 
+  if(state.runId){
+    const details=document.createElement("details"), summary=document.createElement("summary");
+    summary.textContent="Identificador de sesión";
+    details.append(summary,document.createTextNode(String(state.runId)));run.append(details);
+  }
   if(!rows.length)liveTables.delete(body);
   if (!state.runId && !rows.length) {
     body.innerHTML = `<tr><td colspan="11">Todavía no hay corredores inscritos para el seguimiento.</td></tr>`;
