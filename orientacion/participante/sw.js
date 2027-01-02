@@ -1,10 +1,10 @@
 /* MILITOPO Participante · R9O cierre responsive/PWA + clasificación 20261011.
    No usamos skipWaiting automático: una carrera activa nunca debe cambiar de versión a mitad de ejecución. */
-const BUILD_ID="2.1.93";
+const BUILD_ID="2.1.95";
 const CACHE_NAME=`militopo-v2-participante-${BUILD_ID}`;
 const APP_SHELL=[
   "../js/mixed-course.js?v=2.1.36",
-  "../../js/v2/data/punch-reviews.js?v=2.1.53",
+  "../../js/v2/data/punch-reviews.js?v=2.1.95",
   "../../js/v2/data/result-labels.js?v=2.1.36",
   "../css/plan-mask.css?v=2.1.90","../js/premium/plan-mask.js?v=2.1.2","./runner-plan.js?v=2.1.35",
   "../js/table-sort.js?v=2.1.84",
@@ -28,12 +28,12 @@ const APP_SHELL=[
   "../js/premium/experience-picker.js?v=2.1.84",
   "../js/premium/navigation-feedback.js?v=2.1.84",
   "../assets/militopo-logo.png",
-  "../js/ui/private-support.js?v=2.1.93",
-  "../css/private-support.css?v=2.1.84",
+  "../js/ui/private-support.js?v=2.1.95",
+  "../css/private-support.css?v=2.1.95",
   "../js/core/race-facts.js?v=2.0.107",
-  "../js/core/race-modes.js?v=2.1.53",
+  "../js/core/race-modes.js?v=2.1.95",
   "../css/race-facts.css?v=2.1.53",
-  "./runner-home-v4.js?v=2.1.93","./race-link.js?v=2.1.35",
+  "./runner-home-v4.js?v=2.1.95","./race-link.js?v=2.1.35",
   // P1.4: imports transitivos exactos; conservar variantes usadas por clientes actuales.
   "../../js/v2/bootstrap.js?v=v2-f3b-recovery-signals-20260924",
   "../../js/v2/bootstrap.js?v=v2-f3b-session-realtimefix-20260923",
@@ -46,7 +46,7 @@ const APP_SHELL=[
   "./runner-mode-switch.css?v=2.0.42",
   "../../icons/militopo-192.png?v=r6a1-runner-brand-20261006","../../icons/militopo-512.png?v=r6a1-runner-brand-20261006",
   "../js/results/gps-viewer.js?v=2.1.84","../js/results/race-report.js?v=2.1.36",
-  "./runner-analysis.js?v=2.1.84","./runner-history-v2.js?v=2.1.84","./runner-live-loader.js?v=2.1.93","./runner-r9m-responsive.js?v=2.0.78",
+  "./runner-analysis.js?v=2.1.95","./runner-history-v2.js?v=2.1.84","./runner-live-loader.js?v=2.1.95","./runner-r9m-responsive.js?v=2.0.78",
   "../../js/v2/firebase-config.js","../../js/v2/firebase-config.js?v=v2-f3a-runner-homefix2-20260923",
   "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006",
   "../../js/v2/firebase/client.js?v=v2-f3a-runner-homefix2-20260923",
@@ -63,12 +63,12 @@ const APP_SHELL=[
   "../../js/v2/live/runner-session-v2.js?v=v2-f210-close-presence-20261031",
   "../js/live/live-phase2.js?v=v2-f231-sin-archivado-20261102",
   "../../js/v2/maps/race-plan-history.js?v=v2-r7e-runner-coherence-20261008",
-  "../../js/v2/live/runner-track-v2.js?v=2.1.93",
-  "../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109",
+  "../../js/v2/live/runner-track-v2.js?v=2.1.95",
+  "../../js/v2/live/runner-gps-v2.js?v=2.1.95",
   "../../js/v2/live/runner-resilience-v2.js?v=2.1.93",
   "./runner-controls-v2.js?v=2.1.60",
   "../../js/v2/live/start-authorization.js?v=2.1.93",
-  "./runner-race-v2.js?v=2.1.93"
+  "./runner-race-v2.js?v=2.1.95"
 ];
 /* P1.5: dependencias ESM exactas del corredor. La instalación solo termina
    si también está disponible este grafo del SDK; nunca cachear APIs ni datos.
@@ -116,20 +116,20 @@ const pinned=new Map(Object.entries({
   "../js/premium/navigation-feedback.js?v=2.1.84": "t8K/VlrhjXQWkBxxZjtFsYlnN3NGUU/KKQoIC58PPXE=",
   "./runner-history-v2.js?v=2.1.84": "92EPBXK91ycJRGPgTAmyL6YErndlJ+s5dIHdqbpF/qM=",
   "./runner-r9o-final.css?v=2.1.72": "uFs289/2WZNvu0ozlm7JpUEbUOnnjtOaTffwXZsxuEs=",
-  "../../js/v2/data/punch-reviews.js?v=2.1.53": "brBEDIPsecMONchhIc5+/tInngU8VyzXOkkLcC8LIyc=",
-  "../js/core/race-modes.js?v=2.1.53": "9Lnsaw9QVGZGItEFbbRnDxN+FZ8x/Ekxz6dYY08ilus=",
+  "../../js/v2/data/punch-reviews.js?v=2.1.95": "E9UJcU5v5UhLqZYhFMRE7PXKC+vjlqG/DWfWwPGDcLY=",
+  "../js/core/race-modes.js?v=2.1.95": "0CMV2g718XcK7jNvItHH6lu6+X0F7LdyOjqcv8q2lvE=",
   "../css/race-facts.css?v=2.1.53": "uk++JnShMqAFF6xJmp9fifWyZmf9qwqgUlQSRpGUvxo=",
-  "./runner-home-v4.js?v=2.1.93": "DxXe8h8FlF0t9l5KtoUDJXptpy1wWK3CQte/NBi3HwI=",
+  "./runner-home-v4.js?v=2.1.95": "Phaha8b5wbHmaEUdhQ4zrHKmYMnThL+xRmIca8QS25s=",
   "../../js/v2/ui/pwa-update.js?v=2.1.58": "EGua4WSxWMtgBwCysyMwmr5+Rx7GMYkm1YbcJENlWVU=",
-  "./": "8bzeJWYWDtd4Je4BIKwQefF2Lqax0WjE3Fkhj1dbws0=",
-  "./index.html": "8bzeJWYWDtd4Je4BIKwQefF2Lqax0WjE3Fkhj1dbws0=",
-  "./runner.html": "mYf9iWLfcGoXZeE1JDa68/7qVLdDJgK1Sdd8hZXivcE=",
-  "./runner-analysis.js?v=2.1.84": "G4KtPikBirW9hdmCV9irpVir1T3GMGaYTN7biJRtZUQ=",
+  "./": "fMLunOt3MUzq9ygBS3UlYCMBKqfD3/hpgoWHVGKwwOI=",
+  "./index.html": "fMLunOt3MUzq9ygBS3UlYCMBKqfD3/hpgoWHVGKwwOI=",
+  "./runner.html": "IFml7xaUXnl6su5GtfdKEJv0JKOij3YqkJjJ5vUT62k=",
+  "./runner-analysis.js?v=2.1.95": "ul+RlBQLPWlxyCwE9NH6xMFQibNij+MGDwKXsZ17KKU=",
   "./runner-controls-v2.js?v=2.1.60": "CoegsFph8jFvbrApiqNc7NWUCFABJoqMVPYnG38G0s4=",
-  "./runner-live-loader.js?v=2.1.93": "IQFsXTJK655A5mLSEYuTUsu4E4NGhcyywTR+sMIa65E=",
+  "./runner-live-loader.js?v=2.1.95": "xvb5PgPewxL88a4wGfvbr3lI/qr44CYrN0D275Yd+PM=",
   "../../css/tactical-gold.css?v=2.1.62": "RHbPwK1+qh4U/cU1NRoVa/WddrYxKhgX+7Myj6DPfmA=",
-  "../js/ui/private-support.js?v=2.1.93": "8nqGSmqwSvqZW8N4wLP4tg99MvgYyC18fiMlgRO1zIg=",
-  "../css/private-support.css?v=2.1.84": "A7zRJk4a84nPYfPjA+aOlxHPKC0HHPq0jjQcvqPxygc=",
+  "../js/ui/private-support.js?v=2.1.95": "nULMW3XPMBy33PPdhDGxUIZabtplZigCSXjId+D8XRY=",
+  "../css/private-support.css?v=2.1.95": "0QPinee+xhelgG3UT1b2qf21XFV/TvewMkOp3Vp1caA=",
   "../../css/premium-transition.css?v=2.1.90": "jxCRGof4a1v2NarXMI9rmTqJovoGXjTOOpAJ8eQNOhs=",
   "../../js/v2/ui/premium-transition.js?v=2.1.90": "eDcaw9GkfhepkoUwuWAeaCYsD78EpX0UmaQcwJiwdVQ=",
   "../../js/v2/auth/auth-ui.js?v=2.1.90": "B9jFMI7F0t94+8wZE6azGT9PrO8ZC74mY3dKJpZ7WNM=",
@@ -139,10 +139,11 @@ const pinned=new Map(Object.entries({
   "../js/premium/experience-picker.js?v=2.1.84": "6qFoVNXuVTjRs6w+dViwIWq/NrZancZ2Zpa64/6PzZw=",
   "../../js/v2/auth/auth-ui.css?v=2.1.84": "NKoQDWe3c1c/YoN57H+llC76XyrwhRLRBzPlQp3W8ac=",
   "../css/plan-mask.css?v=2.1.90": "SJGj0Uw+iVia4UEEXjzgAqjM7Mnq0I5nONDPvFnKd0Q=",
-  "../../js/v2/live/runner-track-v2.js?v=2.1.93": "W5Z86ZgtawoB41MgzM26WLwSGjTOgAbcFu30valpqaQ=",
+  "../../js/v2/live/runner-track-v2.js?v=2.1.95": "v4cahRagJx1gtlYv/5GqXweGjWRO+5tTp5JJO2Mte34=",
   "../../js/v2/live/runner-resilience-v2.js?v=2.1.93": "3R+SHrfuV8VsoiU+9hMl6vnRK7I14Z2Ear7ghXg8DBQ=",
   "../../js/v2/live/start-authorization.js?v=2.1.93": "fjOETfCi3z36ANpQc6xQQ+AL5K/mzN7Zs0ES6avuLlY=",
-  "./runner-race-v2.js?v=2.1.93": "2jKc3ZMay6YzHIxIqoCBMRAriM4tDebrRdaNca83smU="
+  "./runner-race-v2.js?v=2.1.95": "QEtecxOxb27n45QjOaRIq22DSB4yVLzLIyREm8gIvwY=",
+  "../../js/v2/live/runner-gps-v2.js?v=2.1.95": "J9mn5Bycgqw9cIRBVIJxS/MyvqgvFaJRLbSSfUxHCEk="
 }).map(([p,h])=>[new URL(p,self.registration.scope).href,h]));
 const codeUrls=shellUrls.filter(u=>/\.(?:js|css|html?)$|\/$/.test(new URL(u).pathname));
 const canonicalCode=new Map(codeUrls.map(u=>[new URL(u).pathname,u]));
@@ -359,10 +360,10 @@ async function canActivateMilitopoUpdate() {
   } catch (_) { return false; }
 }
 self.addEventListener("message",event=>{
-  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.93"?[
-    "Meta sin cobertura. El resultado se confirma por separado del envío de la ruta GPS.",
-    "Reinicia turnos o amplía el horario antes de iniciar. Una autorización basta para salir.",
-    "Inicio en directo con resumen por filas y símbolos más pequeños en los planos."
+  if (event.data?.type === "MILITOPO_GET_SW_VERSION") event.source?.postMessage?.({type:"MILITOPO_SW_VERSION",buildId:BUILD_ID,news:BUILD_ID==="2.1.95"?[
+    "Los fichajes y el trazado se envían automáticamente al volver la conexión.",
+    "Los reintentos continúan al abrir MILITOPO con la misma cuenta.",
+    "El histórico muestra directamente tus resultados y los tramos GPS disponibles."
   ]:[],scope:"participante"});
   if(event.data?.type==="MILITOPO_ACTIVATE_UPDATE")event.waitUntil(handleMaintenance(event,true));
   if(event.data?.type==="MILITOPO_VERIFY_SHELL")event.waitUntil(handleMaintenance(event,false));

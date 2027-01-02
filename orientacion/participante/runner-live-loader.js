@@ -1,10 +1,10 @@
 /* MILITOPO V2 · R9N · Carrera Live + clasificación provisional/oficial + responsive. */
 import "../../js/v2/bootstrap.js?v=v2-r6b-competicion-one-screen-20261006";
-await import("../../js/v2/live/runner-track-v2.js?v=2.1.93");
-await import("../../js/v2/live/runner-gps-v2.js?v=v2-lote2-gps-20261109");
+await import("../../js/v2/live/runner-track-v2.js?v=2.1.95");
+await import("../../js/v2/live/runner-gps-v2.js?v=2.1.95");
 await import("./runner-controls-v2.js?v=2.1.60");
 await import("../../js/v2/live/start-authorization.js?v=2.1.93");
-await import("./runner-race-v2.js?v=2.1.93");
+await import("./runner-race-v2.js?v=2.1.95");
 await import("./runner-r9m-responsive.js?v=2.0.78");
 
 // Cargar el respaldo una vez identificada la sesión local del corredor.

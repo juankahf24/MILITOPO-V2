@@ -1,6 +1,6 @@
-import {mixedHits,modeText,modeBadges,runnerModes,measures} from "../js/core/race-modes.js?v=2.1.53";
+import {mixedHits,modeText,modeBadges,runnerModes,measures} from "../js/core/race-modes.js?v=2.1.95";
 import {resultLabel,rankExplanation,gpsNote,optionalCount} from "../../js/v2/data/result-labels.js?v=2.1.36";
-import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.93";
+import {watchMessages,updateAlerts} from "../js/ui/private-support.js?v=2.1.95";
 import {raceFactsHtml} from "../js/core/race-facts.js?v=2.0.107";
 import { endSession } from "../../js/v2/auth/end-session.js?v=2.1.70";
 import {itineraryAnalysisHtml} from "../../js/v2/race/itinerary-analysis-ui.js?v=2.0.42";
@@ -8,12 +8,12 @@ import {bindPowerMenu} from "../../js/v2/ui/power-menu.js?v=2.0.42";
 import {raceInfoHtml,setRaceInfoContext,clearRaceInfo} from "../../js/v2/race/race-info-ui.js?v=2.0.78";
 import {personalProfileHtml,openPersonalProfileEditor} from "../../js/v2/profile/personal-profile-ui.js?v=2.1.26";
 /* MILITOPO V2 · R8J/R8K · Runner: perfil fotográfico profesional y clasificación histórica visual. */
-import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.93";
+import { loadRunnerRecovery } from "./runner-live-loader.js?v=2.1.95";
 import "./runner-history-v2.js?v=2.1.84";
 // El historial también muestra el plano en carrera y debe estar disponible al iniciar.
 // El análisis individual sólo se ejecuta al pedir un resultado o su reproducción.
 async function loadPersonalAnalysis() {
-  try { return await import("./runner-analysis.js?v=2.1.84"); }
+  try { return await import("./runner-analysis.js?v=2.1.95"); }
   catch (error) {
     console.warn("[MILITOPO] Análisis individual", error);
     throw new Error("No se pudo cargar el análisis. Comprueba la conexión y vuelve a abrir el resultado.");
@@ -277,7 +277,7 @@ async function enterOrganizer(source, uid) {
   frame.title = "Centro de carreras";
   frame.tabIndex = -1;
   frame.setAttribute("aria-hidden", "true");
-  frame.src = new URL("../centro.html?v=2.1.93&militopo_mode=organizer", location.href).href;
+  frame.src = new URL("../centro.html?v=2.1.95&militopo_mode=organizer", location.href).href;
   const controller = new AbortController();
   const {signal} = controller;
   const active = center = {frame, source, controller};
@@ -1147,7 +1147,9 @@ function personalSummary(model,my,analysis){
   const info=notes.length?'<p class="pa-note">'+esc(notes.join(" "))+'</p>':"";
   return header+info+'<div class="detail-grid">'+boxes.map(([a,b])=>'<div class="detail-box"><small>'+esc(a)+'</small><strong>'+esc(b)+'</strong></div>').join("")+'</div>'+(linear&&!paper?itineraryAnalysisHtml(analysis):"");
 }
+let resultListener=null;
 async function openResultDetail(eventId,eventName){
+  resultListener?.abort();resultListener=new AbortController();
   const uid=currentUser?.uid;
   if(!eventId||!functions||!isRunnerAccount(uid))return;
   const generation=++detailGeneration;
@@ -1178,6 +1180,16 @@ async function openResultDetail(eventId,eventName){
       },
       play:track=>active()&&globalThis.MILITOPO_RUNNER_HISTORY_V2.open({detail:track,classification,eventName,active})
     });
+    if(!model.paper&&model.started&&detail.result.runId){
+      const onVerified=e=>{
+        const d=e.detail;
+        if(!active())return;
+        if(d.uid!==uid||d.eventId!==eventId||d.runId!==detail.result.runId)return;
+        if(d.verified>Number(detail.result.trackPointCount||0)&&els.resultBody.querySelector('[data-pa-tab="summary"][aria-pressed="true"]'))
+          void openResultDetail(eventId,eventName);
+      };
+      window.addEventListener("militopo:track-published",onVerified,{signal:resultListener.signal});
+    }
   }catch(error){
     if(active())els.resultBody.innerHTML='<div class="status err">No se pudo cargar este resultado. '+esc(error.message)+'</div>';
   }
@@ -1297,6 +1309,15 @@ async function refreshRunnerHistory(app,request){
   }
 }
 
+let trackRefreshTimer;
+window.addEventListener("militopo:track-published",e=>{
+  if(!currentApp||!isRunnerAccount(e.detail.uid))return;
+  const uid=e.detail.uid;
+  clearTimeout(trackRefreshTimer);
+  trackRefreshTimer=setTimeout(()=>{
+    if(isRunnerAccount(uid)&&currentApp)void loadEvents(currentApp).catch(()=>{});
+  },600);
+});
 function loadEvents(app){
   const request={uid:currentUser?.uid,generation:accountRecoveryGeneration,promise:null};
   if(!app||!isRunnerAccount(request.uid))return Promise.resolve(false);
@@ -1596,14 +1617,14 @@ document.addEventListener("click",event=>{
 });
 async function openRunnerSupport(mode,room=null){
   try{
-    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.93");
+    const {openSupport}=await import("../js/ui/private-support.js?v=2.1.95");
     await openSupport({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name)(data)},room,mode);
   }catch(error){setStatus(error.message||"No se pudo abrir Ayuda.","err");}
 }
 async function runnerHelp(e){
  const origin=e.currentTarget,uid=auth?.currentUser?.uid;
  try{
-  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.93");
+  const {openGuide}=await import("../js/ui/private-support.js?v=2.1.95");
   const topic=origin.id==="mtPrivacy"?"privacy":currentMainTab==="races"?currentRaceTab:currentMainTab==="profile"?"history":"run";
   openGuide({topic,origin,services:{auth,callable:(name,data)=>httpsCallable(functions,name)(data)},valid:()=>!!uid&&uid===auth?.currentUser?.uid});
  }catch{setStatus("No se pudo abrir la ayuda. Vuelve a intentarlo.","err")}
@@ -1614,7 +1635,7 @@ document.getElementById("rhMessages")?.addEventListener("click",()=>openRunnerSu
 
 document.getElementById("rhCommunity")?.addEventListener("click",async()=>{
  try{
-  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.93");
+  const {openCommunity}=await import("../js/ui/private-support.js?v=2.1.95");
   openCommunity({auth,raceRooms:[...activeRows,...historyRows],callable:(name,data)=>httpsCallable(functions,name,{timeout:32000})(data)},()=>openRunnerSupport("messages"));
  }catch{setStatus("No se pudo abrir Comunidad. Comprueba tu sesión.","err");}
 });
